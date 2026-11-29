@@ -408,6 +408,40 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Record focused regression counts and assertion diagnostics
+        if: always() && steps.source.outputs.project_root != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+          PROJECT_ROOT: ${{ steps.source.outputs.project_root }}
+        run: |
+          python3 - <<'PY_REPORT'
+          import json, os, urllib.request
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          suites = []
+          failures = []
+          root = Path(os.environ["PROJECT_ROOT"]) / "composeApp/build/test-results"
+          for path in sorted(root.rglob("TEST-*.xml")):
+              suite = ET.parse(path).getroot()
+              suites.append({key: suite.get(key) for key in ("name", "tests", "failures", "errors", "skipped", "time")})
+              for case in suite.findall("testcase"):
+                  for error in list(case.findall("failure")) + list(case.findall("error")):
+                      failures.append({"suite": suite.get("name"), "case": case.get("name"), "message": error.get("message"), "trace": (error.text or "")[:2000]})
+          counts = {key: sum(int(s.get(key) or 0) for s in suites) for key in ("tests", "failures", "errors", "skipped")}
+          passed = bool(counts["tests"]) and counts["failures"] == 0 and counts["errors"] == 0
+          report = json.dumps({"counts": counts, "suites": suites, "assertion_failures": failures}, indent=2)
+          print(report)
+          request = urllib.request.Request(
+              f"https://api.github.com/repos/{os.environ['REPO']}/check-runs",
+              data=json.dumps({"name": "nuvio-focused-regression-report", "head_sha": os.environ["HEAD_SHA"], "status": "completed", "conclusion": "success" if passed else "failure", "output": {"title": "Focused host regression results", "summary": "```json\n" + report[:60000] + "\n```"}}).encode(),
+              headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json", "Content-Type": "application/json"},
+          )
+          with urllib.request.urlopen(request) as response:
+              print("Regression check published:", response.status)
+          PY_REPORT
+
       - name: Assemble Signed Nuvio Enhanced v1.25 Full Release APK
         working-directory: ${{ steps.source.outputs.project_root }}
         run: |

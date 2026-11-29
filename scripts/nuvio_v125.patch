@@ -304,6 +304,33 @@ index 0000000..c1b5878
 +        assertEquals(0x123456, PlayerControlThemes.color(NuvioEnhancedSettingsRepository.uiState.value))
 +    }
 +}
+diff --git a/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/settings/ThemeSettingsRepositoryTest.kt b/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/settings/ThemeSettingsRepositoryTest.kt
+index 819815e..223e6a4 100644
+--- a/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/settings/ThemeSettingsRepositoryTest.kt
++++ b/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/settings/ThemeSettingsRepositoryTest.kt
+@@ -258,9 +258,11 @@ class ThemeSettingsRepositoryTest {
+     }
+ 
+     @Test
+-    fun savingAGradientWithoutMembershipStoresOnlyItsMainColor() {
++    fun unlockedForkPreservesAllGradientStopsWithoutMembership() {
+         ThemeSettingsRepository.setCustomTheme(CustomThemeColors(0x112233, 0x445566, 0x778899))
+-        val expected = CustomThemeColors.solid(0x445566)
++        // This fork deliberately grants gradients to everyone; ThemeAccess resolves
++        // the original colors unchanged, independently of the membership tier.
++        val expected = CustomThemeColors(0x112233, 0x445566, 0x778899)
+ 
+         assertEquals(AppTheme.CUSTOM, ThemeSettingsRepository.selectedTheme.value)
+         assertEquals(expected, ThemeSettingsRepository.customThemeColors.value)
+@@ -279,7 +281,7 @@ class ThemeSettingsRepositoryTest {
+         ThemeSettingsRepository.setTheme(AppTheme.CUSTOM)
+ 
+         assertEquals(AppTheme.CUSTOM, ThemeSettingsRepository.selectedTheme.value)
+-        assertEquals(CustomThemeColors.solid(0x445566), ThemeSettingsRepository.customThemeColors.value)
++        assertEquals(saved, ThemeSettingsRepository.customThemeColors.value)
+         assertEquals(saved, ThemeSettingsRepository.customThemePreference.value)
+         assertEquals(saved.encode(), ThemeSettingsStorage.exportToSyncPayload().decodeSyncString("custom_theme_colors"))
+     }
 diff --git a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadScheduler.kt b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadScheduler.kt
 index 42ed58e..8bee425 100644
 --- a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadScheduler.kt
@@ -611,6 +638,21 @@ index ef92e21..1854c8a 100644
              isActive = true,
              isPlaying = isPlaying,
              videoSize = videoSize,
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/glass/LiquidGlassEffectSettings.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/glass/LiquidGlassEffectSettings.kt
+index e8514fc..5239da4 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/glass/LiquidGlassEffectSettings.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/glass/LiquidGlassEffectSettings.kt
+@@ -101,6 +101,10 @@ internal object LiquidGlassEffectDefaults {
+ }
+ 
+ private val liquidGlassSettingsJson = Json {
++    // Class defaults are false but the selection-lens defaults are true. Omitting
++    // explicit false values makes the custom decoder restore true after reload.
++    // This changes only serialization fidelity, not defaults or Glass Background.
++    encodeDefaults = true
+     ignoreUnknownKeys = true
+ }
+ 
 diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadCoordinator.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadCoordinator.kt
 index cc6f95b..3ade935 100644
 --- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadCoordinator.kt
@@ -1344,6 +1386,42 @@ index 0000000..79fd326
 +        DownloadConcurrencyLimit.entries.forEach { assertEquals(Int.MAX_VALUE, it.clamp(Int.MAX_VALUE)) }
 +    }
 +}
+diff --git a/composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/LensPersistenceV125Test.kt b/composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/LensPersistenceV125Test.kt
+new file mode 100644
+index 0000000..42c59ee
+--- /dev/null
++++ b/composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/LensPersistenceV125Test.kt
+@@ -0,0 +1,30 @@
++package com.nuvio.app.features.player
++
++import com.nuvio.app.core.ui.glass.LiquidGlassEffectDefaults
++import com.nuvio.app.core.ui.glass.decodeLiquidGlassEffectSettings
++import com.nuvio.app.core.ui.glass.encodeLiquidGlassEffectSettings
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.boolean
++import kotlinx.serialization.json.jsonObject
++import kotlinx.serialization.json.jsonPrimitive
++import kotlin.test.*
++
++class LensPersistenceV125Test {
++    @Test fun explicitFalseLensFlagsRoundTripWithoutChangingMissingFieldDefaults() {
++        val defaults = LiquidGlassEffectDefaults.selectionLens
++        val limits = LiquidGlassEffectDefaults.selectionLensLimits
++        for (icons in listOf(false, true)) for (bar in listOf(false, true)) {
++            val selected = defaults.copy(affectTabIcons = icons, affectFloatingBar = bar)
++            val encoded = encodeLiquidGlassEffectSettings(selected, defaults, limits)
++            val fields = Json.parseToJsonElement(encoded).jsonObject
++            assertEquals(icons, fields.getValue("affectTabIcons").jsonPrimitive.boolean)
++            assertEquals(bar, fields.getValue("affectFloatingBar").jsonPrimitive.boolean)
++            assertEquals(selected, decodeLiquidGlassEffectSettings(encoded, defaults, limits))
++        }
++        // Existing partial JSON keeps its established defaults; don't reset users.
++        val partial = decodeLiquidGlassEffectSettings("{\"refractionAmountDp\":10}", defaults, limits)
++        assertTrue(partial.affectTabIcons)
++        assertTrue(partial.affectFloatingBar)
++        assertEquals(defaults, decodeLiquidGlassEffectSettings(null, defaults, limits))
++    }
++}
 diff --git a/composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PipPolicyV125Test.kt b/composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PipPolicyV125Test.kt
 new file mode 100644
 index 0000000..2324278
@@ -1363,10 +1441,10 @@ index 0000000..2324278
 +}
 diff --git a/docs/releases/1.25.md b/docs/releases/1.25.md
 new file mode 100644
-index 0000000..b392308
+index 0000000..04ab31f
 --- /dev/null
 +++ b/docs/releases/1.25.md
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,22 @@
 +# Nuvio Enhanced 1.25 — player preferences and download integrity
 +
 +## Changes
@@ -1379,6 +1457,9 @@ index 0000000..b392308
 +- HLS completion now requires a finite ENDLIST playlist. Resume checkpoints fingerprint the full resolved playlist. All segments validate body/range lengths; output is synced and checked before completion. Changed/unknown direct-file validators cannot silently append incompatible bytes.
 +- Removed the pre-existing hidden 16-slot fallback download semaphore. Unlimited remains uncapped at episode/task level. A shared four-buffer HLS memory budget bounds fetch/decrypt/write allocations, not download count. Per-file locks and independent request/header/path/progress/cancellation state are retained.
 +- Final-file/document size is checked before Completed. No fallback from failed document stat to a guessed successful size.
++
++## Regression-gate corrections
++Two inherited theme tests still expected membership-gated gradient flattening, despite this fork's existing `ThemeAccess.resolveCustomThemeColors` deliberately retaining all stops for all users. Their assertions now test the established unlocked-fork contract; production theme access is unchanged. A third case exposed explicit `false` navigation-lens flags being omitted by JSON encoding and then restored as `true` on reload. Encoding now preserves explicit defaults, with a four-combination round-trip regression. This does not change Glass Background's setting, location, renderer, defaults or storage key.
 +
 +## Validation scope
 +Focused Kotlin release gate includes earlier v1.19/v1.21/v1.22/v1.23 regressions, new v1.25 tests, direct transfer and worker tests, plus existing theme persistence tests. New synthetic HTTP coverage includes 2/5/10/32 transfers, 10 simultaneous HLS playlists, transient errors, truncation, stale checkpoints, unsafe resume, movie/TV targeting, preference reloads and glass preference isolation.
