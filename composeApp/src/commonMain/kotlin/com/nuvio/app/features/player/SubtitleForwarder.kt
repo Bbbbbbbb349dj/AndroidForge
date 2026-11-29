@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -52,7 +53,8 @@ object SubtitleForwarder {
                     )
                 }
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
             null
         }
     }

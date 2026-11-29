@@ -321,7 +321,10 @@ fun runtimeConfigBoolean(key: String, default: Boolean): Boolean =
 
 val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generateRuntimeConfigs") {
     outputDir.set(generatedRuntimeConfigDir)
-    localPropertiesFile.set(rootProject.layout.projectDirectory.file("local.properties"))
+    // @Optional permits an unset input, not a configured path to a missing file.
+    rootProject.layout.projectDirectory.file("local.properties").takeIf { it.asFile.isFile }?.let {
+        localPropertiesFile.set(it)
+    }
     appVersionName.set(releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL", "SUPABASE_URL", fallback = publicNuvioApiUrl))
@@ -574,6 +577,18 @@ kotlin {
         if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123", "v125", "repair")) {
             named("commonTest") {
                 kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/CloudStreamNuvioAdapterTest.kt", "**/CloudStreamRepositoryParserTest.kt", "**/CloudStreamPackageInspectorTest.kt", "**/NuvioV119VerificationTest.kt")
+            }
+            if (providers.gradleProperty("nuvio.testSuite").orNull == "repair") {
+                named("commonTest") {
+                    kotlin.include(
+                        "**/LibrarySyncReconcilerTest.kt", "**/LibraryDeltaStateTest.kt",
+                        "**/LibraryDisplaySettingsTest.kt", "**/SearchHistoryRepositoryTest.kt",
+                        "**/ProfileSelectionRoutingTest.kt", "**/SettingsNavigationTest.kt",
+                        "**/AppUrlBridgeTest.kt", "**/DownloadQueuePolicyTest.kt",
+                        "**/EpisodeDownloadIndexTest.kt", "**/HomeCatalogParserTest.kt",
+                        "**/HomeCatalogDefinitionTest.kt", "**/HomeCatalogSectionTest.kt",
+                    )
+                }
             }
             named("androidHostTest") {
                 kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/AndroidDownloadTransferTest.kt", "**/DownloadsTransferWorkerTest.kt", "**/ThemeSettingsStorageTest.kt", "**/ThemeSettingsRepositoryTest.kt")

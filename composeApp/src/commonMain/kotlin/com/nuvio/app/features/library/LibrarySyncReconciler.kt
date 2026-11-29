@@ -66,6 +66,8 @@ internal fun reconcileLibraryDelta(
     val items = currentItemsByKey.toMutableMap()
 
     events.sortedBy(LibraryDeltaEvent::eventId).forEach { event ->
+        // Retries can overlap the acknowledged window; never replay stale mutations.
+        if (event.eventId <= currentCursorEventId) return@forEach
         val key = libraryItemKey(event.item.id, event.item.type)
         if (key in pendingUpsertKeysByKey || key in pendingDeleteKeysByKey) return@forEach
 
