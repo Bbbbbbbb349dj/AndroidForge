@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.CatppuccinAccent
+import com.nuvio.app.core.ui.CatppuccinPalettes
+
 import com.nuvio.app.features.home.HomeReleaseRadarCategory
 import com.nuvio.app.features.home.HomeReleaseRadarItem
 import com.nuvio.app.features.livetv.LiveTvRepository
@@ -43,11 +46,14 @@ internal data class NuvioEnhancedSettingsUiState(
     val seekPreviewEnabled: Boolean = false,
     val subtitleSelectorStyle: NuvioSubtitleSelectorStyle = NuvioSubtitleSelectorStyle.Enhanced,
     val audioSelectorStyle: NuvioAudioSelectorStyle = NuvioAudioSelectorStyle.Enhanced,
-    val subtitleSyncMenuEnabled: Boolean = false,
+    val subtitleSyncMenuEnabled: Boolean = true,
     val playerClockEndTimeEnabled: Boolean = false,
     val randomNextEpisodeEnabled: Boolean = false,
     val androidMemorySafeBufferEnabled: Boolean = false,
-    val nextEpisodeButtonEnabled: Boolean = false,
+    val nextEpisodeButtonEnabled: Boolean = true,
+    val swipeSeekSensitivity: Float = 1.0f,
+    val cloudStreamHomeLayout: CloudStreamHomeLayout = CloudStreamHomeLayout.ROWS,
+    val catppuccinAccent: CatppuccinAccent = CatppuccinAccent.MAUVE,
     val volumeBoostEnabled: Boolean = true,
     val maxVolumeBoostPercent: Int = 200,
     val showContinueWatchingReadyBadge: Boolean = true,
@@ -60,6 +66,11 @@ internal data class NuvioEnhancedSettingsUiState(
     val hidePlayerEngineSwitch: Boolean = false,
     val hidePlayerWatchParty: Boolean = false,
     val hidePlayerCast: Boolean = false,
+    val pictureInPictureEnabled: Boolean = false,
+    val showChaptersButton: Boolean = true,
+    val playerBackButtonOnRight: Boolean = false,
+    val playerControlTheme: String = "Ocean",
+    val customPlayerControlColor: Int = 0x4DE3FF,
     val hidePlayerPip: Boolean = false,
     val hidePlayerOrientation: Boolean = false,
     val hidePlayerRating: Boolean = false,
@@ -106,6 +117,12 @@ internal enum class NuvioSubtitleSelectorStyle {
 internal enum class NuvioAudioSelectorStyle {
     Enhanced,
     Nuvio,
+}
+
+@Serializable
+enum class CloudStreamHomeLayout {
+    ROWS,
+    COLUMNS,
 }
 
 internal enum class NuvioEnhancedFeature(
@@ -194,11 +211,14 @@ private data class StoredNuvioEnhancedSettings(
     val seekPreviewEnabled: Boolean = false,
     val subtitleSelectorStyle: NuvioSubtitleSelectorStyle = NuvioSubtitleSelectorStyle.Enhanced,
     val audioSelectorStyle: NuvioAudioSelectorStyle = NuvioAudioSelectorStyle.Enhanced,
-    val subtitleSyncMenuEnabled: Boolean = false,
+    val subtitleSyncMenuEnabled: Boolean = true,
     val playerClockEndTimeEnabled: Boolean = false,
     val randomNextEpisodeEnabled: Boolean = false,
     val androidMemorySafeBufferEnabled: Boolean = false,
-    val nextEpisodeButtonEnabled: Boolean = false,
+    val nextEpisodeButtonEnabled: Boolean = true,
+    val swipeSeekSensitivity: Float = 1.0f,
+    val cloudStreamHomeLayout: CloudStreamHomeLayout = CloudStreamHomeLayout.ROWS,
+    val catppuccinAccent: CatppuccinAccent = CatppuccinAccent.MAUVE,
     val volumeBoostEnabled: Boolean = true,
     val maxVolumeBoostPercent: Int = 200,
     val showContinueWatchingReadyBadge: Boolean = true,
@@ -211,6 +231,11 @@ private data class StoredNuvioEnhancedSettings(
     val hidePlayerEngineSwitch: Boolean = false,
     val hidePlayerWatchParty: Boolean = false,
     val hidePlayerCast: Boolean = false,
+    val pictureInPictureEnabled: Boolean = false,
+    val showChaptersButton: Boolean = true,
+    val playerBackButtonOnRight: Boolean = false,
+    val playerControlTheme: String = "Ocean",
+    val customPlayerControlColor: Int = 0x4DE3FF,
     val hidePlayerPip: Boolean = false,
     val hidePlayerOrientation: Boolean = false,
     val hidePlayerRating: Boolean = false,
@@ -249,6 +274,12 @@ internal object NuvioEnhancedSettingsRepository {
         if (hasLoaded) return
         val rawPayload = NuvioEnhancedSettingsStorage.loadPayload()
         val payload = rawPayload?.trim()
+        if (payload == null) {
+            hasLoaded = true
+            stored = StoredNuvioEnhancedSettings()
+            publish()
+            return
+        }
         if (payload != null) {
             hasLoaded = true
             stored = if (payload.isNotEmpty()) {
@@ -506,11 +537,35 @@ internal object NuvioEnhancedSettingsRepository {
         persist()
     }
 
+    fun setSwipeSeekSensitivity(sensitivity: Float) = update {
+        copy(swipeSeekSensitivity = sensitivity.coerceIn(0.4f, 2.5f))
+    }
+
+    fun setCloudStreamHomeLayout(layout: CloudStreamHomeLayout) = update {
+        copy(cloudStreamHomeLayout = layout)
+    }
+
+    fun setCatppuccinAccent(accent: CatppuccinAccent) {
+        CatppuccinPalettes.activeAccent = accent
+        update { copy(catppuccinAccent = accent) }
+        ThemeSettingsRepository.refreshActiveThemePalette()
+    }
+
     fun markAllFeaturesSeen() {
         ensureLoaded()
         stored = stored.copy(seenFeatureIds = NuvioEnhancedFeature.entries.mapTo(mutableSetOf()) { it.id })
         publish()
         persist()
+    }
+
+    fun setPictureInPictureEnabled(enabled: Boolean) = update { copy(pictureInPictureEnabled = enabled) }
+    fun setShowChaptersButton(enabled: Boolean) = update { copy(showChaptersButton = enabled) }
+    fun setPlayerBackButtonOnRight(enabled: Boolean) = update { copy(playerBackButtonOnRight = enabled) }
+    fun setPlayerControlTheme(theme: String) = update {
+        copy(playerControlTheme = theme.takeIf { it in PlayerControlThemes.names } ?: "Ocean")
+    }
+    fun setCustomPlayerControlColor(color: Int) = update {
+        copy(playerControlTheme = "Custom", customPlayerControlColor = color and 0xFFFFFF)
     }
 
     private fun update(transform: StoredNuvioEnhancedSettings.() -> StoredNuvioEnhancedSettings) {
@@ -523,6 +578,7 @@ internal object NuvioEnhancedSettingsRepository {
     }
 
     private fun publish() {
+        CatppuccinPalettes.activeAccent = stored.catppuccinAccent
         _uiState.value = NuvioEnhancedSettingsUiState(
             enhancedHomeFeaturesEnabled = stored.enhancedHomeFeaturesEnabled,
             nuvioConciergeEnabled = stored.nuvioConciergeEnabled,
@@ -560,6 +616,9 @@ internal object NuvioEnhancedSettingsRepository {
             randomNextEpisodeEnabled = stored.randomNextEpisodeEnabled,
             androidMemorySafeBufferEnabled = stored.androidMemorySafeBufferEnabled,
             nextEpisodeButtonEnabled = stored.nextEpisodeButtonEnabled,
+            swipeSeekSensitivity = stored.swipeSeekSensitivity.coerceIn(0.4f, 2.5f),
+            cloudStreamHomeLayout = stored.cloudStreamHomeLayout,
+            catppuccinAccent = stored.catppuccinAccent,
             volumeBoostEnabled = stored.volumeBoostEnabled,
             maxVolumeBoostPercent = stored.maxVolumeBoostPercent,
             showContinueWatchingReadyBadge = stored.showContinueWatchingReadyBadge,
@@ -572,6 +631,11 @@ internal object NuvioEnhancedSettingsRepository {
             hidePlayerEngineSwitch = stored.hidePlayerEngineSwitch,
             hidePlayerWatchParty = stored.hidePlayerWatchParty,
             hidePlayerCast = stored.hidePlayerCast,
+            pictureInPictureEnabled = stored.pictureInPictureEnabled,
+            showChaptersButton = stored.showChaptersButton,
+            playerBackButtonOnRight = stored.playerBackButtonOnRight,
+            playerControlTheme = stored.playerControlTheme,
+            customPlayerControlColor = stored.customPlayerControlColor,
             hidePlayerPip = stored.hidePlayerPip,
             hidePlayerOrientation = stored.hidePlayerOrientation,
             hidePlayerRating = stored.hidePlayerRating,

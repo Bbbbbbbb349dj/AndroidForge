@@ -1,5 +1,6 @@
 package com.nuvio.app.features.cloudstream
 
+import io.ktor.http.decodeURLQueryComponent
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.MetaPreview
@@ -91,11 +92,18 @@ fun CloudStreamPlaybackSource.toStreamItem(
     providerName: String,
 ): StreamItem {
     val parsedUrl = parseCloudStreamPlaybackUrl(url)
-    val requestHeaders = buildMap {
-        putAll(parsedUrl.headers)
-        putAll(headers)
-        referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+    val requestHeaders = linkedMapOf<String, String>()
+    fun addHeader(key: String, value: String) {
+        val name = key.trim()
+        if (name.isBlank() || name.any { it <= ' ' || it >= '\u007f' || it == ':' } ||
+            value.any { it == '\r' || it == '\n' || it == '\u0000' }) return
+        requestHeaders.keys.firstOrNull { it.equals(name, ignoreCase = true) }?.let(requestHeaders::remove)
+        requestHeaders[name] = value
     }
+    parsedUrl.headers.forEach { (key, value) -> addHeader(key, value) }
+    headers.forEach { (key, value) -> addHeader(key, value) }
+    referer?.takeIf { it.isNotBlank() }?.let { addHeader("Referer", it) }
+
     val qualityLabel = quality?.cloudStreamQualityLabel()
     val inferredStreamType = inferCloudStreamType(parsedUrl.url)
     return StreamItem(
@@ -147,27 +155,30 @@ private fun parseCloudStreamPlaybackUrl(rawUrl: String): ParsedCloudStreamPlayba
         .mapNotNull { entry ->
             val key = entry.substringBefore('=', missingDelimiterValue = "").trim()
             val value = entry.substringAfter('=', missingDelimiterValue = "").trim()
-            if (key.isBlank() || value.isBlank()) null else key to value
+            if (key.isBlank() || value.isBlank()) null else decodeCloudStreamHeader(key) to decodeCloudStreamHeader(value)
         }
         .toMap()
     return ParsedCloudStreamPlaybackUrl(url = url, headers = headers)
 }
 
+private fun decodeCloudStreamHeader(value: String): String =
+    runCatching { value.decodeURLQueryComponent(plusIsSpace = false) }.getOrDefault(value)
+
 private fun inferCloudStreamType(url: String): String? {
     val normalized = url.trim().lowercase()
-    if (normalized.isBlank()) return null
     val path = normalized.substringBefore('#').substringBefore('?')
-    val query = normalized.substringAfter('?', missingDelimiterValue = "")
+    if (path.endsWith(".m3u8") || ".m3u8/" in path || "/hls/" in path) return "hls"
+    if (path.endsWith(".mpd") || ".mpd/" in path) return "dash"
+    // A token or signature containing 'hls' is not a format declaration.
+    val format = normalized.substringBefore('#').substringAfter('?', "").split('&')
+        .mapNotNull { entry ->
+            val key = entry.substringBefore('=')
+            if (key !in setOf("type", "format", "mime", "mimetype")) null
+            else decodeCloudStreamHeader(entry.substringAfter('=', ""))
+        }
     return when {
-        path.endsWith(".m3u8") ||
-            ".m3u8/" in path ||
-            "m3u8" in query ||
-            "/hls/" in path ||
-            "hls" in query -> "hls"
-        path.endsWith(".mpd") ||
-            ".mpd/" in path ||
-            "mpd" in query ||
-            "dash" in query -> "dash"
+        format.any { it in setOf("hls", "m3u8", "application/vnd.apple.mpegurl", "application/x-mpegurl") } -> "hls"
+        format.any { it in setOf("dash", "mpd", "application/dash+xml") } -> "dash"
         else -> null
     }
 }

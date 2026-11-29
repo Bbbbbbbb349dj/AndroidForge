@@ -463,6 +463,11 @@ kotlin {
                 implementation(libs.androidx.biometric)
                 implementation(libs.coil.gif)
                 implementation("androidx.recyclerview:recyclerview:1.4.0")
+                implementation("com.google.android.material:material:1.12.0")
+                implementation("androidx.constraintlayout:constraintlayout:2.2.0")
+                implementation("androidx.cardview:cardview:1.0.0")
+                implementation("androidx.coordinatorlayout:coordinatorlayout:1.2.0")
+                implementation("androidx.preference:preference-ktx:1.2.1")
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
                 implementation("com.google.code.gson:gson:2.11.0")
@@ -487,6 +492,8 @@ kotlin {
                 implementation(libs.androidx.media3.container)
                 implementation(libs.androidx.media3.extractor)
                 implementation(libs.mpv.android.lib)
+                // Embedded VideoLAN engine: no external VLC application is required.
+                implementation("org.videolan.android:libvlc-all:3.7.8")
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
                 if (androidDistribution == "full") {
                     implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
@@ -561,6 +568,16 @@ kotlin {
             implementation(libs.supabase.storage)
             implementation(libs.supabase.realtime)
             implementation(libs.reorderable)
+        }
+        // The pinned archive contains obsolete server tests that do not compile against
+        // its own APIs. Keep the full suite available; opt into a focused release gate.
+        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123", "v125", "repair")) {
+            named("commonTest") {
+                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/CloudStreamNuvioAdapterTest.kt", "**/CloudStreamRepositoryParserTest.kt", "**/CloudStreamPackageInspectorTest.kt", "**/NuvioV119VerificationTest.kt")
+            }
+            named("androidHostTest") {
+                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/AndroidDownloadTransferTest.kt", "**/DownloadsTransferWorkerTest.kt", "**/ThemeSettingsStorageTest.kt", "**/ThemeSettingsRepositoryTest.kt")
+            }
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

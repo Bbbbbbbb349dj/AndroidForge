@@ -93,36 +93,45 @@ internal fun PlayerToolbar(
         NuvioEnhancedSettingsRepository.ensureLoaded()
         NuvioEnhancedSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.weight(1f))
-        if (!enhancedSettings.hidePlayerLock) {
-            Row(
-                modifier = Modifier.playerLiquidGlass(
-                    shape = PlayerGlassCapsule,
-                    refractionHeight = 8.dp,
-                    refractionAmount = 12.dp,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PlayerAction(
-                    description = stringResource(
-                        if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
-                    ),
-                    icon = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                    onClick = onLockToggle,
-                )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!enhancedSettings.playerBackButtonOnRight) PlayerBackControl(onBack)
+            Spacer(Modifier.weight(1f))
+            if (!enhancedSettings.hidePlayerLock) {
+                PlayerLockControl(isLocked, onLockToggle)
             }
-            Spacer(Modifier.width(8.dp))
+            if (enhancedSettings.playerBackButtonOnRight) {
+                Spacer(Modifier.width(8.dp))
+                PlayerBackControl(onBack)
+            }
         }
-        NuvioBackButton(
-            onClick = onBack,
-            modifier = Modifier.playerLiquidGlass(CircleShape, refractionHeight = 8.dp, refractionAmount = 12.dp),
-            shape = CircleShape,
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
-            buttonSize = 48.dp,
-            iconSize = 24.dp,
-            contentDescription = stringResource(Res.string.compose_player_close),
+    }
+}
+
+@Composable
+private fun PlayerBackControl(onBack: () -> Unit) {
+    NuvioBackButton(
+        onClick = onBack,
+        modifier = Modifier.playerLiquidGlass(CircleShape, refractionHeight = 8.dp, refractionAmount = 12.dp),
+        shape = CircleShape,
+        containerColor = Color.Transparent,
+        contentColor = playerControlForeground,
+        buttonSize = 48.dp,
+        iconSize = 24.dp,
+        contentDescription = stringResource(Res.string.compose_player_close),
+    )
+}
+
+@Composable
+private fun PlayerLockControl(isLocked: Boolean, onLockToggle: () -> Unit) {
+    Row(
+        modifier = Modifier.playerLiquidGlass(PlayerGlassCapsule, refractionHeight = 8.dp, refractionAmount = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlayerAction(
+            description = stringResource(if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls),
+            icon = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+            onClick = onLockToggle,
         )
     }
 }
@@ -168,6 +177,7 @@ internal fun PlayerControlActions(
     randomNextEpisodeMode: Boolean = false,
     onRandomNextEpisodeModeToggle: (() -> Unit)? = null,
     onInteraction: () -> Unit,
+    extraActions: @Composable () -> Unit = {},
 ) {
     val enhancedSettings by remember {
         NuvioEnhancedSettingsRepository.ensureLoaded()
@@ -189,7 +199,7 @@ internal fun PlayerControlActions(
             PlayerToolbarButton.WATCH_PARTY to PlayerControlAction(
                 stringResource(Res.string.party_title), it,
                 icon = Icons.Rounded.Groups,
-                tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
+                tint = if (partyActive) MaterialTheme.colorScheme.primary else playerControlForeground,
             )
         },
         onPictureInPictureClick?.takeIf { !enhancedSettings.hidePlayerPip }?.let {
@@ -255,7 +265,7 @@ internal fun PlayerControlActions(
                 if (randomNextEpisodeMode) stringResource(Res.string.player_random_next_enabled)
                 else stringResource(Res.string.player_random_next_disabled), it,
                 icon = Icons.Rounded.Shuffle,
-                tint = if (randomNextEpisodeMode) MaterialTheme.colorScheme.primary else Color.White,
+                tint = if (randomNextEpisodeMode) MaterialTheme.colorScheme.primary else playerControlForeground,
             )
         },
         onOrientationToggleClick?.takeIf { !enhancedSettings.hidePlayerOrientation }?.let {
@@ -335,17 +345,13 @@ internal fun PlayerControlActions(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Row(
                     modifier = Modifier
-                        .playerLiquidGlass(
-                            shape = PlayerGlassCapsule,
-                            refractionHeight = 8.dp,
-                            refractionAmount = 12.dp,
-                        )
                         .horizontalScroll(scrollState),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    extraActions()
                     (if (expanded) primaryActions + secondaryActions else visibleActions).forEach { action ->
                         Box {
                             PlayerAction(
@@ -357,7 +363,7 @@ internal fun PlayerControlActions(
                                 icon = action.icon,
                                 painter = action.painter,
                                 iconSize = action.iconSize,
-                                tint = action.tint,
+                                tint = action.tint ?: playerControlForeground,
                             )
                             action.popup?.invoke()
                         }
@@ -401,7 +407,7 @@ internal fun PlayerControlActions(
                 Text(
                     text = formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, showRemainingTime),
                     style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = (metrics.timeSize.value + 2).sp),
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = playerControlForeground.copy(alpha = 0.9f),
                     maxLines = 1,
                 )
             }
@@ -416,9 +422,9 @@ private fun PlayerAction(
     icon: ImageVector? = null,
     painter: Painter? = null,
     iconSize: Dp = 24.dp,
-    tint: Color = Color.White,
+    tint: Color = playerControlForeground,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.padding(horizontal = 3.dp).size(42.dp).playerLiquidGlass(RoundedCornerShape(10.dp))) {
         if (painter != null) {
             Icon(painter, description, tint = tint, modifier = Modifier.size(iconSize))
         } else if (icon != null) {
@@ -520,5 +526,5 @@ internal data class PlayerControlAction(
     val painter: Painter? = null,
     val iconSize: Dp = 24.dp,
     val popup: (@Composable () -> Unit)? = null,
-    val tint: Color = Color.White,
+    val tint: Color? = null,
 )

@@ -4,8 +4,6 @@ import android.net.Uri
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -47,7 +45,10 @@ private fun inferPlaybackMimeType(
 private fun inferMimeTypeFromLocalContent(url: String): String? {
     if (!isLocalUri(url)) return null
     localMimeTypeCache[url]?.let { return it }
-    val detected = runOnBackgroundDispatcherIfNeeded { sniffLocalMimeType(url) } ?: return null
+    // content:// can be a slow document/cloud provider. A synchronous MediaItem
+    // builder must never block the UI waiting for that provider.
+    if (Looper.myLooper() == Looper.getMainLooper()) return null
+    val detected = sniffLocalMimeType(url) ?: return null
     if (localMimeTypeCache.size >= LOCAL_MIME_TYPE_CACHE_LIMIT) localMimeTypeCache.clear()
     localMimeTypeCache[url] = detected
     return detected
@@ -59,8 +60,26 @@ private fun isLocalUri(url: String): Boolean {
 }
 
 private fun sniffLocalMimeType(url: String): String? {
-    val header = readLocalHeaderBytes(url) ?: return null
-    return mimeTypeFromHeader(header)
+    val header = readLocalHeaderBytes(url)
+    if (header != null) {
+        mimeTypeFromHeader(header)?.let { return it }
+    }
+    return runCatching {
+        val uri = Uri.parse(url)
+        if (uri.scheme?.equals("content", ignoreCase = true) == true) {
+            val context = PlayerSettingsStorage.applicationContext() ?: return@runCatching null
+            val resolverType = context.contentResolver.getType(uri)?.trim()
+            normalizeMimeType(resolverType)
+                ?: com.nuvio.app.features.downloads.LocalFolderVideosPlatform
+                    .resolveDisplayName(context, uri)
+                    .let(::inferMimeTypeFromPath)
+                ?: resolverType?.takeIf {
+                    it.startsWith("video/", ignoreCase = true) && !it.endsWith("/*")
+                }
+        } else {
+            null
+        }
+    }.getOrNull()
 }
 
 private fun readLocalHeaderBytes(url: String): ByteArray? = runCatching {
@@ -110,17 +129,6 @@ private fun ByteArray.matchesBytesAt(offset: Int, expected: ByteArray): Boolean 
     return expected.indices.all { this[offset + it] == expected[it] }
 }
 
-/**
- * File reads must not happen on the main thread, but [playbackMediaItemFromUrl] is synchronous.
- * The actual IO therefore runs on a background dispatcher and the caller waits for the result.
- */
-private fun <T> runOnBackgroundDispatcherIfNeeded(block: () -> T): T =
-    if (Looper.myLooper() == Looper.getMainLooper()) {
-        runBlocking(Dispatchers.IO) { block() }
-    } else {
-        block()
-    }
-
 private fun inferMimeTypeFromStreamType(streamType: String?): String? {
     val normalized = streamType
         ?.trim()
@@ -131,7 +139,7 @@ private fun inferMimeTypeFromStreamType(streamType: String?): String? {
         "hls", "m3u8" -> MimeTypes.APPLICATION_M3U8
         "dash", "mpd" -> MimeTypes.APPLICATION_MPD
         "smoothstreaming", "ss" -> MimeTypes.APPLICATION_SS
-        else -> null
+        else -> normalizeMimeType(normalized)
     }
 }
 
@@ -195,8 +203,14 @@ internal fun normalizeMimeType(contentType: String?): String? {
 
         "video/x-matroska",
         "audio/x-matroska",
+        "application/x-matroska",
         "video/mkv",
         "audio/mkv" -> MimeTypes.VIDEO_MATROSKA
+
+        "video/quicktime" -> MIME_VIDEO_QUICK_TIME
+        "video/x-msvideo",
+        "video/avi" -> MimeTypes.VIDEO_AVI
+        "video/mpeg" -> MimeTypes.VIDEO_MPEG
 
         else -> null
     }
