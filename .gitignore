@@ -44,3 +44,6 @@ iosApp/Configuration/DeviceSigning.local.json
 /install-diagnostics/
 __pycache__/
 *.pyc
+
+# Locally packaged source downloads (not project source).
+/deliverables/

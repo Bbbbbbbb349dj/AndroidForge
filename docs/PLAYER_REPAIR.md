@@ -45,4 +45,6 @@ See `PLAYER_REPAIR_VALIDATION.md` for actual results. Regression coverage includ
 
 No honest implementation can promise "any file without lag": DRM, unavailable codecs/hardware, non-seekable servers/live streams, bandwidth, expired provider links and third-party extension ABI/site changes remain external constraints. StreamPlay/CloudStream compatibility paths are preserved and regression-tested synthetically; live extension/provider and physical-device playback must still be tested with real sources. Local MIME sniffing runs before engine creation on an IO dispatcher; a slow document provider can still delay opening its media, but does not block the UI thread.
 
+The broader app review and additional Home/library/subtitle fixes are recorded in `APP_RELIABILITY_AUDIT.md`.
+
 This work is a focused repair, not a certification that every app screen/extension is bug-free. No new APK was requested or published for this source-only delivery.

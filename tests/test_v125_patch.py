@@ -27,8 +27,11 @@ class IntegrityDeltaTest(unittest.TestCase):
             self.assertTrue(apply_v125_patch(root))
             self.assertTrue(v125_is_applied(root))
             self.assertEqual([], apply_v125_patch(root))
+            # This is a historical release-delta test, not a requirement that future
+            # reliability fixes revert to v1.25. Match the pinned release, as v1.23 does.
             for name in files:
-                self.assertEqual((ROOT / name).read_bytes(), (root / name).read_bytes(), name)
+                expected = subprocess.check_output(["git", "show", f"c4ed94c:{name}"], cwd=ROOT)
+                self.assertEqual(expected, (root / name).read_bytes(), name)
             target = root / "composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlayerControlThemes.kt"
             target.write_text(target.read_text().replace('"Ocean"', '"drift"'))
             self.assertFalse(v125_is_applied(root))
