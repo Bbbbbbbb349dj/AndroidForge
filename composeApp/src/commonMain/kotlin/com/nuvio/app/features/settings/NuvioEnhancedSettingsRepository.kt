@@ -66,6 +66,10 @@ internal data class NuvioEnhancedSettingsUiState(
     val hidePlayerEngineSwitch: Boolean = false,
     val hidePlayerWatchParty: Boolean = false,
     val hidePlayerCast: Boolean = false,
+    val pictureInPictureEnabled: Boolean = false,
+    val showChaptersButton: Boolean = true,
+    val playerControlTheme: String = "Ocean",
+    val customPlayerControlColor: Int = 0x4DE3FF,
     val hidePlayerPip: Boolean = false,
     val hidePlayerOrientation: Boolean = false,
     val hidePlayerRating: Boolean = false,
@@ -226,6 +230,10 @@ private data class StoredNuvioEnhancedSettings(
     val hidePlayerEngineSwitch: Boolean = false,
     val hidePlayerWatchParty: Boolean = false,
     val hidePlayerCast: Boolean = false,
+    val pictureInPictureEnabled: Boolean = false,
+    val showChaptersButton: Boolean = true,
+    val playerControlTheme: String = "Ocean",
+    val customPlayerControlColor: Int = 0x4DE3FF,
     val hidePlayerPip: Boolean = false,
     val hidePlayerOrientation: Boolean = false,
     val hidePlayerRating: Boolean = false,
@@ -264,6 +272,12 @@ internal object NuvioEnhancedSettingsRepository {
         if (hasLoaded) return
         val rawPayload = NuvioEnhancedSettingsStorage.loadPayload()
         val payload = rawPayload?.trim()
+        if (payload == null) {
+            hasLoaded = true
+            stored = StoredNuvioEnhancedSettings()
+            publish()
+            return
+        }
         if (payload != null) {
             hasLoaded = true
             stored = if (payload.isNotEmpty()) {
@@ -542,6 +556,15 @@ internal object NuvioEnhancedSettingsRepository {
         persist()
     }
 
+    fun setPictureInPictureEnabled(enabled: Boolean) = update { copy(pictureInPictureEnabled = enabled) }
+    fun setShowChaptersButton(enabled: Boolean) = update { copy(showChaptersButton = enabled) }
+    fun setPlayerControlTheme(theme: String) = update {
+        copy(playerControlTheme = theme.takeIf { it in PlayerControlThemes.names } ?: "Ocean")
+    }
+    fun setCustomPlayerControlColor(color: Int) = update {
+        copy(playerControlTheme = "Custom", customPlayerControlColor = color and 0xFFFFFF)
+    }
+
     private fun update(transform: StoredNuvioEnhancedSettings.() -> StoredNuvioEnhancedSettings) {
         ensureLoaded()
         val updated = stored.transform()
@@ -605,6 +628,10 @@ internal object NuvioEnhancedSettingsRepository {
             hidePlayerEngineSwitch = stored.hidePlayerEngineSwitch,
             hidePlayerWatchParty = stored.hidePlayerWatchParty,
             hidePlayerCast = stored.hidePlayerCast,
+            pictureInPictureEnabled = stored.pictureInPictureEnabled,
+            showChaptersButton = stored.showChaptersButton,
+            playerControlTheme = stored.playerControlTheme,
+            customPlayerControlColor = stored.customPlayerControlColor,
             hidePlayerPip = stored.hidePlayerPip,
             hidePlayerOrientation = stored.hidePlayerOrientation,
             hidePlayerRating = stored.hidePlayerRating,

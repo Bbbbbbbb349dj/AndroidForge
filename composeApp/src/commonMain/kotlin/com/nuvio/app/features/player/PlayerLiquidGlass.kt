@@ -62,6 +62,8 @@ internal val PlayerGlassRim = Color.White.copy(alpha = 0.22f)
 /** Glass off means opaque theme surfaces and visible separation, never missing backings. */
 internal val LocalPlayerControlGlassEnabled = staticCompositionLocalOf { true }
 
+internal val LocalPlayerControlAccent = staticCompositionLocalOf { Color(0xFF4DE3FF) }
+
 internal val playerControlForeground: Color
     @Composable get() = if (LocalPlayerControlGlassEnabled.current) Color.White else MaterialTheme.colorScheme.onSurface
 

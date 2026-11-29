@@ -136,7 +136,8 @@ object MiniPlayerController {
 }
 
 internal fun PlayerScreenRuntime.canHandOffToMiniPlayer(): Boolean =
-    playerSettingsUiState.miniPlayerEnabled && MiniPlayerController.hostedRuntime === this && !isMiniPresentation
+    com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.value.pictureInPictureEnabled &&
+        playerSettingsUiState.miniPlayerEnabled && MiniPlayerController.hostedRuntime === this && !isMiniPresentation
 
 internal fun PlayerScreenRuntime.handOffToMiniPlayer(): Boolean {
     if (!canHandOffToMiniPlayer()) return false

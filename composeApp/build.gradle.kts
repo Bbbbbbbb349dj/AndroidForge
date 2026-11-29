@@ -571,12 +571,12 @@ kotlin {
         }
         // The pinned archive contains obsolete server tests that do not compile against
         // its own APIs. Keep the full suite available; opt into a focused release gate.
-        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123")) {
+        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123", "v125")) {
             named("commonTest") {
-                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/NuvioV119VerificationTest.kt")
+                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/NuvioV119VerificationTest.kt")
             }
             named("androidHostTest") {
-                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt")
+                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/AndroidDownloadTransferTest.kt", "**/DownloadsTransferWorkerTest.kt", "**/ThemeSettingsStorageTest.kt", "**/ThemeSettingsRepositoryTest.kt")
             }
         }
         commonTest.dependencies {

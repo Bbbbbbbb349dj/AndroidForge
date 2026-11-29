@@ -1,0 +1,1407 @@
+diff --git a/composeApp/build.gradle.kts b/composeApp/build.gradle.kts
+index 0e0d989..6892143 100644
+--- a/composeApp/build.gradle.kts
++++ b/composeApp/build.gradle.kts
+@@ -571,12 +571,12 @@ kotlin {
+         }
+         // The pinned archive contains obsolete server tests that do not compile against
+         // its own APIs. Keep the full suite available; opt into a focused release gate.
+-        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123")) {
++        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123", "v125")) {
+             named("commonTest") {
+-                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/NuvioV119VerificationTest.kt")
++                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/NuvioV119VerificationTest.kt")
+             }
+             named("androidHostTest") {
+-                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt")
++                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/AndroidDownloadTransferTest.kt", "**/DownloadsTransferWorkerTest.kt", "**/ThemeSettingsStorageTest.kt", "**/ThemeSettingsRepositoryTest.kt")
+             }
+         }
+         commonTest.dependencies {
+diff --git a/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/AndroidDownloadTransferTest.kt b/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/AndroidDownloadTransferTest.kt
+index 362a3b5..ed4336f 100644
+--- a/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/AndroidDownloadTransferTest.kt
++++ b/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/AndroidDownloadTransferTest.kt
+@@ -65,7 +65,7 @@ class AndroidDownloadTransferTest {
+             val directory = temporary.newFolder()
+             File(directory, "video.mkv.part").writeText("old prefix")
+             val output = transferAndroidDownload(downloadItem(server.url("/video").toString()), directory,
+-                null, onHeaders = { _, _ -> }, onProgress = { _, _ -> })
++                "\"version-1\"", onHeaders = { _, _ -> }, onProgress = { _, _ -> })
+             assertEquals("replacement", output.readText())
+             assertEquals("bytes=10-", server.takeRequest().getHeader("Range"))
+             assertNull(server.takeRequest().getHeader("Range"))
+@@ -80,7 +80,7 @@ class AndroidDownloadTransferTest {
+             val partial = File(directory, "video.mkv.part").apply { writeText("hello") }
+             assertFailsWith<IOException> {
+                 transferAndroidDownload(downloadItem(server.url("/video").toString()), directory,
+-                    null, onHeaders = { _, _ -> }, onProgress = { _, _ -> })
++                    "\"version-1\"", onHeaders = { _, _ -> }, onProgress = { _, _ -> })
+             }
+             assertEquals("hello", partial.readText())
+         }
+@@ -145,3 +145,16 @@ internal fun downloadItem(url: String = "https://example.com/video.mkv", id: Str
+     createdAtEpochMs = 1L,
+     updatedAtEpochMs = 1L,
+ )
++
++/** Adapter for the original file-based transfer tests; production uses sinks. */
++internal suspend fun transferAndroidDownload(
++    item: DownloadItem,
++    directory: File,
++    validator: String?,
++    onHeaders: (Long?, String?) -> Unit,
++    onProgress: (Long, Long?) -> Unit,
++): File {
++    val output = File(directory, "${item.fileName}.part")
++    transferAndroidDownload(item, FileDownloadSink(output), validator, onHeaders = onHeaders, onProgress = onProgress)
++    return output
++}
+diff --git a/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/TransferIntegrityV125Test.kt b/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/TransferIntegrityV125Test.kt
+new file mode 100644
+index 0000000..fe0ae02
+--- /dev/null
++++ b/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/TransferIntegrityV125Test.kt
+@@ -0,0 +1,165 @@
++package com.nuvio.app.features.downloads
++
++import android.app.Application
++import java.io.File
++import java.io.IOException
++import java.util.UUID
++import java.util.concurrent.TimeUnit
++import kotlinx.coroutines.*
++import okhttp3.mockwebserver.Dispatcher
++import okhttp3.mockwebserver.MockResponse
++import okhttp3.mockwebserver.MockWebServer
++import okhttp3.mockwebserver.RecordedRequest
++import okhttp3.mockwebserver.SocketPolicy
++import org.junit.Rule
++import org.junit.rules.TemporaryFolder
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.RuntimeEnvironment
++import org.robolectric.annotation.Config
++import kotlin.test.*
++
++@RunWith(RobolectricTestRunner::class)
++@Config(sdk = [34], application = Application::class)
++class TransferIntegrityV125Test {
++    @get:Rule val temporary = TemporaryFolder()
++
++    private fun item(url: String, index: Int = 0): DownloadItem = downloadItem(url, "task-$index").copy(
++        fileName = "${UUID.randomUUID()}-$index.mp4",
++        sourceHeaders = mapOf("Authorization" to "Bearer $index"),
++    )
++
++    @Test fun independentFilesHeadersAndBytesAtTwoFiveTenAndThirtyTwoTransfers(): Unit = runBlocking {
++        MockWebServer().use { server ->
++            server.dispatcher = object : Dispatcher() {
++                override fun dispatch(request: RecordedRequest): MockResponse {
++                    val index = request.path!!.substringAfterLast('/').toInt()
++                    if (request.getHeader("Authorization") != "Bearer $index") return MockResponse().setResponseCode(403)
++                    return MockResponse().setBody("episode-$index:" + "x".repeat(1024 * (index + 1)))
++                        .throttleBody(4096, 1, TimeUnit.MILLISECONDS)
++                }
++            }
++            for (count in listOf(2, 5, 10, 32)) {
++                val directory = temporary.newFolder()
++                (0 until count).map { index -> async(Dispatchers.IO) {
++                    val task = item(server.url("/episode/$index").toString(), index)
++                    val result = transferAndroidDownload(task, directory, null, { _, _ -> }, { _, _ -> })
++                    assertEquals("episode-$index:" + "x".repeat(1024 * (index + 1)), result.readText())
++                } }.awaitAll()
++                assertEquals(count, directory.listFiles()!!.size)
++            }
++        }
++    }
++
++    @Test fun schedulerFinalizesTenIndependentFilesOnlyAfterTheirBytesAreWritten(): Unit = runBlocking {
++        val scheduler = DownloadsPlatformDownloader.scheduler(RuntimeEnvironment.getApplication())
++        MockWebServer().use { server ->
++            server.dispatcher = object : Dispatcher() {
++                override fun dispatch(request: RecordedRequest): MockResponse =
++                    MockResponse().setBody("complete:${request.path}")
++            }
++            (0 until 10).map { index -> async(Dispatchers.IO) {
++                val task = item(server.url("/final/$index").toString(), index)
++                val transfer = scheduler.store.begin(task)
++                assertFalse(scheduler.execute(transfer, onProgress = {}))
++                val finished = assertNotNull(scheduler.store.get(task.fileName)).item
++                assertEquals(DownloadStatus.Completed, finished.status)
++                assertEquals("complete:/final/$index", File(scheduler.directory, task.fileName).readText())
++                assertEquals(File(scheduler.directory, task.fileName).length(), finished.totalBytes)
++                assertFalse(File(scheduler.directory, "${task.fileName}.part").exists())
++            } }.awaitAll()
++        }
++    }
++
++    @Test fun unfinishedPlaylistCannotBecomeAnOfflineVideo(): Unit = runBlocking {
++        MockWebServer().use { server ->
++            server.enqueue(MockResponse().setBody("#EXTM3U\n#EXTINF:10,\nhalf.ts\n"))
++            val directory = temporary.newFolder()
++            val task = item(server.url("/live.m3u8").toString())
++            val failure = assertFailsWith<IOException> {
++                transferAndroidDownload(task, directory, null, { _, _ -> }, { _, _ -> })
++            }
++            assertTrue(failure.message!!.contains("incomplete"))
++            assertFalse(File(directory, "${task.fileName}.part").exists())
++            assertEquals(1, server.requestCount)
++        }
++    }
++
++    @Test fun tenConcurrentPlaylistsKeepTheirOwnSegmentsInOrderAndRetryTransientErrors(): Unit = runBlocking {
++        MockWebServer().use { server ->
++            val attempts = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
++            server.dispatcher = object : Dispatcher() {
++                override fun dispatch(request: RecordedRequest): MockResponse {
++                    val path = request.path!!
++                    val parts = path.trim('/').split('/')
++                    val index = parts[0].toInt()
++                    if (request.getHeader("Authorization") != "Bearer $index") return MockResponse().setResponseCode(403)
++                    if (path.endsWith("m3u8")) return MockResponse().setBody("#EXTM3U\n#EXTINF:10,\na.ts\n#EXTINF:10,\nb.ts\n#EXT-X-ENDLIST\n")
++                    if (path.endsWith("b.ts") && attempts.computeIfAbsent(path) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet() == 1) {
++                        return MockResponse().setResponseCode(503)
++                    }
++                    return MockResponse().setBody("$index:${parts[1]};")
++                }
++            }
++            val directory = temporary.newFolder()
++            (0 until 10).map { index -> async(Dispatchers.IO) {
++                val task = item(server.url("/$index/media.m3u8").toString(), index)
++                val result = transferAndroidDownload(task, directory, null, { _, _ -> }, { _, _ -> })
++                assertEquals("$index:a.ts;$index:b.ts;", result.readText())
++            } }.awaitAll()
++        }
++    }
++
++    @Test fun changedManifestInvalidatesAnInterruptedCheckpoint(): Unit = runBlocking {
++        DownloadsLiveStatusPlatform.initialize(RuntimeEnvironment.getApplication())
++        MockWebServer().use { server ->
++            val task = item(server.url("/media.m3u8").toString())
++            val directory = temporary.newFolder()
++            val partial = File(directory, "${task.fileName}.part").apply { writeText("obsolete") }
++            // Old checkpoints were bound only to the URL, permitting stale first-half bytes.
++            DownloadsLiveStatusPlatform.checkpointFile("${task.fileName}.hls")!!.writeText("${task.sourceUrl}\n1\n8")
++            server.enqueue(MockResponse().setBody("#EXTM3U\n#EXTINF:10,\na.ts\n#EXTINF:10,\nb.ts\n#EXT-X-ENDLIST\n"))
++            server.enqueue(MockResponse().setBody("first"))
++            server.enqueue(MockResponse().setBody("second"))
++            transferAndroidDownload(task, FileDownloadSink(partial), null, onHeaders = { _, _ -> }, onProgress = { _, _ -> })
++            assertEquals("firstsecond", partial.readText())
++            assertFalse(DownloadsLiveStatusPlatform.checkpointFile("${task.fileName}.hls")!!.exists())
++        }
++    }
++
++    @Test fun partialWithoutValidatorRestartsRatherThanCombiningDifferentVersions(): Unit = runBlocking {
++        MockWebServer().use { server ->
++            val task = item(server.url("/video").toString())
++            val directory = temporary.newFolder()
++            File(directory, "${task.fileName}.part").writeText("stale")
++            server.enqueue(MockResponse().setBody("complete replacement"))
++            val result = transferAndroidDownload(task, directory, null, { _, _ -> }, { _, _ -> })
++            assertNull(server.takeRequest().getHeader("Range"))
++            assertEquals("complete replacement", result.readText())
++        }
++    }
++
++    @Test fun changedValidatorOnPartialResponseIsRejected(): Unit = runBlocking {
++        MockWebServer().use { server ->
++            val task = item(server.url("/video").toString())
++            val directory = temporary.newFolder()
++            val partial = File(directory, "${task.fileName}.part").apply { writeText("hello") }
++            server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 5-10/11").setHeader("ETag", "\"new\"").setBody(" world"))
++            assertFailsWith<IOException> { transferAndroidDownload(task, directory, "\"old\"", { _, _ -> }, { _, _ -> }) }
++            assertEquals("hello", partial.readText())
++        }
++    }
++
++    @Test fun truncatedSegmentNeverReportsComplete(): Unit = runBlocking {
++        MockWebServer().use { server ->
++            val task = item(server.url("/media.m3u8").toString())
++            server.enqueue(MockResponse().setBody("#EXTM3U\n#EXTINF:10,\na.ts\n#EXT-X-ENDLIST\n"))
++            repeat(3) { server.enqueue(MockResponse().setBody("incomplete-segment").setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)) }
++            var complete = false
++            assertFailsWith<IOException> {
++                transferAndroidDownload(task, temporary.newFolder(), null, { _, _ -> }, { bytes, total -> if (total != null && total == bytes && bytes > 0) complete = true })
++            }
++            assertFalse(complete)
++        }
++    }
++}
+diff --git a/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/settings/PlayerPreferencesV125Test.kt b/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/settings/PlayerPreferencesV125Test.kt
+new file mode 100644
+index 0000000..c1b5878
+--- /dev/null
++++ b/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/settings/PlayerPreferencesV125Test.kt
+@@ -0,0 +1,70 @@
++package com.nuvio.app.features.settings
++
++import android.app.Application
++import android.content.Context
++import com.nuvio.app.features.player.PlayerSettingsRepository
++import com.nuvio.app.features.player.PlayerSettingsStorage
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.RuntimeEnvironment
++import org.robolectric.annotation.Config
++import kotlin.test.*
++
++@RunWith(RobolectricTestRunner::class)
++@Config(sdk = [34], application = Application::class)
++class PlayerPreferencesV125Test {
++    @BeforeTest fun initialize() {
++        val context = RuntimeEnvironment.getApplication()
++        context.getSharedPreferences("nuvio_enhanced_settings", Context.MODE_PRIVATE).edit().clear().commit()
++        NuvioEnhancedSettingsStorage.initialize(context)
++    }
++
++    @Test fun safeDefaultsForExistingProfiles() {
++        val settings = NuvioEnhancedSettingsRepository.uiState.value
++        assertFalse(settings.pictureInPictureEnabled)
++        assertTrue(settings.showChaptersButton)
++        assertEquals("Ocean", settings.playerControlTheme)
++    }
++
++    @Test fun independentPreferencesSurviveStorageReinitialization() {
++        val repository = NuvioEnhancedSettingsRepository
++        repository.setPictureInPictureEnabled(true)
++        repository.setShowChaptersButton(false)
++        repository.setCustomPlayerControlColor(0x123ABC)
++        NuvioEnhancedSettingsStorage.initialize(RuntimeEnvironment.getApplication())
++        val loaded = repository.uiState.value
++        assertTrue(loaded.pictureInPictureEnabled)
++        assertFalse(loaded.showChaptersButton)
++        assertEquals("Custom", loaded.playerControlTheme)
++        assertEquals(0x123ABC, loaded.customPlayerControlColor)
++        repository.setPlayerControlTheme("Rose")
++        repository.setPictureInPictureEnabled(false)
++        NuvioEnhancedSettingsStorage.initialize(RuntimeEnvironment.getApplication())
++        assertFalse(repository.uiState.value.pictureInPictureEnabled)
++        assertFalse(repository.uiState.value.showChaptersButton)
++        assertEquals("Rose", repository.uiState.value.playerControlTheme)
++        assertEquals(0x123ABC, repository.uiState.value.customPlayerControlColor)
++        assertEquals(0xFF9DCB, PlayerControlThemes.color(repository.uiState.value))
++    }
++
++    @Test fun playerThemesNeverOverwriteGlassBackground() {
++        PlayerSettingsStorage.initialize(RuntimeEnvironment.getApplication())
++        for (glass in listOf(false, true)) {
++            PlayerSettingsRepository.setPlayerControlGlassEnabled(glass)
++            val before = PlayerSettingsStorage.loadPlayerControlGlassEnabled()
++            PlayerControlThemes.names.forEach { NuvioEnhancedSettingsRepository.setPlayerControlTheme(it) }
++            NuvioEnhancedSettingsRepository.setCustomPlayerControlColor(0x345678)
++            NuvioEnhancedSettingsRepository.setPictureInPictureEnabled(true)
++            NuvioEnhancedSettingsRepository.setShowChaptersButton(false)
++            assertEquals(before, PlayerSettingsStorage.loadPlayerControlGlassEnabled())
++            assertEquals(glass, PlayerSettingsRepository.uiState.value.playerControlGlassEnabled)
++        }
++    }
++
++    @Test fun unknownThemeFallsBackAndCustomColorIsRgb() {
++        NuvioEnhancedSettingsRepository.setPlayerControlTheme("unknown")
++        assertEquals("Ocean", NuvioEnhancedSettingsRepository.uiState.value.playerControlTheme)
++        NuvioEnhancedSettingsRepository.setCustomPlayerControlColor(0xAA123456.toInt())
++        assertEquals(0x123456, PlayerControlThemes.color(NuvioEnhancedSettingsRepository.uiState.value))
++    }
++}
+diff --git a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadScheduler.kt b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadScheduler.kt
+index 42ed58e..8bee425 100644
+--- a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadScheduler.kt
++++ b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadScheduler.kt
+@@ -43,9 +43,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
+     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+     // Nuvio Enhanced: in-process foreground pool used when JobScheduler's user-initiated
+     // quota (about 5 jobs on many devices) refuses to schedule another transfer, so total
+-    // download concurrency can reach DownloadConcurrencyLimit.MAX_VALUE (16).
++    // download concurrency follows the user-selected policy, including Unlimited.
+     private val foregroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+-    private val foregroundSlots = java.util.concurrent.Semaphore(16)
+     private val foregroundRuns = ConcurrentHashMap<String, Job>()
+ 
+     init {
+@@ -103,21 +102,18 @@ internal class AndroidDownloadScheduler(val context: Context) {
+         val fileName = transfer.item.fileName
+         foregroundRuns[fileName]?.takeIf { it.isActive }?.let { return }
+         val run = foregroundScope.launch {
+-            foregroundSlots.acquire()
+-            try {
+-                if (!isActive(transfer)) return@launch
++            var current = transfer
++            while (isActive(current)) {
+                 DownloadsLiveStatusPlatform.initialize(context)
+-                val retry = execute(transfer, onProgress = { updated ->
++                val retry = execute(current, onProgress = { updated ->
+                     DownloadsLiveStatusPlatform.notifyTransfer(updated.item)
+                 })
+                 notifyCurrent(fileName)
+-                if (retry) {
+-                    runCatching { reschedule(fileName) }.onFailure { error ->
+-                        Log.w(TAG, "Foreground reschedule failed for $fileName", error)
+-                    }
+-                }
+-            } finally {
+-                foregroundSlots.release()
++                if (!retry) break
++                // Retry this owner only after execute closed its sink. Rescheduling here
++                // used to find this same active run and silently drop the retry.
++                kotlinx.coroutines.delay(2_000L * (current.retryCount + 1))
++                current = store.get(fileName)?.takeIf { it.generation == transfer.generation } ?: break
+             }
+         }
+         foregroundRuns[fileName] = run
+@@ -279,8 +275,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
+                 updateActive(transfer) { current ->
+                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
+                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
+-                    val bytes = runCatching { AndroidDownloadExport.sink(finalUri).length() }
+-                        .getOrDefault(current.item.downloadedBytes)
++                    val bytes = AndroidDownloadExport.sink(finalUri).length()
++                    if (bytes <= 0L || (current.item.totalBytes != null && bytes != current.item.totalBytes)) {
++                        throw IOException("Final document size does not match the complete transfer")
++                    }
+                     current.copy(
+                         partialDocumentUri = null,
+                         item = current.item.copy(
+@@ -313,6 +311,11 @@ internal class AndroidDownloadScheduler(val context: Context) {
+                 throw IOException("Could not finalize the downloaded file")
+             }
+             val bytes = destination.length()
++            val expected = store.get(fileName)?.item?.totalBytes
++            if (bytes <= 0L || (expected != null && bytes != expected)) {
++                destination.delete()
++                throw IOException("Final file size does not match the complete transfer; retry to download again")
++            }
+             val exportedUri = exportFolder?.let { AndroidDownloadExport.copyInto(it, destination).toString() }
+             val completed = updateActive(transfer) { current ->
+                 if (exportedUri != null) {
+@@ -392,7 +395,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
+         } else it
+     }
+ 
+-    private fun lock(fileName: String): Mutex = locks.getOrPut(fileName) { Mutex() }
++    private fun lock(fileName: String): Mutex = locks.computeIfAbsent(fileName) { Mutex() }
+     private fun workName(transfer: AndroidDownloadTransfer) = "nuvio-download-${transfer.jobId}"
+ 
+     companion object {
+diff --git a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadTransfer.kt b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadTransfer.kt
+index 5f0e0f7..24155de 100644
+--- a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadTransfer.kt
++++ b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/AndroidDownloadTransfer.kt
+@@ -13,12 +13,18 @@ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.async
+ import kotlinx.coroutines.coroutineScope
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.sync.Semaphore
++import kotlinx.coroutines.sync.withPermit
+ import kotlinx.coroutines.ensureActive
+ import okhttp3.Call
+ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+ import okhttp3.OkHttpClient
+ import okhttp3.Request
+ 
++// Budget memory, not episodes: Unlimited transfers remain independently active. A permit
++// includes fetch/decrypt/write so queued segment byte arrays cannot accumulate per episode.
++private val hlsBufferPermits = Semaphore(4)
++
+ internal val downloadHttpClient = OkHttpClient.Builder()
+     .dns(com.nuvio.app.core.network.NuvioDns)
+     .connectTimeout(60, TimeUnit.SECONDS)
+@@ -51,7 +57,7 @@ internal suspend fun transferAndroidDownload(
+                 return@async
+             }
+ 
+-            var offset = sink.length()
++            var offset = if (validator != null) sink.length() else 0L
+             var restarted = false
+ 
+             while (true) {
+@@ -87,9 +93,19 @@ internal suspend fun transferAndroidDownload(
+                     val startingBytes = if (resumed) offset else 0L
+                     val contentLength = body.contentLength().takeIf { it >= 0L }
+                     val totalBytes = range?.second ?: contentLength?.let { startingBytes + it }
++                    val rangeLength = response.header("Content-Range")?.let { value ->
++                        Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").matchEntire(value.trim())?.let { match ->
++                            val start = match.groupValues[1].toLongOrNull()
++                            val end = match.groupValues[2].toLongOrNull()
++                            if (start != null && end != null) end - start + 1L else null
++                        }
++                    }
+                     val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
+                         ?: response.header("Last-Modified")
+ 
++                    if (resumed && validator != null && responseValidator != null && validator != responseValidator) {
++                        throw IOException("Server changed the download while resuming")
++                    }
+                     body.byteStream().use { input ->
+                         // Sniff disguised HLS playlists served as text/plain or application/octet-stream
+                         val headBuffer = ByteArray(16)
+@@ -99,6 +115,8 @@ internal suspend fun transferAndroidDownload(
+                                 val r = input.read(headBuffer, headLen, headBuffer.size - headLen)
+                                 if (r <= 0) break
+                                 headLen += r
++                                val probe = String(headBuffer, 0, headLen, Charsets.UTF_8).trimStart()
++                                if (probe.isNotEmpty() && !"#EXTM3U".startsWith(probe) && !probe.startsWith("#EXTM3U")) break
+                             }
+                             val prefix = String(headBuffer, 0, headLen, Charsets.UTF_8).trimStart()
+                             if (prefix.startsWith("#EXTM3U")) {
+@@ -137,7 +155,7 @@ internal suspend fun transferAndroidDownload(
+                             output.fd.sync()
+                         }
+                         ensureActive()
+-                        if (totalBytes != null && downloaded != totalBytes) {
++                        if (downloaded <= 0L || sink.length() != downloaded || (totalBytes != null && downloaded != totalBytes) || (resumed && rangeLength != null && downloaded - startingBytes != rangeLength)) {
+                             throw IOException("Download ended before all bytes were received")
+                         }
+                     }
+@@ -256,6 +274,9 @@ private suspend fun transferHlsPlaylistDownload(
+ 
+     // Resolve master playlist (#EXT-X-STREAM-INF) to best variant media playlist
+     if (playlistText.contains("#EXT-X-STREAM-INF")) {
++        if (playlistText.lineSequence().any { it.startsWith("#EXT-X-MEDIA:") && it.contains("TYPE=AUDIO") && it.contains("URI=") }) {
++            throw IOException("Offline HLS with a separate audio playlist is not supported; choose a combined source")
++        }
+         val variantUrl = selectBestHlsVariant(playlistUrl, playlistText)
+             ?: throw IOException("No playable variant found in HLS master playlist")
+         val resolved = fetchText(variantUrl)
+@@ -263,6 +284,17 @@ private suspend fun transferHlsPlaylistDownload(
+         playlistText = resolved.second
+     }
+ 
++    if (playlistText.lineSequence().none { it.trim() == "#EXT-X-ENDLIST" }) {
++        throw IOException("This HLS playlist is still live or incomplete; a complete offline file cannot be verified")
++    }
++    if (playlistText.lineSequence().any { it.trim() == "#EXT-X-DISCONTINUITY" } ||
++        playlistText.lineSequence().count { it.trim().startsWith("#EXT-X-MAP:") } > 1) {
++        throw IOException("Offline HLS with discontinuities or changing initialization maps needs remuxing; choose another source")
++    }
++    // Bind resume to every segment, range, key, sequence and init map, not just the URL.
++    val playlistIdentity = java.security.MessageDigest.getInstance("SHA-256")
++        .digest((playlistUrl + "\n" + playlistText).toByteArray(Charsets.UTF_8))
++        .joinToString("") { "%02x".format(it) }
+     val (initSegment, segments) = parseHlsMediaPlaylist(playlistUrl, playlistText)
+     if (segments.isEmpty()) {
+         throw IOException("HLS media playlist contained no segments")
+@@ -292,8 +324,8 @@ private suspend fun transferHlsPlaylistDownload(
+     var checkpointBytes = 0L
+     var startSegmentIndex = 0
+     val savedCheckpoint = checkpointFile?.takeIf { it.isFile }?.readText()?.split('\n')
+-    if (savedCheckpoint != null && savedCheckpoint.size == 3 && savedCheckpoint[0] == playlistUrl) {
+-        startSegmentIndex = savedCheckpoint[1].toIntOrNull()?.coerceIn(0, segments.size) ?: 0
++    if (savedCheckpoint != null && savedCheckpoint.size == 3 && savedCheckpoint[0] == playlistIdentity) {
++        startSegmentIndex = savedCheckpoint[1].toIntOrNull()?.takeIf { it in 1..segments.size } ?: 0
+         checkpointBytes = savedCheckpoint[2].toLongOrNull() ?: 0L
+     }
+     val canResume = checkpointBytes > 0 && startSegmentIndex > 0 && sink.length() == checkpointBytes
+@@ -317,18 +349,10 @@ private suspend fun transferHlsPlaylistDownload(
+         }
+ 
+         val totalCount = segments.size
+-        // Four in-flight segments hide per-request latency, without unbounded memory or
+-        // out-of-order writes. Decryption and durable checkpoints stay on the writer.
+-        segments.withIndex().drop(startSegmentIndex).chunked(4).forEach { batch ->
+-            val fetched = coroutineScope {
+-                batch.map { indexed ->
+-                    async(Dispatchers.IO) {
+-                        indexed to fetchBytesWithRetry(indexed.value.url, indexed.value.byteRange)
+-                    }
+-                }.map { it.await() }
+-            }
+-            for ((indexed, rawBytes) in fetched) {
++        segments.withIndex().drop(startSegmentIndex).forEach { indexed ->
++            hlsBufferPermits.withPermit {
+                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
++                val rawBytes = fetchBytesWithRetry(indexed.value.url, indexed.value.byteRange)
+                 val clearBytes = decryptIfNeeded(rawBytes, indexed.value)
+                 output.write(clearBytes)
+                 downloadedBytes += clearBytes.size
+@@ -339,13 +363,15 @@ private suspend fun transferHlsPlaylistDownload(
+                 }
+                 onHeaders(estimatedTotal, null)
+                 onProgress(downloadedBytes, estimatedTotal)
++                output.fd.sync()
++                runCatching { checkpointFile?.writeText("$playlistIdentity\n$completed\n$downloadedBytes") }
+             }
+-            output.fd.sync()
+-            val completed = batch.last().index + 1
+-            runCatching { checkpointFile?.writeText("$playlistUrl\n$completed\n$downloadedBytes") }
+         }
+         output.fd.sync()
+     }
++    if (sink.length() != downloadedBytes || downloadedBytes <= 0L) {
++        throw IOException("HLS output length did not match the received media")
++    }
+     checkpointFile?.delete()
+     onHeaders(downloadedBytes, null)
+     onProgress(downloadedBytes, downloadedBytes)
+diff --git a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/HlsSegmentFetch.kt b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/HlsSegmentFetch.kt
+index b513d6d..9dfc1ca 100644
+--- a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/HlsSegmentFetch.kt
++++ b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads/HlsSegmentFetch.kt
+@@ -42,6 +42,9 @@ internal suspend fun fetchHlsSegment(
+                     source.request(MAX_SEGMENT_BYTES + 1)
+                     if (source.buffer.size > MAX_SEGMENT_BYTES) throw IOException("HLS segment exceeds the safe memory limit")
+                     source.readByteArray().also { bytes ->
++                        if (bytes.isEmpty() || (body.contentLength() >= 0L && bytes.size.toLong() != body.contentLength())) {
++                            throw IOException("Incomplete HLS segment response")
++                        }
+                         if (byteRange != null && bytes.size.toLong() != byteRange.second - byteRange.first + 1) {
+                             throw IOException("Incomplete HLS byte range")
+                         }
+diff --git a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPictureInPictureManager.android.kt b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPictureInPictureManager.android.kt
+index a7da787..5fdea8b 100644
+--- a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPictureInPictureManager.android.kt
++++ b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPictureInPictureManager.android.kt
+@@ -14,6 +14,7 @@ import androidx.lifecycle.Lifecycle
+ 
+ internal object PlayerPictureInPictureManager {
+     private data class SessionState(
++        val enabled: Boolean = false,
+         val isActive: Boolean = false,
+         val isPlaying: Boolean = false,
+         val videoSize: IntSize = IntSize.Zero,
+@@ -28,11 +29,13 @@ internal object PlayerPictureInPictureManager {
+ 
+     fun updateSession(
+         activity: Activity,
++        enabled: Boolean,
+         isActive: Boolean,
+         isPlaying: Boolean,
+         videoSize: IntSize,
+     ) {
+         sessionState = SessionState(
++            enabled = enabled,
+             isActive = isActive,
+             isPlaying = isPlaying,
+             videoSize = videoSize,
+@@ -93,7 +96,7 @@ internal object PlayerPictureInPictureManager {
+ 
+     private fun enterIfEligible(activity: Activity): Boolean {
+         if (!activity.canUsePictureInPicture()) return false
+-        if (!sessionState.isActive || !sessionState.isPlaying) return false
++        if (!automaticPlayerPipAllowed(sessionState.enabled, sessionState.isActive, sessionState.isPlaying)) return false
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode) return false
+         return runCatching { activity.enterPictureInPictureMode(buildParams()) }.getOrDefault(false)
+     }
+@@ -102,7 +105,7 @@ internal object PlayerPictureInPictureManager {
+         val builder = PictureInPictureParams.Builder()
+         buildAspectRatio(sessionState.videoSize)?.let(builder::setAspectRatio)
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+-            builder.setAutoEnterEnabled(sessionState.isActive && sessionState.isPlaying)
++            builder.setAutoEnterEnabled(automaticPlayerPipAllowed(sessionState.enabled, sessionState.isActive, sessionState.isPlaying))
+             builder.setSeamlessResizeEnabled(true)
+         }
+         return builder.build()
+diff --git a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPlatformEffects.android.kt b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPlatformEffects.android.kt
+index ef92e21..1854c8a 100644
+--- a/composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPlatformEffects.android.kt
++++ b/composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPlatformEffects.android.kt
+@@ -101,6 +101,7 @@ actual fun ManagePlayerPictureInPicture(
+     videoSize: IntSize,
+ ) {
+     val activity = LocalContext.current.findActivity() ?: return
++    val preferences by com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.collectAsState()
+ 
+     DisposableEffect(activity) {
+         onDispose {
+@@ -111,6 +112,7 @@ actual fun ManagePlayerPictureInPicture(
+     SideEffect {
+         PlayerPictureInPictureManager.updateSession(
+             activity = activity,
++            enabled = preferences.pictureInPictureEnabled,
+             isActive = true,
+             isPlaying = isPlaying,
+             videoSize = videoSize,
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadCoordinator.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadCoordinator.kt
+index cc6f95b..3ade935 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadCoordinator.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadCoordinator.kt
+@@ -182,11 +182,15 @@ internal data class BatchEpisodeTarget(
+ }
+ 
+ internal fun MetaDetails.batchTargetFor(video: MetaVideo, planSeason: Int): BatchEpisodeTarget {
+-    val episode = video.episode
++    val isMovie = type.equals("movie", ignoreCase = true)
++    val movieVideoId = video.id.takeIf { it.isNotBlank() &&
++        !(it.startsWith(id) && Regex(":\\d+:\\d+").matches(it.removePrefix(id)))
++    } ?: id
++    val episode = video.episode.takeUnless { isMovie }
+         ?: return BatchEpisodeTarget(
+             season = null,
+             episode = null,
+-            streamVideoId = video.id.takeIf { it.isNotBlank() } ?: id,
++            streamVideoId = if (isMovie) movieVideoId else video.id.takeIf { it.isNotBlank() } ?: id,
+         )
+     val season = video.season ?: planSeason
+     val streamVideoId = video.id.takeIf { it.isNotBlank() } ?: buildPlaybackVideoId(
+@@ -231,10 +235,10 @@ object BatchDownloadCoordinator {
+ 
+         val isMovie = meta.type.equals("movie", ignoreCase = true)
+         val hasEpisodes = meta.videos.any { it.season != null || it.episode != null }
+-        val isSingleTitle = isMovie || !hasEpisodes || meta.videos.count { it.episode != null } <= 1
++        val isSingleTitle = isMovie || !hasEpisodes
+ 
+         if (isSingleTitle) {
+-            val singleVideo = meta.videos.firstOrNull { it.episode != null }
++            val singleVideo = meta.videos.firstOrNull { it.id == meta.id }
+                 ?: meta.videos.firstOrNull()
+                 ?: MetaVideo(
+                     id = meta.id,
+@@ -243,12 +247,13 @@ object BatchDownloadCoordinator {
+                     season = null,
+                     episode = null,
+                 )
+-            val targetSeason = singleVideo.season ?: season
++            val titleVideo = if (isMovie) singleVideo.copy(id = meta.batchTargetFor(singleVideo, season).streamVideoId, season = null, episode = null) else singleVideo
++            val targetSeason = titleVideo.season ?: season
+             _activePlan.value = BatchDownloadPlan(
+                 meta = meta,
+                 availableSeasons = listOf(targetSeason),
+-                episodesBySeason = mapOf(targetSeason to listOf(singleVideo)),
+-                selectedEpisodeKeys = setOf(batchEpisodeKey(targetSeason, singleVideo.episode)),
++                episodesBySeason = mapOf(targetSeason to listOf(titleVideo)),
++                selectedEpisodeKeys = setOf(batchEpisodeKey(targetSeason, titleVideo.episode)),
+                 step = BatchDialogStep.SourceSelection(seasonIndex = 0),
+                 seasonsToSource = listOf(targetSeason),
+                 visibleSeason = targetSeason,
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadQueuer.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadQueuer.kt
+index b2d48b4..f33b0c0 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadQueuer.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/BatchDownloadQueuer.kt
+@@ -42,18 +42,21 @@ internal object BatchDownloadQueuer {
+         val startingProfileId = ProfileRepository.activeProfileId
+         scope.launch(queueJob + Dispatchers.Default) {
+             var failedCount = 0
++            var lastFailure: String? = null
+             for (item in items) {
+                 if (ProfileRepository.activeProfileId != startingProfileId) break
+                 val target = meta.batchTargetFor(item.episode, item.season)
+                 val streamToEnqueue = when (val resolved = resolveDownloadableStream(item.stream, target)) {
+                     is StreamCandidateResolution.Success -> resolved.stream
+                     StreamCandidateResolution.MissingApiKey -> {
++                        lastFailure = "A debrid API key is required for this source"
+                         // Only debrid sources need the key; other episodes may use direct links.
+                         InAppLogger.warn("Downloads/Batch", "Missing debrid API key, skipping S${target.season}E${target.episode}")
+                         failedCount++
+                         continue
+                     }
+                     is StreamCandidateResolution.Failed -> {
++                        lastFailure = resolved.reason
+                         InAppLogger.warn("Downloads/Batch", "Skipping S${target.season}E${target.episode}: ${resolved.reason}")
+                         failedCount++
+                         continue
+@@ -62,7 +65,11 @@ internal object BatchDownloadQueuer {
+ 
+                 val didEnqueue = withContext(Dispatchers.Main) {
+                     if (ProfileRepository.activeProfileId != startingProfileId) return@withContext false
+-                    if (!enqueue(meta, item.episode, target, streamToEnqueue)) failedCount++
++                    val result = enqueue(meta, item.episode, target, streamToEnqueue)
++                    if (!result.isSuccess) {
++                        failedCount++
++                        lastFailure = result.toastMessage()
++                    }
+                     true
+                 }
+                 if (!didEnqueue) break
+@@ -73,7 +80,12 @@ internal object BatchDownloadQueuer {
+                 } else {
+                     Res.string.batch_download_failed_multiple
+                 }
+-                withContext(Dispatchers.Main) { NuvioToastController.show(getString(message, failedCount)) }
++                withContext(Dispatchers.Main) {
++                    NuvioToastController.show(
++                        if (meta.type.equals("movie", true)) "Could not queue ${meta.name}: ${lastFailure ?: "source unavailable"}"
++                        else getString(message, failedCount),
++                    )
++                }
+             }
+         }
+     }
+@@ -84,7 +96,7 @@ internal object BatchDownloadQueuer {
+         queueJob = SupervisorJob()
+     }
+ 
+-    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem): Boolean {
++    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem): DownloadEnqueueResult {
+         val episodeDetails = episode.takeUnless { target.isSingleTitle }
+         val result = DownloadsRepository.enqueueFromStream(
+             contentType = meta.type,
+@@ -104,7 +116,7 @@ internal object BatchDownloadQueuer {
+         )
+         val succeeded = result.isSuccess
+         if (!succeeded) InAppLogger.warn("Downloads/Batch", "Enqueue returned ${result.name} for S${target.season}E${target.episode}")
+-        return succeeded
++        return result
+     }
+ 
+     private sealed interface StreamCandidateResolution {
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MiniPlayer.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MiniPlayer.kt
+index cfde81c..7f3a565 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MiniPlayer.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MiniPlayer.kt
+@@ -136,7 +136,8 @@ object MiniPlayerController {
+ }
+ 
+ internal fun PlayerScreenRuntime.canHandOffToMiniPlayer(): Boolean =
+-    playerSettingsUiState.miniPlayerEnabled && MiniPlayerController.hostedRuntime === this && !isMiniPresentation
++    com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.value.pictureInPictureEnabled &&
++        playerSettingsUiState.miniPlayerEnabled && MiniPlayerController.hostedRuntime === this && !isMiniPresentation
+ 
+ internal fun PlayerScreenRuntime.handOffToMiniPlayer(): Boolean {
+     if (!canHandOffToMiniPlayer()) return false
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerControls.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerControls.kt
+index 6fc6ee0..83a2a42 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerControls.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerControls.kt
+@@ -204,20 +204,6 @@ internal fun PlayerControlsShell(
+ ) {
+     val glassActive = isAmbientLiquidGlassActive()
+     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+-        Box(
+-            modifier = Modifier
+-                .fillMaxWidth()
+-                .height(160.dp)
+-                .align(Alignment.TopCenter)
+-                .background(
+-                    Brush.verticalGradient(
+-                        colors = listOf(
+-                            if (LocalPlayerControlGlassEnabled.current) Color.Black.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
+-                            Color.Transparent,
+-                        ),
+-                    ),
+-                ),
+-        )
+ 
+         Box(
+             modifier = Modifier
+@@ -380,8 +366,7 @@ internal fun PlayerControlsShell(
+                             onTogglePlayback()
+                         },
+                         modifier = Modifier
+-                            .align(Alignment.Center)
+-                            .offset(y = if (useLegacyLayout) 0.dp else (-24).dp),
++                            .align(Alignment.Center),
+                     )
+                 }
+             }
+@@ -886,14 +871,14 @@ private fun SkipStepIcon(seconds: Int, forward: Boolean, size: Dp) {
+         else -> null
+     }
+     if (numbered != null) {
+-        Icon(numbered, contentDescription = null, tint = playerControlForeground, modifier = Modifier.size(size))
++        Icon(numbered, contentDescription = null, tint = LocalPlayerControlAccent.current, modifier = Modifier.size(size))
+         return
+     }
+     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+         Icon(
+             imageVector = Icons.Rounded.Replay,
+             contentDescription = null,
+-            tint = playerControlForeground,
++            tint = LocalPlayerControlAccent.current,
+             modifier = Modifier
+                 .fillMaxSize()
+                 .graphicsLayer { if (forward) scaleX = -1f },
+@@ -901,7 +886,7 @@ private fun SkipStepIcon(seconds: Int, forward: Boolean, size: Dp) {
+         val density = LocalDensity.current
+         Text(
+             text = seconds.toString(),
+-            color = playerControlForeground,
++            color = LocalPlayerControlAccent.current,
+             style = MaterialTheme.nuvioTypeScale.labelSm.copy(
+                 fontSize = with(density) { (size * 0.26f).toSp() },
+                 lineHeight = with(density) { (size * 0.26f).toSp() },
+@@ -946,7 +931,7 @@ internal fun PlayPauseControlButton(
+                 } else {
+                     stringResource(Res.string.detail_btn_play)
+                 },
+-                tint = playerControlForeground,
++                tint = LocalPlayerControlAccent.current,
+                 modifier = Modifier.size(metrics.playIconSize),
+             )
+         }
+@@ -1187,7 +1172,7 @@ internal fun PlayerSeekBar(
+                         .fillMaxSize()
+                         .semantics { contentDescription = seekDescription },
+                     state = seekState,
+-                    thumb = { Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(playerControlForeground)) },
++                    thumb = { Box(Modifier.size(width = 12.dp, height = 20.dp).clip(RoundedCornerShape(2.dp)).background(LocalPlayerControlAccent.current)) },
+                     onValueChange = { value -> onScrubChange(value.toLong()) },
+                     onValueChangeFinished = { onScrubFinished(displayedPositionMs.coerceIn(0L, seekDurationMs)) },
+                     enabled = durationMs > 0L,
+@@ -1238,7 +1223,7 @@ private fun PlayerBufferedTrack(bufferedFraction: Float, enabled: Boolean = true
+     val bufferedState = remember { SliderState(trackRange = 0f..1f) }
+     bufferedState.value = bufferedFraction
+     SliderDefaults.Track(
+-        modifier = Modifier.height(4.dp),
++        modifier = Modifier.height(7.dp),
+         sliderState = bufferedState,
+         enabled = enabled,
+         colors = SliderDefaults.colors(
+@@ -1266,16 +1251,16 @@ private fun PlayerProgressTrack(
+         disabledInactiveTrackColor = PlayerBaseTrackColor,
+     )
+     val activeTrackColors = SliderDefaults.colors(
+-        activeTrackColor = playerControlForeground,
++        activeTrackColor = LocalPlayerControlAccent.current,
+         inactiveTrackColor = Color.Transparent,
+-        disabledActiveTrackColor = playerControlForeground,
++        disabledActiveTrackColor = LocalPlayerControlAccent.current,
+         disabledInactiveTrackColor = Color.Transparent,
+     )
+ 
+     Box {
+         SliderDefaults.Track(
+             sliderState = sliderState,
+-            modifier = Modifier.height(4.dp),
++            modifier = Modifier.height(7.dp),
+             drawStopIndicator = null,
+             thumbTrackGapSize = 0.dp,
+             colors = inactiveTrackColors,
+@@ -1283,7 +1268,7 @@ private fun PlayerProgressTrack(
+         PlayerBufferedTrack(bufferedFraction = bufferedFraction)
+         SliderDefaults.Track(
+             sliderState = sliderState,
+-            modifier = Modifier.height(4.dp).gradientMask(palette.accentBrush()),
++            modifier = Modifier.height(7.dp),
+             drawStopIndicator = null,
+             thumbTrackGapSize = 0.dp,
+             colors = activeTrackColors,
+@@ -1321,10 +1306,10 @@ internal fun LockedPlayerOverlay(
+     val durationMs = playbackSnapshot.durationMs.coerceAtLeast(1L)
+     val sliderColors = SliderDefaults.colors(
+         thumbColor = playerControlForeground,
+-        activeTrackColor = playerControlForeground,
++        activeTrackColor = LocalPlayerControlAccent.current,
+         inactiveTrackColor = playerControlForeground.copy(alpha = 0.28f),
+         disabledThumbColor = playerControlForeground,
+-        disabledActiveTrackColor = playerControlForeground,
++        disabledActiveTrackColor = LocalPlayerControlAccent.current,
+         disabledInactiveTrackColor = playerControlForeground.copy(alpha = 0.28f),
+     )
+ 
+@@ -1422,7 +1407,7 @@ internal fun LockedPlayerOverlay(
+                                 sliderState = sliderState,
+                                 enabled = false,
+                                 colors = SliderDefaults.colors(
+-                                    disabledActiveTrackColor = playerControlForeground,
++                                    disabledActiveTrackColor = LocalPlayerControlAccent.current,
+                                     disabledInactiveTrackColor = Color.Transparent,
+                                 ),
+                             )
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerLiquidGlass.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerLiquidGlass.kt
+index 84c116c..c8e466b 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerLiquidGlass.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerLiquidGlass.kt
+@@ -62,6 +62,8 @@ internal val PlayerGlassRim = Color.White.copy(alpha = 0.22f)
+ /** Glass off means opaque theme surfaces and visible separation, never missing backings. */
+ internal val LocalPlayerControlGlassEnabled = staticCompositionLocalOf { true }
+ 
++internal val LocalPlayerControlAccent = staticCompositionLocalOf { Color(0xFF4DE3FF) }
++
+ internal val playerControlForeground: Color
+     @Composable get() = if (LocalPlayerControlGlassEnabled.current) Color.White else MaterialTheme.colorScheme.onSurface
+ 
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerPictureInPicturePolicy.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerPictureInPicturePolicy.kt
+new file mode 100644
+index 0000000..d557632
+--- /dev/null
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerPictureInPicturePolicy.kt
+@@ -0,0 +1,5 @@
++package com.nuvio.app.features.player
++
++/** OS permission/platform support are additional gates, never replacements for this opt-in. */
++internal fun automaticPlayerPipAllowed(enabled: Boolean, active: Boolean, playing: Boolean): Boolean =
++    enabled && active && playing
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenContent.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenContent.kt
+index 4147c8d..2976d53 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenContent.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenContent.kt
+@@ -57,6 +57,11 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
+         PlayerSettingsRepository.ensureLoaded()
+         PlayerSettingsRepository.uiState
+     }.collectAsStateWithLifecycle()
++    val controlPreferences by remember {
++        com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.ensureLoaded()
++        com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState
++    }.collectAsStateWithLifecycle()
++    val controlAccent = Color(com.nuvio.app.features.settings.PlayerControlThemes.color(controlPreferences) or 0xFF000000.toInt())
+     val p2pSettingsUiState by remember {
+         P2pSettingsRepository.ensureLoaded()
+         P2pSettingsRepository.uiState
+@@ -217,11 +222,17 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
+             LocalPlayerControlGlassEnabled provides playerSettingsUiState.playerControlGlassEnabled,
+             LocalPlayerThemeGlassTint provides androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
+         ) {
+-            runtime.RenderPlayerRuntimeUi(
+-                partyPanelWidth = partyPanelWidth,
+-                partyPanelInset = partyPanelInset,
+-                dockPartyPanel = dockPartyPanel,
+-            )
++            androidx.compose.material3.MaterialTheme(
++                colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(primary = controlAccent),
++            ) {
++                CompositionLocalProvider(LocalPlayerControlAccent provides controlAccent) {
++                    runtime.RenderPlayerRuntimeUi(
++                        partyPanelWidth = partyPanelWidth,
++                        partyPanelInset = partyPanelInset,
++                        dockPartyPanel = dockPartyPanel,
++                    )
++                }
++            }
+         }
+     }
+ }
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt
+index 200f13d..37f4bb9 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt
+@@ -529,7 +529,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
+         val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
+         val orientationToggleSupported = rememberPlayerOrientationToggleSupported()
+         val portraitPlayback by PlayerOrientationPreference.portrait.collectAsStateWithLifecycle()
+-        val pipAvailable = isIos && playerSettingsUiState.miniPlayerEnabled &&
++        val pipAvailable = isIos && enhancedSettings.pictureInPictureEnabled && playerSettingsUiState.miniPlayerEnabled &&
+             playerController?.isPictureInPictureSupported() == true
+         // Live TV channel artwork is not a title logo; retain the program title text instead.
+         val playerTitleLogo = if (isLiveTvPlayback) null else logo
+@@ -638,7 +638,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
+                         controlsVisible = false
+                     }
+                 }
+-                !isIos && playerSettingsUiState.miniPlayerEnabled && canHandOffToMiniPlayer() -> {
++                !isIos && enhancedSettings.pictureInPictureEnabled && playerSettingsUiState.miniPlayerEnabled && canHandOffToMiniPlayer() -> {
+                     {
+                         InAppLogger.info("Player/MiniPlayer", "minimize requested")
+                         if (handOffToMiniPlayer()) args.onBack()
+@@ -686,7 +686,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
+                     openEpisodesPanel()
+                 }
+             } else null,
+-            onChaptersClick = if (playbackSnapshot.chapters.isNotEmpty()) {
++            onChaptersClick = if (enhancedSettings.showChaptersButton && playbackSnapshot.chapters.isNotEmpty()) {
+                 {
+                     openChaptersPanel()
+                 }
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerTimeline.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerTimeline.kt
+index b9eee87..6519506 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerTimeline.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerTimeline.kt
+@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.drawBehind
+ import androidx.compose.ui.geometry.CornerRadius
+ import androidx.compose.ui.geometry.Offset
+ import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.layout.ContentScale
+ import androidx.compose.ui.platform.LocalLayoutDirection
+@@ -196,6 +197,7 @@ internal fun PlayerTimeline(
+     onTouchChange: (Boolean) -> Unit = {},
+     chapters: List<PlayerChapter> = emptyList(),
+ ) {
++    val accentColor = LocalPlayerControlAccent.current
+     val baseTrackColor = PlayerBaseTrackColor
+     val bufferedTrackColor = PlayerBufferedTrackColor
+     val durationMs = snapshot.durationMs.coerceAtLeast(0L)
+@@ -205,7 +207,7 @@ internal fun PlayerTimeline(
+     val chapterMarks = remember(effectiveChapters, durationMs) {
+         effectiveChapters.chapterMarkFractions(durationMs)
+     }
+-    val accentBrush = MaterialTheme.themePalette.accentBrush()
++    val accentBrush = Brush.horizontalGradient(listOf(LocalPlayerControlAccent.current, LocalPlayerControlAccent.current))
+     val description = stringResource(Res.string.player_seek_position)
+     var scrubPosition by remember { mutableStateOf<Long?>(null) }
+     val interactionSource = remember { MutableInteractionSource() }
+@@ -214,7 +216,7 @@ internal fun PlayerTimeline(
+     val isInteracting = enabled && durationMs > 0L && (isPressed || isDragged)
+     ReportTimelineTouch(isInteracting, onTouchChange)
+     val trackThickness by animateDpAsState(
+-        targetValue = if (isInteracting) 5.dp else 3.dp,
++        targetValue = if (isInteracting) 9.dp else 7.dp,
+         animationSpec = tween(durationMillis = if (isInteracting) 140 else 180),
+         label = "playerTimelineThickness",
+     )
+@@ -265,6 +267,11 @@ internal fun PlayerTimeline(
+                                     size = Size(size.width * (state.value / rangeEnd).coerceIn(0f, 1f), trackHeight),
+                                     cornerRadius = radius,
+                                 )
++                                drawCircle(
++                                    color = accentColor,
++                                    radius = (if (isInteracting) 8.dp else 6.dp).toPx(),
++                                    center = Offset(size.width * (state.value / rangeEnd).coerceIn(0f, 1f), 35.dp.toPx()),
++                                )
+                                 val markWidth = PlayerChapterMarkWidth.toPx()
+                                 chapterMarks.forEach { fraction ->
+                                     drawRect(
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/AppearanceSettingsPage.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/AppearanceSettingsPage.kt
+index 482d4fb..4392c65 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/AppearanceSettingsPage.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/AppearanceSettingsPage.kt
+@@ -163,6 +163,7 @@ internal fun LazyListScope.appearanceSettingsContent(
+     onContinueWatchingClick: () -> Unit,
+     onPosterCustomizationClick: () -> Unit,
+ ) {
++    item { PlayerControlThemeSettings(isTablet = isTablet) }
+     item {
+         val customFirst by remember { ThemeSettingsRepository.customThemeFirstColor }.collectAsState()
+         val customSecond by remember { ThemeSettingsRepository.customThemeSecondColor }.collectAsState()
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/NuvioEnhancedSettingsRepository.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/NuvioEnhancedSettingsRepository.kt
+index b69d838..c76f279 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/NuvioEnhancedSettingsRepository.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/NuvioEnhancedSettingsRepository.kt
+@@ -66,6 +66,10 @@ internal data class NuvioEnhancedSettingsUiState(
+     val hidePlayerEngineSwitch: Boolean = false,
+     val hidePlayerWatchParty: Boolean = false,
+     val hidePlayerCast: Boolean = false,
++    val pictureInPictureEnabled: Boolean = false,
++    val showChaptersButton: Boolean = true,
++    val playerControlTheme: String = "Ocean",
++    val customPlayerControlColor: Int = 0x4DE3FF,
+     val hidePlayerPip: Boolean = false,
+     val hidePlayerOrientation: Boolean = false,
+     val hidePlayerRating: Boolean = false,
+@@ -226,6 +230,10 @@ private data class StoredNuvioEnhancedSettings(
+     val hidePlayerEngineSwitch: Boolean = false,
+     val hidePlayerWatchParty: Boolean = false,
+     val hidePlayerCast: Boolean = false,
++    val pictureInPictureEnabled: Boolean = false,
++    val showChaptersButton: Boolean = true,
++    val playerControlTheme: String = "Ocean",
++    val customPlayerControlColor: Int = 0x4DE3FF,
+     val hidePlayerPip: Boolean = false,
+     val hidePlayerOrientation: Boolean = false,
+     val hidePlayerRating: Boolean = false,
+@@ -264,6 +272,12 @@ internal object NuvioEnhancedSettingsRepository {
+         if (hasLoaded) return
+         val rawPayload = NuvioEnhancedSettingsStorage.loadPayload()
+         val payload = rawPayload?.trim()
++        if (payload == null) {
++            hasLoaded = true
++            stored = StoredNuvioEnhancedSettings()
++            publish()
++            return
++        }
+         if (payload != null) {
+             hasLoaded = true
+             stored = if (payload.isNotEmpty()) {
+@@ -542,6 +556,15 @@ internal object NuvioEnhancedSettingsRepository {
+         persist()
+     }
+ 
++    fun setPictureInPictureEnabled(enabled: Boolean) = update { copy(pictureInPictureEnabled = enabled) }
++    fun setShowChaptersButton(enabled: Boolean) = update { copy(showChaptersButton = enabled) }
++    fun setPlayerControlTheme(theme: String) = update {
++        copy(playerControlTheme = theme.takeIf { it in PlayerControlThemes.names } ?: "Ocean")
++    }
++    fun setCustomPlayerControlColor(color: Int) = update {
++        copy(playerControlTheme = "Custom", customPlayerControlColor = color and 0xFFFFFF)
++    }
++
+     private fun update(transform: StoredNuvioEnhancedSettings.() -> StoredNuvioEnhancedSettings) {
+         ensureLoaded()
+         val updated = stored.transform()
+@@ -605,6 +628,10 @@ internal object NuvioEnhancedSettingsRepository {
+             hidePlayerEngineSwitch = stored.hidePlayerEngineSwitch,
+             hidePlayerWatchParty = stored.hidePlayerWatchParty,
+             hidePlayerCast = stored.hidePlayerCast,
++            pictureInPictureEnabled = stored.pictureInPictureEnabled,
++            showChaptersButton = stored.showChaptersButton,
++            playerControlTheme = stored.playerControlTheme,
++            customPlayerControlColor = stored.customPlayerControlColor,
+             hidePlayerPip = stored.hidePlayerPip,
+             hidePlayerOrientation = stored.hidePlayerOrientation,
+             hidePlayerRating = stored.hidePlayerRating,
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackPlayerSettings.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackPlayerSettings.kt
+index 9b3d089..9c3a0e9 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackPlayerSettings.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackPlayerSettings.kt
+@@ -10,6 +10,7 @@ import com.nuvio.app.core.ui.DialogSurface
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+@@ -32,6 +33,10 @@ internal fun PlaybackPlayerSettings(
+     isTablet: Boolean,
+     settings: PlayerSettingsUiState,
+ ) {
++    val enhanced by remember {
++        NuvioEnhancedSettingsRepository.ensureLoaded()
++        NuvioEnhancedSettingsRepository.uiState
++    }.collectAsStateWithLifecycle()
+     var showExternalPlayerDialog by remember { mutableStateOf(false) }
+     var showExternalPlayerAppDialog by remember { mutableStateOf(false) }
+     var showPlaybackEngineDialog by remember { mutableStateOf(false) }
+@@ -43,6 +48,22 @@ internal fun PlaybackPlayerSettings(
+             isTablet = isTablet,
+         ) {
+             SettingsGroup(isTablet = isTablet) {
++                SettingsSwitchRow(
++                    title = "Picture in Picture",
++                    description = "Allow floating playback when leaving the player. Android's separate PiP permission must also be allowed.",
++                    checked = enhanced.pictureInPictureEnabled,
++                    isTablet = isTablet,
++                    onCheckedChange = NuvioEnhancedSettingsRepository::setPictureInPictureEnabled,
++                )
++                SettingsGroupDivider(isTablet = isTablet)
++                SettingsSwitchRow(
++                    title = "Show Chapters Button",
++                    description = "Show chapter navigation when chapters are available. Chapter metadata is retained when hidden.",
++                    checked = enhanced.showChaptersButton,
++                    isTablet = isTablet,
++                    onCheckedChange = NuvioEnhancedSettingsRepository::setShowChaptersButton,
++                )
++                SettingsGroupDivider(isTablet = isTablet)
+                 SettingsNavigationRow(
+                     title = stringResource(Res.string.settings_playback_player_preference),
+                     description = if (settings.externalPlayerEnabled) {
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlayerControlThemeSettings.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlayerControlThemeSettings.kt
+new file mode 100644
+index 0000000..ff70eda
+--- /dev/null
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlayerControlThemeSettings.kt
+@@ -0,0 +1,85 @@
++package com.nuvio.app.features.settings
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.selection.selectable
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.rounded.Forward10
++import androidx.compose.material.icons.rounded.PlayArrow
++import androidx.compose.material.icons.rounded.Replay10
++import androidx.compose.material3.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.unit.dp
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
++
++@Composable
++internal fun PlayerControlThemeSettings(isTablet: Boolean) {
++    val settings by remember {
++        NuvioEnhancedSettingsRepository.ensureLoaded()
++        NuvioEnhancedSettingsRepository.uiState
++    }.collectAsStateWithLifecycle()
++    val rgb = PlayerControlThemes.color(settings)
++    val accent = Color(rgb or 0xFF000000.toInt())
++    var hex by remember(settings.customPlayerControlColor) {
++        mutableStateOf(settings.customPlayerControlColor.toString(16).padStart(6, '0').uppercase())
++    }
++    SettingsSection(title = "Player Control Themes", isTablet = isTablet) {
++        SettingsGroup(isTablet = isTablet) {
++            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++                Text("Preview", style = MaterialTheme.typography.labelLarge)
++                Surface(color = Color(0xFF16191F), shape = MaterialTheme.shapes.medium) {
++                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
++                        Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
++                            Icon(Icons.Rounded.Replay10, "Rewind 10 seconds", tint = accent)
++                            Icon(Icons.Rounded.PlayArrow, "Play", tint = accent)
++                            Icon(Icons.Rounded.Forward10, "Forward 10 seconds", tint = accent)
++                        }
++                        Box(Modifier.fillMaxWidth().height(7.dp).background(Color.White.copy(alpha = 0.25f), CircleShape)) {
++                            Box(Modifier.fillMaxWidth(0.55f).fillMaxHeight().background(accent, CircleShape))
++                        }
++                    }
++                }
++                PlayerControlThemes.names.chunked(3).forEach { names ->
++                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                        names.forEach { name ->
++                            FilterChip(
++                                selected = settings.playerControlTheme == name,
++                                onClick = { NuvioEnhancedSettingsRepository.setPlayerControlTheme(name) },
++                                label = { Text(name) },
++                            )
++                        }
++                    }
++                }
++                if (settings.playerControlTheme == "Custom") {
++                    ThemeColorPicker(
++                        color = settings.customPlayerControlColor,
++                        colorIndex = 125,
++                        onColorChanged = NuvioEnhancedSettingsRepository::setCustomPlayerControlColor,
++                    )
++                    val normalized = hex.removePrefix("#")
++                    val valid = normalized.length == 6 && normalized.all { it in "0123456789abcdefABCDEF" }
++                    OutlinedTextField(
++                        value = hex,
++                        onValueChange = { value ->
++                            hex = value
++                            val text = value.removePrefix("#")
++                            if (text.length == 6 && text.all { it in "0123456789abcdefABCDEF" }) {
++                                NuvioEnhancedSettingsRepository.setCustomPlayerControlColor(text.toInt(16))
++                            }
++                        },
++                        label = { Text("HEX color (#RRGGBB)") },
++                        isError = !valid,
++                        supportingText = { if (!valid) Text("Enter six hexadecimal digits") },
++                        singleLine = true,
++                        modifier = Modifier.fillMaxWidth(),
++                    )
++                }
++            }
++        }
++    }
++}
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlayerControlThemes.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlayerControlThemes.kt
+new file mode 100644
+index 0000000..cd19922
+--- /dev/null
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlayerControlThemes.kt
+@@ -0,0 +1,18 @@
++package com.nuvio.app.features.settings
++
++/** Player chrome only: never changes the app theme, video surface or Glass Background. */
++internal object PlayerControlThemes {
++    val presets = linkedMapOf(
++        "Ocean" to 0x4DE3FF,
++        "Violet" to 0xC4A7FF,
++        "Emerald" to 0x5DE0A0,
++        "Amber" to 0xFFD45C,
++        "Rose" to 0xFF9DCB,
++        "White" to 0xFFFFFF,
++    )
++    val names: Set<String> = presets.keys + "Custom"
++
++    fun color(settings: NuvioEnhancedSettingsUiState): Int =
++        if (settings.playerControlTheme == "Custom") settings.customPlayerControlColor and 0xFFFFFF
++        else presets[settings.playerControlTheme] ?: presets.getValue("Ocean")
++}
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/whatsnew/BundledReleaseNotes.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/whatsnew/BundledReleaseNotes.kt
+index 2266f88..a1fa196 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/whatsnew/BundledReleaseNotes.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/whatsnew/BundledReleaseNotes.kt
+@@ -70,8 +70,19 @@ internal object BundledReleaseNotes {
+         ),
+     )
+ 
++    private val v125 = WhatsNewRelease(
++        version = "1.25",
++        title = "Nuvio Enhanced 1.25 — Player & download integrity",
++        publishedAt = null,
++        releaseUrl = "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-enhanced-v1.25-apk",
++        notes = listOf(
++            WhatsNewNote(WhatsNewNoteCategory.FEATURES, "Centered player controls, clearer seeking, independent player control themes with Custom color/HEX input, optional chapter button and opt-in Picture in Picture (off by default). Existing Glass Background is preserved.", null),
++            WhatsNewNote(WhatsNewNoteCategory.OTHER, "Correct movie/episode download targets, reject incomplete HLS playlists and stale checkpoints, verify final byte counts and safely restart unverifiable partial files. Unlimited downloads remain available with bounded segment buffers.", null),
++        ),
++    )
++
+     fun merge(content: WhatsNewContent?, currentVersion: String): WhatsNewContent {
+-        val releases = listOf(v124, v123, v122, v121) + content?.snapshot?.releases.orEmpty()
++        val releases = listOf(v125, v124, v123, v122, v121) + content?.snapshot?.releases.orEmpty()
+         return WhatsNewContent(
+             snapshot = WhatsNewSnapshotBuilder.build(releases, currentVersion),
+             fromCache = content?.fromCache ?: true,
+diff --git a/composeApp/src/commonTest/kotlin/com/nuvio/app/features/downloads/BatchTargetsV125Test.kt b/composeApp/src/commonTest/kotlin/com/nuvio/app/features/downloads/BatchTargetsV125Test.kt
+new file mode 100644
+index 0000000..79fd326
+--- /dev/null
++++ b/composeApp/src/commonTest/kotlin/com/nuvio/app/features/downloads/BatchTargetsV125Test.kt
+@@ -0,0 +1,43 @@
++package com.nuvio.app.features.downloads
++
++import com.nuvio.app.features.details.MetaDetails
++import com.nuvio.app.features.details.MetaVideo
++import kotlin.test.*
++
++class BatchTargetsV125Test {
++    @Test fun moviesNeverInheritProviderEpisodeNumbers() {
++        for (id in listOf("tt0111161", "tmdb:123", "provider:movie-456")) {
++            val meta = MetaDetails(id = id, type = "movie", name = "Movie $id")
++            val target = meta.batchTargetFor(MetaVideo(id = id, title = "Movie", season = 1, episode = 1), 7)
++            assertTrue(target.isSingleTitle)
++            assertNull(target.season)
++            assertNull(target.episode)
++            assertEquals(id, target.streamVideoId)
++            assertEquals(id, meta.batchTargetFor(MetaVideo(id = "", title = "Movie"), 1).streamVideoId)
++            assertEquals(id, meta.batchTargetFor(MetaVideo(id = "$id:1:1", title = "Movie", season = 1, episode = 1), 1).streamVideoId)
++        }
++    }
++
++    @Test fun explicitMovieStreamIdsRemainIntact() {
++        val meta = MetaDetails(id = "tt123", type = "MOVIE", name = "Movie")
++        assertEquals("provider:movie:cut", meta.batchTargetFor(MetaVideo(id = "provider:movie:cut", title = "Cut", episode = 1), 1).streamVideoId)
++    }
++
++    @Test fun singleAndMultipleEpisodeSeriesKeepEpisodeIdentity() {
++        val meta = MetaDetails(id = "tt456", type = "series", name = "Series")
++        for (season in 1..3) for (episode in 1..10) {
++            val target = meta.batchTargetFor(MetaVideo(id = "", title = "Episode", season = season, episode = episode), 9)
++            assertFalse(target.isSingleTitle)
++            assertEquals(season, target.season)
++            assertEquals(episode, target.episode)
++            assertEquals("tt456:$season:$episode", target.streamVideoId)
++        }
++        val explicit = meta.batchTargetFor(MetaVideo(id = "provider:episode", title = "Pilot", episode = 1), 2)
++        assertEquals(2, explicit.season)
++        assertEquals("provider:episode", explicit.streamVideoId)
++    }
++
++    @Test fun unlimitedPolicyIsNotClampedToSixteen() {
++        DownloadConcurrencyLimit.entries.forEach { assertEquals(Int.MAX_VALUE, it.clamp(Int.MAX_VALUE)) }
++    }
++}
+diff --git a/composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PipPolicyV125Test.kt b/composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PipPolicyV125Test.kt
+new file mode 100644
+index 0000000..2324278
+--- /dev/null
++++ b/composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PipPolicyV125Test.kt
+@@ -0,0 +1,11 @@
++package com.nuvio.app.features.player
++
++import kotlin.test.*
++
++class PipPolicyV125Test {
++    @Test fun everyAutomaticEntryRequiresAllThreeConditions() {
++        for (enabled in listOf(false, true)) for (active in listOf(false, true)) for (playing in listOf(false, true)) {
++            assertEquals(enabled && active && playing, automaticPlayerPipAllowed(enabled, active, playing))
++        }
++    }
++}
+diff --git a/docs/releases/1.25.md b/docs/releases/1.25.md
+new file mode 100644
+index 0000000..b392308
+--- /dev/null
++++ b/docs/releases/1.25.md
+@@ -0,0 +1,19 @@
++# Nuvio Enhanced 1.25 — player preferences and download integrity
++
++## Changes
++- Removed the upper player gradient; centered transport controls in both layouts. Video brightness, renderer and resize behavior are unchanged. Thicker 7 dp seek track (9 dp while dragging in modern layout) and larger, accent-colored thumb; existing touch/seek/timestamp handling retained.
++- Player → Picture in Picture is an explicit opt-in, default OFF, separate from Android permission. Gates Android 8–11 Home entry, Android 12+ auto-entry, iOS manual entry and in-app mini-player handoff. Back normally exits when disabled.
++- Layout → Themes includes a dedicated Player Control Themes section: six presets, preview, Custom HSV/swatches and validated #RRGGBB input. Transport, timeline and primary active controls update immediately. Custom color survives preset switching.
++- Player → Show Chapters Button defaults ON. Hiding removes the action, not chapter metadata or navigation logic.
++- Existing Glass Background setting/location/storage and glass-on/off backing recipe are unchanged. Player themes never save that preference.
++- Movie batch targets discard misleading provider season/episode fields and canonicalize parent-prefixed episodic IDs. Explicit movie/cut IDs are retained. One-episode TV remains episodic. Movie failures report the real resolution/enqueue cause instead of an episode-only error.
++- HLS completion now requires a finite ENDLIST playlist. Resume checkpoints fingerprint the full resolved playlist. All segments validate body/range lengths; output is synced and checked before completion. Changed/unknown direct-file validators cannot silently append incompatible bytes.
++- Removed the pre-existing hidden 16-slot fallback download semaphore. Unlimited remains uncapped at episode/task level. A shared four-buffer HLS memory budget bounds fetch/decrypt/write allocations, not download count. Per-file locks and independent request/header/path/progress/cancellation state are retained.
++- Final-file/document size is checked before Completed. No fallback from failed document stat to a guessed successful size.
++
++## Validation scope
++Focused Kotlin release gate includes earlier v1.19/v1.21/v1.22/v1.23 regressions, new v1.25 tests, direct transfer and worker tests, plus existing theme persistence tests. New synthetic HTTP coverage includes 2/5/10/32 transfers, 10 simultaneous HLS playlists, transient errors, truncation, stale checkpoints, unsafe resume, movie/TV targeting, preference reloads and glass preference isolation.
++
++The release pipeline must pass the focused host gate, signed release assembly, signing-continuity checks, alignment and API 36 emulator installation before publication. Actual results are recorded separately; defining tests is not a claim that they passed.
++
++Physical Moto G85/Android 16 behavior, real provider links/credentials, all rotations/window sizes, visual contrast of arbitrary custom colors, force-stop/reboot UI flows, long-duration decoder seeking/audio synchronization and native VLC playback require device testing. Exact cause of the reported provider-specific half-length files was not reproduced from a supplied URL/file. These changes fix identified unsafe completion/resume/memory paths, not a claim that every possible media-duration issue is solved. HLS concatenation is not a general-purpose remuxer; separate audio groups and discontinuities still require explicit support or rejection rather than assuming playable output.
+diff --git a/gradle.properties b/gradle.properties
+index eb21271..39da2d8 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -13,4 +13,4 @@ org.gradle.caching=true
+ #Android
+ android.nonTransitiveRClass=true
+ android.useAndroidX=true
+-nuvio.app.versionName=1.24
++nuvio.app.versionName=1.25
+diff --git a/iosApp/Configuration/Version.xcconfig b/iosApp/Configuration/Version.xcconfig
+index 7f79806..8b778e4 100644
+--- a/iosApp/Configuration/Version.xcconfig
++++ b/iosApp/Configuration/Version.xcconfig
+@@ -1,2 +1,2 @@
+-CURRENT_PROJECT_VERSION=240
+-MARKETING_VERSION=1.24
++CURRENT_PROJECT_VERSION=250
++MARKETING_VERSION=1.25

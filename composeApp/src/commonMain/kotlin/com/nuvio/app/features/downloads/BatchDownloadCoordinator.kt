@@ -182,11 +182,15 @@ internal data class BatchEpisodeTarget(
 }
 
 internal fun MetaDetails.batchTargetFor(video: MetaVideo, planSeason: Int): BatchEpisodeTarget {
-    val episode = video.episode
+    val isMovie = type.equals("movie", ignoreCase = true)
+    val movieVideoId = video.id.takeIf { it.isNotBlank() &&
+        !(it.startsWith(id) && Regex(":\\d+:\\d+").matches(it.removePrefix(id)))
+    } ?: id
+    val episode = video.episode.takeUnless { isMovie }
         ?: return BatchEpisodeTarget(
             season = null,
             episode = null,
-            streamVideoId = video.id.takeIf { it.isNotBlank() } ?: id,
+            streamVideoId = if (isMovie) movieVideoId else video.id.takeIf { it.isNotBlank() } ?: id,
         )
     val season = video.season ?: planSeason
     val streamVideoId = video.id.takeIf { it.isNotBlank() } ?: buildPlaybackVideoId(
@@ -231,10 +235,10 @@ object BatchDownloadCoordinator {
 
         val isMovie = meta.type.equals("movie", ignoreCase = true)
         val hasEpisodes = meta.videos.any { it.season != null || it.episode != null }
-        val isSingleTitle = isMovie || !hasEpisodes || meta.videos.count { it.episode != null } <= 1
+        val isSingleTitle = isMovie || !hasEpisodes
 
         if (isSingleTitle) {
-            val singleVideo = meta.videos.firstOrNull { it.episode != null }
+            val singleVideo = meta.videos.firstOrNull { it.id == meta.id }
                 ?: meta.videos.firstOrNull()
                 ?: MetaVideo(
                     id = meta.id,
@@ -243,12 +247,13 @@ object BatchDownloadCoordinator {
                     season = null,
                     episode = null,
                 )
-            val targetSeason = singleVideo.season ?: season
+            val titleVideo = if (isMovie) singleVideo.copy(id = meta.batchTargetFor(singleVideo, season).streamVideoId, season = null, episode = null) else singleVideo
+            val targetSeason = titleVideo.season ?: season
             _activePlan.value = BatchDownloadPlan(
                 meta = meta,
                 availableSeasons = listOf(targetSeason),
-                episodesBySeason = mapOf(targetSeason to listOf(singleVideo)),
-                selectedEpisodeKeys = setOf(batchEpisodeKey(targetSeason, singleVideo.episode)),
+                episodesBySeason = mapOf(targetSeason to listOf(titleVideo)),
+                selectedEpisodeKeys = setOf(batchEpisodeKey(targetSeason, titleVideo.episode)),
                 step = BatchDialogStep.SourceSelection(seasonIndex = 0),
                 seasonsToSource = listOf(targetSeason),
                 visibleSeason = targetSeason,

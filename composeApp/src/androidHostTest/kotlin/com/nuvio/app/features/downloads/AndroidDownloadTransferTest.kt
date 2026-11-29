@@ -65,7 +65,7 @@ class AndroidDownloadTransferTest {
             val directory = temporary.newFolder()
             File(directory, "video.mkv.part").writeText("old prefix")
             val output = transferAndroidDownload(downloadItem(server.url("/video").toString()), directory,
-                null, onHeaders = { _, _ -> }, onProgress = { _, _ -> })
+                "\"version-1\"", onHeaders = { _, _ -> }, onProgress = { _, _ -> })
             assertEquals("replacement", output.readText())
             assertEquals("bytes=10-", server.takeRequest().getHeader("Range"))
             assertNull(server.takeRequest().getHeader("Range"))
@@ -80,7 +80,7 @@ class AndroidDownloadTransferTest {
             val partial = File(directory, "video.mkv.part").apply { writeText("hello") }
             assertFailsWith<IOException> {
                 transferAndroidDownload(downloadItem(server.url("/video").toString()), directory,
-                    null, onHeaders = { _, _ -> }, onProgress = { _, _ -> })
+                    "\"version-1\"", onHeaders = { _, _ -> }, onProgress = { _, _ -> })
             }
             assertEquals("hello", partial.readText())
         }
@@ -145,3 +145,16 @@ internal fun downloadItem(url: String = "https://example.com/video.mkv", id: Str
     createdAtEpochMs = 1L,
     updatedAtEpochMs = 1L,
 )
+
+/** Adapter for the original file-based transfer tests; production uses sinks. */
+internal suspend fun transferAndroidDownload(
+    item: DownloadItem,
+    directory: File,
+    validator: String?,
+    onHeaders: (Long?, String?) -> Unit,
+    onProgress: (Long, Long?) -> Unit,
+): File {
+    val output = File(directory, "${item.fileName}.part")
+    transferAndroidDownload(item, FileDownloadSink(output), validator, onHeaders = onHeaders, onProgress = onProgress)
+    return output
+}

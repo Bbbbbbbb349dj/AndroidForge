@@ -204,20 +204,6 @@ internal fun PlayerControlsShell(
 ) {
     val glassActive = isAmbientLiquidGlassActive()
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(160.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            if (LocalPlayerControlGlassEnabled.current) Color.Black.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
-        )
 
         Box(
             modifier = Modifier
@@ -380,8 +366,7 @@ internal fun PlayerControlsShell(
                             onTogglePlayback()
                         },
                         modifier = Modifier
-                            .align(Alignment.Center)
-                            .offset(y = if (useLegacyLayout) 0.dp else (-24).dp),
+                            .align(Alignment.Center),
                     )
                 }
             }
@@ -886,14 +871,14 @@ private fun SkipStepIcon(seconds: Int, forward: Boolean, size: Dp) {
         else -> null
     }
     if (numbered != null) {
-        Icon(numbered, contentDescription = null, tint = playerControlForeground, modifier = Modifier.size(size))
+        Icon(numbered, contentDescription = null, tint = LocalPlayerControlAccent.current, modifier = Modifier.size(size))
         return
     }
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = Icons.Rounded.Replay,
             contentDescription = null,
-            tint = playerControlForeground,
+            tint = LocalPlayerControlAccent.current,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { if (forward) scaleX = -1f },
@@ -901,7 +886,7 @@ private fun SkipStepIcon(seconds: Int, forward: Boolean, size: Dp) {
         val density = LocalDensity.current
         Text(
             text = seconds.toString(),
-            color = playerControlForeground,
+            color = LocalPlayerControlAccent.current,
             style = MaterialTheme.nuvioTypeScale.labelSm.copy(
                 fontSize = with(density) { (size * 0.26f).toSp() },
                 lineHeight = with(density) { (size * 0.26f).toSp() },
@@ -946,7 +931,7 @@ internal fun PlayPauseControlButton(
                 } else {
                     stringResource(Res.string.detail_btn_play)
                 },
-                tint = playerControlForeground,
+                tint = LocalPlayerControlAccent.current,
                 modifier = Modifier.size(metrics.playIconSize),
             )
         }
@@ -1187,7 +1172,7 @@ internal fun PlayerSeekBar(
                         .fillMaxSize()
                         .semantics { contentDescription = seekDescription },
                     state = seekState,
-                    thumb = { Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(playerControlForeground)) },
+                    thumb = { Box(Modifier.size(width = 12.dp, height = 20.dp).clip(RoundedCornerShape(2.dp)).background(LocalPlayerControlAccent.current)) },
                     onValueChange = { value -> onScrubChange(value.toLong()) },
                     onValueChangeFinished = { onScrubFinished(displayedPositionMs.coerceIn(0L, seekDurationMs)) },
                     enabled = durationMs > 0L,
@@ -1238,7 +1223,7 @@ private fun PlayerBufferedTrack(bufferedFraction: Float, enabled: Boolean = true
     val bufferedState = remember { SliderState(trackRange = 0f..1f) }
     bufferedState.value = bufferedFraction
     SliderDefaults.Track(
-        modifier = Modifier.height(4.dp),
+        modifier = Modifier.height(7.dp),
         sliderState = bufferedState,
         enabled = enabled,
         colors = SliderDefaults.colors(
@@ -1266,16 +1251,16 @@ private fun PlayerProgressTrack(
         disabledInactiveTrackColor = PlayerBaseTrackColor,
     )
     val activeTrackColors = SliderDefaults.colors(
-        activeTrackColor = playerControlForeground,
+        activeTrackColor = LocalPlayerControlAccent.current,
         inactiveTrackColor = Color.Transparent,
-        disabledActiveTrackColor = playerControlForeground,
+        disabledActiveTrackColor = LocalPlayerControlAccent.current,
         disabledInactiveTrackColor = Color.Transparent,
     )
 
     Box {
         SliderDefaults.Track(
             sliderState = sliderState,
-            modifier = Modifier.height(4.dp),
+            modifier = Modifier.height(7.dp),
             drawStopIndicator = null,
             thumbTrackGapSize = 0.dp,
             colors = inactiveTrackColors,
@@ -1283,7 +1268,7 @@ private fun PlayerProgressTrack(
         PlayerBufferedTrack(bufferedFraction = bufferedFraction)
         SliderDefaults.Track(
             sliderState = sliderState,
-            modifier = Modifier.height(4.dp).gradientMask(palette.accentBrush()),
+            modifier = Modifier.height(7.dp),
             drawStopIndicator = null,
             thumbTrackGapSize = 0.dp,
             colors = activeTrackColors,
@@ -1321,10 +1306,10 @@ internal fun LockedPlayerOverlay(
     val durationMs = playbackSnapshot.durationMs.coerceAtLeast(1L)
     val sliderColors = SliderDefaults.colors(
         thumbColor = playerControlForeground,
-        activeTrackColor = playerControlForeground,
+        activeTrackColor = LocalPlayerControlAccent.current,
         inactiveTrackColor = playerControlForeground.copy(alpha = 0.28f),
         disabledThumbColor = playerControlForeground,
-        disabledActiveTrackColor = playerControlForeground,
+        disabledActiveTrackColor = LocalPlayerControlAccent.current,
         disabledInactiveTrackColor = playerControlForeground.copy(alpha = 0.28f),
     )
 
@@ -1422,7 +1407,7 @@ internal fun LockedPlayerOverlay(
                                 sliderState = sliderState,
                                 enabled = false,
                                 colors = SliderDefaults.colors(
-                                    disabledActiveTrackColor = playerControlForeground,
+                                    disabledActiveTrackColor = LocalPlayerControlAccent.current,
                                     disabledInactiveTrackColor = Color.Transparent,
                                 ),
                             )

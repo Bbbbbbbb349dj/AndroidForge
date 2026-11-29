@@ -13,11 +13,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.ensureActive
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+
+// Budget memory, not episodes: Unlimited transfers remain independently active. A permit
+// includes fetch/decrypt/write so queued segment byte arrays cannot accumulate per episode.
+private val hlsBufferPermits = Semaphore(4)
 
 internal val downloadHttpClient = OkHttpClient.Builder()
     .dns(com.nuvio.app.core.network.NuvioDns)
@@ -51,7 +57,7 @@ internal suspend fun transferAndroidDownload(
                 return@async
             }
 
-            var offset = sink.length()
+            var offset = if (validator != null) sink.length() else 0L
             var restarted = false
 
             while (true) {
@@ -87,9 +93,19 @@ internal suspend fun transferAndroidDownload(
                     val startingBytes = if (resumed) offset else 0L
                     val contentLength = body.contentLength().takeIf { it >= 0L }
                     val totalBytes = range?.second ?: contentLength?.let { startingBytes + it }
+                    val rangeLength = response.header("Content-Range")?.let { value ->
+                        Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").matchEntire(value.trim())?.let { match ->
+                            val start = match.groupValues[1].toLongOrNull()
+                            val end = match.groupValues[2].toLongOrNull()
+                            if (start != null && end != null) end - start + 1L else null
+                        }
+                    }
                     val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                         ?: response.header("Last-Modified")
 
+                    if (resumed && validator != null && responseValidator != null && validator != responseValidator) {
+                        throw IOException("Server changed the download while resuming")
+                    }
                     body.byteStream().use { input ->
                         // Sniff disguised HLS playlists served as text/plain or application/octet-stream
                         val headBuffer = ByteArray(16)
@@ -99,6 +115,8 @@ internal suspend fun transferAndroidDownload(
                                 val r = input.read(headBuffer, headLen, headBuffer.size - headLen)
                                 if (r <= 0) break
                                 headLen += r
+                                val probe = String(headBuffer, 0, headLen, Charsets.UTF_8).trimStart()
+                                if (probe.isNotEmpty() && !"#EXTM3U".startsWith(probe) && !probe.startsWith("#EXTM3U")) break
                             }
                             val prefix = String(headBuffer, 0, headLen, Charsets.UTF_8).trimStart()
                             if (prefix.startsWith("#EXTM3U")) {
@@ -137,7 +155,7 @@ internal suspend fun transferAndroidDownload(
                             output.fd.sync()
                         }
                         ensureActive()
-                        if (totalBytes != null && downloaded != totalBytes) {
+                        if (downloaded <= 0L || sink.length() != downloaded || (totalBytes != null && downloaded != totalBytes) || (resumed && rangeLength != null && downloaded - startingBytes != rangeLength)) {
                             throw IOException("Download ended before all bytes were received")
                         }
                     }
@@ -256,6 +274,9 @@ private suspend fun transferHlsPlaylistDownload(
 
     // Resolve master playlist (#EXT-X-STREAM-INF) to best variant media playlist
     if (playlistText.contains("#EXT-X-STREAM-INF")) {
+        if (playlistText.lineSequence().any { it.startsWith("#EXT-X-MEDIA:") && it.contains("TYPE=AUDIO") && it.contains("URI=") }) {
+            throw IOException("Offline HLS with a separate audio playlist is not supported; choose a combined source")
+        }
         val variantUrl = selectBestHlsVariant(playlistUrl, playlistText)
             ?: throw IOException("No playable variant found in HLS master playlist")
         val resolved = fetchText(variantUrl)
@@ -263,6 +284,17 @@ private suspend fun transferHlsPlaylistDownload(
         playlistText = resolved.second
     }
 
+    if (playlistText.lineSequence().none { it.trim() == "#EXT-X-ENDLIST" }) {
+        throw IOException("This HLS playlist is still live or incomplete; a complete offline file cannot be verified")
+    }
+    if (playlistText.lineSequence().any { it.trim() == "#EXT-X-DISCONTINUITY" } ||
+        playlistText.lineSequence().count { it.trim().startsWith("#EXT-X-MAP:") } > 1) {
+        throw IOException("Offline HLS with discontinuities or changing initialization maps needs remuxing; choose another source")
+    }
+    // Bind resume to every segment, range, key, sequence and init map, not just the URL.
+    val playlistIdentity = java.security.MessageDigest.getInstance("SHA-256")
+        .digest((playlistUrl + "\n" + playlistText).toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
     val (initSegment, segments) = parseHlsMediaPlaylist(playlistUrl, playlistText)
     if (segments.isEmpty()) {
         throw IOException("HLS media playlist contained no segments")
@@ -292,8 +324,8 @@ private suspend fun transferHlsPlaylistDownload(
     var checkpointBytes = 0L
     var startSegmentIndex = 0
     val savedCheckpoint = checkpointFile?.takeIf { it.isFile }?.readText()?.split('\n')
-    if (savedCheckpoint != null && savedCheckpoint.size == 3 && savedCheckpoint[0] == playlistUrl) {
-        startSegmentIndex = savedCheckpoint[1].toIntOrNull()?.coerceIn(0, segments.size) ?: 0
+    if (savedCheckpoint != null && savedCheckpoint.size == 3 && savedCheckpoint[0] == playlistIdentity) {
+        startSegmentIndex = savedCheckpoint[1].toIntOrNull()?.takeIf { it in 1..segments.size } ?: 0
         checkpointBytes = savedCheckpoint[2].toLongOrNull() ?: 0L
     }
     val canResume = checkpointBytes > 0 && startSegmentIndex > 0 && sink.length() == checkpointBytes
@@ -317,18 +349,10 @@ private suspend fun transferHlsPlaylistDownload(
         }
 
         val totalCount = segments.size
-        // Four in-flight segments hide per-request latency, without unbounded memory or
-        // out-of-order writes. Decryption and durable checkpoints stay on the writer.
-        segments.withIndex().drop(startSegmentIndex).chunked(4).forEach { batch ->
-            val fetched = coroutineScope {
-                batch.map { indexed ->
-                    async(Dispatchers.IO) {
-                        indexed to fetchBytesWithRetry(indexed.value.url, indexed.value.byteRange)
-                    }
-                }.map { it.await() }
-            }
-            for ((indexed, rawBytes) in fetched) {
+        segments.withIndex().drop(startSegmentIndex).forEach { indexed ->
+            hlsBufferPermits.withPermit {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val rawBytes = fetchBytesWithRetry(indexed.value.url, indexed.value.byteRange)
                 val clearBytes = decryptIfNeeded(rawBytes, indexed.value)
                 output.write(clearBytes)
                 downloadedBytes += clearBytes.size
@@ -339,12 +363,14 @@ private suspend fun transferHlsPlaylistDownload(
                 }
                 onHeaders(estimatedTotal, null)
                 onProgress(downloadedBytes, estimatedTotal)
+                output.fd.sync()
+                runCatching { checkpointFile?.writeText("$playlistIdentity\n$completed\n$downloadedBytes") }
             }
-            output.fd.sync()
-            val completed = batch.last().index + 1
-            runCatching { checkpointFile?.writeText("$playlistUrl\n$completed\n$downloadedBytes") }
         }
         output.fd.sync()
+    }
+    if (sink.length() != downloadedBytes || downloadedBytes <= 0L) {
+        throw IOException("HLS output length did not match the received media")
     }
     checkpointFile?.delete()
     onHeaders(downloadedBytes, null)

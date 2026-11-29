@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -196,6 +197,7 @@ internal fun PlayerTimeline(
     onTouchChange: (Boolean) -> Unit = {},
     chapters: List<PlayerChapter> = emptyList(),
 ) {
+    val accentColor = LocalPlayerControlAccent.current
     val baseTrackColor = PlayerBaseTrackColor
     val bufferedTrackColor = PlayerBufferedTrackColor
     val durationMs = snapshot.durationMs.coerceAtLeast(0L)
@@ -205,7 +207,7 @@ internal fun PlayerTimeline(
     val chapterMarks = remember(effectiveChapters, durationMs) {
         effectiveChapters.chapterMarkFractions(durationMs)
     }
-    val accentBrush = MaterialTheme.themePalette.accentBrush()
+    val accentBrush = Brush.horizontalGradient(listOf(LocalPlayerControlAccent.current, LocalPlayerControlAccent.current))
     val description = stringResource(Res.string.player_seek_position)
     var scrubPosition by remember { mutableStateOf<Long?>(null) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -214,7 +216,7 @@ internal fun PlayerTimeline(
     val isInteracting = enabled && durationMs > 0L && (isPressed || isDragged)
     ReportTimelineTouch(isInteracting, onTouchChange)
     val trackThickness by animateDpAsState(
-        targetValue = if (isInteracting) 5.dp else 3.dp,
+        targetValue = if (isInteracting) 9.dp else 7.dp,
         animationSpec = tween(durationMillis = if (isInteracting) 140 else 180),
         label = "playerTimelineThickness",
     )
@@ -264,6 +266,11 @@ internal fun PlayerTimeline(
                                     topLeft = trackOrigin,
                                     size = Size(size.width * (state.value / rangeEnd).coerceIn(0f, 1f), trackHeight),
                                     cornerRadius = radius,
+                                )
+                                drawCircle(
+                                    color = accentColor,
+                                    radius = (if (isInteracting) 8.dp else 6.dp).toPx(),
+                                    center = Offset(size.width * (state.value / rangeEnd).coerceIn(0f, 1f), 35.dp.toPx()),
                                 )
                                 val markWidth = PlayerChapterMarkWidth.toPx()
                                 chapterMarks.forEach { fraction ->

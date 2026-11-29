@@ -70,8 +70,19 @@ internal object BundledReleaseNotes {
         ),
     )
 
+    private val v125 = WhatsNewRelease(
+        version = "1.25",
+        title = "Nuvio Enhanced 1.25 — Player & download integrity",
+        publishedAt = null,
+        releaseUrl = "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-enhanced-v1.25-apk",
+        notes = listOf(
+            WhatsNewNote(WhatsNewNoteCategory.FEATURES, "Centered player controls, clearer seeking, independent player control themes with Custom color/HEX input, optional chapter button and opt-in Picture in Picture (off by default). Existing Glass Background is preserved.", null),
+            WhatsNewNote(WhatsNewNoteCategory.OTHER, "Correct movie/episode download targets, reject incomplete HLS playlists and stale checkpoints, verify final byte counts and safely restart unverifiable partial files. Unlimited downloads remain available with bounded segment buffers.", null),
+        ),
+    )
+
     fun merge(content: WhatsNewContent?, currentVersion: String): WhatsNewContent {
-        val releases = listOf(v124, v123, v122, v121) + content?.snapshot?.releases.orEmpty()
+        val releases = listOf(v125, v124, v123, v122, v121) + content?.snapshot?.releases.orEmpty()
         return WhatsNewContent(
             snapshot = WhatsNewSnapshotBuilder.build(releases, currentVersion),
             fromCache = content?.fromCache ?: true,

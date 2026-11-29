@@ -57,6 +57,11 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val controlPreferences by remember {
+        com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.ensureLoaded()
+        com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val controlAccent = Color(com.nuvio.app.features.settings.PlayerControlThemes.color(controlPreferences) or 0xFF000000.toInt())
     val p2pSettingsUiState by remember {
         P2pSettingsRepository.ensureLoaded()
         P2pSettingsRepository.uiState
@@ -217,11 +222,17 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             LocalPlayerControlGlassEnabled provides playerSettingsUiState.playerControlGlassEnabled,
             LocalPlayerThemeGlassTint provides androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
         ) {
-            runtime.RenderPlayerRuntimeUi(
-                partyPanelWidth = partyPanelWidth,
-                partyPanelInset = partyPanelInset,
-                dockPartyPanel = dockPartyPanel,
-            )
+            androidx.compose.material3.MaterialTheme(
+                colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(primary = controlAccent),
+            ) {
+                CompositionLocalProvider(LocalPlayerControlAccent provides controlAccent) {
+                    runtime.RenderPlayerRuntimeUi(
+                        partyPanelWidth = partyPanelWidth,
+                        partyPanelInset = partyPanelInset,
+                        dockPartyPanel = dockPartyPanel,
+                    )
+                }
+            }
         }
     }
 }

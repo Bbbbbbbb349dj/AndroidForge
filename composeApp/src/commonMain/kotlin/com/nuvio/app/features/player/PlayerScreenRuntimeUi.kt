@@ -529,7 +529,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
         val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
         val orientationToggleSupported = rememberPlayerOrientationToggleSupported()
         val portraitPlayback by PlayerOrientationPreference.portrait.collectAsStateWithLifecycle()
-        val pipAvailable = isIos && playerSettingsUiState.miniPlayerEnabled &&
+        val pipAvailable = isIos && enhancedSettings.pictureInPictureEnabled && playerSettingsUiState.miniPlayerEnabled &&
             playerController?.isPictureInPictureSupported() == true
         // Live TV channel artwork is not a title logo; retain the program title text instead.
         val playerTitleLogo = if (isLiveTvPlayback) null else logo
@@ -638,7 +638,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                         controlsVisible = false
                     }
                 }
-                !isIos && playerSettingsUiState.miniPlayerEnabled && canHandOffToMiniPlayer() -> {
+                !isIos && enhancedSettings.pictureInPictureEnabled && playerSettingsUiState.miniPlayerEnabled && canHandOffToMiniPlayer() -> {
                     {
                         InAppLogger.info("Player/MiniPlayer", "minimize requested")
                         if (handOffToMiniPlayer()) args.onBack()
@@ -686,7 +686,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                     openEpisodesPanel()
                 }
             } else null,
-            onChaptersClick = if (playbackSnapshot.chapters.isNotEmpty()) {
+            onChaptersClick = if (enhancedSettings.showChaptersButton && playbackSnapshot.chapters.isNotEmpty()) {
                 {
                     openChaptersPanel()
                 }

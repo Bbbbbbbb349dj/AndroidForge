@@ -42,6 +42,9 @@ internal suspend fun fetchHlsSegment(
                     source.request(MAX_SEGMENT_BYTES + 1)
                     if (source.buffer.size > MAX_SEGMENT_BYTES) throw IOException("HLS segment exceeds the safe memory limit")
                     source.readByteArray().also { bytes ->
+                        if (bytes.isEmpty() || (body.contentLength() >= 0L && bytes.size.toLong() != body.contentLength())) {
+                            throw IOException("Incomplete HLS segment response")
+                        }
                         if (byteRange != null && bytes.size.toLong() != byteRange.second - byteRange.first + 1) {
                             throw IOException("Incomplete HLS byte range")
                         }
