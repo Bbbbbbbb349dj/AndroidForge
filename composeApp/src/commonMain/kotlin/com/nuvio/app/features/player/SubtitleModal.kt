@@ -184,6 +184,7 @@ fun SubtitleModal(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val railMaxHeight = (maxHeight - 180.dp).coerceAtLeast(48.dp)
+            val subtitleRailWidth = (maxWidth - 120.dp).coerceIn(150.dp, 300.dp)
 
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -263,7 +264,7 @@ fun SubtitleModal(
 
                     SubtitleRail(
                         title = stringResource(Res.string.compose_player_subtitles),
-                        width = (maxWidth - 120.dp).coerceIn(150.dp, 300.dp),
+                        width = subtitleRailWidth,
                     ) {
                         when {
                             options.isEmpty() -> {

@@ -158,7 +158,8 @@ enum class AndroidPlaybackEngine(
     val label: String,
 ) {
     Auto("Auto"),
-    ExoPlayer("ExoPlayer"),
+    ExoPlayer("Nuvio (ExoPlayer)"),
+    CloudStream("CloudStream (built-in)"),
     Libmpv("libmpv"),
     Vlc("VLC (built-in)"),
 }

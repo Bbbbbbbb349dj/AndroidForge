@@ -248,6 +248,14 @@ actual fun PlatformPlayerSurface(
             onSnapshot = surfaceOnSnapshot,
             onError = surfaceOnError,
         )
+        ResolvedAndroidPlaybackEngine.CloudStream -> CloudStreamPlayerSurface(
+            sourceUrl = sourceUrl, sourceAudioUrl = sourceAudioUrl, sourceHeaders = sanitizePlaybackHeaders(sourceHeaders),
+            externalSubtitles = externalSubtitles, modifier = modifier,
+            playWhenReady = playWhenReady && castBridge?.isCasting != true,
+            initialPositionMs = initialPositionMs, initialPositionRequestKey = initialPositionRequestKey,
+            resizeMode = resizeMode, onInitialPositionHandled = onInitialPositionHandled,
+            onControllerReady = surfaceOnControllerReady, onSnapshot = surfaceOnSnapshot, onError = surfaceOnError,
+        )
         ResolvedAndroidPlaybackEngine.Vlc -> VlcPlayerSurface(
             sourceUrl = sourceUrl, sourceHeaders = sanitizePlaybackHeaders(sourceHeaders),
             externalSubtitles = externalSubtitles, modifier = modifier,
@@ -286,6 +294,7 @@ actual fun PlatformPlayerSurface(
 }
 
 private enum class ResolvedAndroidPlaybackEngine {
+    CloudStream,
     ExoPlayer,
     Libmpv,
     Vlc,
@@ -297,6 +306,7 @@ private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybac
         AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
         AndroidPlaybackEngine.Vlc -> ResolvedAndroidPlaybackEngine.Vlc
+        AndroidPlaybackEngine.CloudStream -> ResolvedAndroidPlaybackEngine.CloudStream
     }
 
 @androidx.annotation.OptIn(UnstableApi::class)

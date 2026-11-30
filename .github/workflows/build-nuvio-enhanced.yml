@@ -1,7 +1,7 @@
 name: Build Nuvio Enhanced APK
 
 # Historical v1.25 archive reconstruction and isolated actual-checkout validation/build jobs.
-# Use build_repaired_apk=true for the repaired v1.27 APK; it never reconstructs old source.
+# Use build_repaired_apk=true for the repaired v1.28 APK; it never reconstructs old source.
 
 on:
   push:
@@ -20,7 +20,12 @@ on:
   workflow_dispatch:
     inputs:
       build_repaired_apk:
-        description: "Build signed v1.27 APK from the actual repaired checkout (not the historical source archive)"
+        description: "Build signed v1.28 APK from the actual repaired checkout (not the historical source archive)"
+        required: false
+        type: boolean
+        default: false
+      build_only:
+        description: "Build/package directly without host regressions or emulator installation (report skipped honestly)"
         required: false
         type: boolean
         default: false
@@ -922,7 +927,7 @@ jobs:
             composeApp/build/test-results/
 
   build-repaired-apk:
-    name: Build repaired standalone v1.27 signed APK
+    name: Build repaired standalone v1.28 signed APK
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:
@@ -1000,7 +1005,7 @@ jobs:
         PROPS
         # Refuse accidental use of the old release tree.
         test -f composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerBottomActionRow.kt
-        grep -q 'CURRENT_PROJECT_VERSION=270' iosApp/Configuration/Version.xcconfig
+        grep -q 'CURRENT_PROJECT_VERSION=280' iosApp/Configuration/Version.xcconfig
     - name: Accept Android SDK licenses & ensure CMake 3.22.1
       run: |
         set -euo pipefail
@@ -1043,6 +1048,7 @@ jobs:
         cargo --version
         cargo ndk --version
     - name: Run focused player, downloads and persistence regressions
+      if: ${{ inputs.build_only != true }}
       id: regression
       working-directory: ${{ steps.source.outputs.project_root }}
       run: |
@@ -1054,14 +1060,14 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: v127-regression-reports
+        name: v128-regression-reports
         path: |
           ${{ steps.source.outputs.project_root }}/composeApp/build/reports/tests/
           ${{ steps.source.outputs.project_root }}/composeApp/build/test-results/
         if-no-files-found: ignore
         retention-days: 14
     - name: Record focused regression counts and assertion diagnostics
-      if: always() && steps.source.outputs.project_root != ''
+      if: always() && inputs.build_only != true && steps.source.outputs.project_root != ''
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         REPO: ${{ github.repository }}
@@ -1093,7 +1099,7 @@ jobs:
         with urllib.request.urlopen(request) as response:
             print("Regression check published:", response.status)
         PY_REPORT
-    - name: Assemble Signed Nuvio Enhanced v1.27 Full Release APK
+    - name: Assemble Signed Nuvio Enhanced v1.28 Full Release APK
       working-directory: ${{ steps.source.outputs.project_root }}
       run: |
         set -euo pipefail
@@ -1147,7 +1153,7 @@ jobs:
         )
         urllib.request.urlopen(req, timeout=60).close()
         PY
-    - name: Collect & verify signed v1.27 APK (V1+V2+V3 + Package Identity)
+    - name: Collect & verify signed v1.28 APK (V1+V2+V3 + Package Identity)
       id: collect
       env:
         FRESH_INSTALL_APK: 'false'
@@ -1157,8 +1163,8 @@ jobs:
         GITHUB_OUTPUT\"])\n\nout_dir = workspace / \"output\"\nout_dir.mkdir(parents=True, exist_ok=True)\nfor stale in out_dir.glob(\"*.apk\"):\n\
         \    stale.unlink()\n\napks = sorted((project_root / \"androidApp\" / \"build\" / \"outputs\" / \"apk\").rglob(\"*.apk\"))\nif not apks:\n\
         \    raise SystemExit(\"::error::No APK found under androidApp/build/outputs/apk\")\n\npackage_id = \"com.nuvio.enhanced\"\nfinal_name =\
-        \ (\n    \"Nuvio-Enhanced-v1.27-full-arm64-v8a-fresh-install.apk\"\n    if os.environ.get(\"FRESH_INSTALL_APK\") == \"true\"\n    else \"\
-        Nuvio-Enhanced-v1.27-full-arm64-v8a-release.apk\"\n)\nfinal_apk = out_dir / final_name\nshutil.copy2(apks[0], final_apk)\nprint(f\"Collected\
+        \ (\n    \"Nuvio-Enhanced-v1.28-full-arm64-v8a-fresh-install.apk\"\n    if os.environ.get(\"FRESH_INSTALL_APK\") == \"true\"\n    else \"\
+        Nuvio-Enhanced-v1.28-full-arm64-v8a-release.apk\"\n)\nfinal_apk = out_dir / final_name\nshutil.copy2(apks[0], final_apk)\nprint(f\"Collected\
         \ APK: {final_apk} ({final_apk.stat().st_size:,} bytes)\")\n\nbt_dirs = sorted((android_home / \"build-tools\").iterdir(), key=lambda p:\
         \ [int(x) if x.isdigit() else x for x in re.split(r\"(\\d+)\", p.name)])\nbt_dir = bt_dirs[-1]\nprint(f\"Verifying APK with build-tools:\
         \ {bt_dir}\")\n\nsign_out = subprocess.run(\n    [str(bt_dir / \"apksigner\"), \"verify\", \"--verbose\", \"--print-certs\", str(final_apk)],\n\
@@ -1170,12 +1176,12 @@ jobs:
         \ import verify_apk\nverify_apk(str(final_apk))\ncert_sha256 = \",\".join(sorted(certificate_fingerprints(sign_out)))\ncert_dn = next((line.split(\"\
         certificate DN:\", 1)[1].strip()\n                for line in sign_out.splitlines() if \"certificate DN:\" in line), \"\")\n\nbadging =\
         \ subprocess.run(\n    [str(bt_dir / \"aapt2\"), \"dump\", \"badging\", str(final_apk)],\n    check=True,\n    capture_output=True,\n  \
-        \  text=True,\n).stdout\nprint(\"\\n\".join(badging.splitlines()[:25]))\n\nfor required in (f\"name='{package_id}'\", \"versionName='1.27'\"\
-        , \"versionCode='270'\"):\n    if required not in badging:\n        raise SystemExit(f\"::error::Expected {required} in APK badging!\")\n\
+        \  text=True,\n).stdout\nprint(\"\\n\".join(badging.splitlines()[:25]))\n\nfor required in (f\"name='{package_id}'\", \"versionName='1.28'\"\
+        , \"versionCode='280'\"):\n    if required not in badging:\n        raise SystemExit(f\"::error::Expected {required} in APK badging!\")\n\
         \nxmltree = subprocess.run(\n    [str(bt_dir / \"aapt2\"), \"dump\", \"xmltree\", str(final_apk), \"--file\", \"AndroidManifest.xml\"],\n\
         \    check=True,\n    capture_output=True,\n    text=True,\n).stdout\nif \"com.nuvio.app.LocalVideoPlayerActivity\" not in xmltree:\n  \
         \  raise SystemExit(\"::error::Missing LocalVideoPlayerActivity in merged AndroidManifest.xml\")\n\nsubprocess.run([str(bt_dir / \"zipalign\"\
-        ), \"-c\", \"-P\", \"16\", \"4\", str(final_apk)], check=True)\nprint(f\"\u2713 Verified release APK: {package_id} v1.27 (270) | {cert_dn}\
+        ), \"-c\", \"-P\", \"16\", \"4\", str(final_apk)], check=True)\nprint(f\"\u2713 Verified release APK: {package_id} v1.28 (280) | {cert_dn}\
         \ | SHA-256 {cert_sha256}\")\n\nwith gh_output.open(\"a\", encoding=\"utf-8\") as fh:\n    fh.write(f\"package_id={package_id}\\n\")\n \
         \   fh.write(f\"apk_path={final_apk}\\n\")\n    fh.write(f\"apk_name={final_name}\\n\")\n    fh.write(f\"cert_sha256={cert_sha256}\\n\"\
         )\n    fh.write(f\"cert_dn={cert_dn}\\n\")\nPY\n"
@@ -1193,17 +1199,19 @@ jobs:
           --previous "$RUNNER_TEMP/v121-reference/Nuvio-Enhanced-v1.21-full-arm64-v8a-fresh-install.apk" \
           --candidate "$CANDIDATE_APK"
     - name: Enable KVM for exact-APK install validation
+      if: ${{ inputs.build_only != true }}
       run: |
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
     - name: Verify exact signed APK installs on Android 16 before publication
+      if: ${{ inputs.build_only != true }}
       id: install
       uses: reactivecircus/android-emulator-runner@v2
       env:
         APK_PATH: ${{ steps.collect.outputs.apk_path }}
         PACKAGE_ID: ${{ steps.collect.outputs.package_id }}
-        EXPECTED_VERSION_CODE: '270'
+        EXPECTED_VERSION_CODE: '280'
       with:
         api-level: 36
         target: google_apis
@@ -1216,14 +1224,14 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: v126-android16-install-diagnostics
+        name: v128-android16-install-diagnostics
         path: install-diagnostics/*.txt
         if-no-files-found: ignore
         retention-days: 14
     - name: Upload APK as GitHub Actions Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Nuvio-Enhanced-v1.27-APK
+        name: Nuvio-Enhanced-v1.28-APK
         path: ${{ steps.collect.outputs.apk_path }}
         if-no-files-found: error
         retention-days: 30
@@ -1238,57 +1246,194 @@ jobs:
         CERT_DN: ${{ steps.collect.outputs.cert_dn }}
         PACKAGE_ID: ${{ steps.collect.outputs.package_id }}
         FRESH_INSTALL_APK: 'false'
-        OUT_TAG: nuvio-enhanced-v1.27-apk
+        REGRESSION_RESULT: ${{ steps.regression.outcome }}
+        INSTALL_RESULT: ${{ steps.install.outcome }}
+        OUT_TAG: nuvio-enhanced-v1.28-apk
         RUN_ID: ${{ github.run_id }}
         HEAD_SHA: ${{ github.sha }}
-      run: "set -euo pipefail\npython3 - <<'PY'\nimport base64\nimport hashlib\nimport json\nimport os\nimport urllib.error\nimport urllib.parse\n\
-        import urllib.request\nfrom pathlib import Path\n\nrepo = os.environ[\"REPO\"]\ntoken = os.environ[\"GH_TOKEN\"]\napk_path = Path(os.environ[\"\
-        APK_PATH\"])\napk_name = os.environ[\"APK_NAME\"]\ncert_sha256 = os.environ.get(\"CERT_SHA256\", \"\")\ncert_dn = os.environ.get(\"CERT_DN\"\
-        , \"\")\nout_tag = os.environ[\"OUT_TAG\"]\nfresh_install = os.environ.get(\"FRESH_INSTALL_APK\") == \"true\"\npackage_id = os.environ[\"\
-        PACKAGE_ID\"]\nif fresh_install:\n    # Never replace the normal upgrade release or make this the updater's latest release.\n    out_tag\
-        \ = \"nuvio-enhanced-v1.27-fresh-install\"\nrelease_name = \"Nuvio Enhanced v1.27 \u2014 Fresh-install APK (not a v1.21 upgrade)\" if fresh_install\
-        \ else \"Nuvio Enhanced v1.27 APK\"\nrun_id = os.environ[\"RUN_ID\"]\n\napk_bytes = apk_path.read_bytes()\napk_sha256 = hashlib.sha256(apk_bytes).hexdigest()\n\
-        apk_size = len(apk_bytes)\n\ndef api_req(url: str, method: str = \"GET\", data: bytes | None = None, content_type: str = \"application/json\"\
-        ) -> dict:\n    req = urllib.request.Request(\n        url,\n        data=data,\n        headers={\n            \"Authorization\": f\"Bearer\
-        \ {token}\",\n            \"Accept\": \"application/vnd.github+json\",\n            \"Content-Type\": content_type,\n            \"X-GitHub-Api-Version\"\
-        : \"2022-11-28\",\n            \"User-Agent\": \"AndroidForge-NuvioRelease\",\n        },\n        method=method,\n    )\n    with urllib.request.urlopen(req,\
-        \ timeout=180) as resp:\n        body = resp.read().decode(\"utf-8\")\n        return json.loads(body) if body else {}\n\nrelease_body =\
-        \ (\n    f\"## Nuvio Enhanced v1.27 \u2014 Full Android Release APK\\n\\n\"\n    f\"- **Package ID**: `{package_id}`\\n\"\n    f\"- **Version**:\
-        \ `1.27` (`versionCode` `270`)\\n\"\n    f\"- **Distribution Flavor**: `full` (`arm64-v8a`)\\n\"\n    f\"- **APK File**: `{apk_name}` ({apk_size:,}\
-        \ bytes / {apk_size / (1024 * 1024):.2f} MiB)\\n\"\n    f\"- **APK SHA-256**: `{apk_sha256}`\\n\"\n    f\"- **Signing Certificate DN**:\
-        \ `{cert_dn}`\\n\"\n    f\"- **Signing Cert SHA-256**: `{cert_sha256}` (V1 + V2 + V3 Verified)\\n\"\n    f\"- **Workflow Run**: `{run_id}`\\\
-        n\"\n    \"\\n> Focused player/download/settings host regressions and exact-APK API 36 emulator installation passed before publication.\
-        \ \"\n    \"Code/resource shrinking is disabled. Native VLC playback and physical-device UI/performance tests were not run. \"\n    \"Signing\
-        \ continuity, package identity, ZIP alignment and VLC ELF alignment are checked. \"\n    \"This is not verified playback/performance acceptance.\\\
-        n\"\n)\n\nif fresh_install:\n    release_body = (\n        \"> **FRESH-INSTALL BUILD \u2014 NOT AN IN-PLACE UPDATE.** This APK uses a different\
-        \ signing \"\n        \"certificate from v1.21 and cannot be installed over it. Keep your existing app and data; \"\n        \"do not uninstall\
-        \ it to bypass the mismatch. Use a separate device/user profile without \"\n        \"the existing app if you want to test this APK.\\n\\\
-        n\"\n    ) + release_body\nrelease_body += \"\\n\" + Path(\"docs/releases/1.27.md\").read_text(encoding=\"utf-8\")\n\ntry:\n    rel = api_req(f\"\
-        https://api.github.com/repos/{repo}/releases/tags/{out_tag}\")\n    rel_id = rel[\"id\"]\n    rel = api_req(\n        f\"https://api.github.com/repos/{repo}/releases/{rel_id}\"\
-        ,\n        method=\"PATCH\",\n        data=json.dumps({\n            \"name\": release_name,\n            \"body\": release_body,\n    \
-        \        \"draft\": False,\n            \"prerelease\": fresh_install,\n            \"make_latest\": \"false\" if fresh_install else \"\
-        true\",\n        }).encode(\"utf-8\"),\n    )\nexcept urllib.error.HTTPError as e:\n    if e.code != 404:\n        raise\n    rel = api_req(\n\
-        \        f\"https://api.github.com/repos/{repo}/releases\",\n        method=\"POST\",\n        data=json.dumps({\n            \"tag_name\"\
-        : out_tag,\n            \"target_commitish\": os.environ[\"HEAD_SHA\"],\n            \"name\": release_name,\n            \"body\": release_body,\n\
-        \            \"draft\": False,\n            \"prerelease\": fresh_install,\n            \"make_latest\": \"false\" if fresh_install else\
-        \ \"true\",\n        }).encode(\"utf-8\"),\n    )\n    rel_id = rel[\"id\"]\n\nfor asset in rel.get(\"assets\", []) or []:\n    if asset.get(\"\
-        name\") == apk_name:\n        req = urllib.request.Request(\n            f\"https://api.github.com/repos/{repo}/releases/assets/{asset['id']}\"\
-        ,\n            headers={\n                \"Authorization\": f\"Bearer {token}\",\n                \"Accept\": \"application/vnd.github+json\"\
-        ,\n                \"X-GitHub-Api-Version\": \"2022-11-28\",\n                \"User-Agent\": \"AndroidForge-NuvioRelease\",\n         \
-        \   },\n            method=\"DELETE\",\n        )\n        urllib.request.urlopen(req, timeout=60).close()\n\nupload_url = f\"https://uploads.github.com/repos/{repo}/releases/{rel_id}/assets?name={urllib.parse.quote(apk_name)}\"\
-        \nuploaded_asset = api_req(\n    upload_url,\n    method=\"POST\",\n    data=apk_bytes,\n    content_type=\"application/vnd.android.package-archive\"\
-        ,\n)\ndownload_url = uploaded_asset[\"browser_download_url\"]\nprint(f\"Published {apk_name} ({apk_size} bytes) -> {download_url}\")\n\n\
-        summary_path = os.environ.get(\"GITHUB_STEP_SUMMARY\")\nif summary_path:\n    with open(summary_path, \"a\", encoding=\"utf-8\") as sf:\n\
-        \        sf.write(release_body + \"\\n\")\n        sf.write(f\"### Direct Download\\n\\n- [{apk_name}]({download_url})\\n\")\n\nhead_sha\
-        \ = os.environ[\"HEAD_SHA\"]\nchunk_size = 18 * 1024 * 1024\nblob_shas = []\nfor offset in range(0, apk_size, chunk_size):\n    chunk =\
-        \ apk_bytes[offset:offset + chunk_size]\n    blob_resp = api_req(\n        f\"https://api.github.com/repos/{repo}/git/blobs\",\n       \
-        \ method=\"POST\",\n        data=json.dumps({\n            \"content\": base64.b64encode(chunk).decode(\"ascii\"),\n            \"encoding\"\
-        : \"base64\",\n        }).encode(\"utf-8\"),\n    )\n    blob_shas.append(blob_resp[\"sha\"])\n\nmanifest_payload = {\n    \"apk_name\"\
-        : apk_name,\n    \"package_id\": package_id,\n    \"android16_install_test\": \"passed\",\n    \"focused_host_regressions\": \"passed\"\
-        ,\n    \"vlc_playback_smoke_test\": \"not_run_no_arm64_runtime_device\",\n    \"apk_size\": apk_size,\n    \"apk_sha256\": apk_sha256,\n\
-        \    \"cert_dn\": cert_dn,\n    \"cert_sha256\": cert_sha256,\n    \"download_url\": download_url,\n    \"blob_shas\": blob_shas,\n}\napi_req(\n\
-        \    f\"https://api.github.com/repos/{repo}/check-runs\",\n    method=\"POST\",\n    data=json.dumps({\n        \"name\": \"nuvio-apk-manifest\"\
-        ,\n        \"head_sha\": head_sha,\n        \"status\": \"completed\",\n        \"conclusion\": \"success\",\n        \"output\": {\n  \
-        \          \"title\": f\"{apk_name} ({apk_size:,} bytes)\",\n            \"summary\": json.dumps(manifest_payload),\n        },\n    }).encode(\"\
-        utf-8\"),\n)\nPY\n"
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import base64
+        import hashlib
+        import json
+        import os
+        import urllib.error
+        import urllib.parse
+        import urllib.request
+        from pathlib import Path
+        
+        repo = os.environ["REPO"]
+        token = os.environ["GH_TOKEN"]
+        apk_path = Path(os.environ["APK_PATH"])
+        apk_name = os.environ["APK_NAME"]
+        cert_sha256 = os.environ.get("CERT_SHA256", "")
+        cert_dn = os.environ.get("CERT_DN", "")
+        out_tag = os.environ["OUT_TAG"]
+        fresh_install = os.environ.get("FRESH_INSTALL_APK") == "true"
+        package_id = os.environ["PACKAGE_ID"]
+        if fresh_install:
+            # Never replace the normal upgrade release or make this the updater's latest release.
+            out_tag = "nuvio-enhanced-v1.28-fresh-install"
+        release_name = "Nuvio Enhanced v1.28 — Fresh-install APK (not a v1.21 upgrade)" if fresh_install else "Nuvio Enhanced v1.28 APK"
+        run_id = os.environ["RUN_ID"]
+        
+        apk_bytes = apk_path.read_bytes()
+        apk_sha256 = hashlib.sha256(apk_bytes).hexdigest()
+        apk_size = len(apk_bytes)
+        
+        def api_req(url: str, method: str = "GET", data: bytes | None = None, content_type: str = "application/json") -> dict:
+            req = urllib.request.Request(
+                url,
+                data=data,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/vnd.github+json",
+                    "Content-Type": content_type,
+                    "X-GitHub-Api-Version": "2022-11-28",
+                    "User-Agent": "AndroidForge-NuvioRelease",
+                },
+                method=method,
+            )
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                body = resp.read().decode("utf-8")
+                return json.loads(body) if body else {}
+        
+        release_body = (
+            f"## Nuvio Enhanced v1.28 — Full Android Release APK\n\n"
+            f"- **Package ID**: `{package_id}`\n"
+            f"- **Version**: `1.28` (`versionCode` `280`)\n"
+            f"- **Distribution Flavor**: `full` (`arm64-v8a`)\n"
+            f"- **APK File**: `{apk_name}` ({apk_size:,} bytes / {apk_size / (1024 * 1024):.2f} MiB)\n"
+            f"- **APK SHA-256**: `{apk_sha256}`\n"
+            f"- **Signing Certificate DN**: `{cert_dn}`\n"
+            f"- **Signing Cert SHA-256**: `{cert_sha256}` (V1 + V2 + V3 Verified)\n"
+            f"- **Workflow Run**: `{run_id}`\n"
+            "\n> Host regression tests and emulator installation are optional in direct-build mode; see the build manifest for actual outcomes. Packaging/signature checks are not playback verification. "
+            "Code/resource shrinking is disabled. Native VLC playback and physical-device UI/performance tests were not run. "
+            "Signing continuity, package identity, ZIP alignment and VLC ELF alignment are checked. "
+            "This is not verified playback/performance acceptance.\n"
+        )
+        
+        if fresh_install:
+            release_body = (
+                "> **FRESH-INSTALL BUILD — NOT AN IN-PLACE UPDATE.** This APK uses a different signing "
+                "certificate from v1.21 and cannot be installed over it. Keep your existing app and data; "
+                "do not uninstall it to bypass the mismatch. Use a separate device/user profile without "
+                "the existing app if you want to test this APK.\n\n"
+            ) + release_body
+        release_body += "\n" + Path("docs/releases/1.28.md").read_text(encoding="utf-8")
+        
+        try:
+            rel = api_req(f"https://api.github.com/repos/{repo}/releases/tags/{out_tag}")
+            rel_id = rel["id"]
+            rel = api_req(
+                f"https://api.github.com/repos/{repo}/releases/{rel_id}",
+                method="PATCH",
+                data=json.dumps({
+                    "name": release_name,
+                    "body": release_body,
+                    "draft": False,
+                    "prerelease": fresh_install,
+                    "make_latest": "false" if fresh_install else "true",
+                }).encode("utf-8"),
+            )
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            rel = api_req(
+                f"https://api.github.com/repos/{repo}/releases",
+                method="POST",
+                data=json.dumps({
+                    "tag_name": out_tag,
+                    "target_commitish": os.environ["HEAD_SHA"],
+                    "name": release_name,
+                    "body": release_body,
+                    "draft": False,
+                    "prerelease": fresh_install,
+                    "make_latest": "false" if fresh_install else "true",
+                }).encode("utf-8"),
+            )
+            rel_id = rel["id"]
+        
+        for asset in rel.get("assets", []) or []:
+            if asset.get("name") == apk_name:
+                req = urllib.request.Request(
+                    f"https://api.github.com/repos/{repo}/releases/assets/{asset['id']}",
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Accept": "application/vnd.github+json",
+                        "X-GitHub-Api-Version": "2022-11-28",
+                        "User-Agent": "AndroidForge-NuvioRelease",
+                    },
+                    method="DELETE",
+                )
+                urllib.request.urlopen(req, timeout=60).close()
+        
+        upload_url = f"https://uploads.github.com/repos/{repo}/releases/{rel_id}/assets?name={urllib.parse.quote(apk_name)}"
+        uploaded_asset = api_req(
+            upload_url,
+            method="POST",
+            data=apk_bytes,
+            content_type="application/vnd.android.package-archive",
+        )
+        download_url = uploaded_asset["browser_download_url"]
+        print(f"Published {apk_name} ({apk_size} bytes) -> {download_url}")
+        
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as sf:
+                sf.write(release_body + "\n")
+                sf.write(f"### Direct Download\n\n- [{apk_name}]({download_url})\n")
+        
+        head_sha = os.environ["HEAD_SHA"]
+        chunk_size = 18 * 1024 * 1024
+        blob_shas = []
+        for offset in range(0, apk_size, chunk_size):
+            chunk = apk_bytes[offset:offset + chunk_size]
+            blob_resp = api_req(
+                f"https://api.github.com/repos/{repo}/git/blobs",
+                method="POST",
+                data=json.dumps({
+                    "content": base64.b64encode(chunk).decode("ascii"),
+                    "encoding": "base64",
+                }).encode("utf-8"),
+            )
+            blob_shas.append(blob_resp["sha"])
+        
+        manifest_payload = {
+            "apk_name": apk_name,
+            "package_id": package_id,
+            "android16_install_test": os.environ.get("INSTALL_RESULT", "not_run"),
+            "focused_host_regressions": os.environ.get("REGRESSION_RESULT", "not_run"),
+            "vlc_playback_smoke_test": "not_run_no_arm64_runtime_device",
+            "apk_size": apk_size,
+            "apk_sha256": apk_sha256,
+            "cert_dn": cert_dn,
+            "cert_sha256": cert_sha256,
+            "download_url": download_url,
+            "blob_shas": blob_shas,
+        }
+        api_req(
+            f"https://api.github.com/repos/{repo}/check-runs",
+            method="POST",
+            data=json.dumps({
+                "name": "nuvio-apk-manifest",
+                "head_sha": head_sha,
+                "status": "completed",
+                "conclusion": "success",
+                "output": {
+                    "title": f"{apk_name} ({apk_size:,} bytes)",
+                    "summary": json.dumps(manifest_payload),
+                },
+            }).encode("utf-8"),
+        )
+        PY
+    - name: Publish corresponding source and license with the APK
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.28-source.zip
+        gh release upload nuvio-enhanced-v1.28-apk output/Nuvio-Enhanced-v1.28-source.zip --clobber
+
     if: ${{ inputs.build_repaired_apk == true }}

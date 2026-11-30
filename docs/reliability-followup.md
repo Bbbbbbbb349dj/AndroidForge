@@ -11,17 +11,11 @@ The previous signing/install/test gates did not establish real provider playback
 - Progressive download retries no longer truncate a partial file on missing validators, ignored Range responses, or HTTP 416. Without a validated 206 response, the existing prefix is byte-compared against the full response before appending unseen bytes. This may re-download the prefix but retains verified progress; changed resources stop with an actionable error. Bounded retry count is no longer reset by every successful chunk.
 - Playback read timeout raised to 45 seconds; rebuffer budget raised to five seconds. The watchdog includes BUFFERING/OPENING, allows at least 60 seconds with neither buffer nor position progress, retries the same source once, and only then offers an error/uses the existing opt-in automatic-source fallback gates. Same-MIME network-probe recovery now actually prepares playback instead of silently clearing the error.
 
-## CloudStream scope — explicitly incomplete
+## CloudStream embedding follow-up
 
-The real upstream player is NOT embedded, and full CloudStream feature parity is NOT implemented. Settings provide a clearly labelled external CloudStream option requiring its separately installed app (stable or prerelease). It targets upstream's exported `DownloadedPlayerActivity`, using the documented `links` / `subs` JSON extras to forward request headers, English subtitles, and resume position. The external app owns its UI and functionality. This is not an ExoPlayer rename and does not fulfill the request for all CloudStream features integrated in-process.
+The rejected external-player option has been removed. The full distribution now compiles upstream CS3IPlayer plus its decoder, preview/live helpers, and Media3 1.8-compatible recursive Matroska extractor into the APK. Settings select Nuvio or CloudStream without a separate app. See `third_party/cloudstream-player/README.md` for exact pinned revisions, license, host adaptations and limitations.
 
-Protocol reference inspected via GitHub API:
-- `recloudstream/cloudstream/app/src/main/java/com/lagradost/cloudstream3/actions/temp/CloudStreamPackage.kt`
-- `.../ui/player/OfflinePlaybackHelper.kt`
-- `.../ui/player/DownloadedPlayerActivity.kt`
-- `app/src/main/AndroidManifest.xml`
-
-The upstream license is GPLv3; no upstream player implementation has been copied into this change.
+This is the real upstream engine under Nuvio controls, **not all of CloudStream's original player screens/settings or complete feature parity**. That expanded request remains incomplete. No claim of physical-device/provider verification is made.
 
 ## Validation limits
 

@@ -2200,11 +2200,11 @@ private fun PlaybackEngineDialog(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AndroidPlaybackEngine.entries.forEach { engine ->
+            AndroidPlaybackEngine.entries.filter { it != AndroidPlaybackEngine.CloudStream || com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled }.forEach { engine ->
                 val isSelected = engine == selectedEngine
                 DialogOption(
                     text = engine.label,
-                    description = stringResource(descriptions.getValue(engine)),
+                    description = if (engine == AndroidPlaybackEngine.CloudStream) "CloudStream's actual embedded CS3IPlayer engine with its Matroska extractor, live recovery, subtitle decoder and previews. Uses Nuvio's controls; no separate app required." else stringResource(descriptions.getValue(engine)),
                     selected = isSelected,
                     onClick = { onEngineSelected(engine) },
                 )

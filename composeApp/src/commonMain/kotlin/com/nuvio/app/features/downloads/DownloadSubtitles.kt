@@ -103,6 +103,7 @@ internal object DownloadSubtitles {
     /** Save the user-selected track once; later playback reads it with no network. */
     suspend fun cacheSelected(localVideoUri: String, subtitle: com.nuvio.app.features.player.AddonSubtitle): String =
         withContext(Dispatchers.IO) {
+            require(com.nuvio.app.features.player.isEnglishSubtitle(subtitle.language, subtitle.label)) { "Only English subtitles are enabled" }
             selectedTrackMutex.lock()
             try {
                 val storage = DownloadSubtitleStorage(localVideoUri)
@@ -129,7 +130,7 @@ internal object DownloadSubtitles {
         // Nuvio Enhanced: content:// SAF URIs are supported by DownloadSubtitleStorage too.
         if (!localVideoUri.startsWith("file:") && !localVideoUri.startsWith("content:")) return emptyList()
         val storage = DownloadSubtitleStorage(localVideoUri)
-        return readManifest(storage).tracks.mapNotNull { track ->
+        return readManifest(storage).tracks.filter { com.nuvio.app.features.player.isEnglishSubtitle(it.language, it.name) }.mapNotNull { track ->
             val uri = storage.localFileUri(track.fileName) ?: return@mapNotNull null
             StreamSubtitle(url = uri, language = track.language, name = track.name)
         }

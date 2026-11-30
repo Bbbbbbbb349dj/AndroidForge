@@ -509,6 +509,7 @@ kotlin {
                     implementation(libs.conscrypt.android)
                     implementation("me.xdrop:fuzzywuzzy:1.4.0")
                     implementation("org.mozilla:rhino:1.8.1")
+                    implementation("com.github.albfernandez:juniversalchardet:2.5.0")
                     implementation("com.uwetrottmann.tmdb2:tmdb-java:2.13.0")
                     implementation("dev.whyoleg.cryptography:cryptography-core:0.6.0")
                     implementation("dev.whyoleg.cryptography:cryptography-provider-optimal:0.6.0")

@@ -29,8 +29,6 @@ internal actual object ExternalPlayerPlatform {
                 AndroidSystemPlayerId,
                 runBlocking { getString(Res.string.external_player_android_system) },
             ),
-            ExternalPlayerApp("com.lagradost.cloudstream3", "CloudStream (external app required)"),
-            ExternalPlayerApp("com.lagradost.cloudstream3.prerelease", "CloudStream prerelease (external app required)"),
         )
 
     actual fun open(
@@ -40,7 +38,7 @@ internal actual object ExternalPlayerPlatform {
         val context = appContext ?: return ExternalPlayerOpenResult.Failed
         val uri = request.sourceUrl.toExternalPlaybackUri(context)
             ?: return ExternalPlayerOpenResult.Failed
-        val intent = buildExternalPlayerIntent(context, request, uri).apply { configureCloudStream(playerId, request, uri) }.apply {
+        val intent = buildExternalPlayerIntent(context, request, uri).apply {
             // Required when launching from application context (fire-and-forget path)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -62,25 +60,8 @@ internal actual object ExternalPlayerPlatform {
         val context = appContext ?: return ExternalPlayerIntentResult.Failed
         val uri = request.sourceUrl.toExternalPlaybackUri(context)
             ?: return ExternalPlayerIntentResult.Failed
-        val intent = buildExternalPlayerIntent(context, request, uri).apply { configureCloudStream(playerId, request, uri) }
+        val intent = buildExternalPlayerIntent(context, request, uri)
         return ExternalPlayerIntentResult.Success(intent)
-    }
-
-    private fun Intent.configureCloudStream(playerId: String?, request: ExternalPlayerPlaybackRequest, uri: Uri) {
-        if (playerId !in setOf("com.lagradost.cloudstream3", "com.lagradost.cloudstream3.prerelease")) return
-        setClassName(requireNotNull(playerId), "com.lagradost.cloudstream3.ui.player.DownloadedPlayerActivity")
-        val video = org.json.JSONObject().apply {
-            put("url", if (uri.scheme == "content") org.json.JSONObject.NULL else uri.toString())
-            put("uri", if (uri.scheme == "content") uri.toString() else org.json.JSONObject.NULL)
-            put("mimeType", request.sourceUrl.videoMimeType()); put("name", request.buildPlayerTitle(true))
-            put("headers", org.json.JSONObject(request.sourceHeaders)); put("quality", org.json.JSONObject.NULL)
-        }
-        putExtra("links", arrayOf(video.toString()))
-        putExtra("subs", request.subtitles.orEmpty().filter { isEnglishSubtitle(it.lang, it.name) }.map {
-            org.json.JSONObject().apply { put("url", it.url); put("name", it.name); put("mimeType", "application/x-subrip") }.toString()
-        }.toTypedArray())
-        putExtra("id", request.sourceUrl.hashCode()); putExtra("pos", request.resumePositionMs)
-        request.durationMs?.let { putExtra("dur", it) }
     }
 
     private fun buildExternalPlayerIntent(

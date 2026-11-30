@@ -48,19 +48,6 @@ internal fun PlaybackPlayerSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                if (!isIos) {
-                    SettingsSwitchRow(
-                        title = "Use CloudStream player (external)",
-                        description = "Opens the real installed CloudStream app. Off uses Nuvio's in-app player. CloudStream must be installed separately; this is not an embedded clone.",
-                        checked = settings.externalPlayerEnabled && settings.externalPlayerId.orEmpty().startsWith("com.lagradost.cloudstream3"),
-                        isTablet = isTablet,
-                        onCheckedChange = { useCloudStream ->
-                            if (useCloudStream) PlayerSettingsRepository.setExternalPlayerId("com.lagradost.cloudstream3")
-                            PlayerSettingsRepository.setExternalPlayerEnabled(useCloudStream)
-                        },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                }
                 SettingsSwitchRow(
                     title = "Back arrow on the right",
                     description = if (enhanced.playerBackButtonOnRight) "Player back arrow: top-right" else "Player back arrow: top-left",
