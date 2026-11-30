@@ -130,6 +130,10 @@ const val toleranceAfterUs = 300_000L
 
 @OptIn(UnstableApi::class)
 class CS3IPlayer : IPlayer {
+    // Optional Nuvio bridges. Null defaults preserve upstream behavior for other hosts.
+    internal var hostRenderersFactory: ((Context) -> DefaultRenderersFactory)? = null
+    internal var hostAudioDelayUs: (() -> Long)? = null
+    internal var hostLoadControl: (() -> androidx.media3.exoplayer.LoadControl)? = null
     private var playerListener: Player.Listener? = null
     private var isPlaying = false
     private var exoPlayer: ExoPlayer? = null
@@ -950,7 +954,7 @@ class CS3IPlayer : IPlayer {
                     }
 
                     val factory = if (isSoftwareDecodingEnabled) {
-                        DefaultRenderersFactory(context).apply {
+                        (hostRenderersFactory?.invoke(context) ?: DefaultRenderersFactory(context)).apply {
                             setEnableDecoderFallback(true)
                             setExtensionRendererMode(
                                 if (isSoftwareDecodingPreferred)
@@ -961,7 +965,7 @@ class CS3IPlayer : IPlayer {
                         }
                     } else {
                         // no nextlib = EXTENSION_RENDERER_MODE_OFF
-                        DefaultRenderersFactory(context)
+                        hostRenderersFactory?.invoke(context) ?: DefaultRenderersFactory(context)
                     }
 
                     val style = CustomDecoder.style
@@ -1088,6 +1092,8 @@ class CS3IPlayer : IPlayer {
                         ).build()
                 )
 
+        hostLoadControl?.let { exoPlayerBuilder.setLoadControl(it()) }
+
         // Because "Java rules" the media3 team hates to do open classes so we have to copy paste the entire thing to add a custom extractor
         // This includes the updated MKV extractor that enabled seeking in formats where the seek information is at the back of the file
         val extractorFactor = UpdatedDefaultExtractorsFactory()
@@ -1206,7 +1212,9 @@ class CS3IPlayer : IPlayer {
             // Merge video, subtitles and external audio tracks
             val allSources = listOf(videoMediaSource) + subSources + audioSources
             setMediaSource(
-                MergingMediaSource(*allSources.toTypedArray()),
+                MergingMediaSource(*allSources.toTypedArray()).let { merged ->
+                    hostAudioDelayUs?.let { com.nuvio.app.features.player.AudioDelayMediaSource(merged, it) } ?: merged
+                },
                 playbackPosition
             )
             setHandleAudioBecomingNoisy(true)

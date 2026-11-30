@@ -83,6 +83,8 @@ internal class PlayerScreenRuntime(
     val isLiveTvPlayback: Boolean get() = contentType == "live"
 
     lateinit var scope: CoroutineScope
+    var subtitleAttachmentJob: Job? = null
+    var manualSubtitleDelayRevision = 0L
     lateinit var hapticFeedback: HapticFeedback
 
     var playerSettingsUiState by mutableStateOf(PlayerSettingsUiState())

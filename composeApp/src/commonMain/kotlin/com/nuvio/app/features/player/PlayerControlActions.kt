@@ -139,12 +139,8 @@ private fun PlayerLockControl(isLocked: Boolean, onLockToggle: () -> Unit) {
 private const val ShowUpstreamStreamInfoAction = false
 
 @Composable
-internal fun PlayerControlActions(
+internal fun playerToolbarActionMap(
     playbackSnapshot: PlayerPlaybackSnapshot,
-    displayedPositionMs: Long,
-    showRemainingTime: Boolean,
-    onRuntimeClick: () -> Unit,
-    metrics: PlayerLayoutMetrics,
     resizeMode: PlayerResizeMode,
     onSubtitleClick: () -> Unit,
     onAudioClick: () -> Unit,
@@ -176,25 +172,13 @@ internal fun PlayerControlActions(
     isPortraitPlayback: Boolean = false,
     randomNextEpisodeMode: Boolean = false,
     onRandomNextEpisodeModeToggle: (() -> Unit)? = null,
-    onInteraction: () -> Unit,
-    extraActions: @Composable () -> Unit = {},
-) {
+): Map<PlayerToolbarButton, PlayerControlAction> {
     val enhancedSettings by remember {
         NuvioEnhancedSettingsRepository.ensureLoaded()
         NuvioEnhancedSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
 
-    val playerSettings by remember {
-        PlayerSettingsRepository.ensureLoaded()
-        PlayerSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
-
-    // Keyed by toolbar button so the user's "Player buttons" layout (Settings
-    // -> Playback -> Player, default player only) decides the bar order, which
-    // buttons stay on the bar, and which sit behind the arrow. Enhanced
-    // "Hide player buttons" toggles still filter first: a toggled-off button
-    // never appears, whatever the layout says.
-    val availableActions = listOfNotNull(
+    return listOfNotNull(
         onPartyClick?.takeIf { !enhancedSettings.hidePlayerWatchParty }?.let {
             PlayerToolbarButton.WATCH_PARTY to PlayerControlAction(
                 stringResource(Res.string.party_title), it,
@@ -325,13 +309,96 @@ internal fun PlayerControlActions(
             )
         },
     ).toMap()
+}
+
+@Composable
+internal fun PlayerControlActions(
+    playbackSnapshot: PlayerPlaybackSnapshot,
+    displayedPositionMs: Long,
+    showRemainingTime: Boolean,
+    onRuntimeClick: () -> Unit,
+    metrics: PlayerLayoutMetrics,
+    resizeMode: PlayerResizeMode,
+    onSubtitleClick: () -> Unit,
+    onAudioClick: () -> Unit,
+    onSourcesClick: (() -> Unit)?,
+    onEpisodesClick: (() -> Unit)?,
+    onChaptersClick: (() -> Unit)? = null,
+    onNextEpisodeClick: (() -> Unit)?,
+    onSpeedClick: () -> Unit,
+    speedPickerVisible: Boolean = false,
+    onSpeedSelected: (Float) -> Unit = {},
+    onSpeedPickerDismiss: () -> Unit = {},
+    onResizeModeClick: () -> Unit,
+    onVideoSettingsClick: (() -> Unit)?,
+    onOpenInExternalPlayer: (() -> Unit)?,
+    onStreamInfoClick: () -> Unit,
+    onSubmitIntroClick: (() -> Unit)?,
+    qualityLabel: String? = null,
+    onQualityClick: (() -> Unit)? = null,
+    onSwitchEngineClick: (() -> Unit)? = null,
+    onInfoClick: (() -> Unit)? = null,
+    onRateClick: (() -> Unit)? = null,
+    userRating: Int? = null,
+    onPartyClick: (() -> Unit)? = null,
+    partyActive: Boolean = false,
+    onPictureInPictureClick: (() -> Unit)? = null,
+    onCastClick: (() -> Unit)? = null,
+    isCasting: Boolean = false,
+    onOrientationToggleClick: (() -> Unit)? = null,
+    isPortraitPlayback: Boolean = false,
+    randomNextEpisodeMode: Boolean = false,
+    onRandomNextEpisodeModeToggle: (() -> Unit)? = null,
+    onInteraction: () -> Unit,
+    extraActions: @Composable () -> Unit = {},
+    showRuntime: Boolean = true,
+    additionalOverflowActions: List<PlayerControlAction> = emptyList(),
+) {
+    val availableActions = playerToolbarActionMap(
+        playbackSnapshot = playbackSnapshot,
+        resizeMode = resizeMode,
+        onSubtitleClick = onSubtitleClick,
+        onAudioClick = onAudioClick,
+        onSourcesClick = onSourcesClick,
+        onEpisodesClick = onEpisodesClick,
+        onChaptersClick = onChaptersClick,
+        onNextEpisodeClick = onNextEpisodeClick,
+        onSpeedClick = onSpeedClick,
+        speedPickerVisible = speedPickerVisible,
+        onSpeedSelected = onSpeedSelected,
+        onSpeedPickerDismiss = onSpeedPickerDismiss,
+        onResizeModeClick = onResizeModeClick,
+        onVideoSettingsClick = onVideoSettingsClick,
+        onOpenInExternalPlayer = onOpenInExternalPlayer,
+        onStreamInfoClick = onStreamInfoClick,
+        onSubmitIntroClick = onSubmitIntroClick,
+        qualityLabel = qualityLabel,
+        onQualityClick = onQualityClick,
+        onSwitchEngineClick = onSwitchEngineClick,
+        onInfoClick = onInfoClick,
+        onRateClick = onRateClick,
+        userRating = userRating,
+        onPartyClick = onPartyClick,
+        partyActive = partyActive,
+        onPictureInPictureClick = onPictureInPictureClick,
+        onCastClick = onCastClick,
+        isCasting = isCasting,
+        onOrientationToggleClick = onOrientationToggleClick,
+        isPortraitPlayback = isPortraitPlayback,
+        randomNextEpisodeMode = randomNextEpisodeMode,
+        onRandomNextEpisodeModeToggle = onRandomNextEpisodeModeToggle,
+    )
+    val playerSettings by remember {
+        PlayerSettingsRepository.ensureLoaded()
+        PlayerSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
     val layout = playerSettings.toolbarLayout
     val primaryActions = layout.visibleButtons.mapNotNull { availableActions[it] }
-    val overflowActions = layout.hiddenButtons.mapNotNull { availableActions[it] }
+    val overflowActions = layout.hiddenButtons.mapNotNull { availableActions[it] } + additionalOverflowActions
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
             PlayerBottomActionRow(primaryActions, overflowActions, onInteraction, extraActions)
-            Box(
+            if (showRuntime) Box(
                 modifier = Modifier.align(Alignment.End)
                     .height(44.dp)
                     .widthIn(min = 48.dp)

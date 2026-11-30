@@ -6,7 +6,8 @@ class PlayerStabilityV123Test {
     @Test fun embeddedVlcIsSelectableAndEngineCycleReachesEveryEngine() {
         assertEquals(AndroidPlaybackEngine.Vlc, AndroidPlaybackEngine.entries.first { it.name == "Vlc" })
         assertEquals(AndroidPlaybackEngine.Vlc, AndroidPlaybackEngine.Libmpv.switchTarget)
-        assertEquals(AndroidPlaybackEngine.ExoPlayer, AndroidPlaybackEngine.Vlc.switchTarget)
+        assertEquals(AndroidPlaybackEngine.CloudStream, AndroidPlaybackEngine.Vlc.switchTarget)
+        assertEquals(AndroidPlaybackEngine.ExoPlayer, AndroidPlaybackEngine.CloudStream.switchTarget)
         assertEquals(AndroidPlaybackEngine.Libmpv, AndroidPlaybackEngine.ExoPlayer.switchTarget)
     }
     @Test fun vlcPreservesSupportedHttpOptions() {

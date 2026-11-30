@@ -19,6 +19,7 @@ internal fun StreamSubtitle.toAddonSubtitle(): AddonSubtitle = AddonSubtitle(
     language = language,
     display = name?.takeIf { it.isNotBlank() } ?: language,
     addonName = name,
+    headers = headers.orEmpty(),
 )
 
 internal fun mergeStreamAndAddonSubtitles(

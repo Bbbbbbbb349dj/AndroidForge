@@ -19,6 +19,14 @@ Sources live under `composeApp/src/androidFull/kotlin/com/lagradost/cloudstream3
 - Use stable Media3 DRM UUID constants instead of prerelease-only CloudStream constants; adapt subtitle renderer reset to the public Media3 1.8 signature.
 - The 1.9-only fragmented-MP4 extractor flag is omitted with Media3 1.8. Upstream recursive Matroska seek-head support is retained via its 1.8 port.
 
+## Additional host bridges (source follow-up; not in published v1.28)
+
+- Optional host renderer/load-control/audio-delay hooks preserve upstream defaults when unset. The Nuvio host supplies PCM gain processing, merged-source audio offset and Nuvio buffer/memory policy. Encoded audio is decoded to PCM so gain is not bypassed.
+- Engine-native video quality enumeration/overrides, basic selected-format media info and bounded chapter extraction now feed Nuvio's existing panels.
+- Container-index AutoSync wraps the controller; authenticated subtitle playback uses a local copy while analysis retains original URL/headers. Raw retimed file paths are normalized to file URIs.
+- Existing volume-boost session bridge is attached/released with the CloudStream player.
+- These additions are not yet compiled or runtime-verified. Full inventory: `docs/CLOUDSTREAM_PARITY.md`.
+
 ## Scope, not a parity claim
 
 This is an embedded upstream **engine integration under Nuvio's UI**, not all of CloudStream's original `GeneratorPlayer` / `FullScreenPlayer` / gesture/settings/online-subtitle screens. Nuvio supplies its own controls, internet English subtitle search and gesture system. Full upstream feature/UI parity is not implemented or claimed. Device/provider playback remains unverified.

@@ -444,25 +444,24 @@ internal fun filterAddonSubtitlesForSettings(
     settings: PlayerSettingsUiState,
 ): List<AddonSubtitle> {
     val shouldFilter = settings.subtitleStyle.showOnlyPreferredLanguages
-    if (!shouldFilter) return subtitles
+    val english = subtitles.filter { isEnglishSubtitle(it.language, it.label) }
+    if (!shouldFilter) return english
 
     val targets = preferredSubtitleTargetsForSettings(settings)
     if (targets.isEmpty()) return emptyList()
 
-    return subtitles.filter { subtitle ->
+    return english.filter { subtitle ->
         targets.any { target ->
             SubtitleLanguageMatching.matchesLanguageCode(subtitle.language, target)
         }
     }
 }
 
-internal fun preferredSubtitleTargetsForSettings(settings: PlayerSettingsUiState): List<String> {
-    return resolvePreferredSubtitleLanguageTargets(
-        preferredSubtitleLanguage = settings.preferredSubtitleLanguage,
-        secondaryPreferredSubtitleLanguage = settings.secondaryPreferredSubtitleLanguage,
-        deviceLanguages = DeviceLanguagePreferences.preferredLanguageCodes(),
-    ).filterNot { it == SubtitleLanguageOption.FORCED }
-}
+internal fun preferredSubtitleTargetsForSettings(settings: PlayerSettingsUiState): List<String> =
+    when (normalizeLanguageCode(settings.preferredSubtitleLanguage)) {
+        SubtitleLanguageOption.NONE, SubtitleLanguageOption.FORCED -> emptyList()
+        else -> listOf("en")
+    }
 
 internal fun findPersistedAudioTrackIndex(
     tracks: List<AudioTrack>,

@@ -957,6 +957,17 @@ internal fun PlayerScreenRuntime.saveDirectStreamForReuse(
 
 
 internal fun PlayerScreenRuntime.selectPlayerQuality(qualityId: String?) {
+    if (playerQualityState.variants.any { it.id.startsWith("native:") }) {
+        val nativeId = qualityId?.takeUnless { it == PlayerQualityAutoId }?.removePrefix("native:")
+        if (playerController?.selectVideoQuality(nativeId) == true) {
+            selectedPlayerQualityId = qualityId.takeUnless { it == PlayerQualityAutoId }
+            showQualityPanel = false
+            controlsVisible = true
+            return
+        }
+        com.nuvio.app.core.ui.NuvioToastController.show("This video track is no longer available; reopen Quality")
+        return
+    }
     selectedPlayerQualityId = qualityId.takeUnless { it == PlayerQualityAutoId }
     val selectedVariant = playerQualityState.selectedVariantFor(selectedPlayerQualityId)
     activePlaybackSourceUrl = playerQualityState.playbackUrlFor(selectedPlayerQualityId) ?: activeSourceUrl

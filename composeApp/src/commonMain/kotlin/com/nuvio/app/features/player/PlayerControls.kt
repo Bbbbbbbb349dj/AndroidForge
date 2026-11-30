@@ -378,35 +378,56 @@ internal fun PlayerControlsShell(
                         .padding(horizontal = metrics.horizontalPadding)
                         .padding(horizontal = 4.dp),
                 ) {
-                ProgressControls(
-                    playbackSnapshot = playbackSnapshot,
-                    displayedPositionMs = displayedPositionMs,
-                    metrics = metrics,
-                    showRemainingTime = showRemainingTime,
-                    onRuntimeClick = onRuntimeClick,
-                    resizeMode = resizeMode,
-                    onScrubChange = onScrubChange,
-                    onScrubFinished = onScrubFinished,
-                    onResizeModeClick = onResizeModeClick,
-                    onSpeedClick = onSpeedClick,
-                    speedPickerVisible = speedPickerVisible,
-                    onSpeedSelected = onSpeedSelected,
-                    onSpeedPickerDismiss = onSpeedPickerDismiss,
-                    onSubtitleClick = onSubtitleClick,
-                    onAudioClick = onAudioClick,
-                    onSourcesClick = onSourcesClick,
-                    onEpisodesClick = onEpisodesClick,
-                    onNextEpisodeClick = onNextEpisodeClick,
-                    onChaptersClick = onChaptersClick,
-                    onLiveChannelsClick = onLiveChannelsClick,
-                    qualityLabel = qualityLabel,
-                    onQualityClick = onQualityClick,
-                    seekPreview = seekPreview,
-                    onTimelineTouchChange = onTimelineTouchChange,
-                    onPictureInPictureClick = onPictureInPictureClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    extraActions = bottomActions,
-                )
+                    PlayerSeekBar(
+                        durationMs = playbackSnapshot.durationMs, displayedPositionMs = displayedPositionMs,
+                        bufferedPositionMs = playbackSnapshot.bufferedPositionMs, chapters = playbackSnapshot.chapters,
+                        metrics = metrics, onScrubChange = onScrubChange, onScrubFinished = onScrubFinished,
+                        seekPreview = seekPreview, onTouchChange = onTimelineTouchChange, showTimeRow = true,
+                    )
+                    PlayerControlActions(
+                        showRuntime = false,
+                        additionalOverflowActions = listOfNotNull(onLiveChannelsClick?.let {
+                            PlayerControlAction(stringResource(Res.string.compose_player_channels), it, icon = Icons.Rounded.Tv)
+                        }),
+                        extraActions = bottomActions,
+                        playbackSnapshot = playbackSnapshot,
+                        displayedPositionMs = displayedPositionMs,
+                        showRemainingTime = showRemainingTime,
+                        onRuntimeClick = onRuntimeClick,
+                        metrics = metrics,
+                        resizeMode = resizeMode,
+                        onSubtitleClick = { onSubtitleClick?.invoke() },
+                        onAudioClick = { onAudioClick?.invoke() },
+                        onSourcesClick = onSourcesClick,
+                        onEpisodesClick = onEpisodesClick,
+                        onChaptersClick = onChaptersClick,
+                        onNextEpisodeClick = onNextEpisodeClick,
+                        onSpeedClick = { onSpeedClick?.invoke() },
+                        speedPickerVisible = speedPickerVisible,
+                        onSpeedSelected = onSpeedSelected,
+                        onSpeedPickerDismiss = onSpeedPickerDismiss,
+                        onResizeModeClick = onResizeModeClick,
+                        onVideoSettingsClick = onVideoSettingsClick,
+                        onOpenInExternalPlayer = onOpenInExternalPlayer,
+                        onStreamInfoClick = onStreamInfoClick,
+                        onSubmitIntroClick = onSubmitIntroClick,
+                        qualityLabel = qualityLabel,
+                        onQualityClick = onQualityClick,
+                        onSwitchEngineClick = onSwitchEngineClick,
+                        onInfoClick = onInfoClick,
+                        onRateClick = onRateClick,
+                        userRating = userRating,
+                        onPartyClick = onPartyClick,
+                        partyActive = partyActive,
+                        onPictureInPictureClick = onPictureInPictureClick,
+                        onCastClick = onCastClick,
+                        isCasting = isCasting,
+                        onOrientationToggleClick = onOrientationToggleClick,
+                        isPortraitPlayback = isPortraitPlayback,
+                        randomNextEpisodeMode = randomNextEpisodeMode,
+                        onRandomNextEpisodeModeToggle = onRandomNextEpisodeModeToggle,
+                        onInteraction = onInteraction,
+                    )
                 }
             }
             if (showPlaybackControls && !useLegacyLayout) {
@@ -938,74 +959,6 @@ internal fun PlayPauseControlButton(
     }
 }
 
-@Composable
-private fun ProgressControls(
-    playbackSnapshot: PlayerPlaybackSnapshot,
-    displayedPositionMs: Long,
-    metrics: PlayerLayoutMetrics,
-    showRemainingTime: Boolean = false,
-    onRuntimeClick: () -> Unit = {},
-    resizeMode: PlayerResizeMode,
-    onScrubChange: (Long) -> Unit,
-    onScrubFinished: (Long) -> Unit,
-    onResizeModeClick: () -> Unit,
-    onSpeedClick: (() -> Unit)? = null,
-    speedPickerVisible: Boolean = false,
-    onSpeedSelected: (Float) -> Unit = {},
-    onSpeedPickerDismiss: () -> Unit = {},
-    onSubtitleClick: (() -> Unit)? = null,
-    onAudioClick: (() -> Unit)? = null,
-    onSourcesClick: (() -> Unit)? = null,
-    onEpisodesClick: (() -> Unit)? = null,
-    onNextEpisodeClick: (() -> Unit)? = null,
-    onChaptersClick: (() -> Unit)? = null,
-    onLiveChannelsClick: (() -> Unit)? = null,
-    qualityLabel: String? = null,
-    onQualityClick: (() -> Unit)? = null,
-    seekPreview: SeekPreviewController? = null,
-    onTimelineTouchChange: (Boolean) -> Unit = {},
-    onPictureInPictureClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    extraActions: @Composable () -> Unit = {},
-) {
-    val aspectRatioPainter = appIconPainter(AppIconResource.PlayerAspectRatio)
-    val subtitlesPainter = appIconPainter(AppIconResource.PlayerSubtitles)
-    val audioPainter = appIconPainter(AppIconResource.PlayerAudioFilled)
-    val sourcesPainter = appIconPainter(AppIconResource.PlayerSource)
-    val enhancedSettings by remember {
-        NuvioEnhancedSettingsRepository.ensureLoaded()
-        NuvioEnhancedSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
-
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        PlayerSeekBar(
-            durationMs = playbackSnapshot.durationMs, displayedPositionMs = displayedPositionMs,
-            bufferedPositionMs = playbackSnapshot.bufferedPositionMs,
-            chapters = playbackSnapshot.chapters, metrics = metrics,
-            onScrubChange = onScrubChange, onScrubFinished = onScrubFinished,
-            seekPreview = seekPreview, onTouchChange = onTimelineTouchChange, showTimeRow = true,
-        )
-        val settings by PlayerSettingsRepository.uiState.collectAsStateWithLifecycle()
-        val actions = listOfNotNull(
-            onSourcesClick?.let { PlayerToolbarButton.SOURCES to PlayerControlAction(stringResource(Res.string.compose_player_sources), it, painter = sourcesPainter) },
-            onAudioClick?.let { PlayerToolbarButton.AUDIO to PlayerControlAction(stringResource(Res.string.compose_player_audio), it, painter = audioPainter) },
-            onQualityClick?.let { PlayerToolbarButton.QUALITY to PlayerControlAction(qualityLabel ?: "Quality", it, icon = Icons.Rounded.HighQuality) },
-            onSubtitleClick?.let { PlayerToolbarButton.SUBTITLES to PlayerControlAction(stringResource(Res.string.compose_player_subtitles), it, painter = subtitlesPainter) },
-            onSpeedClick?.takeUnless { enhancedSettings.hidePlayerSpeed }?.let {
-                PlayerToolbarButton.SPEED to PlayerControlAction(stringResource(Res.string.compose_player_speed), it, icon = Icons.Rounded.Speed,
-                    popup = { PlayerSpeedPopup(speedPickerVisible, playbackSnapshot.playbackSpeed, onSpeedSelected, onSpeedPickerDismiss) })
-            },
-            if (!enhancedSettings.hidePlayerResizeMode) PlayerToolbarButton.RESIZE to PlayerControlAction(stringResource(resizeMode.labelRes), onResizeModeClick, painter = aspectRatioPainter) else null,
-            onPictureInPictureClick?.takeUnless { enhancedSettings.hidePlayerPip }?.let { PlayerToolbarButton.PICTURE_IN_PICTURE to PlayerControlAction("PiP", it, icon = Icons.Rounded.PictureInPictureAlt) },
-            onChaptersClick?.let { PlayerToolbarButton.CHAPTERS to PlayerControlAction(stringResource(Res.string.player_chapters), it, icon = Icons.AutoMirrored.Rounded.ListAlt) },
-            onNextEpisodeClick?.let { PlayerToolbarButton.NEXT_EPISODE to PlayerControlAction(stringResource(Res.string.player_next_episode), it, icon = Icons.Rounded.SkipNext) },
-            onEpisodesClick?.let { PlayerToolbarButton.EPISODES to PlayerControlAction(stringResource(Res.string.compose_player_episodes), it, icon = Icons.Rounded.VideoLibrary) },
-        ).toMap()
-        val layout = settings.toolbarLayout
-        val live = listOfNotNull(onLiveChannelsClick?.let { PlayerControlAction(stringResource(Res.string.compose_player_channels), it, icon = Icons.Rounded.Tv) })
-        PlayerBottomActionRow(layout.visibleButtons.mapNotNull(actions::get), layout.hiddenButtons.mapNotNull(actions::get) + live, extraActions = extraActions)
-    }
-}
 
 private val PlayerTimelineThumbInset = 2.dp
 

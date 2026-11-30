@@ -1064,22 +1064,8 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             selectedSubtitleIndex = -1
             useCustomSubtitles = true
             preferredSubtitleSelectionApplied = true
-            persistAddonSubtitlePreference(addon)
-            val sourceAtSelection = activeSourceUrl
-            val selectionKey = addon.selectionKey
-            scope.launch {
-                try {
-                    val playableSubtitle = if (sourceAtSelection.isLocalSubtitleUri() && !addon.url.isLocalSubtitleUri()) {
-                        com.nuvio.app.features.downloads.DownloadSubtitles.cacheSelected(sourceAtSelection, addon)
-                    } else prepareInternetSubtitle(addon)
-                    if (activeSourceUrl == sourceAtSelection && selectedAddonSubtitleId == selectionKey) {
-                        attachSelectedAddonSubtitleWithAutoSync(playableSubtitle)
-                    }
-                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
-                } catch (_: Exception) {
-                    com.nuvio.app.core.ui.NuvioToastController.show("English subtitle download failed. Check your connection or select another result.")
-                }
-            }
+            subtitleAutoSyncState = SubtitleAutoSyncUiState()
+            attachRuntimeAddonSubtitle(addon, AddonSubtitleAttachment.Selected)
             if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
         },
         onFetchAddonSubtitles = { fetchAddonSubtitlesForActiveItem() },

@@ -143,6 +143,22 @@ internal fun FoldControls(
     modifier: Modifier = Modifier,
     titleLogo: String? = null,
     showTitleLogo: Boolean = false,
+    qualityLabel: String? = null,
+    onQualityClick: (() -> Unit)? = null,
+    onInfoClick: (() -> Unit)? = null,
+    onRateClick: (() -> Unit)? = null,
+    userRating: Int? = null,
+    onPictureInPictureClick: (() -> Unit)? = null,
+    onCastClick: (() -> Unit)? = null,
+    isCasting: Boolean = false,
+    onOrientationToggleClick: (() -> Unit)? = null,
+    isPortraitPlayback: Boolean = false,
+    randomNextEpisodeMode: Boolean = false,
+    onRandomNextEpisodeModeToggle: (() -> Unit)? = null,
+    speedPickerVisible: Boolean = false,
+    onSpeedSelected: (Float) -> Unit = {},
+    onSpeedPickerDismiss: () -> Unit = {},
+    extraActions: @Composable () -> Unit = {},
 ) {
     val currentOnWake by rememberUpdatedState(onWake)
     val contentAlpha by animateFloatAsState(
@@ -150,7 +166,7 @@ internal fun FoldControls(
         animationSpec = tween(durationMillis = if (dimmed) 700 else 150),
         label = "foldControlsAlpha",
     )
-    val actions = playerControlActions(
+    val actions = playerToolbarActionMap(
         playbackSnapshot = playbackSnapshot,
         resizeMode = resizeMode,
         onSubtitleClick = onSubtitleClick,
@@ -158,20 +174,31 @@ internal fun FoldControls(
         onSourcesClick = onSourcesClick,
         onEpisodesClick = onEpisodesClick,
         onChaptersClick = onChaptersClick,
-        onNextEpisodeClick = null,
+        onNextEpisodeClick = onNextEpisodeClick,
         onSpeedClick = onSpeedClick,
+        speedPickerVisible = speedPickerVisible,
+        onSpeedSelected = onSpeedSelected,
+        onSpeedPickerDismiss = onSpeedPickerDismiss,
         onResizeModeClick = onResizeModeClick,
         onVideoSettingsClick = onVideoSettingsClick,
         onOpenInExternalPlayer = onOpenInExternalPlayer,
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
-    ) + listOfNotNull(
-        onSwitchEngineClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.cd_switch_player_engine), it,
-                icon = Icons.Rounded.SwapHoriz, button = PlayerToolbarButton.SWITCH_ENGINE,
-            )
-        },
+        qualityLabel = qualityLabel,
+        onQualityClick = onQualityClick,
+        onSwitchEngineClick = onSwitchEngineClick,
+        onInfoClick = onInfoClick,
+        onRateClick = onRateClick,
+        userRating = userRating,
+        onPartyClick = onPartyClick,
+        partyActive = partyActive,
+        onPictureInPictureClick = onPictureInPictureClick,
+        onCastClick = onCastClick,
+        isCasting = isCasting,
+        onOrientationToggleClick = onOrientationToggleClick,
+        isPortraitPlayback = isPortraitPlayback,
+        randomNextEpisodeMode = randomNextEpisodeMode,
+        onRandomNextEpisodeModeToggle = onRandomNextEpisodeModeToggle,
     )
     val interact: (() -> Unit) -> () -> Unit = { action ->
         {
@@ -326,10 +353,9 @@ internal fun FoldControls(
         }
 
         val settings by PlayerSettingsRepository.uiState.collectAsState()
-        val keyed = actions.mapNotNull { action -> action.button?.let { it to action } }.toMap()
         val layout = settings.toolbarLayout
-        PlayerBottomActionRow(layout.visibleButtons.mapNotNull(keyed::get),
-            layout.hiddenButtons.mapNotNull(keyed::get) + actions.filter { it.button == null }, onInteraction)
+        PlayerBottomActionRow(layout.visibleButtons.mapNotNull(actions::get),
+            layout.hiddenButtons.mapNotNull(actions::get), onInteraction, extraActions)
 
     }
 }

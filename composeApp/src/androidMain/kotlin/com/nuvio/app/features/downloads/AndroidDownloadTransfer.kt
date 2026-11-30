@@ -86,7 +86,7 @@ internal suspend fun transferAndroidDownload(
 
                     val range = response.header("Content-Range")?.let(::parseDownloadContentRange)
                     val resumed = response.code == 206
-                    if (resumed && (range == null || range.first != offset)) {
+                    if (resumed && (range == null || range.first != offset || range.second == null)) {
                         throw IOException("Server returned an invalid download range")
                     }
                     val startingBytes = if (resumed) offset else 0L
@@ -133,8 +133,9 @@ internal suspend fun transferAndroidDownload(
                             }
                         }
 
-                        if (totalBytes == null) throw IOException("Server did not provide a complete file length; choose another source")
-                        if (item.totalBytes != null && item.totalBytes > 0L && totalBytes < item.totalBytes) {
+                        val chunkFramed = response.header("Transfer-Encoding").orEmpty().split(',').any { it.trim().equals("chunked", true) }
+                        if (totalBytes == null && !chunkFramed) throw IOException("Source has neither a file length nor a framed chunked response; completion cannot be established safely")
+                        if (item.totalBytes != null && item.totalBytes > 0L && totalBytes != null && totalBytes < item.totalBytes) {
                             throw IOException("Source returned a shorter file than expected; reselect the source")
                         }
                         if (contentType.contains("text/html") || contentType.contains("application/json")) {
@@ -195,6 +196,11 @@ internal suspend fun transferAndroidDownload(
                         ensureActive()
                         if (downloaded <= 0L || sink.length() != downloaded || (totalBytes != null && downloaded != totalBytes) || (resumed && rangeLength != null && downloaded - startingBytes != rangeLength)) {
                             throw IOException("Download ended before all bytes were received")
+                        }
+                        if (totalBytes == null) {
+                            if (item.totalBytes != null && downloaded < item.totalBytes) throw IOException("Chunked source ended before the saved expected file size")
+                            onHeaders(downloaded, responseValidator ?: validator)
+                            onProgress(downloaded, downloaded)
                         }
                     }
                     return@async

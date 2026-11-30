@@ -11,6 +11,18 @@ class EnglishSubtitlePolicyTest {
         assertFalse(isEnglishSubtitle(null, ""))
     }
 
+    @Test fun staleLanguageSettingsCannotHideEnglishOrExposeForeignSubtitles() {
+        val subtitles = listOf(
+            AddonSubtitle("en", "https://example.test/en", "en", "English"),
+            AddonSubtitle("fr", "https://example.test/fr", "fr", "French"),
+        )
+        for (preferredOnly in listOf(true, false)) {
+            val settings = PlayerSettingsUiState(preferredSubtitleLanguage = "fr",
+                subtitleStyle = SubtitleStyleState.DEFAULT.copy(showOnlyPreferredLanguages = preferredOnly))
+            assertEquals(listOf("en"), filterAddonSubtitlesForSettings(subtitles, settings).map { it.id })
+        }
+    }
+
     @Test fun builtinWorksWithoutAnInstalledSubtitleAddon() {
         assertEquals("https://opensubtitles-v3.strem.io/subtitles/movie/tt1160419.json",
             builtInEnglishSubtitleRequest("movie", "tt1160419")?.url)

@@ -18,6 +18,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -67,7 +68,14 @@ internal fun CloudStreamPlayerSurface(
     val snapshot = rememberUpdatedState(onSnapshot)
     val initialHandled = rememberUpdatedState(onInitialPositionHandled)
     val session = remember(sourceUrl, sourceAudioUrl, sourceHeaders, initialPositionRequestKey) {
-        CloudStreamSession(context)
+        CloudStreamSession(context, sourceUrl, sourceHeaders)
+    }
+    val scope = rememberCoroutineScope()
+    val autoSync = com.nuvio.app.features.autosync.rememberLibmpvAutoSyncCoordinator(
+        scope, sourceUrl, sourceHeaders, externalSubtitles, "en",
+    )
+    val controller = remember(session, autoSync) {
+        autoSync.wrap(session.controller) { _, path -> session.controller.setSubtitleUri(path) }
     }
     DisposableEffect(session, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -92,7 +100,7 @@ internal fun CloudStreamPlayerSurface(
         session.core.initCallbacks({ event ->
             if (!session.closed) when (event) {
                 is PlayerAttachedEvent -> {
-                    session.player = event.player as? ExoPlayer
+                    session.attachPlayer(event.player as? ExoPlayer)
                     session.view.player = session.player
                     // CloudStream renders cues through its own decoding/styling pipeline.
                     session.core.initSubtitles(session.view.subtitleView, null, SubtitlesFragment.getCurrentSavedStyle())
@@ -103,7 +111,7 @@ internal fun CloudStreamPlayerSurface(
                 else -> Unit
             }
         })
-        onControllerReady(session.controller)
+        onControllerReady(controller)
         try {
             val subtitles = externalSubtitles.filter { isEnglishSubtitle(it.language, it.name) }
                 .map { session.subtitle(it.url, it.name ?: "English", it.headers.orEmpty()) }.toSet()
@@ -155,14 +163,33 @@ internal fun CloudStreamPlayerSurface(
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-private class CloudStreamSession(private val context: Context) {
+private class CloudStreamSession(
+    private val context: Context,
+    private val sourceUrl: String,
+    private val sourceHeaders: Map<String, String>,
+) {
+    private var chapters: List<PlayerChapter>? = null
+    @Volatile private var audioDelayUs = 0L
+    @Volatile private var amplificationDb = 0
     val core = CS3IPlayer().apply {
         cacheSize = 32L * 1024 * 1024
         simpleCacheSize = 128L * 1024 * 1024
         videoBufferMs = 60_000
+        hostAudioDelayUs = { audioDelayUs }
+        hostRenderersFactory = { com.nuvio.app.features.player.cloudstream.CloudStreamAudioRenderersFactory(it) { amplificationDb } }
+        hostLoadControl = {
+            PlayerSettingsRepository.uiState.value.buildPlaybackLoadControl(localFileSource = sourceUrl.isLocalSubtitleUri())
+        }
     }
     val view = PlayerView(context).apply { useController = false; keepScreenOn = true }
     var player: ExoPlayer? = null
+        private set
+    private var releaseAudioBoost: (() -> Unit)? = null
+    fun attachPlayer(value: ExoPlayer?) {
+        releaseAudioBoost?.invoke()
+        player = value
+        releaseAudioBoost = value?.let(PlayerAudioBoostBridge::attachExoPlayer)
+    }
     var embedded = emptyList<SubtitleData>()
     var subtitles = emptySet<SubtitleData>()
     var closed = false
@@ -190,8 +217,8 @@ private class CloudStreamSession(private val context: Context) {
     }
     fun inPip(): Boolean = Build.VERSION.SDK_INT >= 26 && activity()?.isInPictureInPictureMode == true
     fun subtitle(url: String, name: String = "English", headers: Map<String, String> = emptyMap()) = SubtitleData(
-        name, "", url,
-        if (url.startsWith("file:") || url.startsWith("content:")) SubtitleOrigin.DOWNLOADED_FILE else SubtitleOrigin.URL,
+        name, "", if (url.startsWith("/")) java.io.File(url).toURI().toString() else url,
+        if (url.isLocalSubtitleUri()) SubtitleOrigin.DOWNLOADED_FILE else SubtitleOrigin.URL,
         when (url.substringBefore('?').substringAfterLast('.').lowercase()) {
             "vtt" -> MimeTypes.TEXT_VTT
             "ass", "ssa" -> MimeTypes.TEXT_SSA
@@ -206,12 +233,59 @@ private class CloudStreamSession(private val context: Context) {
     val controller = object : PlayerEngineController {
         override val playbackEngine = AndroidPlaybackEngine.CloudStream
         override val supportsNightMode = false
+        override val supportsAudioDelay = true
+        override val supportsAudioAmplification = true
+        override fun setAudioDelayMs(delayMs: Int) {
+            audioDelayUs = delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS).toLong() * 1_000L
+        }
+        override fun setAudioAmplificationDb(db: Int) {
+            amplificationDb = db.coerceIn(AUDIO_AMPLIFICATION_MIN_DB, AUDIO_AMPLIFICATION_MAX_DB)
+        }
         override fun play() { if (!closed) core.handleEvent(CSPlayerEvent.Play) }
         override fun pause() { if (!closed) core.handleEvent(CSPlayerEvent.Pause) }
         override fun seekTo(positionMs: Long) = core.seekTo(positionMs.coerceAtLeast(0))
         override fun seekBy(offsetMs: Long) = core.seekTime(offsetMs)
         override fun retry() { core.saveData(); core.reloadPlayer(context) }
         override fun setPlaybackSpeed(speed: Float) = core.setPlaybackSpeed(speed)
+        override fun getVideoQualities(): List<PlayerVideoQuality> = player?.currentTracks?.groups.orEmpty()
+            .flatMapIndexed { groupIndex, group ->
+                if (group.type != C.TRACK_TYPE_VIDEO) emptyList() else (0 until group.length).mapNotNull { trackIndex ->
+                    if (!group.isTrackSupported(trackIndex)) null else group.getTrackFormat(trackIndex).let { format ->
+                        PlayerVideoQuality("$groupIndex:$trackIndex", format.width.takeIf { it > 0 },
+                            format.height.takeIf { it > 0 }, format.codecs.orEmpty(), format.bitrate.toLong().takeIf { it > 0 })
+                    }
+                }
+            }
+        override fun selectVideoQuality(id: String?): Boolean {
+            val exo = player ?: return false
+            val builder = exo.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE).setMinVideoSize(0, 0)
+            if (id != null) {
+                val indices = id.split(':').mapNotNull(String::toIntOrNull)
+                if (indices.size != 2) return false
+                val group = exo.currentTracks.groups.getOrNull(indices[0]) ?: return false
+                if (group.type != C.TRACK_TYPE_VIDEO || indices[1] !in 0 until group.length || !group.isTrackSupported(indices[1])) return false
+                builder.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, indices[1]))
+            }
+            exo.trackSelectionParameters = builder.build()
+            return true
+        }
+        override suspend fun getMediaInfo(): PlayerMediaInfo {
+            val video = player?.videoFormat
+            val audio = player?.audioFormat
+            return PlayerMediaInfo(
+                videoCodec = video?.codecs ?: video?.sampleMimeType,
+                videoWidth = video?.width?.takeIf { it > 0 }, videoHeight = video?.height?.takeIf { it > 0 },
+                videoFrameRate = video?.frameRate?.takeIf { it > 0 }, videoBitrate = video?.bitrate?.takeIf { it > 0 },
+                audioCodec = audio?.codecs ?: audio?.sampleMimeType,
+                audioChannels = audio?.channelCount?.takeIf { it > 0 }, audioSampleRate = audio?.sampleRate?.takeIf { it > 0 },
+            )
+        }
+        override suspend fun getChapters(): List<PlayerChapter> {
+            chapters?.let { return it }
+            return PlayerChapterReader.read(sourceUrl, PlayerPlaybackNetworking.createDataSourceFactory(context, sourceHeaders))
+                .also { chapters = it }
+        }
         override fun getAudioTracks(): List<AudioTrack> {
             val tracks = core.getVideoTracks()
             return tracks.allAudioTracks.mapIndexed { index, track -> AudioTrack(index, track.id ?: "$index",
@@ -271,6 +345,8 @@ private class CloudStreamSession(private val context: Context) {
     fun close() {
         closed = true
         view.player = null
+        releaseAudioBoost?.invoke()
+        releaseAudioBoost = null
         core.releaseCallbacks()
         core.release()
         @Suppress("DEPRECATION")

@@ -7,6 +7,9 @@ import com.nuvio.app.features.addons.httpGetTextWithHeaders
 
 internal const val PlayerQualityAutoId = "auto"
 
+/** An engine-native track; changing it does not rebuild the media item or reset position. */
+data class PlayerVideoQuality(val id: String, val width: Int?, val height: Int?, val codec: String = "", val bandwidth: Long? = null)
+
 data class PlayerQualityVariant(
     val id: String,
     val name: String,
