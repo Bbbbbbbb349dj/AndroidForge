@@ -22,30 +22,38 @@ internal object DownloadSubtitles {
 
     suspend fun prepare(item: DownloadItem, localVideoUri: String): Unit = withContext(Dispatchers.Default) {
         val storage = DownloadSubtitleStorage(localVideoUri)
-        val manifest = readManifest(storage)
+        val contentKey = item.videoId.takeIf { it.isNotBlank() } ?: item.fileName
+        val manifest = readManifest(storage).takeIf { it.contentKey == null || it.contentKey == contentKey }
+            ?: SubtitleManifest()
         val saved = manifest.tracks.filter { storage.localFileUri(it.fileName) != null }.toMutableList()
         if (manifest.complete && saved.size == manifest.tracks.size) return@withContext
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
         val addonSubtitles = loadAddonSubtitles(item.subtitleRequests).map {
-            StreamSubtitle(url = it.url, language = it.language, name = it.display)
+            StreamSubtitle(url = it.url, language = it.language, name = it.display, headers = it.headers)
         }
         val pending = (item.sourceSubtitles + addonSubtitles)
             .distinctBy { it.url }
+            .sortedBy { if (com.nuvio.app.features.player.normalizeLanguageCode(it.language) == "en") 0 else 1 }
             .filter { subtitle ->
                 (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true)) &&
                     saved.none { it.sourceUrl == subtitle.url }
             }
+        var failedCount = 0
         for (batch in pending.chunked(4)) {
             val fetched = coroutineScope {
                 batch.map { subtitle ->
                     async {
-                        val body = try {
-                            withTimeoutOrNull(15_000L) {
-                                httpGetTextWithHeaders(subtitle.url, subtitle.headers.orEmpty())
-                            }?.takeIf { it.isNotBlank() && PlayerSubtitleCueParser.parse(it, subtitle.url).isNotEmpty() }
-                        } catch (error: Exception) {
-                            if (error is CancellationException) throw error
-                            null
+                        var body: String? = null
+                        for (attempt in 0..1) {
+                            body = try {
+                                withTimeoutOrNull(15_000L) {
+                                    httpGetTextWithHeaders(subtitle.url, subtitle.headers.orEmpty())
+                                }?.takeIf { it.isNotBlank() && PlayerSubtitleCueParser.parse(it, subtitle.url).isNotEmpty() }
+                            } catch (error: Exception) {
+                                if (error is CancellationException) throw error
+                                null
+                            }
+                            if (body != null) break
                         }
                         subtitle to body
                     }
@@ -53,7 +61,10 @@ internal object DownloadSubtitles {
             }
             for ((subtitle, body) in fetched) {
                 currentCoroutineContext().ensureActive()
-                if (body == null) continue
+                if (body == null) {
+                    failedCount++
+                    continue
+                }
                 val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
                 val fileName = "${nextFileIndex++}.$extension"
                 try {
@@ -62,18 +73,60 @@ internal object DownloadSubtitles {
                     storage.write("manifest.json", json.encodeToString(SubtitleManifest(tracks = saved.toList())))
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
+                    failedCount++
                 }
             }
         }
         currentCoroutineContext().ensureActive()
+        // Nuvio Enhanced: only seal the manifest when nothing failed, so later runs
+        // retry tracks that could not be fetched (e.g. a transient English-track failure).
+        // An empty addon response may be a timeout, not a permanent absence of subtitles.
+        val allFetched = failedCount == 0 && (item.subtitleRequests.isEmpty() || addonSubtitles.isNotEmpty())
         runCatching {
-            storage.write("manifest.json", json.encodeToString(SubtitleManifest(complete = true, tracks = saved)))
+            storage.write(
+                "manifest.json",
+                json.encodeToString(
+                    SubtitleManifest(
+                        complete = allFetched,
+                        contentKey = contentKey,
+                        tracks = saved,
+                    ),
+                ),
+            )
         }
         Unit
     }
 
+    private val selectedTrackMutex = kotlinx.coroutines.sync.Mutex()
+
+    /** Save the user-selected track once; later playback reads it with no network. */
+    suspend fun cacheSelected(localVideoUri: String, subtitle: com.nuvio.app.features.player.AddonSubtitle): String =
+        withContext(Dispatchers.IO) {
+            selectedTrackMutex.lock()
+            try {
+                val storage = DownloadSubtitleStorage(localVideoUri)
+                val manifest = readManifest(storage)
+                val existing = manifest.tracks.firstOrNull { it.sourceUrl == subtitle.url }
+                existing?.let { track -> storage.localFileUri(track.fileName)?.let { return@withContext it } }
+                val body = kotlinx.coroutines.withTimeout(15_000L) { httpGetTextWithHeaders(subtitle.url, subtitle.headers) }
+                require(PlayerSubtitleCueParser.parse(body, subtitle.url).isNotEmpty()) { "Invalid subtitle response" }
+                val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
+                val index = (manifest.tracks.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
+                val fileName = "$index.$extension"
+                storage.write(fileName, body)
+                val saved = DownloadedSubtitle(subtitle.url, fileName, subtitle.language, subtitle.label ?: subtitle.display)
+                storage.write("manifest.json", json.encodeToString(manifest.copy(
+                    tracks = manifest.tracks.filterNot { it.sourceUrl == subtitle.url } + saved,
+                )))
+                requireNotNull(storage.localFileUri(fileName)) { "Subtitle could not be saved" }
+            } finally {
+                selectedTrackMutex.unlock()
+            }
+        }
+
     fun localSubtitles(localVideoUri: String): List<StreamSubtitle> {
-        if (!localVideoUri.startsWith("file:")) return emptyList()
+        // Nuvio Enhanced: content:// SAF URIs are supported by DownloadSubtitleStorage too.
+        if (!localVideoUri.startsWith("file:") && !localVideoUri.startsWith("content:")) return emptyList()
         val storage = DownloadSubtitleStorage(localVideoUri)
         return readManifest(storage).tracks.mapNotNull { track ->
             val uri = storage.localFileUri(track.fileName) ?: return@mapNotNull null
@@ -90,6 +143,8 @@ internal object DownloadSubtitles {
 @Serializable
 private data class SubtitleManifest(
     val complete: Boolean = false,
+    /** Logical content identity (videoId, falling back to the download file name). */
+    val contentKey: String? = null,
     val tracks: List<DownloadedSubtitle> = emptyList(),
 )
 

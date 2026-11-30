@@ -70,31 +70,11 @@ data class PlayerToolbarLayout(val entries: List<PlayerToolbarEntry>) {
     }
 
     companion object {
+        private val DefaultPrimaryButtons = listOf(PlayerToolbarButton.SOURCES, PlayerToolbarButton.AUDIO, PlayerToolbarButton.QUALITY)
         val Default = PlayerToolbarLayout(
-            listOf(
-                PlayerToolbarButton.WATCH_PARTY,
-                PlayerToolbarButton.PICTURE_IN_PICTURE,
-                PlayerToolbarButton.QUALITY,
-                PlayerToolbarButton.SUBTITLES,
-                PlayerToolbarButton.AUDIO,
-                PlayerToolbarButton.NEXT_EPISODE,
-                PlayerToolbarButton.SPEED,
-                PlayerToolbarButton.RESIZE,
-                PlayerToolbarButton.CHAPTERS,
-                PlayerToolbarButton.SWITCH_ENGINE,
-                PlayerToolbarButton.SHUFFLE,
-                PlayerToolbarButton.ORIENTATION,
-                PlayerToolbarButton.CAST,
-            ).map { PlayerToolbarEntry(it, visible = true) } +
-                listOf(
-                    PlayerToolbarButton.SOURCES,
-                    PlayerToolbarButton.EPISODES,
-                    PlayerToolbarButton.RATE,
-                    PlayerToolbarButton.EXTERNAL_PLAYER,
-                    PlayerToolbarButton.PLAYBACK_INFO,
-                    PlayerToolbarButton.VIDEO_SETTINGS,
-                    PlayerToolbarButton.SUBMIT_INTRO,
-                ).map { PlayerToolbarEntry(it, visible = false) },
+            DefaultPrimaryButtons.map { PlayerToolbarEntry(it, visible = true) } +
+                PlayerToolbarButton.entries.filterNot { it in DefaultPrimaryButtons }
+                    .map { PlayerToolbarEntry(it, visible = false) },
         )
 
         fun decode(value: String?): PlayerToolbarLayout {
@@ -109,3 +89,7 @@ data class PlayerToolbarLayout(val entries: List<PlayerToolbarEntry>) {
         }
     }
 }
+
+/** Count only full-size buttons, reserving the 48dp overflow target. */
+internal fun playerRowCapacity(widthDp: Float): Int =
+    ((widthDp.coerceIn(0f, 640f) - 48f) / 76f).toInt().coerceAtLeast(0)

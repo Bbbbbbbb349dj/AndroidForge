@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.collectAsState
+import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.features.player.AndroidPlaybackEngine
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -29,5 +31,48 @@ internal fun visiblePlaybackSections(
         PlaybackSection.Buffer -> !ios && engine != AndroidPlaybackEngine.Libmpv
         PlaybackSection.P2p -> p2pVisible
         else -> true
+    }
+}
+
+/** Route every subsection to its own renderer; the legacy root is not a subsection. */
+internal fun androidx.compose.foundation.lazy.LazyListScope.playbackSectionContent(isTablet: Boolean, section: PlaybackSection) {
+    item {
+        val state = com.nuvio.app.features.player.PlayerSettingsRepository.uiState
+        com.nuvio.app.features.player.PlayerSettingsRepository.ensureLoaded()
+        val settings = state.collectAsState().value
+        when (section) {
+            PlaybackSection.Player -> PlaybackPlayerSettings(isTablet, settings)
+            PlaybackSection.StreamSelection -> PlaybackStreamSettings(isTablet, settings)
+            PlaybackSection.UpNext -> PlaybackUpNextSettings(isTablet, settings)
+            PlaybackSection.SkipSegments -> PlaybackSkipSettings(isTablet, settings)
+            PlaybackSection.Interface -> PlaybackInterfaceSettings(isTablet, settings)
+            PlaybackSection.Audio -> PlaybackAudioSettings(isTablet, settings)
+            PlaybackSection.Subtitles -> PlaybackSubtitleSettings(isTablet, settings)
+            PlaybackSection.Video -> PlaybackVideoSettings(isTablet, settings)
+            PlaybackSection.Buffer -> PlaybackBufferSettings(isTablet, settings)
+            PlaybackSection.P2p -> PlaybackP2pSettings(isTablet)
+        }
+    }
+}
+
+internal fun androidx.compose.foundation.lazy.LazyListScope.playbackSettingsOverviewContent(
+    isTablet: Boolean,
+    onPageClick: (SettingsPage) -> Unit,
+) {
+    item {
+        com.nuvio.app.features.player.PlayerSettingsRepository.ensureLoaded()
+        val settings = com.nuvio.app.features.player.PlayerSettingsRepository.uiState.collectAsState().value
+        SettingsGroup(isTablet = isTablet) {
+            visiblePlaybackSections(com.nuvio.app.isIos, settings.androidPlaybackEngine,
+                com.nuvio.app.core.build.AppFeaturePolicy.p2pEnabled).forEachIndexed { index, section ->
+                if (index > 0) SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(section.page.titleRes),
+                    description = stringResource(section.descriptionRes),
+                    isTablet = isTablet,
+                    onClick = { onPageClick(section.page) },
+                )
+            }
+        }
     }
 }

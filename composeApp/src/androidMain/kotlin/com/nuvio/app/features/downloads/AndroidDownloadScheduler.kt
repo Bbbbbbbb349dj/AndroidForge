@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import kotlinx.coroutines.Job
 import android.content.ComponentName
 import android.content.Context
 import android.net.Network
@@ -40,6 +41,11 @@ internal class AndroidDownloadScheduler(val context: Context) {
     val directory = File(context.filesDir, "downloads")
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Nuvio Enhanced: in-process foreground pool used when JobScheduler's user-initiated
+    // quota (about 5 jobs on many devices) refuses to schedule another transfer, so total
+    // download concurrency follows the user-selected policy, including Unlimited.
+    private val foregroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val foregroundRuns = ConcurrentHashMap<String, Job>()
 
     init {
         AndroidDownloadExport.initialize(context)
@@ -56,7 +62,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
             ?.takeIf { it != transfer.partialDocumentUri }
             ?.let { stale -> cleanupScope.launch { AndroidDownloadExport.delete(stale) } }
         val existing = previous?.generation == transfer.generation
-        if (existing && Build.VERSION.SDK_INT >= 34) return transfer
+        if (existing && Build.VERSION.SDK_INT >= 34 &&
+            (jobScheduler().getPendingJob(transfer.jobId) != null || foregroundRuns[item.fileName]?.isActive == true)
+        ) return transfer
         try {
             if (Build.VERSION.SDK_INT >= 34) {
                 check(jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS) {
@@ -82,16 +90,36 @@ internal class AndroidDownloadScheduler(val context: Context) {
             }
         } catch (error: Exception) {
             if (Build.VERSION.SDK_INT >= 34) {
-                store.update(item.fileName, transfer.generation) {
-                    it.copy(item = it.item.copy(status = DownloadStatus.Queued, errorMessage = null))
-                }
-                cancelScheduled(transfer)
-                Log.w(TAG, "Download is queued until the app returns to foreground", error)
+                // Nuvio Enhanced: bypass the user-initiated job quota with the foreground pool.
+                Log.w(TAG, "JobScheduler refused the download job; running in the foreground pool", error)
+                launchInForegroundPool(transfer)
             } else {
                 fail(transfer, error)
             }
         }
         return store.get(item.fileName) ?: transfer
+    }
+
+    private fun launchInForegroundPool(transfer: AndroidDownloadTransfer) {
+        val fileName = transfer.item.fileName
+        foregroundRuns[fileName]?.takeIf { it.isActive }?.let { return }
+        val run = foregroundScope.launch {
+            var current = transfer
+            while (isActive(current)) {
+                DownloadsLiveStatusPlatform.initialize(context)
+                val retry = execute(current, onProgress = { updated ->
+                    DownloadsLiveStatusPlatform.notifyTransfer(updated.item)
+                })
+                notifyCurrent(fileName)
+                if (!retry) break
+                // Retry this owner only after execute closed its sink. Rescheduling here
+                // used to find this same active run and silently drop the retry.
+                kotlinx.coroutines.delay(2_000L * (current.retryCount + 1))
+                current = store.get(fileName)?.takeIf { it.generation == transfer.generation } ?: break
+            }
+        }
+        foregroundRuns[fileName] = run
+        run.invokeOnCompletion { foregroundRuns.remove(fileName, run) }
     }
 
     @RequiresApi(34)
@@ -124,7 +152,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 item.copy(status = DownloadStatus.Paused, errorMessage = null)
             } else item
         if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
-            jobScheduler().getPendingJob(transfer.jobId) == null) {
+            jobScheduler().getPendingJob(transfer.jobId) == null && foregroundRuns[item.fileName]?.isActive != true) {
             reschedule(item.fileName)
             transfer = store.get(item.fileName) ?: transfer
         }
@@ -249,8 +277,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 updateActive(transfer) { current ->
                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
-                    val bytes = runCatching { AndroidDownloadExport.sink(finalUri).length() }
-                        .getOrDefault(current.item.downloadedBytes)
+                    val bytes = AndroidDownloadExport.sink(finalUri).length()
+                    if (bytes <= 0L || (current.item.totalBytes != null && bytes != current.item.totalBytes)) {
+                        throw IOException("Final document size does not match the complete transfer")
+                    }
                     current.copy(
                         partialDocumentUri = null,
                         item = current.item.copy(
@@ -283,6 +313,11 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 throw IOException("Could not finalize the downloaded file")
             }
             val bytes = destination.length()
+            val expected = store.get(fileName)?.item?.totalBytes
+            if (bytes <= 0L || (expected != null && bytes != expected)) {
+                destination.delete()
+                throw IOException("Final file size does not match the complete transfer; retry to download again")
+            }
             val exportedUri = exportFolder?.let { AndroidDownloadExport.copyInto(it, destination).toString() }
             val completed = updateActive(transfer) { current ->
                 if (exportedUri != null) {
@@ -362,7 +397,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } else it
     }
 
-    private fun lock(fileName: String): Mutex = locks.getOrPut(fileName) { Mutex() }
+    private fun lock(fileName: String): Mutex = locks.computeIfAbsent(fileName) { Mutex() }
     private fun workName(transfer: AndroidDownloadTransfer) = "nuvio-download-${transfer.jobId}"
 
     companion object {

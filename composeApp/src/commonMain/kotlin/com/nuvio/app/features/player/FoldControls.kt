@@ -324,14 +324,11 @@ internal fun FoldControls(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(TileGap),
-        ) {
-            actions.forEach { action ->
-                ActionTile(action = action, onClick = interact(action.onClick))
-            }
-        }
+        val sourceLabel = stringResource(Res.string.compose_player_sources)
+        val audioLabel = stringResource(Res.string.compose_player_audio)
+        val primary = listOf(sourceLabel, audioLabel).mapNotNull { label -> actions.firstOrNull { it.description == label } }
+        PlayerBottomActionRow(primary, actions.filterNot { it in primary }, onInteraction)
+
     }
 }
 
