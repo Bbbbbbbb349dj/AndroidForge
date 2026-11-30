@@ -622,3 +622,9 @@ configurations.all {
     exclude(group = "androidx.media3", module = "media3-exoplayer")
     exclude(group = "androidx.media3", module = "media3-ui")
 }
+
+// Robolectric resolves SDK images outside Gradle's repositories. Use Maven Central's
+// canonical endpoint rather than repo1, whose redirects/TLS can fail on CI runners.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+}

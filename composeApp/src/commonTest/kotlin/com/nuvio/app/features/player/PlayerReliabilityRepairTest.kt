@@ -27,7 +27,7 @@ class PlayerReliabilityRepairTest {
         assertTrue(sourceFallbackAllowed(true, false, true, url))
     }
 
-    @Test fun primaryRowIsLimitedToSourcesAudioAndQuality() {
-        assertEquals(listOf(PlayerToolbarButton.SOURCES, PlayerToolbarButton.AUDIO, PlayerToolbarButton.QUALITY), primaryPlayerButtons())
+    @Test fun defaultPrimaryRowIsSourcesAudioAndQuality() {
+        assertEquals(listOf(PlayerToolbarButton.SOURCES, PlayerToolbarButton.AUDIO, PlayerToolbarButton.QUALITY), PlayerToolbarLayout.Default.visibleButtons)
     }
 }

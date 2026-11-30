@@ -93,13 +93,6 @@ internal suspend fun transferAndroidDownload(
                     val startingBytes = if (resumed) offset else 0L
                     val contentLength = body.contentLength().takeIf { it >= 0L }
                     val totalBytes = range?.second ?: contentLength?.let { startingBytes + it }
-                    if (totalBytes == null) throw IOException("Server did not provide a complete file length; choose another source")
-                    if (item.totalBytes != null && item.totalBytes > 0L && totalBytes < item.totalBytes) {
-                        throw IOException("Source returned a shorter file than expected; reselect the source")
-                    }
-                    if (contentType.contains("text/html") || contentType.contains("application/json")) {
-                        throw IOException("Source returned a web page instead of video; refresh the source")
-                    }
                     val rangeLength = response.header("Content-Range")?.let { value ->
                         Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").matchEntire(value.trim())?.let { match ->
                             val start = match.groupValues[1].toLongOrNull()
@@ -141,6 +134,13 @@ internal suspend fun transferAndroidDownload(
                             }
                         }
 
+                        if (totalBytes == null) throw IOException("Server did not provide a complete file length; choose another source")
+                        if (item.totalBytes != null && item.totalBytes > 0L && totalBytes < item.totalBytes) {
+                            throw IOException("Source returned a shorter file than expected; reselect the source")
+                        }
+                        if (contentType.contains("text/html") || contentType.contains("application/json")) {
+                            throw IOException("Source returned a web page instead of video; refresh the source")
+                        }
                         onHeaders(totalBytes, responseValidator)
                         var downloaded = startingBytes
                         onProgress(downloaded, totalBytes)
@@ -294,6 +294,9 @@ private suspend fun transferHlsPlaylistDownload(
     if (playlistText.lineSequence().none { it.trim() == "#EXT-X-ENDLIST" }) {
         throw IOException("This HLS playlist is still live or incomplete; a complete offline file cannot be verified")
     }
+    if (playlistText.lineSequence().any { it.trim() == "#EXT-X-GAP" }) {
+        throw IOException("HLS playlist contains missing media; choose a complete source")
+    }
     if (playlistText.lineSequence().any { it.trim() == "#EXT-X-DISCONTINUITY" } ||
         playlistText.lineSequence().count { it.trim().startsWith("#EXT-X-MAP:") } > 1) {
         throw IOException("Offline HLS with discontinuities or changing initialization maps needs remuxing; choose another source")
@@ -310,9 +313,8 @@ private suspend fun transferHlsPlaylistDownload(
     val keyCache = HashMap<String, ByteArray>()
     suspend fun decryptIfNeeded(raw: ByteArray, segment: HlsSegmentSpec): ByteArray {
         val keySpec = segment.key ?: return raw
-        if (keySpec.method.equals("NONE", ignoreCase = true) || keySpec.uri.isNullOrBlank()) {
-            return raw
-        }
+        if (keySpec.method.equals("NONE", ignoreCase = true)) return raw
+        if (keySpec.uri.isNullOrBlank()) throw IOException("Encrypted HLS segment is missing its key URL")
         if (!keySpec.method.equals("AES-128", ignoreCase = true)) {
             throw IOException("Unsupported HLS encryption: ${keySpec.method}")
         }

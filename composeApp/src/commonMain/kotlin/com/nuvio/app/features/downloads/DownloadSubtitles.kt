@@ -22,7 +22,9 @@ internal object DownloadSubtitles {
 
     suspend fun prepare(item: DownloadItem, localVideoUri: String): Unit = withContext(Dispatchers.Default) {
         val storage = DownloadSubtitleStorage(localVideoUri)
-        val manifest = readManifest(storage)
+        val contentKey = item.videoId.takeIf { it.isNotBlank() } ?: item.fileName
+        val manifest = readManifest(storage).takeIf { it.contentKey == null || it.contentKey == contentKey }
+            ?: SubtitleManifest()
         val saved = manifest.tracks.filter { storage.localFileUri(it.fileName) != null }.toMutableList()
         if (manifest.complete && saved.size == manifest.tracks.size) return@withContext
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
@@ -86,7 +88,7 @@ internal object DownloadSubtitles {
                 json.encodeToString(
                     SubtitleManifest(
                         complete = allFetched,
-                        contentKey = item.videoId?.takeIf { it.isNotBlank() } ?: item.fileName,
+                        contentKey = contentKey,
                         tracks = saved,
                     ),
                 ),

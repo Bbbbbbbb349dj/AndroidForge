@@ -390,7 +390,9 @@ object BatchDownloadCoordinator {
                         it.matchesBatchProvider(preferredAddonId, preferredAddonName)
                     }
                     if (matchingProviderStreams.isEmpty()) {
-                        item
+                        item.copy(streamCandidate = null, resolutionLabel = null, sizeBytes = null,
+                            userOverridden = false,
+                            status = if (item.isScanningMore || item.status == EpisodePlanStatus.Loading) EpisodePlanStatus.Loading else EpisodePlanStatus.NoSourceFound)
                     } else {
                         val picked = StreamSourcePrefillSelector.selectForBatch(
                             matchingProviderStreams,
@@ -515,6 +517,11 @@ object BatchDownloadCoordinator {
                     item.status == EpisodePlanStatus.AlreadyInProgress -> item
                 preferred != null -> item.withSelectedStream(preferred.stream, preferred.facts, preferred.sizeBytes)
                     .copy(allAvailableStreams = presentedStreams, isScanningMore = !isFinal, userOverridden = true)
+                item.preferredProviderName != null -> item.copy(
+                    streamCandidate = null, resolutionLabel = null, sizeBytes = null,
+                    allAvailableStreams = presentedStreams, isScanningMore = !isFinal,
+                    status = if (isFinal) EpisodePlanStatus.NoSourceFound else EpisodePlanStatus.Loading,
+                )
                 item.userOverridden && item.streamCandidate != null -> {
                     item.copy(
                         allAvailableStreams = presentedStreams,

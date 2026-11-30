@@ -36,4 +36,23 @@ class DownloadCompletionRepairTest {
             }
         }
     }
+    @Test fun endedPlaylistWithMissingMediaCannotBeCompleted(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("#EXTM3U\n#EXTINF:10,\n#EXT-X-GAP\nmissing.ts\n#EXT-X-ENDLIST\n"))
+            assertFailsWith<IOException> {
+                transferAndroidDownload(downloadItem(server.url("/video.m3u8").toString()), temporary.newFolder(), null, { _, _ -> }, { _, _ -> })
+            }
+        }
+    }
+
+    @Test fun chunkedDisguisedHlsStillUsesSegmentValidation(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/plain")
+                .setChunkedBody("#EXTM3U\n#EXTINF:1,\nseg.ts\n#EXT-X-ENDLIST\n", 8))
+            server.enqueue(MockResponse().setBody("segment"))
+            val result = transferAndroidDownload(downloadItem(server.url("/opaque").toString()), temporary.newFolder(), null, { _, _ -> }, { _, _ -> })
+            assertEquals("segment", result.readText())
+        }
+    }
+
 }

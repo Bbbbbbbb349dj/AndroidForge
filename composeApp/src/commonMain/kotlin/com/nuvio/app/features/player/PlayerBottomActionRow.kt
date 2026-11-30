@@ -79,6 +79,3 @@ internal fun PlayerBottomActionRow(
     // A speed popup must survive closing its overflow menu.
     (primary + overflow).forEach { it.popup?.invoke() }
 }
-
-internal fun primaryPlayerButtons(): List<PlayerToolbarButton> =
-    listOf(PlayerToolbarButton.SOURCES, PlayerToolbarButton.AUDIO, PlayerToolbarButton.QUALITY)
