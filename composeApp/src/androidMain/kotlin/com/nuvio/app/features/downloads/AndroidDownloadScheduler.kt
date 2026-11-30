@@ -62,7 +62,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
             ?.takeIf { it != transfer.partialDocumentUri }
             ?.let { stale -> cleanupScope.launch { AndroidDownloadExport.delete(stale) } }
         val existing = previous?.generation == transfer.generation
-        if (existing && Build.VERSION.SDK_INT >= 34) return transfer
+        if (existing && Build.VERSION.SDK_INT >= 34 &&
+            (jobScheduler().getPendingJob(transfer.jobId) != null || foregroundRuns[item.fileName]?.isActive == true)
+        ) return transfer
         try {
             if (Build.VERSION.SDK_INT >= 34) {
                 check(jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS) {
@@ -150,7 +152,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 item.copy(status = DownloadStatus.Paused, errorMessage = null)
             } else item
         if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
-            jobScheduler().getPendingJob(transfer.jobId) == null) {
+            jobScheduler().getPendingJob(transfer.jobId) == null && foregroundRuns[item.fileName]?.isActive != true) {
             reschedule(item.fileName)
             transfer = store.get(item.fileName) ?: transfer
         }

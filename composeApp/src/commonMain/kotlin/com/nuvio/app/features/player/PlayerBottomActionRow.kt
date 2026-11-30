@@ -1,0 +1,79 @@
+package com.nuvio.app.features.player
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.compose_player_more_actions
+import org.jetbrains.compose.resources.stringResource
+
+internal val LocalPlayerOverflowDismiss = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Fixed, centered primary controls. Only the menu scrolls, never the bottom row. */
+@Composable
+internal fun PlayerBottomActionRow(
+    primary: List<PlayerControlAction>,
+    overflow: List<PlayerControlAction>,
+    onInteraction: () -> Unit = {},
+    extraActions: @Composable () -> Unit = {},
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.widthIn(max = 400.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            primary.forEach { action ->
+                TextButton(
+                    onClick = { onInteraction(); action.onClick() },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val tint = action.tint ?: playerControlForeground
+                        if (action.painter != null) Icon(action.painter, null, Modifier.size(20.dp), tint)
+                        else action.icon?.let { Icon(it, null, Modifier.size(20.dp), tint) }
+                        Text(action.description, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true; onInteraction() }) {
+                    Icon(Icons.Rounded.MoreVert, stringResource(Res.string.compose_player_more_actions), tint = playerControlForeground)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    overflow.forEach { action ->
+                        DropdownMenuItem(
+                            text = { Text(action.description, maxLines = 2) },
+                            onClick = { menuOpen = false; onInteraction(); action.onClick() },
+                            leadingIcon = {
+                                if (action.painter != null) Icon(action.painter, null, Modifier.size(22.dp))
+                                else action.icon?.let { Icon(it, null, Modifier.size(22.dp)) }
+                            },
+                        )
+                    }
+                    // Fork features (Night/Discover) remain reachable without widening the row.
+                    CompositionLocalProvider(
+                        LocalPlayerControlGlassEnabled provides false,
+                        LocalPlayerOverflowDismiss provides { menuOpen = false },
+                    ) {
+                        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { extraActions() }
+                    }
+                }
+            }
+        }
+    }
+    // A speed popup must survive closing its overflow menu.
+    (primary + overflow).forEach { it.popup?.invoke() }
+}
+
+internal fun primaryPlayerButtons(): List<PlayerToolbarButton> =
+    listOf(PlayerToolbarButton.SOURCES, PlayerToolbarButton.AUDIO, PlayerToolbarButton.QUALITY)

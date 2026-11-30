@@ -10,7 +10,7 @@ This is a complete, modified standalone Nuvio Enhanced fork, not an APK or a cla
 | Reliable drag release | Drag the seekbar; release commits the last requested position rather than a stale parent value | same files |
 | Rapid repeated skip taps | Player rewind/forward and double tap | `PlayerScreenRuntimeGestureActions.kt` |
 | Seek acknowledgement | Timeline no longer immediately jumps back on an old engine poll; unsupported/rejected seeks time out rather than displaying fake progress indefinitely | `PlayerSeekPolicy.kt`, `PlayerScreenRuntimePlaybackActions.kt` |
-| Centered controls | Sources, audio, quality and other bottom actions; overflowing rows still scroll | `PlayerControlActions.kt`, `PlayerControls.kt` |
+| Centered controls | Fixed Sources/Audio/Quality row and three-dot menu for extras; the row does not scroll | `PlayerControlActions.kt`, `PlayerControls.kt` |
 | Back-arrow corner | **Settings → Playback → Player → Back arrow on the right**. Off = top-left, on = top-right. Saved independently of PiP/chapters/themes | `PlaybackPlayerSettings.kt`, `NuvioEnhancedSettingsRepository.kt`, `PlayerControlActions.kt` |
 | Non-blocking local startup | Opening file:// or content:// media, including downloaded containers with misleading extensions | `PlaybackMediaItems.android.kt`, `PlayerEngine.android.kt` |
 | CloudStream header compatibility | StreamPlay and other extensions that return URL-suffix headers, cookies, referrer or user-agent | `CloudStreamNuvioAdapter.kt` |

@@ -12,6 +12,8 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.isIos
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -80,14 +82,11 @@ internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?)
 internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
-    // v1.20 Section 13: error/stall fallback engages on default installs — auto AND manual
-    // streams — instead of requiring three opt-in settings (fallback toggle off by default,
-    // engine-switch exclusion, MANUAL mode) to be flipped first.
-    if (settings.externalPlayerEnabled) return false
     val failedUrl = activeSourceUrl
-    // Nuvio Enhanced: never replace local/offline sources (file://, content://) — there is
-    // nothing to fall back to, and slow local seeks must not trigger network source search.
-    if (failedUrl.startsWith("file:") || failedUrl.startsWith("content:")) return false
+    if (!sourceFallbackAllowed(
+            settings.streamAutoPlayFallbackOnFailure, settings.externalPlayerEnabled,
+            autoSelectedSourceUrl == failedUrl, failedUrl,
+        )) return false
     if (failedUrl.isBlank()) return false
     if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
     val videoId = activeVideoId ?: return false
@@ -143,6 +142,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     is DirectDebridPlayableResult.Success -> resolved.stream
                     else -> null
                 }
+                if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
                 val url = playable?.playableDirectUrl
                 if (playable == null || url.isNullOrBlank() || url == failedUrl) {
                     log.d { "Fallback source from ${next.addonName} has no playable link, trying the next one" }
@@ -158,8 +158,10 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
             log.w { "Source fallback recovery failed: ${e.message}" }
             // Fall through to the error display below instead of dying silently.
         } finally {
-            PlayerStreamsRepository.stopSourcesLoading()
-            sourceFallbackStatus = null
+            if (currentCoroutineContext().isActive) {
+                PlayerStreamsRepository.stopSourcesLoading()
+                sourceFallbackStatus = null
+            }
         }
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
@@ -224,11 +226,11 @@ internal fun nextSourceFallbackCandidate(
 
 /**
  * Nuvio Enhanced (v1.20): sustained-stall watchdog. When playback should be running but the
- * position makes no progress for [STALL_THRESHOLD], quietly fall back to the next source.
+ * position makes no progress for the configured grace period, quietly fall back to the next source.
  */
 @Composable
 internal fun PlayerScreenRuntime.BindSourceFallbackStallWatchdog() {
-    LaunchedEffect(Unit) {
+    LaunchedEffect(activeSourceUrl, activePlaybackKey) {
         val timeSource = TimeSource.Monotonic
         var lastPositionMs = playbackSnapshot.positionMs
         var lastBufferedMs = playbackSnapshot.bufferedPositionMs
@@ -245,7 +247,8 @@ internal fun PlayerScreenRuntime.BindSourceFallbackStallWatchdog() {
                 lastProgressAt = timeSource.markNow()
                 continue
             }
-            val shouldCurrentlyPlay = shouldPlay &&
+            val shouldCurrentlyPlay = shouldPlay && initialLoadCompleted && snapshot.isPlaying &&
+                playerController != null && !isScrubbingTimeline && pendingSeekTarget == null &&
                 !snapshot.isEnded &&
                 !snapshot.isLoading &&
                 !snapshot.isOpening
@@ -253,7 +256,7 @@ internal fun PlayerScreenRuntime.BindSourceFallbackStallWatchdog() {
                 lastProgressAt = timeSource.markNow()
                 continue
             }
-            if (lastProgressAt.elapsedNow() >= STALL_THRESHOLD) {
+            if (lastProgressAt.elapsedNow() >= maxOf(30, playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds).seconds) {
                 // One probe per interval; the fallback's own gates decide applicability.
                 tryFallbackToNextSourceAfterError("Playback stalled — trying a backup stream")
                 lastProgressAt = timeSource.markNow()
@@ -264,4 +267,8 @@ internal fun PlayerScreenRuntime.BindSourceFallbackStallWatchdog() {
 }
 
 private val STALL_POLL_INTERVAL = 2_000L
-private val STALL_THRESHOLD = 12.seconds
+
+/** Never override a manual selection, an explicit opt-out, or an offline source. */
+internal fun sourceFallbackAllowed(enabled: Boolean, external: Boolean, autoSelected: Boolean, url: String): Boolean =
+    enabled && !external && autoSelected &&
+        (url.startsWith("https://", true) || url.startsWith("http://", true))

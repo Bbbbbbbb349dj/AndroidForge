@@ -17,4 +17,17 @@ class PlayerReliabilityRepairTest {
         assertTrue(playerSeekAcknowledged(60_000L, 10_000L, false, 5000L))
         assertTrue(playerSeekAcknowledged(60_000L, 10_000L, true, 100L))
     }
+    @Test fun sourceFallbackRespectsOptOutAndManualSelection() {
+        val url = "https://cdn.example/video"
+        assertFalse(sourceFallbackAllowed(false, false, true, url))
+        assertFalse(sourceFallbackAllowed(true, false, false, url))
+        assertFalse(sourceFallbackAllowed(true, true, true, url))
+        assertFalse(sourceFallbackAllowed(true, false, true, "content://video/1"))
+        assertFalse(sourceFallbackAllowed(true, false, true, "file:///video.mkv"))
+        assertTrue(sourceFallbackAllowed(true, false, true, url))
+    }
+
+    @Test fun primaryRowIsLimitedToSourcesAudioAndQuality() {
+        assertEquals(listOf(PlayerToolbarButton.SOURCES, PlayerToolbarButton.AUDIO, PlayerToolbarButton.QUALITY), primaryPlayerButtons())
+    }
 }

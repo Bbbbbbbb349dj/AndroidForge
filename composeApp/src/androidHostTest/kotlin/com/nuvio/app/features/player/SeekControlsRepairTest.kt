@@ -11,6 +11,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioTheme
 import org.junit.Rule
@@ -45,5 +48,26 @@ class SeekControlsRepairTest {
                 swipe(Offset(width * 0.2f, centerY), Offset(width * 0.8f, centerY), 250L)
             }
         compose.runOnIdle { assertTrue(committed > 150_000L, "Committed stale/incorrect position: $committed") }
+    }
+    @Test fun extrasAreInAThreeDotMenuAndTheActionRunsOnce() {
+        var clicks = 0
+        compose.setContent {
+            NuvioTheme {
+                Box(Modifier.width(320.dp)) {
+                    PlayerBottomActionRow(
+                        primary = listOf(PlayerControlAction("Sources", {}), PlayerControlAction("Audio", {}), PlayerControlAction("Quality", {})),
+                        overflow = listOf(PlayerControlAction("Playback details", { clicks++ })),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Sources").assertIsDisplayed()
+        compose.onNodeWithText("Audio").assertIsDisplayed()
+        compose.onNodeWithText("Quality").assertIsDisplayed()
+        compose.onNodeWithText("Playback details").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More controls").performClick()
+        compose.onNodeWithText("Playback details").assertIsDisplayed().performClick()
+        compose.runOnIdle { kotlin.test.assertEquals(1, clicks) }
+        compose.onNodeWithText("Playback details").assertDoesNotExist()
     }
 }

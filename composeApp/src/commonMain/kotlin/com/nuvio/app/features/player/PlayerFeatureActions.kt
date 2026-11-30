@@ -39,10 +39,11 @@ internal fun PlayerFeatureActions(
     recommendationsVisible: Boolean,
     onRecommendations: () -> Unit,
 ) {
+    val dismissOverflow = LocalPlayerOverflowDismiss.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (nightModeVisible) {
             TextButton(
-                onClick = onNightModeToggle, enabled = nightModeSupported,
+                onClick = { dismissOverflow(); onNightModeToggle() }, enabled = nightModeSupported,
                 modifier = Modifier.playerLiquidGlass(RoundedCornerShape(10.dp)).height(40.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp),
             ) {
@@ -54,7 +55,7 @@ internal fun PlayerFeatureActions(
             }
         }
         if (recommendationsVisible) PlayerActionPillButton(
-            label = "Discover", icon = Icons.Rounded.AutoAwesome, onClick = onRecommendations,
+            label = "Discover", icon = Icons.Rounded.AutoAwesome, onClick = { dismissOverflow(); onRecommendations() },
         )
     }
 }

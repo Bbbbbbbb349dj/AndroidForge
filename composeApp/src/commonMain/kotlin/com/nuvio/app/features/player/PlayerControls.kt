@@ -985,98 +985,25 @@ private fun ProgressControls(
             onScrubChange = onScrubChange, onScrubFinished = onScrubFinished,
             seekPreview = seekPreview, onTouchChange = onTimelineTouchChange, showTimeRow = true,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-                    if (onPictureInPictureClick != null) {
-                        PlayerActionPillButton(
-                            label = "PiP",
-                            icon = Icons.Rounded.PictureInPictureAlt,
-                            onClick = onPictureInPictureClick,
-                        )
-                    }
-                    if (onQualityClick != null) {
-                        PlayerActionPillButton(
-                            label = qualityLabel?.takeIf { it.isNotBlank() } ?: "Quality",
-                            icon = Icons.Rounded.HighQuality,
-                            onClick = onQualityClick,
-                        )
-                    }
-                    if (onSubtitleClick != null) {
-                        PlayerActionPillButton(
-                            label = stringResource(Res.string.compose_player_subs),
-                            painter = subtitlesPainter,
-                            onClick = onSubtitleClick,
-                        )
-                    }
-                    if (onAudioClick != null) {
-                        PlayerActionPillButton(
-                            label = stringResource(Res.string.compose_player_audio),
-                            painter = audioPainter,
-                            onClick = onAudioClick,
-                        )
-                    }
-                    if (!enhancedSettings.hidePlayerResizeMode) {
-                        PlayerActionPillButton(
-                            label = stringResource(resizeMode.labelRes),
-                            painter = aspectRatioPainter,
-                            onClick = onResizeModeClick,
-                        )
-                    }
-                    if (onSpeedClick != null && !enhancedSettings.hidePlayerSpeed) {
-                        Box {
-                            PlayerActionPillButton(
-                                label = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
-                                icon = Icons.Rounded.Speed,
-                                onClick = onSpeedClick,
-                            )
-                            PlayerSpeedPopup(
-                                visible = speedPickerVisible,
-                                currentSpeed = playbackSnapshot.playbackSpeed,
-                                onSpeedSelected = onSpeedSelected,
-                                onDismiss = onSpeedPickerDismiss,
-                            )
-                        }
-                    }
-                    if (onSourcesClick != null) {
-                        PlayerActionPillButton(
-                            label = stringResource(Res.string.compose_player_sources),
-                            painter = sourcesPainter,
-                            onClick = onSourcesClick,
-                        )
-                    }
-                    extraActions()
-                    if (onChaptersClick != null) {
-                        PlayerActionPillButton(
-                            label = stringResource(Res.string.player_chapters),
-                            icon = Icons.AutoMirrored.Rounded.ListAlt,
-                            onClick = onChaptersClick,
-                        )
-                    }
-                    if (onNextEpisodeClick != null) {
-                        PlayerActionPillButton(
-                            label = stringResource(Res.string.player_next_episode),
-                            icon = Icons.Rounded.SkipNext,
-                            onClick = onNextEpisodeClick,
-                        )
-                    }
-                    if (onEpisodesClick != null) {
-                        PlayerActionPillButton(
-                            label = stringResource(Res.string.compose_player_episodes),
-                            icon = Icons.Rounded.VideoLibrary,
-                            onClick = onEpisodesClick,
-                        )
-                    }
-                    if (onLiveChannelsClick != null) {
-                        PlayerActionPillButton(
-                            label = stringResource(Res.string.compose_player_channels),
-                            icon = Icons.Rounded.Tv,
-                            onClick = onLiveChannelsClick,
-                        )
-                    }
-        }
+        val primary = listOfNotNull(
+            onSourcesClick?.let { PlayerControlAction(stringResource(Res.string.compose_player_sources), it, painter = sourcesPainter) },
+            onAudioClick?.let { PlayerControlAction(stringResource(Res.string.compose_player_audio), it, painter = audioPainter) },
+            onQualityClick?.let { PlayerControlAction(qualityLabel ?: "Quality", it, icon = Icons.Rounded.HighQuality) },
+        )
+        val overflow = listOfNotNull(
+            onSubtitleClick?.let { PlayerControlAction(stringResource(Res.string.compose_player_subtitles), it, painter = subtitlesPainter) },
+            onSpeedClick?.takeUnless { enhancedSettings.hidePlayerSpeed }?.let {
+                PlayerControlAction(stringResource(Res.string.compose_player_speed), it, icon = Icons.Rounded.Speed,
+                    popup = { PlayerSpeedPopup(speedPickerVisible, playbackSnapshot.playbackSpeed, onSpeedSelected, onSpeedPickerDismiss) })
+            },
+            if (!enhancedSettings.hidePlayerResizeMode) PlayerControlAction(stringResource(resizeMode.labelRes), onResizeModeClick, painter = aspectRatioPainter) else null,
+            onPictureInPictureClick?.takeUnless { enhancedSettings.hidePlayerPip }?.let { PlayerControlAction("PiP", it, icon = Icons.Rounded.PictureInPictureAlt) },
+            onChaptersClick?.let { PlayerControlAction(stringResource(Res.string.player_chapters), it, icon = Icons.AutoMirrored.Rounded.ListAlt) },
+            onNextEpisodeClick?.let { PlayerControlAction(stringResource(Res.string.player_next_episode), it, icon = Icons.Rounded.SkipNext) },
+            onEpisodesClick?.let { PlayerControlAction(stringResource(Res.string.compose_player_episodes), it, icon = Icons.Rounded.VideoLibrary) },
+            onLiveChannelsClick?.let { PlayerControlAction(stringResource(Res.string.compose_player_channels), it, icon = Icons.Rounded.Tv) },
+        )
+        PlayerBottomActionRow(primary, overflow, extraActions = extraActions)
     }
 }
 

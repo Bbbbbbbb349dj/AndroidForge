@@ -459,6 +459,7 @@ internal fun PlayerScreenRuntime.switchToSource(
         )
         return
     }
+    restartSourceFallback(url, autoSelection = null)
     val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
     flushWatchProgress()
     stopActiveP2pStream()

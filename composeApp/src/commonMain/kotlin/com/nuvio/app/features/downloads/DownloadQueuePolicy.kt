@@ -54,3 +54,12 @@ internal fun isDownloadNetworkAllowed(): Boolean {
 /** The show an episode download counts against for per-show limits; null for movies. */
 internal val DownloadItem.showKey: String?
     get() = parentMetaId.takeIf { isEpisode && it.isNotBlank() }
+
+/** UI callbacks from a cancelled transfer must not mutate a newly resumed transfer. */
+internal class DownloadAttemptRegistry {
+    private val tokens = mutableMapOf<String, Any>()
+    fun begin(id: String): Any = Any().also { tokens[id] = it }
+    fun isCurrent(id: String, token: Any): Boolean = tokens[id] === token
+    fun invalidate(id: String) { tokens.remove(id) }
+    fun clear() { tokens.clear() }
+}

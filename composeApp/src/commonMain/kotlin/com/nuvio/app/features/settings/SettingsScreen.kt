@@ -1526,7 +1526,7 @@ private fun TabletSettingsScreen(
                                 showAccountSection = activeCategory == SettingsCategory.Account,
                                 showEnhancedSection = activeCategory == SettingsCategory.Enhanced,
                                 showGeneralSection = activeCategory == SettingsCategory.General,
-                                showAboutSection = false,
+                                showAboutSection = activeCategory == SettingsCategory.About,
                                 showAdvancedSection = activeCategory == SettingsCategory.Advanced,
                             )
                         }

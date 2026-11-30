@@ -5,6 +5,9 @@ import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.downloads_already_queued
+import nuvio.composeapp.generated.resources.downloads_already_downloaded
+import nuvio.composeapp.generated.resources.downloads_resumed
 import nuvio.composeapp.generated.resources.downloads_enqueue_missing_url
 import nuvio.composeapp.generated.resources.downloads_enqueue_replaced
 import nuvio.composeapp.generated.resources.downloads_enqueue_requires_wifi
@@ -165,6 +168,9 @@ data class DownloadsUiState(
 
 enum class DownloadEnqueueResult {
     Started,
+    AlreadyQueued,
+    AlreadyDownloaded,
+    Resumed,
     Replaced,
     Queued,
     MissingUrl,
@@ -174,10 +180,13 @@ enum class DownloadEnqueueResult {
     RequiresWifi;
 
     val isSuccess: Boolean
-        get() = this == Started || this == Replaced || this == Queued
+        get() = this in setOf(Started, Replaced, Queued, AlreadyQueued, AlreadyDownloaded, Resumed)
 
     fun toastMessage(): String = runBlocking {
         when (this@DownloadEnqueueResult) {
+            AlreadyQueued -> getString(Res.string.downloads_already_queued)
+            AlreadyDownloaded -> getString(Res.string.downloads_already_downloaded)
+            Resumed -> getString(Res.string.downloads_resumed)
             Started -> getString(Res.string.downloads_enqueue_started)
             Replaced -> getString(Res.string.downloads_enqueue_replaced)
             Queued -> getString(Res.string.downloads_enqueue_queued)
@@ -227,3 +236,11 @@ internal fun DownloadItem.displayTitle(): String =
 
 internal fun isDownloadableDirectUrl(url: String?): Boolean =
     url?.trim()?.takeIf { it.isNotBlank() }?.isSupportedDownloadUrl() == true
+
+/** Keep the transfer ID/file on repeated taps; only a different inactive source replaces it. */
+internal fun repeatedDownloadResult(item: DownloadItem, sourceUrl: String): DownloadEnqueueResult? = when {
+    item.status == DownloadStatus.Completed -> DownloadEnqueueResult.AlreadyDownloaded
+    item.isActive -> DownloadEnqueueResult.AlreadyQueued
+    item.sourceUrl == sourceUrl && item.isResumable -> DownloadEnqueueResult.Resumed
+    else -> null
+}

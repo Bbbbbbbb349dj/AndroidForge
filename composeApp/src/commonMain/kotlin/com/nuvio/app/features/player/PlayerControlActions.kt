@@ -325,65 +325,16 @@ internal fun PlayerControlActions(
             )
         },
     ).toMap()
-    val toolbarLayout = playerSettings.toolbarLayout
-    val primaryActions = toolbarLayout.visibleButtons.mapNotNull { availableActions[it] }
-    val secondaryActions = toolbarLayout.hiddenButtons.mapNotNull { availableActions[it] }
-    // The old first-4 cap is gone: the layout itself decides what stays on
-    // the bar (primary) and what sits behind the arrow (secondary). The bar
-    // scrolls horizontally, so a long primary list still fits.
-    val visibleActions = primaryActions
-    val hiddenActions = secondaryActions
-    val hasOverflow = hiddenActions.isNotEmpty()
-    var expanded by remember(hasOverflow) { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
-    LaunchedEffect(expanded, scrollState.maxValue) {
-        if (expanded) scrollState.animateScrollTo(scrollState.maxValue) else scrollState.scrollTo(0)
-    }
+    val primaryButtons = primaryPlayerButtons()
+    val primaryActions = primaryButtons.mapNotNull { availableActions[it] }
+    // Preserve saved ordering for extras, but never let it grow the primary row.
+    val overflowActions = playerSettings.toolbarLayout.entries
+        .map { it.button }.filterNot { it in primaryButtons }.mapNotNull { availableActions[it] }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerTimelineContentInset),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(scrollState),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    extraActions()
-                    (if (expanded) primaryActions + secondaryActions else visibleActions).forEach { action ->
-                        Box {
-                            PlayerAction(
-                                description = action.description,
-                                onClick = {
-                                    onInteraction()
-                                    action.onClick()
-                                },
-                                icon = action.icon,
-                                painter = action.painter,
-                                iconSize = action.iconSize,
-                                tint = action.tint ?: playerControlForeground,
-                            )
-                            action.popup?.invoke()
-                        }
-                    }
-                    if (hasOverflow) {
-                        PlayerAction(
-                            description = stringResource(
-                                if (expanded) Res.string.compose_player_fewer_actions else Res.string.compose_player_more_actions,
-                            ),
-                            onClick = {
-                                expanded = !expanded
-                                onInteraction()
-                            },
-                            icon = if (expanded) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        )
-                    }
-                }
-            }
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
+            PlayerBottomActionRow(primaryActions, overflowActions, onInteraction, extraActions)
             Box(
-                modifier = Modifier
+                modifier = Modifier.align(Alignment.End)
                     .height(44.dp)
                     .widthIn(min = 48.dp)
                     .playerLiquidGlass(
