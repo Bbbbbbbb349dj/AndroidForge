@@ -81,8 +81,23 @@ internal object BundledReleaseNotes {
         ),
     )
 
+    private val v126 = WhatsNewRelease(
+        version = "1.26",
+        title = "Nuvio Enhanced 1.26 — Reliability repair",
+        publishedAt = null,
+        releaseUrl = "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-enhanced-v1.26-apk",
+        notes = listOf(
+            WhatsNewNote(WhatsNewNoteCategory.FIXES, "Source fallback respects your opt-in and manual selection. Codec recovery tries the playback engine before another source. CloudStream headers and signed links are preserved.", null),
+            WhatsNewNote(WhatsNewNoteCategory.FEATURES, "Centered Sources, Audio and Quality controls with a three-dot menu for extras, original Nuvio seekbar and a saved top-left/top-right back-arrow option.", null),
+            WhatsNewNote(WhatsNewNoteCategory.FIXES, "Enhanced Settings opens on All with visible wrapping categories. Restored tablet categories and About entries are repaired.", null),
+            WhatsNewNote(WhatsNewNoteCategory.FIXES, "Repeated movie/episode download taps preserve progress and completed files. Resumed downloads ignore stale callbacks, missing Android jobs are rescheduled and batch preparation shows useful feedback.", null),
+            WhatsNewNote(WhatsNewNoteCategory.FIXES, "Library sync ignores old replayed events; Home avoids redundant catalog fetches; external subtitle forwarding uses unique bounded cache files.", null),
+            WhatsNewNote(WhatsNewNoteCategory.OTHER, "Existing Glass Background, player themes, VLC/MPV/Exo, Downloads Unlimited, profiles and extension support are retained. Live providers and physical-device playback still need acceptance testing.", null),
+        ),
+    )
+
     fun merge(content: WhatsNewContent?, currentVersion: String): WhatsNewContent {
-        val releases = listOf(v125, v124, v123, v122, v121) + content?.snapshot?.releases.orEmpty()
+        val releases = listOf(v126, v125, v124, v123, v122, v121) + content?.snapshot?.releases.orEmpty()
         return WhatsNewContent(
             snapshot = WhatsNewSnapshotBuilder.build(releases, currentVersion),
             fromCache = content?.fromCache ?: true,
