@@ -375,7 +375,7 @@ object BatchDownloadCoordinator {
         }
     }
 
-    fun applyAddonProviderToSeason(season: Int, preferredAddonName: String, preferredAddonId: String? = null, referenceEpisodeId: String? = null) {
+    fun applyAddonProviderToSeason(season: Int, preferredAddonName: String, preferredAddonId: String? = null, referenceEpisode: MetaVideo? = null) {
         if (preferredAddonName.isBlank()) return
         val preferredResolution = DownloadsSettingsRepository.preferredResolution.value
         val plan = _activePlan.value ?: return
@@ -385,7 +385,7 @@ object BatchDownloadCoordinator {
                     if (original.status == EpisodePlanStatus.AlreadyDownloaded || original.status == EpisodePlanStatus.AlreadyInProgress) return@map original
                     val item = original.copy(preferredProviderId = preferredAddonId, preferredProviderName = preferredAddonName)
                     // Keep the exact source the user chose for the reference episode.
-                    if (referenceEpisodeId != null && item.episode.id == referenceEpisodeId) return@map original
+                    if (referenceEpisode != null && item.episode == referenceEpisode) return@map original
                     val matchingProviderStreams = item.allAvailableStreams.filter {
                         it.matchesBatchProvider(preferredAddonId, preferredAddonName)
                     }

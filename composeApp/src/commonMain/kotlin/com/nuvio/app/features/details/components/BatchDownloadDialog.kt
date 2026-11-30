@@ -137,7 +137,7 @@ fun BatchDownloadDialog(
                     season = currentSeason,
                     preferredAddonName = stream.addonName,
                     preferredAddonId = stream.addonId,
-                    referenceEpisodeId = overrideItem.episode.id,
+                    referenceEpisode = overrideItem.episode,
                 )
                 overrideTargetItem = null
             },
@@ -1066,7 +1066,7 @@ private fun StreamOverrideDialog(
         DialogButtons {
             val activeCandidate = selectedStream
             if (activeCandidate != null) DialogButton(
-                text = "Use for this episode",
+                text = if (target.episode.episode != null) "Use for this episode" else "Use this source",
                 onClick = { onSelect(activeCandidate) },
                 style = DialogButtonStyle.Primary,
             )

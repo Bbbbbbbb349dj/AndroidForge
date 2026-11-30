@@ -67,11 +67,11 @@ internal suspend fun transferAndroidDownload(
                 activeCall.set(call)
                 ensureActive()
                 var switchToHlsText: Pair<String, String>? = null
-                call.execute().use { response ->
+                call.execute().use responseUse@ { response ->
                     if (response.code == 416 && offset > 0L && !restarted) {
                         offset = 0L
                         restarted = true
-                        return@use
+                        return@responseUse
                     }
                     if (!response.isSuccessful) throw DownloadHttpException(response.code)
                     val contentType = response.header("Content-Type").orEmpty().lowercase()
@@ -81,7 +81,7 @@ internal suspend fun transferAndroidDownload(
                         val playlistText = body.string()
                         if (playlistText.trimStart().startsWith("#EXTM3U")) {
                             switchToHlsText = response.request.url.toString() to playlistText
-                            return@use
+                            return@responseUse
                         }
                     }
 
@@ -130,7 +130,7 @@ internal suspend fun transferAndroidDownload(
                                     out.write(buf, 0, r)
                                 }
                                 switchToHlsText = response.request.url.toString() to out.toString("UTF-8")
-                                return@use
+                                return@responseUse
                             }
                         }
 
