@@ -1,5 +1,7 @@
 # Repaired source: observed validation
 
+A subsequent signed v1.26 APK build is complete; see [v1.26 APK verification](releases/1.26-validation.md). The source-only results below describe the earlier source delivery gate.
+
 ## Final result — PASS
 
 - Code commit: `572623bee6bce10e1019ef06cfeeea6ef70ef3db` (current branch `arena/3ce57ebf-androidforge`). Later delivery documentation does not change this tested application code.
