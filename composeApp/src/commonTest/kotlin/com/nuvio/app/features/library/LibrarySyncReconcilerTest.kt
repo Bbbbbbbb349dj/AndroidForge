@@ -127,7 +127,7 @@ class LibrarySyncReconcilerTest {
     @Test
     fun `overlapping delta still applies newer events`() {
         val old = libraryItem("item", 1L)
-        val newer = libraryItem("item", 30L)
+        val newer = libraryItem("item", 30L).copy(name = "Updated title")
         val result = reconcileLibraryDelta(
             events = listOf(
                 LibraryDeltaEvent(eventId = 22L, operation = "upsert", item = newer),
@@ -138,7 +138,9 @@ class LibrarySyncReconcilerTest {
             pendingDeleteKeysByKey = emptyMap(),
             currentCursorEventId = 20L,
         )
-        assertEquals(30L, result.itemsByKey.values.single().savedAtEpochMs)
+        assertEquals("Updated title", result.itemsByKey.values.single().name)
+        // Server metadata updates deliberately keep the original local added date.
+        assertEquals(1L, result.itemsByKey.values.single().savedAtEpochMs)
         assertTrue(result.changed)
         assertEquals(22L, result.cursorEventId)
     }

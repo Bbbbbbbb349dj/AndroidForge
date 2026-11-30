@@ -135,7 +135,8 @@ fun CloudStreamPlaybackSource.toStreamItem(
 }
 
 private fun Int.cloudStreamQualityLabel(): String? =
-    takeIf { it in knownCloudStreamQualities || (it in 144..4320 && it % 10 == 0) }?.let { "${it}p" }
+    // CloudStream uses 400 as its Unknown enum sentinel, not a real 400p rendition.
+    takeIf { it != 400 && (it in knownCloudStreamQualities || (it in 144..4320 && it % 10 == 0)) }?.let { "${it}p" }
 
 private val knownCloudStreamQualities = setOf(144, 240, 360, 480, 540, 576, 720, 1080, 1440, 2160, 4320)
 
