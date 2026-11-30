@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -168,7 +169,7 @@ internal fun FoldControls(
         onSwitchEngineClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.cd_switch_player_engine), it,
-                icon = Icons.Rounded.SwapHoriz,
+                icon = Icons.Rounded.SwapHoriz, button = PlayerToolbarButton.SWITCH_ENGINE,
             )
         },
     )
@@ -324,14 +325,12 @@ internal fun FoldControls(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(TileGap),
-        ) {
-            actions.forEach { action ->
-                ActionTile(action = action, onClick = interact(action.onClick))
-            }
-        }
+        val settings by PlayerSettingsRepository.uiState.collectAsState()
+        val keyed = actions.mapNotNull { action -> action.button?.let { it to action } }.toMap()
+        val layout = settings.toolbarLayout
+        PlayerBottomActionRow(layout.visibleButtons.mapNotNull(keyed::get),
+            layout.hiddenButtons.mapNotNull(keyed::get) + actions.filter { it.button == null }, onInteraction)
+
     }
 }
 

@@ -196,13 +196,27 @@ actual fun PlatformPlayerSurface(
         if (castBridge != null) castBridge::onLocalControllerReady else onControllerReady
     val surfaceOnSnapshot: (PlayerPlaybackSnapshot) -> Unit =
         if (castBridge != null) castBridge::onLocalSnapshot else onSnapshot
-    val surfaceOnError: (String?) -> Unit = { message ->
-        if (message == null || castBridge?.isCasting != true) onError(message)
+    val configuredEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
+    val vlcFallback = if (configuredEngine == AndroidPlaybackEngine.Vlc) vlcSourceFallbackReason(
+        sanitizePlaybackHeaders(sourceHeaders), sanitizePlaybackResponseHeaders(sourceResponseHeaders),
+        !sourceAudioUrl.isNullOrBlank(), useYoutubeChunkedPlayback,
+    ) else null
+    val requestedEngine = if (vlcFallback != null) AndroidPlaybackEngine.ExoPlayer else configuredEngine
+    LaunchedEffect(playerSourceKey, vlcFallback) {
+        vlcFallback?.let { com.nuvio.app.core.ui.NuvioToastController.show(it) }
     }
-
-    val requestedEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
-    val activeEngine by remember(playerSourceKey, requestedEngine) {
+    var activeEngine by remember(playerSourceKey, requestedEngine) {
         mutableStateOf(requestedEngine.initialAndroidEngine())
+    }
+    var engineAutoEscalated by remember(playerSourceKey, requestedEngine) { mutableStateOf(false) }
+    val surfaceOnError: (String?) -> Unit = { message ->
+        // Nuvio Enhanced Player Core v2: the surface only REPORTS. All recovery runs once
+        // in PlayerScreenRuntimeUi.onError — expired-link refresh -> source fallback ->
+        // codec-gated engine switch (position preserved) -> error. A surface-side engine
+        // flip here would skip source fallback and could lose the playback position.
+        if (message == null || castBridge?.isCasting != true) {
+            onError(message)
+        }
     }
 
     LaunchedEffect(activeEngine, playerSourceKey, requestedEngine) {
@@ -233,6 +247,14 @@ actual fun PlatformPlayerSurface(
             onControllerReady = surfaceOnControllerReady,
             onSnapshot = surfaceOnSnapshot,
             onError = surfaceOnError,
+        )
+        ResolvedAndroidPlaybackEngine.Vlc -> VlcPlayerSurface(
+            sourceUrl = sourceUrl, sourceHeaders = sanitizePlaybackHeaders(sourceHeaders),
+            externalSubtitles = externalSubtitles, modifier = modifier,
+            playWhenReady = playWhenReady && castBridge?.isCasting != true,
+            initialPositionMs = initialPositionMs, initialPositionRequestKey = initialPositionRequestKey,
+            resizeMode = resizeMode, onInitialPositionHandled = onInitialPositionHandled,
+            onControllerReady = surfaceOnControllerReady, onSnapshot = surfaceOnSnapshot, onError = surfaceOnError,
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             LaunchedEffect(initialPositionRequestKey) {
@@ -266,6 +288,7 @@ actual fun PlatformPlayerSurface(
 private enum class ResolvedAndroidPlaybackEngine {
     ExoPlayer,
     Libmpv,
+    Vlc,
 }
 
 private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybackEngine =
@@ -273,6 +296,7 @@ private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybac
         AndroidPlaybackEngine.Auto,
         AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
+        AndroidPlaybackEngine.Vlc -> ResolvedAndroidPlaybackEngine.Vlc
     }
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -358,6 +382,8 @@ private fun ExoPlayerSurface(
     var sidecarControllerRef by remember { mutableStateOf<SidecarSubtitleController?>(null) }
     val subtitleStyleGuard = remember { SubtitleStyleGuard() }
     var decoderPriorityOverride by remember(playerSourceKey) { mutableStateOf<Int?>(null) }
+    // Player Core v2: finite decoder ladder — one re-prepare per rung, per source.
+    var decoderRetryCount by remember(playerSourceKey) { mutableStateOf(0) }
     var fallbackStartPositionMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
     var initializedVideoDecoderName by remember(playerSourceKey) { mutableStateOf<String?>(null) }
     var initializedAudioDecoderName by remember(playerSourceKey) { mutableStateOf<String?>(null) }
@@ -368,7 +394,22 @@ private fun ExoPlayerSurface(
         PlayerOutputAudioProcessor(stereoDownmixEnabled = !playerSettings.androidAudioPassthroughEnabled)
     }
 
-    var resolvedMediaItem by remember(playerSourceKey, externalSubtitles) {
+    // Subtitle catalog updates must not replace the media item and re-prepare the video.
+    // New user/auto selections attach through the sidecar subtitle controller instead.
+    // Warm local container metadata off the UI thread before creating the engine.
+    // Remote streams still prepare immediately, without an extra HEAD/probe request.
+    var localHeaderReady by remember(sourceUrl) {
+        mutableStateOf(!sourceUrl.startsWith("file:", true) && !sourceUrl.startsWith("content:", true))
+    }
+    LaunchedEffect(sourceUrl) {
+        if (!localHeaderReady) {
+            withContext(Dispatchers.IO) { playbackMediaItemFromUrl(sourceUrl, sanitizedSourceResponseHeaders, normalizedStreamType) }
+            localHeaderReady = true
+        }
+    }
+    if (!localHeaderReady) return
+
+    var resolvedMediaItem by remember(playerSourceKey) {
         mutableStateOf(
             playbackMediaItemFromUrl(
                 url = sourceUrl,
@@ -742,23 +783,39 @@ private fun ExoPlayerSurface(
         }
 
         fun reportPlayerError(error: PlaybackException) {
-            if (
-                playerSettings.decoderPriority == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON &&
-                effectiveDecoderPriority != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER &&
-                error.isDecoderFailure()
-            ) {
+            // Nuvio Enhanced Player Core v2: finite decoder ladder for LOCAL/offline files
+            // (streams switch source first at the runtime layer instead). Every decoder-class
+            // failure re-creates ExoPlayer with the next decoder configuration, position
+            // preserved, before any engine switch or user-visible error:
+            //   ON -> OFF  (hardware / framework-software MediaCodec path)
+            //   OFF -> PREFER (extension decoders first, e.g. libgav1)
+            //   two rungs exhausted -> codec-gated engine switch (runtime) -> clear error.
+            val decoderClassFailure = error.isDecoderFailure() ||
+                (error.localizedMessage ?: error.message)?.contains(
+                    Regex(
+                        "decod|codec|renderer|MediaCodec|OMX|c2\\.|libgav1|unsupported (video|audio|mime)|video format|format not supported",
+                        RegexOption.IGNORE_CASE,
+                    ),
+                ) == true
+            if (isLocalFileSource && decoderRetryCount < 2 && decoderClassFailure) {
+                val nextMode = if (effectiveDecoderPriority == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF) {
+                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                } else {
+                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+                }
+                decoderRetryCount++
                 Log.w(
                     TAG,
-                    "Decoder failure (${error.errorCodeName}); retrying with app decoders",
+                    "Decoder failure (${error.errorCodeName}); decoder ladder -> mode=$nextMode (attempt $decoderRetryCount)",
                     error,
                 )
                 InAppLogger.warn(
                     "ExoPlayer/Android",
-                    "Decoder failure ${error.errorCodeName}; retrying with preferred app decoders. " +
+                    "Decoder ladder ${error.errorCodeName} -> mode=$nextMode attempt=$decoderRetryCount. " +
                         "cause=${error.cause?.let(InAppLogger::throwableSummary) ?: InAppLogger.throwableSummary(error)}",
                 )
                 fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                decoderPriorityOverride = DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                decoderPriorityOverride = nextMode
                 latestOnError.value(null)
                 return
             }
@@ -807,9 +864,12 @@ private fun ExoPlayerSurface(
                                 "ExoPlayer/Android",
                                 "Source error recovered by MIME probe mime=$probedMime url=${InAppLogger.redactUrl(sourceUrl)}",
                             )
-                            resolvedMediaItem = resolvedMediaItem.buildUpon()
-                                .setMimeType(probedMime)
-                                .build()
+                            if (resolvedMediaItem.localConfiguration?.mimeType == probedMime) {
+                                exoPlayer.prepare()
+                                exoPlayer.playWhenReady = latestPlayWhenReady.value
+                            } else {
+                                resolvedMediaItem = resolvedMediaItem.buildUpon().setMimeType(probedMime).build()
+                            }
                             latestOnError.value(null)
                             return@launch
                         }
@@ -1055,6 +1115,8 @@ private fun ExoPlayerSurface(
         aiostreamsAss?.setSubtitleDelayMs(subtitleDelayMs)
     }
 
+    BindExoNightMode(exoPlayer, playerSettings.nightModeActive && !playerSettings.androidAudioPassthroughEnabled && !playerSettings.tunnelingEnabled)
+
     LaunchedEffect(exoPlayer, playWhenReady) {
         exoPlayer.playWhenReady = latestPlayWhenReady.value
         syncPlayerViewKeepScreenOn()
@@ -1065,6 +1127,7 @@ private fun ExoPlayerSurface(
         onControllerReady(
             autoSyncCoordinator.wrap(object : PlayerEngineController { // AutoSync hook
                 override val playbackEngine = AndroidPlaybackEngine.ExoPlayer
+                override val supportsNightMode: Boolean get() = android.os.Build.VERSION.SDK_INT >= 28
 
                 private var lastAppliedVolume: Float? = null
 
@@ -1951,6 +2014,9 @@ private class NuvioLibmpvView(
         mpv.setOptionString("tls-verify", "yes")
         mpv.setOptionString("tls-ca-file", "${context.filesDir.path}/cacert.pem")
         mpv.setOptionString("demuxer-lavf-o", "protocol_whitelist=[file,crypto,data,http,https,tcp,tls]").logIfMpvError("demuxer-lavf-o")
+        // Let MPV build a bounded initial cache instead of repeatedly starving the decoder.
+        mpv.setOptionString("cache-pause-initial", "yes").logIfMpvError("cache-pause-initial")
+        mpv.setOptionString("cache-pause-wait", "1").logIfMpvError("cache-pause-wait")
         mpv.setOptionString("demuxer-max-bytes", "${libmpvCacheBytes()}").logIfMpvError("demuxer-max-bytes")
         mpv.setOptionString("demuxer-max-back-bytes", "${libmpvCacheBytes()}").logIfMpvError("demuxer-max-back-bytes")
         mpv.setOptionString("vd-lavc-film-grain", "cpu")

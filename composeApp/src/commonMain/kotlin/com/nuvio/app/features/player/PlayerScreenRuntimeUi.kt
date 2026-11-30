@@ -19,13 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import com.nuvio.app.core.logging.InAppLogger
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.features.p2p.P2pStreamingState
+import com.nuvio.app.features.downloads.LocalEpisodePlaylistRegistry
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
@@ -168,7 +170,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         val shouldInspectHls = activeTorrentInfoHash == null &&
             activeSourceAudioUrl == null &&
             activeSourceUrl.contains(".m3u8", ignoreCase = true)
-        activePlaybackSourceUrl = if (shouldInspectHls) null else activeSourceUrl
+        activePlaybackSourceUrl = activeSourceUrl
         playerQualityState = PlayerQualitySelectionState(
             isLoading = shouldInspectHls,
             sourceUrl = activeSourceUrl,
@@ -181,12 +183,19 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         )
 
         if (shouldInspectHls) {
+            // A second master-playlist request must not compete with first-frame loading.
+            // This effect is cancelled on a source/header change while waiting or inspecting.
+            snapshotFlow { playbackSnapshot.isPlaying && isControllerOnActivePlayback() }.first { it }
             val resolved = runCatching {
-                PlayerQualityResolver.resolve(
-                    sourceUrl = resolvingSourceUrl,
-                    requestHeaders = resolvingHeaders,
-                )
+                kotlinx.coroutines.withTimeout(5_000L) {
+                    PlayerQualityResolver.resolve(
+                        sourceUrl = resolvingSourceUrl,
+                        requestHeaders = resolvingHeaders,
+                    )
+                }
             }.getOrElse { error ->
+                if (error is kotlinx.coroutines.CancellationException &&
+                    error !is kotlinx.coroutines.TimeoutCancellationException) throw error
                 InAppLogger.warn(
                     "Player/Quality",
                     "resolve quality failed url=${InAppLogger.redactUrl(resolvingSourceUrl)} " +
@@ -210,7 +219,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
 
             playerQualityState = resolved
-            activePlaybackSourceUrl = resolved.playbackUrlFor(null) ?: resolvingSourceUrl
+            // Keep the master playing adaptively. Only explicit quality selection switches URLs.
             InAppLogger.info(
                 "Player/Quality",
                 "quality state ready variants=${resolved.variants.size} " +
@@ -351,7 +360,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         if (!active.value || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
                         checkAutoSubtitleRewindWatermark(snapshot.positionMs)
                         refreshAudioTracksIfChanged()
-                        if (!snapshot.isLoading) initialLoadCompleted = true
+                        if (!snapshot.isLoading && !snapshot.isOpening && (snapshot.isPlaying || snapshot.positionMs > 0L)) initialLoadCompleted = true
                         if (snapshot.isEnded) {
                             shouldPlay = false
                             controlsVisible = !playerControlsLocked
@@ -362,12 +371,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         if (message != null && tryRefreshExpiredLinkAfterError(message)) {
                             return@PlatformPlayerSurface
                         }
-                        if (message != null && tryFallbackToNextSourceAfterError(message)) {
+                        // A decoder failure needs another engine, not another provider URL.
+                        if (message != null && maybeFailoverPlaybackEngine(resolvedAutoEngine, message)) {
                             return@PlatformPlayerSurface
                         }
-                        // Engine failover is decided here, driven by its own player setting;
-                        // the engine's own decoder/MIME retries have already been tried.
-                        if (message != null && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
+                        if (message != null && tryFallbackToNextSourceAfterError(message)) {
                             return@PlatformPlayerSurface
                         }
                         errorMessage = message
@@ -498,6 +506,16 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
         NuvioEnhancedSettingsRepository.ensureLoaded()
         NuvioEnhancedSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
+        PlayerRecommendationsDialog(
+            visible = showManualRecommendations,
+            items = movieRecommendationCandidates,
+            onOpen = { preview ->
+                showManualRecommendations = false
+                flushWatchProgress()
+                args.onOpenMetaDetails?.invoke(preview)
+            },
+            onDismiss = { showManualRecommendations = false },
+        )
     AnimatedVisibility(
         visible = (controlsVisible || showParentalGuide) && !playerControlsLocked && !isInPip,
         enter = fadeIn(),
@@ -510,12 +528,24 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
         val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
         val orientationToggleSupported = rememberPlayerOrientationToggleSupported()
         val portraitPlayback by PlayerOrientationPreference.portrait.collectAsStateWithLifecycle()
-        val pipAvailable = isIos && playerSettingsUiState.miniPlayerEnabled &&
+        val pipAvailable = isIos && enhancedSettings.pictureInPictureEnabled && playerSettingsUiState.miniPlayerEnabled &&
             playerController?.isPictureInPictureSupported() == true
         // Live TV channel artwork is not a title logo; retain the program title text instead.
         val playerTitleLogo = if (isLiveTvPlayback) null else logo
         val showPlayerTitleLogo = playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback
         PlayerControlsShell(
+            bottomActions = {
+        PlayerFeatureActions(
+            nightModeVisible = playerSettingsUiState.nightModeButtonEnabled,
+            nightModeEnabled = playerSettingsUiState.nightModeEnabled,
+            nightModeSupported = playerController?.supportsNightMode == true &&
+                !playerSettingsUiState.androidAudioPassthroughEnabled && !playerSettingsUiState.tunnelingEnabled,
+            glassEnabled = playerSettingsUiState.playerControlGlassEnabled,
+            onNightModeToggle = { PlayerSettingsRepository.setNightModeEnabled(!playerSettingsUiState.nightModeEnabled) },
+            recommendationsVisible = isMoviePlayback && playerSettingsUiState.movieRecommendationsEnabled,
+            onRecommendations = { showManualRecommendations = true },
+        )
+            },
             title = title,
             titleLogo = playerTitleLogo,
             showTitleLogo = showPlayerTitleLogo,
@@ -553,7 +583,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                 if (playerControlsLocked) unlockPlayerControls() else lockPlayerControls()
             },
             onBack = {
-                flushWatchProgress()
+                if (!playerSettingsUiState.miniPlayerEnabled || !handOffToMiniPlayer()) flushWatchProgress()
                 args.onBack()
             },
             onPartyClick = if (PartyRepository.available.collectAsStateWithLifecycle().value) {
@@ -607,7 +637,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                         controlsVisible = false
                     }
                 }
-                !isIos && canHandOffToMiniPlayer() -> {
+                !isIos && enhancedSettings.pictureInPictureEnabled && playerSettingsUiState.miniPlayerEnabled && canHandOffToMiniPlayer() -> {
                     {
                         InAppLogger.info("Player/MiniPlayer", "minimize requested")
                         if (handOffToMiniPlayer()) args.onBack()
@@ -655,7 +685,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                     openEpisodesPanel()
                 }
             } else null,
-            onChaptersClick = if (playbackSnapshot.chapters.isNotEmpty()) {
+            onChaptersClick = if (enhancedSettings.showChaptersButton && playbackSnapshot.chapters.isNotEmpty()) {
                 {
                     openChaptersPanel()
                 }
@@ -733,7 +763,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                 scrubbingPositionMs = positionMs
             },
             onScrubFinished = { positionMs ->
-                val targetMs = if (isPartyControlLocked) ownSeekTarget(positionMs) else positionMs
+                val clampedMs = clampPlayerSeek(positionMs, playbackSnapshot.durationMs)
+                val targetMs = if (isPartyControlLocked) ownSeekTarget(clampedMs) else clampedMs
                 if (targetMs == null) {
                     isScrubbingTimeline = false
                     scrubbingPositionMs = null
@@ -786,6 +817,10 @@ private fun BoxScope.RenderPlaybackOverlays(
                 delay(1_000L)
             }
         }
+        val overlayEnhancedSettings by remember {
+            NuvioEnhancedSettingsRepository.ensureLoaded()
+            NuvioEnhancedSettingsRepository.uiState
+        }.collectAsStateWithLifecycle()
         PlayerPlaybackOverlays(
             playerControlsLocked = playerControlsLocked,
             useLegacyLayout = playerSettingsUiState.useLegacyPlayerLayout,
@@ -818,6 +853,9 @@ private fun BoxScope.RenderPlaybackOverlays(
         p2pRebufferProgress = p2pRebufferProgress,
         currentGestureFeedback = currentGestureFeedback,
         renderedGestureFeedback = renderedGestureFeedback,
+        sourceFallbackStatus = sourceFallbackStatus,
+        subtitleDelayMs = subtitleDelayMs,
+        playerStatusOverlayEnabled = overlayEnhancedSettings.playerStatusOverlayEnabled,
         initialLoadCompleted = initialLoadCompleted,
         pausedOverlayVisible = pausedOverlayVisible,
         activeSkipInterval = activeSkipInterval,
@@ -882,6 +920,7 @@ private fun BoxScope.RenderPlaybackOverlays(
             flushWatchProgress()
             args.onOpenMetaDetails?.invoke(preview)
         },
+        onBrowseMovieRecommendations = { showManualRecommendations = true },
         onDismissMovieRecommendations = {
             movieRecommendationDismissedStage = PlayerNextEpisodeRules.movieRecommendationStage(
                 positionMs = playbackSnapshot.positionMs,
@@ -1026,7 +1065,21 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             useCustomSubtitles = true
             preferredSubtitleSelectionApplied = true
             persistAddonSubtitlePreference(addon)
-            attachSelectedAddonSubtitleWithAutoSync(addon.url) // AutoSync hook
+            val sourceAtSelection = activeSourceUrl
+            val selectionKey = addon.selectionKey
+            scope.launch {
+                try {
+                    val playableSubtitle = if (sourceAtSelection.isLocalSubtitleUri() && !addon.url.isLocalSubtitleUri()) {
+                        com.nuvio.app.features.downloads.DownloadSubtitles.cacheSelected(sourceAtSelection, addon)
+                    } else prepareInternetSubtitle(addon)
+                    if (activeSourceUrl == sourceAtSelection && selectedAddonSubtitleId == selectionKey) {
+                        attachSelectedAddonSubtitleWithAutoSync(playableSubtitle)
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
+                } catch (_: Exception) {
+                    com.nuvio.app.core.ui.NuvioToastController.show("English subtitle download failed. Check your connection or select another result.")
+                }
+            }
             if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
         },
         onFetchAddonSubtitles = { fetchAddonSubtitlesForActiveItem() },
@@ -1076,8 +1129,11 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
                 PlayerStreamsRepository.loadSources(
                     type = contentType ?: parentMetaType,
                     videoId = vid,
+                    parentMetaId = parentMetaId,
+                    parentMetaType = parentMetaType,
                     season = activeSeasonNumber,
                     episode = activeEpisodeNumber,
+                    searchTitle = playerMeta?.name ?: title,
                     forceRefresh = true,
                 )
             }
@@ -1108,18 +1164,33 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         episodeStreamsPanelState = episodeStreamsPanelState,
         episodeStreamsRepoState = episodeStreamsRepoState,
         onEpisodeSelectedForDownload = { episode ->
-            selectDownloadedEpisodeForPlayback(
+            val localEp = LocalEpisodePlaylistRegistry.findEpisode(
                 parentMetaId = parentMetaId,
-                episode = episode,
-                onDownloadedEpisodeSelected = { item, video -> switchToDownloadedEpisode(item, video) },
+                activeSourceUrl = activeSourceUrl,
+                videoId = episode.id,
+                season = episode.season,
+                episode = episode.episode,
             )
+            if (localEp != null) {
+                switchToLocalPlaylistEpisode(localEp, episode)
+                true
+            } else {
+                selectDownloadedEpisodeForPlayback(
+                    parentMetaId = parentMetaId,
+                    episode = episode,
+                    onDownloadedEpisodeSelected = { item, video -> switchToDownloadedEpisode(item, video) },
+                )
+            }
         },
         onEpisodeStreamsRequested = { episode ->
             PlayerStreamsRepository.loadEpisodeStreams(
                 type = contentType ?: parentMetaType,
                 videoId = episode.id,
+                parentMetaId = parentMetaId,
+                parentMetaType = parentMetaType,
                 season = episode.season,
                 episode = episode.episode,
+                searchTitle = playerMeta?.name ?: title,
             )
             episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = episode)
         },
@@ -1141,8 +1212,11 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
                 PlayerStreamsRepository.loadEpisodeStreams(
                     type = contentType ?: parentMetaType,
                     videoId = episode.id,
+                    parentMetaId = parentMetaId,
+                    parentMetaType = parentMetaType,
                     season = episode.season,
                     episode = episode.episode,
+                    searchTitle = playerMeta?.name ?: title,
                     forceRefresh = true,
                 )
             }

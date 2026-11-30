@@ -67,6 +67,15 @@ internal enum class SettingsCategory(
     Advanced(Res.string.compose_settings_page_advanced, Icons.Rounded.Tune),
 }
 
+/** Saved tablet categories can outlive a settings regrouping or app update. */
+internal fun settingsCategoryForName(name: String): SettingsCategory =
+    SettingsCategory.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        ?: when (name.trim().lowercase()) {
+            "you" -> SettingsCategory.Account
+            "system" -> SettingsCategory.Advanced
+            else -> SettingsCategory.General
+        }
+
 internal enum class SettingsPage(
     val titleRes: StringResource,
     val category: SettingsCategory,

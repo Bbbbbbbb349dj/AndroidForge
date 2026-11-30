@@ -15,14 +15,7 @@ internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
 
 internal val PlayerScreenRuntime.visibleAddonSubtitles: List<AddonSubtitle>
     get() {
-        val filtered = filterAddonSubtitlesForSettings(
-            subtitles = addonSubtitles,
-            settings = playerSettingsUiState,
-        )
-        val selectedId = selectedAddonSubtitleId ?: return filtered
-        if (filtered.any { it.matchesSelection(selectedId) }) return filtered
-        val selectedSub = addonSubtitles.findSelectedAddon(selectedId) ?: return filtered
-        return listOf(selectedSub) + filtered
+        return addonSubtitles.filter { isEnglishSubtitle(it.language, it.label) }
     }
 
 internal val PlayerScreenRuntime.selectedAddonSubtitle: AddonSubtitle?
@@ -163,7 +156,12 @@ internal fun PlayerScreenRuntime.refreshTracks() {
     val ctrl = playerController ?: return
     val previousAudioIndex = selectedAudioIndex
     audioTracks = ctrl.getAudioTracks()
-    subtitleTracks = ctrl.getSubtitleTracks()
+    val allSubtitleTracks = ctrl.getSubtitleTracks()
+    if (!useCustomSubtitles && allSubtitleTracks.any { it.isSelected && !isEnglishSubtitle(it.language, it.label) }) {
+        ctrl.selectSubtitleTrack(-1)
+        selectedSubtitleIndex = -1
+    }
+    subtitleTracks = allSubtitleTracks.filter { isEnglishSubtitle(it.language, it.label) }
     val selectedAudio = audioTracks.firstOrNull { it.isSelected }
     if (selectedAudio != null) selectedAudioIndex = selectedAudio.index
     val selectedSub = subtitleTracks.firstOrNull { it.isSelected }
