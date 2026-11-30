@@ -83,6 +83,10 @@ object SubtitleRepository {
         }
     }
 
+    fun registerSubtitle(subtitle: AddonSubtitle) {
+        _addonSubtitles.update { current -> listOf(subtitle) + current.filterNot { it.selectionKey == subtitle.selectionKey } }
+    }
+
     fun clear() {
         activeFetchJob?.cancel()
         _loadingProgress.value = null
