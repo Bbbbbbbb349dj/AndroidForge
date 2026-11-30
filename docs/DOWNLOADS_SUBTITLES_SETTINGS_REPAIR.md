@@ -53,7 +53,11 @@
 - Second CI run: 187 entries, one failure in the new disguised-HLS regression.
   That failure exposed the real nested-return defect described above; it was
   fixed rather than weakening the test.
-- Final source-validation run and counts are recorded below after completion.
+- Final exact-source CI: [46432997713](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46432997713),
+  source `e9c71caffc2ec85a1d01a2148fb2d1c6bcc5a6d4`: **187 focused host
+  tests, 0 failures/errors/skips**, plus Android app Kotlin compilation passed.
+  This includes the additional Settings > Downloads link. Machine-readable
+  evidence: `docs/DOWNLOADS_SUBTITLES_SETTINGS_REPAIR_RESULT.json`.
 
 ## Boundaries / device checklist
 
