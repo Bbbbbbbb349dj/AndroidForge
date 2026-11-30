@@ -16,6 +16,7 @@ Sources live under `composeApp/src/androidFull/kotlin/com/lagradost/cloudstream3
 - Existing bundled Media3 FFmpeg extension replaces Nextlib renderers (avoids two conflicting native decoder stacks).
 - Nuvio resolves/authorizes torrents before passing an HTTP/local media source. A raw magnet/torrent is rejected explicitly rather than starting a second torrent client.
 - Nuvio owns skip lookup; resolved timestamp models are host-owned. Subtitle styling is bridged from Nuvio preferences. Keep an already-parented SubtitleView attached when no replacement holder is supplied.
+- Use stable Media3 DRM UUID constants instead of prerelease-only CloudStream constants; adapt subtitle renderer reset to the public Media3 1.8 signature.
 - The 1.9-only fragmented-MP4 extractor flag is omitted with Media3 1.8. Upstream recursive Matroska seek-head support is retained via its 1.8 port.
 
 ## Scope, not a parity claim

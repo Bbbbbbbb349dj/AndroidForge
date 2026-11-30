@@ -1262,7 +1262,7 @@ jobs:
         import urllib.parse
         import urllib.request
         from pathlib import Path
-        
+
         repo = os.environ["REPO"]
         token = os.environ["GH_TOKEN"]
         apk_path = Path(os.environ["APK_PATH"])
@@ -1277,11 +1277,11 @@ jobs:
             out_tag = "nuvio-enhanced-v1.28-fresh-install"
         release_name = "Nuvio Enhanced v1.28 — Fresh-install APK (not a v1.21 upgrade)" if fresh_install else "Nuvio Enhanced v1.28 APK"
         run_id = os.environ["RUN_ID"]
-        
+
         apk_bytes = apk_path.read_bytes()
         apk_sha256 = hashlib.sha256(apk_bytes).hexdigest()
         apk_size = len(apk_bytes)
-        
+
         def api_req(url: str, method: str = "GET", data: bytes | None = None, content_type: str = "application/json") -> dict:
             req = urllib.request.Request(
                 url,
@@ -1298,7 +1298,7 @@ jobs:
             with urllib.request.urlopen(req, timeout=180) as resp:
                 body = resp.read().decode("utf-8")
                 return json.loads(body) if body else {}
-        
+
         release_body = (
             f"## Nuvio Enhanced v1.28 — Full Android Release APK\n\n"
             f"- **Package ID**: `{package_id}`\n"
@@ -1314,7 +1314,7 @@ jobs:
             "Signing continuity, package identity, ZIP alignment and VLC ELF alignment are checked. "
             "This is not verified playback/performance acceptance.\n"
         )
-        
+
         if fresh_install:
             release_body = (
                 "> **FRESH-INSTALL BUILD — NOT AN IN-PLACE UPDATE.** This APK uses a different signing "
@@ -1323,7 +1323,7 @@ jobs:
                 "the existing app if you want to test this APK.\n\n"
             ) + release_body
         release_body += "\n" + Path("docs/releases/1.28.md").read_text(encoding="utf-8")
-        
+
         try:
             rel = api_req(f"https://api.github.com/repos/{repo}/releases/tags/{out_tag}")
             rel_id = rel["id"]
@@ -1355,7 +1355,7 @@ jobs:
                 }).encode("utf-8"),
             )
             rel_id = rel["id"]
-        
+
         for asset in rel.get("assets", []) or []:
             if asset.get("name") == apk_name:
                 req = urllib.request.Request(
@@ -1369,7 +1369,7 @@ jobs:
                     method="DELETE",
                 )
                 urllib.request.urlopen(req, timeout=60).close()
-        
+
         upload_url = f"https://uploads.github.com/repos/{repo}/releases/{rel_id}/assets?name={urllib.parse.quote(apk_name)}"
         uploaded_asset = api_req(
             upload_url,
@@ -1379,13 +1379,13 @@ jobs:
         )
         download_url = uploaded_asset["browser_download_url"]
         print(f"Published {apk_name} ({apk_size} bytes) -> {download_url}")
-        
+
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary_path:
             with open(summary_path, "a", encoding="utf-8") as sf:
                 sf.write(release_body + "\n")
                 sf.write(f"### Direct Download\n\n- [{apk_name}]({download_url})\n")
-        
+
         head_sha = os.environ["HEAD_SHA"]
         chunk_size = 18 * 1024 * 1024
         blob_shas = []
@@ -1400,7 +1400,7 @@ jobs:
                 }).encode("utf-8"),
             )
             blob_shas.append(blob_resp["sha"])
-        
+
         manifest_payload = {
             "apk_name": apk_name,
             "package_id": package_id,
