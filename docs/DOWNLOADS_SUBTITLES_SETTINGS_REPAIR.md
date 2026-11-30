@@ -6,7 +6,9 @@
   rendered the legacy all-in-one page. Root now links all applicable sections;
   each section renders its existing dedicated controls. Chapters and PiP are in
   Playback > Player; button ordering is in Playback > Interface > Player buttons.
-  Glass Background's setting/storage/renderer have not been modified.
+  Downloads preferences also had no normal Settings-root link; one now exposes
+  the existing folder, concurrency, quality and mobile-data controls on phone and
+  tablet. Glass Background's setting/storage/renderer have not been modified.
 - The default player ignored saved row membership/order. It now reads both lists.
   The centered row uses full-size targets without scrolling/wrapping; controls
   that cannot fit the current screen move to the three-dot menu. Saved order is
