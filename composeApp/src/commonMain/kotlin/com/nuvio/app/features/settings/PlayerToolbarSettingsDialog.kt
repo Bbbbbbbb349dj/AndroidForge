@@ -98,7 +98,7 @@ internal fun PlayerToolbarSettingsDialog(
     DialogSurface(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.settings_playback_toolbar_layout),
-        message = stringResource(Res.string.settings_playback_toolbar_note),
+        message = "Choose and reorder bottom-row controls. Move extras to the ⋮ menu. On smaller screens, controls that do not fit also appear in ⋮; the row never scrolls.",
     ) {
         Column(
             modifier = Modifier
@@ -108,7 +108,7 @@ internal fun PlayerToolbarSettingsDialog(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ToolbarGroup(
-                title = stringResource(Res.string.settings_playback_toolbar_shown),
+                title = "Bottom row",
                 visible = true,
                 layout = layout,
                 hiddenButtons = hiddenByEnhanced,
@@ -116,7 +116,7 @@ internal fun PlayerToolbarSettingsDialog(
             )
 
             ToolbarGroup(
-                title = stringResource(Res.string.settings_playback_toolbar_hidden),
+                title = "⋮ menu",
                 visible = false,
                 layout = layout,
                 hiddenButtons = hiddenByEnhanced,

@@ -22,6 +22,9 @@ import com.nuvio.app.features.cloudstream.CloudStreamRepository
 import com.nuvio.app.features.cloudstream.CloudStreamSearchItem
 import com.nuvio.app.features.cloudstream.toMetaPreview
 import com.nuvio.app.features.plugins.MediaTitleCleaner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -112,7 +115,7 @@ object HomeRepository {
             "all" -> "all"
             "off" -> null
             else -> selectedProviderId?.takeIf { id -> runnableCloudPlugins.any { it.metadata.id.value == id } }
-                ?: if (selectedProviderId == "off") null else runnableCloudPlugins.firstOrNull()?.metadata?.id?.value
+                ?: if (runnableCloudPlugins.isNotEmpty()) "all" else null
         }
         val cloudPlugins = when (effectiveSelectedProviderId) {
             "all" -> runnableCloudPlugins
@@ -168,7 +171,19 @@ object HomeRepository {
             var cloudErrorMessage: String? = null
             coroutineScope {
                 launch {
-                    val cloudResult = loadCloudSections(cloudPlugins, requestKey)
+                    var cloudResult = loadCloudSections(cloudPlugins, requestKey)
+                    // Auto-heal when an earlier launch auto-selected a bootstrap/repo plugin
+                    // (such as MegaRepo) that has no catalogues while other extensions exist.
+                    if (cloudResult.sections.isEmpty() &&
+                        effectiveSelectedProviderId != null &&
+                        effectiveSelectedProviderId != "all" &&
+                        runnableCloudPlugins.size > 1 &&
+                        activeRequestKey == requestKey
+                    ) {
+                        _selectedCloudStreamProviderId.value = "all"
+                        HomeCatalogSettingsRepository.setCloudStreamProviderId("all")
+                        cloudResult = loadCloudSections(runnableCloudPlugins, requestKey)
+                    }
                     if (activeRequestKey == requestKey) {
                         cachedCloudSections = cloudResult.sections
                         cloudErrorMessage = cloudResult.errorMessage
@@ -204,7 +219,7 @@ object HomeRepository {
             val fetchPermits = Semaphore(HOME_CATALOG_MAX_CONCURRENT_FETCHES)
             val completions = Channel<Pair<HomeCatalogDefinition, Result<HomeCatalogSection>>>(Channel.UNLIMITED)
 
-            prioritizedRequests.forEach { request ->
+            pendingRequests.forEach { request ->
                 launch {
                     val result = fetchPermits.withPermit {
                         runCatching {
@@ -217,7 +232,7 @@ object HomeRepository {
                 }
             }
 
-            repeat(prioritizedRequests.size) {
+            repeat(pendingRequests.size) {
                 val (request, result) = completions.receive()
                 if (activeRequestKey != requestKey) return@launch
 
@@ -512,8 +527,11 @@ object HomeRepository {
         if (!snapshot.heroEnabled) return
         val collections = enabledCollectionsForHero(snapshot)
         if (collections.isEmpty()) {
+            collectionHeroJob?.cancel()
+            collectionHeroJob = null
             cachedCollectionHeroItems = emptyList()
             collectionHeroRequestKey = null
+            collectionHeroResolving = false
             return
         }
 
@@ -543,9 +561,14 @@ object HomeRepository {
                             addons = addons,
                             forceRefresh = forceRefresh,
                         )
-                    }.getOrDefault(emptyList())
+                    }.getOrElse { error ->
+                        if (error is CancellationException) throw error
+                        emptyList()
+                    }
                 }
             }.awaitAll()
+            currentCoroutineContext().ensureActive()
+            if (collectionHeroRequestKey != nextRequestKey) return@launch
             val random = Random((nextRequestKey.hashCode()).absoluteValue + 7)
             cachedCollectionHeroItems = roundRobinCollectionHeroItems(sourceResults)
                 .distinctBy { item -> item.stableKey() }

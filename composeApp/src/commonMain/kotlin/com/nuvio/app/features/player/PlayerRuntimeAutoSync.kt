@@ -9,7 +9,7 @@ import com.nuvio.app.features.autosync.AutoSyncSubtitleCandidate
 import kotlinx.coroutines.flow.collect
 
 private fun List<AddonSubtitle>.toAutoSyncCandidates(): List<AutoSyncSubtitleCandidate> =
-    map { subtitle ->
+    filter { isEnglishSubtitle(it.language, it.label) }.map { subtitle ->
         AutoSyncSubtitleCandidate(
             url = subtitle.url,
             language = subtitle.language,
@@ -89,34 +89,13 @@ internal fun PlayerScreenRuntime.attachSelectedAddonSubtitleWithAutoSync(url: St
  * not, look for another same-language subtitle that does.
  */
 internal fun PlayerScreenRuntime.maybeAutoSyncRestoredSubtitleAtStart(url: String): Boolean {
-    val controller = playerController ?: return false
-    if (controller !is AutoSyncPlayerController) return false
-    if (!AutoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
-        return false
-    }
-    controller.setSubtitleUriWithRestoredAutoSync(url)
+    val subtitle = addonSubtitles.firstOrNull { it.url == url && isEnglishSubtitle(it.language, it.label) } ?: return false
+    attachRuntimeAddonSubtitle(subtitle, AddonSubtitleAttachment.Restored)
     return true
 }
 
-internal fun PlayerScreenRuntime.maybeAutoSyncPreferredSubtitleAtStart(
-    subtitle: AddonSubtitle,
-): Boolean {
-    if (isUserExplicitSubtitleSelection) return false
-    val preferredLanguage =
-        normalizeLanguageCode(playerSettingsUiState.preferredSubtitleLanguage) ?: return false
-    if (
-        preferredLanguage.isBlank() ||
-        preferredLanguage == SubtitleLanguageOption.NONE ||
-        preferredLanguage == SubtitleLanguageOption.FORCED
-    ) {
-        return false
-    }
-
-    val controller = playerController ?: return false
-    if (controller !is AutoSyncPlayerController) return false
-    if (!AutoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
-        return false
-    }
-    controller.setSubtitleUriWithAutoSync(subtitle.url)
+internal fun PlayerScreenRuntime.maybeAutoSyncPreferredSubtitleAtStart(subtitle: AddonSubtitle): Boolean {
+    if (isUserExplicitSubtitleSelection || !isEnglishSubtitle(subtitle.language, subtitle.label)) return false
+    attachRuntimeAddonSubtitle(subtitle, AddonSubtitleAttachment.Preferred)
     return true
 }

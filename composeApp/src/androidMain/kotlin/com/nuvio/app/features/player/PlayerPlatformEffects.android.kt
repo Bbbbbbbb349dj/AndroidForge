@@ -101,6 +101,7 @@ actual fun ManagePlayerPictureInPicture(
     videoSize: IntSize,
 ) {
     val activity = LocalContext.current.findActivity() ?: return
+    val preferences by com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.collectAsState()
 
     DisposableEffect(activity) {
         onDispose {
@@ -111,6 +112,7 @@ actual fun ManagePlayerPictureInPicture(
     SideEffect {
         PlayerPictureInPictureManager.updateSession(
             activity = activity,
+            enabled = preferences.pictureInPictureEnabled,
             isActive = true,
             isPlaying = isPlaying,
             videoSize = videoSize,

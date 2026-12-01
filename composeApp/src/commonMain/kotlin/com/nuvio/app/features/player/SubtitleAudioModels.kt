@@ -34,6 +34,10 @@ data class AddonSubtitle(
     val addonName: String? = null,
     val isSelected: Boolean = false,
     val label: String? = null,
+    val isForced: Boolean = false,
+    val isSdh: Boolean = false,
+    val format: String? = null,
+    val headers: Map<String, String> = emptyMap(),
 )
 
 const val SUBTITLE_DELAY_MIN_MS = -60_000

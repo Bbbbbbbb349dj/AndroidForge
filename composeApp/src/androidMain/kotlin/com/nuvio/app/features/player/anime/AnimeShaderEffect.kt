@@ -56,17 +56,16 @@ internal class AnimeShaderEffect(
                 output = fitToDisplay(input, displayLongSide, displayShortSide),
             )
             val target = targetSize(input, displayLongSide, displayShortSide)
-            val output = plan.outputSize
-            val upscaledPastTarget = output.width > input.width &&
-                (output.width > target.width || output.height > target.height)
-            if (!upscaledPastTarget) return plan
-            return plan.copy(outputSize = if (target.width >= input.width) target else input)
+            // CNN x2 is followed by the GPU resampler when needed: output really is a
+            // 3840x2160-bounded frame, not a badge applied to a 1440p buffer.
+            val resized = plan.outputSize != input
+            return if (resized) plan.copy(outputSize = target) else plan
         }
 
         fun targetSize(input: MpvTextureSize, displayLongSide: Int, displayShortSide: Int): MpvTextureSize {
-            val display = fitToDisplay(input, displayLongSide, displayShortSide)
-            val minimum = fitToDisplay(input, AnimeShaders.MINIMUM_UPSCALE_LONG_SIDE, AnimeShaders.MINIMUM_UPSCALE_SHORT_SIDE)
-            return if (minimum.width.toLong() * minimum.height > display.width.toLong() * display.height) minimum else display
+            // Never downscale a source already larger than the 4K target.
+            val uhd = fitToDisplay(input, AnimeShaders.MINIMUM_UPSCALE_LONG_SIDE, AnimeShaders.MINIMUM_UPSCALE_SHORT_SIDE)
+            return if (uhd.width > input.width && uhd.height > input.height) uhd else input
         }
 
         fun fitToDisplay(input: MpvTextureSize, displayLongSide: Int, displayShortSide: Int): MpvTextureSize {
@@ -108,7 +107,7 @@ private class AnimeShaderProgram(
         val tapOffsetLocation: Int,
     )
 
-    private class Target(val texId: Int, val fboId: Int, val size: MpvTextureSize)
+    private class Target(val texId: Int, val fboId: Int, val size: MpvTextureSize, val highPrecision: Boolean, var lastRead: Int)
 
     private val quad: FloatBuffer = ByteBuffer
         .allocateDirect(QUAD.size * 4)
@@ -127,6 +126,7 @@ private class AnimeShaderProgram(
     private var disabled = false
 
     override fun configure(inputWidth: Int, inputHeight: Int): Size {
+        statusTracker?.clear(this)
         releaseTargets()
         inputSize = MpvTextureSize(inputWidth, inputHeight)
         plan = MpvShaderPlan(emptyList(), inputSize)
@@ -139,20 +139,41 @@ private class AnimeShaderProgram(
                     displayLongSide = displayLongSide,
                     displayShortSide = displayShortSide,
                 )
+                val maxTexture = IntArray(1)
+                GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, maxTexture, 0)
+                require((candidate.passes.map { it.size } + candidate.outputSize).all {
+                    it.width <= maxTexture[0] && it.height <= maxTexture[0]
+                }) { "Anime output exceeds GPU texture limits" }
                 candidate.passes.forEach { planned ->
                     if (planned.pass !in compiled) {
                         compiled[planned.pass] = compile(ANIME_PASS_VERTEX_SHADER, animePassFragmentShader(planned), planned.binds)
                     }
                 }
+                // CNN/restore passes reuse scratch textures once their last consumer has
+                // finished. Keeping one texture per pass made the combined chain enormous.
+                val lastReads = shaderTextureLastReads(candidate.passes)
+                val pool = mutableListOf<Target>()
+                var textureBytes = candidate.outputSize.width.toLong() * candidate.outputSize.height * 4L * OUTPUT_FRAME_CAPACITY
                 candidate.passes.forEachIndexed { index, planned ->
                     val writesOutput = index == candidate.passes.lastIndex &&
-                        planned.target == MAIN &&
-                        planned.size == candidate.outputSize
-                    targets += if (writesOutput) {
-                        null
-                    } else {
-                        val texId = GlUtil.createTexture(planned.size.width, planned.size.height, planned.target != MAIN)
-                        Target(texId = texId, fboId = GlUtil.createFboForTexture(texId), size = planned.size)
+                        planned.target == MAIN && planned.size == candidate.outputSize
+                    if (writesOutput) targets += null else {
+                        val highPrecision = planned.target != MAIN
+                        val reusable = pool.firstOrNull {
+                            it.lastRead < index && it.size == planned.size && it.highPrecision == highPrecision
+                        }
+                        val target = reusable ?: run {
+                            textureBytes += planned.size.width.toLong() * planned.size.height * if (highPrecision) 8L else 4L
+                            require(textureBytes <= 256L * 1024 * 1024) { "Anime shader texture budget exceeded" }
+                            val texId = GlUtil.createTexture(planned.size.width, planned.size.height, highPrecision)
+                            val fbo = try { GlUtil.createFboForTexture(texId) } catch (error: Exception) {
+                                GlUtil.deleteTexture(texId)
+                                throw error
+                            }
+                            Target(texId, fbo, planned.size, highPrecision, index).also { pool += it }
+                        }
+                        target.lastRead = lastReads[index]
+                        targets += target
                     }
                 }
                 plan = candidate
@@ -163,7 +184,6 @@ private class AnimeShaderProgram(
                 plan = MpvShaderPlan(emptyList(), inputSize)
             }
         }
-        statusTracker?.publish(this, plan.toAnimeEnhancementStatus(inputSize, sharpenPasses, upscalePasses))
         if (copyPass == null) {
             copyPass = try {
                 compile(COPY_VERTEX_SHADER, RESAMPLE_FRAGMENT_SHADER, listOf(MAIN))
@@ -206,7 +226,10 @@ private class AnimeShaderProgram(
                 draw(checkNotNull(copyPass), listOf(main), tapOffset)
             }
             GlUtil.checkGlError()
+            // Report active only after a frame has actually completed all GPU passes.
+            statusTracker?.publish(this, plan.toAnimeEnhancementStatus(inputSize, sharpenPasses, upscalePasses))
         } catch (error: GlUtil.GlException) {
+            statusTracker?.clear(this)
             throw VideoFrameProcessingException(error, presentationTimeUs)
         }
     }
@@ -226,7 +249,7 @@ private class AnimeShaderProgram(
     }
 
     private fun releaseTargets() {
-        targets.filterNotNull().forEach { target ->
+        targets.filterNotNull().distinct().forEach { target ->
             GlUtil.deleteFbo(target.fboId)
             GlUtil.deleteTexture(target.texId)
         }
@@ -392,4 +415,16 @@ internal fun animePassFragmentShader(planned: MpvPlannedPass): String = buildStr
         append("    nuvioFragColor = hook();\n")
     }
     append("}\n")
+}
+
+/** Last consumer of each texture version; a pass must never sample its own output buffer. */
+internal fun shaderTextureLastReads(passes: List<MpvPlannedPass>): IntArray {
+    val producers = mutableMapOf<String, Int>()
+    val lastReads = IntArray(passes.size) { it }
+    passes.forEachIndexed { index, pass ->
+        pass.binds.forEach { name -> producers[name]?.let { producer -> lastReads[producer] = index } }
+        producers[pass.target] = index
+    }
+    producers["MAIN"]?.let { lastReads[it] = passes.size } // final resampling reads MAIN
+    return lastReads
 }

@@ -101,6 +101,10 @@ internal object LiquidGlassEffectDefaults {
 }
 
 private val liquidGlassSettingsJson = Json {
+    // Class defaults are false but the selection-lens defaults are true. Omitting
+    // explicit false values makes the custom decoder restore true after reload.
+    // This changes only serialization fidelity, not defaults or Glass Background.
+    encodeDefaults = true
     ignoreUnknownKeys = true
 }
 
