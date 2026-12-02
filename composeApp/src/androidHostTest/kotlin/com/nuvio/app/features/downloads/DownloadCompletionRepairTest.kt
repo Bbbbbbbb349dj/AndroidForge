@@ -4,6 +4,7 @@ import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import kotlin.test.*
@@ -22,7 +23,24 @@ class DownloadCompletionRepairTest {
     }
     @Test fun unknownLengthEofCannotCertifyTheWholeMovie(): Unit = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setChunkedBody("only half", 3))
+            server.enqueue(MockResponse().setBody("only half").removeHeader("Content-Length")
+                .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END))
+            assertFailsWith<IOException> {
+                transferAndroidDownload(downloadItem(server.url("/video").toString()), temporary.newFolder(), null, { _, _ -> }, { _, _ -> })
+            }
+        }
+    }
+    @Test fun completeChunkFramingCertifiesAnUnknownLengthResponse(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setChunkedBody("whole framed response", 3))
+            val result = transferAndroidDownload(downloadItem(server.url("/video").toString()), temporary.newFolder(), null, { _, _ -> }, { _, _ -> })
+            assertEquals("whole framed response", result.readText())
+        }
+    }
+    @Test fun truncatedChunkFramingCannotCertifyCompletion(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setChunkedBody("incomplete framed response".repeat(100), 32)
+                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
             assertFailsWith<IOException> {
                 transferAndroidDownload(downloadItem(server.url("/video").toString()), temporary.newFolder(), null, { _, _ -> }, { _, _ -> })
             }

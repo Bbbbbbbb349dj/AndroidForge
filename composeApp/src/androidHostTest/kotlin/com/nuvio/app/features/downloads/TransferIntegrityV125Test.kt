@@ -110,7 +110,7 @@ class TransferIntegrityV125Test {
         }
     }
 
-    @Test fun changedManifestInvalidatesAnInterruptedCheckpoint(): Unit = runBlocking {
+    @Test fun changedManifestFailsWithoutErasingAnInterruptedCheckpoint(): Unit = runBlocking {
         DownloadsLiveStatusPlatform.initialize(RuntimeEnvironment.getApplication())
         MockWebServer().use { server ->
             val task = item(server.url("/media.m3u8").toString())
@@ -121,9 +121,13 @@ class TransferIntegrityV125Test {
             server.enqueue(MockResponse().setBody("#EXTM3U\n#EXTINF:10,\na.ts\n#EXTINF:10,\nb.ts\n#EXT-X-ENDLIST\n"))
             server.enqueue(MockResponse().setBody("first"))
             server.enqueue(MockResponse().setBody("second"))
-            transferAndroidDownload(task, FileDownloadSink(partial), null, onHeaders = { _, _ -> }, onProgress = { _, _ -> })
-            assertEquals("firstsecond", partial.readText())
-            assertFalse(DownloadsLiveStatusPlatform.checkpointFile("${task.fileName}.hls")!!.exists())
+            val progress = mutableListOf<Long>()
+            assertFailsWith<DownloadResumeException> {
+                transferAndroidDownload(task, FileDownloadSink(partial), null, onHeaders = { _, _ -> }, onProgress = { bytes, _ -> progress += bytes })
+            }
+            assertEquals("obsolete", partial.readText())
+            assertTrue(progress.all { it >= 8L })
+            assertEquals("${task.sourceUrl}\n1\n8", DownloadsLiveStatusPlatform.checkpointFile("${task.fileName}.hls")!!.readText())
         }
     }
 

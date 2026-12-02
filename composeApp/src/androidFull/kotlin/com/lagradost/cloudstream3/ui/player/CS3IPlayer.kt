@@ -1228,7 +1228,7 @@ class CS3IPlayer : IPlayer {
             // Merge video, subtitles and external audio tracks
             val allSources = listOf(videoMediaSource) + subSources + audioSources
             setMediaSource(
-                MergingMediaSource(*allSources.toTypedArray()).let { merged ->
+                MergingMediaSource(true, *allSources.toTypedArray()).let { merged ->
                     hostAudioDelayUs?.let { com.nuvio.app.features.player.AudioDelayMediaSource(merged, it) } ?: merged
                 },
                 playbackPosition

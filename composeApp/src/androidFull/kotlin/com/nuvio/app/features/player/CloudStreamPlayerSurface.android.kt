@@ -408,7 +408,7 @@ private class CloudStreamSession(
             core.seekTo(positionMs.coerceAtLeast(0))
         }
         override fun seekBy(offsetMs: Long) = seekTo((player?.currentPosition ?: 0L) + offsetMs)
-        override fun retry() { gate.failed = false; recoveryCount = 0; recover() }
+        override fun retry() { gate.failed = false; reportPlaybackError(null); recoveryCount = 0; recover() }
         override fun setPlaybackSpeed(speed: Float) = core.setPlaybackSpeed(speed)
         override fun getVideoQualities(): List<PlayerVideoQuality> = player?.currentTracks?.groups.orEmpty()
             .flatMapIndexed { groupIndex, group ->

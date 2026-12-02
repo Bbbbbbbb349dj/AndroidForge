@@ -23,7 +23,7 @@ internal actual suspend fun prepareInternetSubtitle(subtitle: AddonSubtitle): St
             }
         }
         val body = withTimeout(20_000L) { httpGetTextWithHeaders(subtitle.url, subtitle.headers) }
-        require(PlayerSubtitleCueParser.parse(body, subtitle.url).isNotEmpty()) { "Invalid subtitle response" }
+        require(parseSidecarTimedCuesRobust(body, subtitle.url).cues.isNotEmpty()) { "Invalid subtitle response" }
         val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
         val file = File(dir, "subtitle-$key.$extension")
         val temporary = File.createTempFile("subtitle-write-", ".$extension", dir)
