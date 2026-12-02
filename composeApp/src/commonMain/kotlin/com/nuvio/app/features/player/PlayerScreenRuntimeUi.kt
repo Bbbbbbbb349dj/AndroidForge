@@ -155,8 +155,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     val gestureCallbacks = rememberSurfaceGestureCallbacks()
     val onPinchZoom = rememberUpdatedState<(Float) -> Unit> { factor -> pinchVideoZoom(factor) }
-    LaunchedEffect(playerController) {
-        if (videoZoom != 1f) playerController?.setVideoZoom(videoZoom)
+    LaunchedEffect(playerController, resizeMode) {
+        playerController?.setVideoZoom(videoZoom)
+        playerController?.setResizeMode(resizeMode)
     }
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
 

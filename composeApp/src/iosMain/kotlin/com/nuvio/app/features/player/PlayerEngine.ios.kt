@@ -173,6 +173,14 @@ actual fun PlatformPlayerSurface(
                 bridge.startPictureInPicture()
             }
 
+            override fun setResizeMode(mode: PlayerResizeMode) {
+                bridge.setResizeMode(when (mode) {
+                    PlayerResizeMode.Fit -> 0
+                    PlayerResizeMode.Fill -> 1
+                    PlayerResizeMode.Zoom -> 2
+                })
+            }
+
             override fun setVideoZoom(scale: Float) {
                 bridge.setVideoZoom(scale.toDouble())
             }

@@ -17,6 +17,8 @@ interface PlayerEngineController {
     fun isPictureInPictureSupported(): Boolean = false
     fun startPictureInPicture() {}
     fun setVideoZoom(scale: Float) {}
+    /** Immediately update the active renderer; surface parameters also retain the desired mode. */
+    fun setResizeMode(mode: PlayerResizeMode) {}
     fun showCastDialog() {}
     fun setPlaybackSpeed(speed: Float)
     fun networkSpeedBytesPerSecond(): Long? = null

@@ -98,11 +98,7 @@ internal fun CloudStreamPlayerSurface(
     }
     key(session) { AndroidView(
         factory = { session.view }, modifier = modifier,
-        update = { it.resizeMode = when (resizeMode) {
-            PlayerResizeMode.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-            PlayerResizeMode.Fill -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-            PlayerResizeMode.Zoom -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-        } },
+        update = { session.applyResizeMode(resizeMode) },
     ) }
     LaunchedEffect(session) {
         session.core.initCallbacks({ event ->
@@ -196,6 +192,11 @@ private class CloudStreamSession(
         }
     }
     val view = PlayerView(context).apply { useController = false; keepScreenOn = true }
+    private var desiredResizeMode = PlayerResizeMode.Fit
+    fun applyResizeMode(mode: PlayerResizeMode, force: Boolean = false) {
+        desiredResizeMode = mode
+        view.applyVideoResizeMode(mode, force)
+    }
     var player: ExoPlayer? = null
         private set
     @Volatile var animeStatus: AnimeEnhancementStatus? = null
@@ -251,6 +252,7 @@ private class CloudStreamSession(
         releaseAudioBoost?.invoke()
         releaseAudioBoost = null
         player = value
+        applyResizeMode(desiredResizeMode, force = true)
         value?.addAnalyticsListener(frameAnalytics)
         gate.resetPlayer()
         waitingSinceMs = android.os.SystemClock.elapsedRealtime()
@@ -497,6 +499,7 @@ private class CloudStreamSession(
             player?.volume = level.coerceIn(0f, 1f); return currentPlayerVolume()
         }
         override fun setMuted(muted: Boolean) { if (muted != (player?.volume == 0f)) core.handleEvent(CSPlayerEvent.ToggleMute) }
+        override fun setResizeMode(mode: PlayerResizeMode) = applyResizeMode(mode, force = true)
         override fun setVideoZoom(scale: Float) { view.videoSurfaceView?.apply { scaleX = scale; scaleY = scale } }
         override fun isPictureInPictureSupported(): Boolean = Build.VERSION.SDK_INT >= 26 && activity() != null
         override fun startPictureInPicture() {

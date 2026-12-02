@@ -326,10 +326,11 @@ internal fun PlayerScreenRuntime.cycleResizeMode() {
     // lets an intervening composition apply stale settings over this user action.
     PlayerSettingsRepository.setResizeMode(nextMode)
     rawVideoZoom = 1f
-    if (videoZoom != 1f) {
-        videoZoom = 1f
-        playerController?.setVideoZoom(1f)
-    }
+    videoZoom = 1f
+    // Reset native/manual zoom even if Compose already believes it is at 1x.
+    // Apply the resize after that reset (VLC's manual scale can override its fit mode).
+    playerController?.setVideoZoom(1f)
+    playerController?.setResizeMode(nextMode)
     showGestureMessage(
         when (nextMode) {
             PlayerResizeMode.Fit -> resizeModeFitLabel

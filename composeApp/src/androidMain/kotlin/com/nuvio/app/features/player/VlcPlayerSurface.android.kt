@@ -141,11 +141,7 @@ internal fun VlcPlayerSurface(
         }
     }
     LaunchedEffect(session, resizeMode, attached) {
-        if (attached && !session.closed.get()) session.player.setVideoScale(when (resizeMode) {
-            PlayerResizeMode.Fit -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
-            PlayerResizeMode.Fill -> MediaPlayer.ScaleType.SURFACE_FILL
-            PlayerResizeMode.Zoom -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
-        })
+        if (attached) session.controller.setResizeMode(resizeMode)
     }
     Box(modifier) {
         AndroidView(modifier = Modifier.fillMaxSize(), factory = {
@@ -212,6 +208,14 @@ private class VlcSession(
         override fun currentPlayerVolume() = if (closed.get()) PlayerAudioLevel(1f, false) else PlayerAudioLevel(player.volume.coerceIn(0, 100) / 100f, player.volume == 0)
         override fun setPlayerVolume(level: Float): PlayerAudioLevel { if (!closed.get()) player.setVolume((level.coerceIn(0f, 1f) * 100).toInt()); return currentPlayerVolume() }
         override fun setMuted(muted: Boolean) { if (!closed.get()) player.setVolume(if (muted) 0 else 100) }
+        override fun setResizeMode(mode: PlayerResizeMode) {
+            if (closed.get()) return
+            player.setVideoScale(when (mode) {
+                PlayerResizeMode.Fit -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
+                PlayerResizeMode.Fill -> MediaPlayer.ScaleType.SURFACE_FILL
+                PlayerResizeMode.Zoom -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
+            })
+        }
         override fun setVideoZoom(scale: Float) { if (!closed.get()) player.setScale(if (scale == 1f) 0f else scale.coerceIn(0.5f, 4f)) }
         override fun getAudioTracks() = (if (closed.get()) null else player.audioTracks).orEmpty().filter { it.id >= 0 }.map { AudioTrack(it.id, "vlc-audio-${it.id}", it.name, isSelected = player.audioTrack == it.id) }
         override fun getSubtitleTracks() = (if (closed.get()) null else player.spuTracks).orEmpty().filter { it.id >= 0 }.map { SubtitleTrack(it.id, "vlc-sub-${it.id}", it.name, isSelected = player.spuTrack == it.id) }

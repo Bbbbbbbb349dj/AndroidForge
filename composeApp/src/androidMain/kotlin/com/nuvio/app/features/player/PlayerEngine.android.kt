@@ -1223,6 +1223,10 @@ private fun ExoPlayerSurface(
                     exoPlayer.setPlaybackSpeed(speed)
                 }
 
+                override fun setResizeMode(mode: PlayerResizeMode) {
+                    playerViewRef?.applyVideoResizeMode(mode, force = true)
+                }
+
                 override fun setVideoZoom(scale: Float) {
                     val playerView = playerViewRef ?: return
                     val target = playerView
@@ -1526,7 +1530,7 @@ private fun ExoPlayerSurface(
                     layoutParams = android.view.ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
                     player = exoPlayer
                     keepScreenOn = exoPlayer.shouldKeepPlayerScreenOn()
-                    this.resizeMode = resizeMode.toExoResizeMode()
+                    applyVideoResizeMode(resizeMode, force = true)
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     playerViewRef = this
                     sidecarController.bindSubtitleView(this.subtitleView)
@@ -1555,7 +1559,7 @@ private fun ExoPlayerSurface(
             update = { playerView ->
                 playerView.player = exoPlayer
                 playerView.useController = useNativeController
-                playerView.resizeMode = resizeMode.toExoResizeMode()
+                playerView.applyVideoResizeMode(resizeMode)
                 playerViewRef = playerView
                 sidecarController.bindSubtitleView(playerView.subtitleView)
                 syncPlayerViewKeepScreenOn()
@@ -2490,6 +2494,10 @@ private class NuvioLibmpvView(
                 val target = speed.coerceIn(0.25f, 4f)
                 InAppLogger.info("MPV/Android", "control speed=$target")
                 executeMpv { mpv.setPropertyDouble("speed", target.toDouble()) }
+            }
+
+            override fun setResizeMode(mode: PlayerResizeMode) {
+                this@NuvioLibmpvView.applyResizeMode(mode)
             }
 
             override fun setVideoZoom(scale: Float) {
