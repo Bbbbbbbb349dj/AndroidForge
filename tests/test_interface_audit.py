@@ -81,6 +81,10 @@ class InterfaceSourceAuditTest(unittest.TestCase):
         modern_job = workflow.split("  build-interface-apk:", 1)[1]
         self.assertLess(modern_job.index("Require completed dual-interface audit"), modern_job.index(":androidApp:assembleFullRelease"))
         self.assertIn('TASKS=":composeApp:compileAndroidMain :composeApp:testAndroidHostTest"', workflow)
+        for job in ("build-nuvio-apk", "build-repaired-apk", "build-interface-apk"):
+            # Inspect the job prefix independently of its later historical shell scripts.
+            prefix = workflow.split("  " + job + ":", 1)[1]
+            self.assertLess(prefix.index("Require completed dual-interface audit"), prefix.index("Set up JDK 17"))
 
     def test_kotlin_scanner_ignores_comments_and_literal_braces(self):
         source = '@Composable\nfun Example(a: String = "}") { /* { /* } */ } */ val s = "{"; callback() }'

@@ -1,5 +1,7 @@
 # Interface audit before redesign
 
+> Historical planning inventory only. Current blocked audit and unfinished scope: `INTERFACE_REDESIGN_STATUS.md`, `INTERFACE_SOURCE_AUDIT.md`, `INTERFACE_RUNTIME_AUDIT.md`. This is not an acceptance report.
+
 Baseline: published source `850b366`; exact shared UI/feature source hashes are in ORIGINAL_UI_BASELINE.json. No UI source had been changed when this inventory was generated.
 
 ## Architecture

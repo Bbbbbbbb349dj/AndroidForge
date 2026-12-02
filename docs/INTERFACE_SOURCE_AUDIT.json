@@ -1,5 +1,16 @@
 {
   "baseline": "850b366",
+  "source_sets": [
+    "commonMain",
+    "fullCommonMain",
+    "androidMain",
+    "androidFull",
+    "androidPlaystore",
+    "iosMain",
+    "iosFull",
+    "iosAppStore",
+    "desktopMain"
+  ],
   "scope": "static_source_inventory_not_runtime_acceptance",
   "release_gate": "BLOCKED: redesign and dual-mode runtime audit incomplete; do not package APK",
   "routes": [
@@ -11408,6 +11419,50 @@
       ]
     },
     {
+      "path": "composeApp/src/androidFull/kotlin/com/nuvio/app/features/details/components/HeroTrailerPlayerSurface.android.kt",
+      "composables": [
+        {
+          "name": "HeroTrailerPlayerSurface",
+          "line": 44,
+          "presentation_evidence": "shared_or_unreviewed",
+          "shared_primitive_calls": []
+        }
+      ]
+    },
+    {
+      "path": "composeApp/src/androidFull/kotlin/com/nuvio/app/features/player/CloudStreamPlayerSurface.android.kt",
+      "composables": [
+        {
+          "name": "CloudStreamPlayerSurface",
+          "line": 49,
+          "presentation_evidence": "shared_or_unreviewed",
+          "shared_primitive_calls": []
+        }
+      ]
+    },
+    {
+      "path": "composeApp/src/androidPlaystore/kotlin/com/nuvio/app/features/details/components/HeroTrailerPlayerSurface.android.kt",
+      "composables": [
+        {
+          "name": "HeroTrailerPlayerSurface",
+          "line": 8,
+          "presentation_evidence": "shared_or_unreviewed",
+          "shared_primitive_calls": []
+        }
+      ]
+    },
+    {
+      "path": "composeApp/src/androidPlaystore/kotlin/com/nuvio/app/features/player/CloudStreamPlayerSurface.android.kt",
+      "composables": [
+        {
+          "name": "CloudStreamPlayerSurface",
+          "line": 9,
+          "presentation_evidence": "shared_or_unreviewed",
+          "shared_primitive_calls": []
+        }
+      ]
+    },
+    {
       "path": "composeApp/src/iosMain/kotlin/com/nuvio/app/core/ui/NativeBottomSheet.ios.kt",
       "composables": [
         {
@@ -11602,6 +11657,28 @@
             "SettingsConfigDocumentPickerDelegate(",
             "SettingsConfigFileLauncher("
           ]
+        }
+      ]
+    },
+    {
+      "path": "composeApp/src/iosFull/kotlin/com/nuvio/app/features/details/components/HeroTrailerPlayerSurface.ios.kt",
+      "composables": [
+        {
+          "name": "HeroTrailerPlayerSurface",
+          "line": 24,
+          "presentation_evidence": "shared_or_unreviewed",
+          "shared_primitive_calls": []
+        }
+      ]
+    },
+    {
+      "path": "composeApp/src/iosAppStore/kotlin/com/nuvio/app/features/details/components/HeroTrailerPlayerSurface.ios.kt",
+      "composables": [
+        {
+          "name": "HeroTrailerPlayerSurface",
+          "line": 8,
+          "presentation_evidence": "shared_or_unreviewed",
+          "shared_primitive_calls": []
         }
       ]
     }
@@ -15742,6 +15819,7 @@
   "limitations": [
     "Lexical inventory, not a Kotlin-resolved call graph.",
     "Shared primitives do not establish a complete screen redesign.",
+    "Native XML/SwiftUI, embedded third-party views and OS-owned prompts need separate runtime review; this inventory covers app-package Kotlin composables only.",
     "Exact original body matches do not establish original rendering: callees/theme can differ.",
     "Callback invocation, hit testing, state restoration, persistence across process death and A/V require runtime tests."
   ]

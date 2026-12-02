@@ -40,3 +40,7 @@ For every scenario record: source SHA, device/API, dimensions/orientation, font 
 The audit-only workflow runs shared Android compilation and selected host/Robolectric regressions for navigation policy, theme/style persistence, subtitle selection/restoration, downloads, addon/plugin persistence and device-session validation. Pure policy/serialization/storage tests cannot certify tap targets, visual fidelity, live callbacks, decoder output, network-provider compatibility, account login, uninterrupted transfers/playback, or full Original restoration.
 
 The release gate remains blocked even if all host tests pass. Complete the remaining presentation work and record actual dual-mode runtime results before packaging an APK.
+
+## Actual host result
+
+Audit-only run [46905859881](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46905859881), source `30ea539`: shared Android main compilation passed; 300 reported host test entries, **11 failures**, no reported errors/skips. The SDK 36 lifecycle class could not initialize under Java 17. Subtitle download, startup merge, addon subtitle restoration and appearance-sync expectations also failed. Interface persistence tests passed (3), but no row in the runtime matrix above is promoted to passed by that result. See `INTERFACE_HOST_AUDIT_RESULT.json` and `INTERFACE_REDESIGN_STATUS.md`. No tests were removed or assertions weakened to conceal the failures.

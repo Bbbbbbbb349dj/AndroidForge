@@ -392,6 +392,10 @@ Each destination still needs phone/tablet, Modern/Original, back navigation, sel
 | `androidMain/kotlin/com/nuvio/app/features/profiles/ProfileImagePicker.android.kt` | 0 | 0 | 0 | 1 |
 | `androidMain/kotlin/com/nuvio/app/features/settings/DownloadsSettingsPage.android.kt` | 0 | 0 | 0 | 1 |
 | `androidMain/kotlin/com/nuvio/app/features/settings/SettingsConfigFileLauncher.android.kt` | 0 | 0 | 0 | 1 |
+| `androidFull/kotlin/com/nuvio/app/features/details/components/HeroTrailerPlayerSurface.android.kt` | 0 | 0 | 0 | 1 |
+| `androidFull/kotlin/com/nuvio/app/features/player/CloudStreamPlayerSurface.android.kt` | 0 | 0 | 0 | 1 |
+| `androidPlaystore/kotlin/com/nuvio/app/features/details/components/HeroTrailerPlayerSurface.android.kt` | 0 | 0 | 0 | 1 |
+| `androidPlaystore/kotlin/com/nuvio/app/features/player/CloudStreamPlayerSurface.android.kt` | 0 | 0 | 0 | 1 |
 | `iosMain/kotlin/com/nuvio/app/core/ui/NativeBottomSheet.ios.kt` | 0 | 0 | 0 | 1 |
 | `iosMain/kotlin/com/nuvio/app/core/ui/NuvioAsyncImage.ios.kt` | 0 | 0 | 0 | 2 |
 | `iosMain/kotlin/com/nuvio/app/core/ui/PlatformInsets.ios.kt` | 0 | 0 | 0 | 2 |
@@ -407,6 +411,8 @@ Each destination still needs phone/tablet, Modern/Original, back navigation, sel
 | `iosMain/kotlin/com/nuvio/app/features/profiles/ProfileImagePicker.ios.kt` | 0 | 0 | 0 | 1 |
 | `iosMain/kotlin/com/nuvio/app/features/settings/DownloadsSettingsPage.ios.kt` | 0 | 0 | 0 | 1 |
 | `iosMain/kotlin/com/nuvio/app/features/settings/SettingsConfigFileLauncher.ios.kt` | 0 | 0 | 0 | 1 |
+| `iosFull/kotlin/com/nuvio/app/features/details/components/HeroTrailerPlayerSurface.ios.kt` | 0 | 0 | 0 | 1 |
+| `iosAppStore/kotlin/com/nuvio/app/features/details/components/HeroTrailerPlayerSurface.ios.kt` | 0 | 0 | 0 | 1 |
 
 ## Retained Original bodies
 
@@ -424,5 +430,6 @@ Body differences / unresolved matches must be reviewed; they are not silently ac
 
 - Lexical inventory, not a Kotlin-resolved call graph.
 - Shared primitives do not establish a complete screen redesign.
+- Native XML/SwiftUI, embedded third-party views and OS-owned prompts need separate runtime review; this inventory covers app-package Kotlin composables only.
 - Exact original body matches do not establish original rendering: callees/theme can differ.
 - Callback invocation, hit testing, state restoration, persistence across process death and A/V require runtime tests.

@@ -11,5 +11,8 @@
   ],
   "runtime_audit": "not_run_no_Android_device_or_emulator_available",
   "latest_completed_packaging_attempt": "46902994368_failed_compilation",
-  "subsequent_packaging_attempt": "46904326732_cancelled_before_completion"
+  "subsequent_packaging_attempt": "46904326732_cancelled_before_completion",
+  "host_audit_run": 46905859881,
+  "host_audit_status": "failed_11_of_300_reported_entries_including_SDK_setup_failure",
+  "shared_android_compilation": "passed_on_30ea539_not_runtime_acceptance"
 }

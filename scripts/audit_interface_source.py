@@ -14,7 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "850b366"
-SOURCE_SETS = ("commonMain", "fullCommonMain", "androidMain", "fullAndroidMain", "iosMain")
+SOURCE_SETS = ("commonMain", "fullCommonMain", "androidMain", "androidFull", "androidPlaystore",
+               "iosMain", "iosFull", "iosAppStore", "desktopMain")
 FUNCTION = re.compile(r"\bfun\s+(\w+)\s*\(")
 MODALS = re.compile(r"\b(\w*(?:Dialog|BottomSheet|Modal|Panel|Selector|Picker))\s*\(")
 PRIMITIVES = re.compile(r"\b(?:Nuvio\w+|Settings\w+|Modern\w+|DialogOption|MenuItem)\s*\(")
@@ -167,12 +168,13 @@ def collect():
     settings = (ROOT / "composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/SettingsModels.kt").read_text()
     settings = settings.split("internal enum class SettingsPage(", 1)[1].split(") {", 1)[1]
     settings_pages = re.findall(r"^    (\w+)\(\s*$", settings, re.M)
-    return {"baseline": BASELINE, "scope": "static_source_inventory_not_runtime_acceptance",
+    return {"baseline": BASELINE, "source_sets": list(SOURCE_SETS), "scope": "static_source_inventory_not_runtime_acceptance",
         "release_gate": "BLOCKED: redesign and dual-mode runtime audit incomplete; do not package APK",
         "routes": routes, "settings_pages": settings_pages, "files": files,
         "retained_original_bodies": originals, "modal_panel_selector_calls": modals,
         "limitations": ["Lexical inventory, not a Kotlin-resolved call graph.",
             "Shared primitives do not establish a complete screen redesign.",
+            "Native XML/SwiftUI, embedded third-party views and OS-owned prompts need separate runtime review; this inventory covers app-package Kotlin composables only.",
             "Exact original body matches do not establish original rendering: callees/theme can differ.",
             "Callback invocation, hit testing, state restoration, persistence across process death and A/V require runtime tests."]}
 
