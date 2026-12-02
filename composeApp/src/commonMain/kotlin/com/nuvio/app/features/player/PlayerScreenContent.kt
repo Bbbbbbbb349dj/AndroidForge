@@ -236,6 +236,9 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             LocalPlayerControlGlassEnabled provides playerSettingsUiState.playerControlGlassEnabled,
             LocalPlayerThemeGlassTint provides androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
             LocalPlayerAvoidDisplayCutout provides playerSettingsUiState.avoidDisplayCutout,
+            LocalPlayerNightModeAction provides if (runtime.playerController?.supportsNightMode == true &&
+                !playerSettingsUiState.androidAudioPassthroughEnabled && !playerSettingsUiState.tunnelingEnabled
+            ) ({ PlayerSettingsRepository.setNightModeEnabled(!playerSettingsUiState.nightModeEnabled) }) else null,
         ) {
             androidx.compose.material3.MaterialTheme(
                 colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(primary = controlAccent),

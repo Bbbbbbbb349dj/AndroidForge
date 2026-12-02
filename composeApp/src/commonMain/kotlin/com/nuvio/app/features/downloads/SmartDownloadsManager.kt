@@ -699,6 +699,7 @@ object SmartDownloadsManager {
             episode = episode,
             embeddedStreams = embeddedStreams,
             timeoutMs = SMART_DOWNLOAD_SOURCE_TIMEOUT_MS,
+            parentMetaId = parentMetaId,
             includeAddon = { name -> allowAddons && (settings.selectedAddons.isEmpty() || name in settings.selectedAddons) },
             includePlugin = { name -> allowPlugins && (settings.selectedPlugins.isEmpty() || name in settings.selectedPlugins) },
         )

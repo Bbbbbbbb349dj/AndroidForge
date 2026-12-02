@@ -551,7 +551,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
         PlayerControlsShell(
             bottomActions = {
         PlayerFeatureActions(
-            nightModeVisible = playerSettingsUiState.nightModeButtonEnabled,
+            nightModeVisible = false, // Routed through the shared customizable toolbar, including fold mode.
             nightModeEnabled = playerSettingsUiState.nightModeEnabled,
             nightModeSupported = playerController?.supportsNightMode == true &&
                 !playerSettingsUiState.androidAudioPassthroughEnabled && !playerSettingsUiState.tunnelingEnabled,

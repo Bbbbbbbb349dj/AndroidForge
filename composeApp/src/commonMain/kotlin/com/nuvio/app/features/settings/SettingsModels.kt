@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
+import nuvio.composeapp.generated.resources.*
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_category_about
 import nuvio.composeapp.generated.resources.compose_settings_category_general
@@ -288,22 +289,22 @@ internal enum class SettingsPage(
     ),
     Usenet(
         titleRes = Res.string.compose_settings_page_usenet,
-        category = SettingsCategory.Services,
+        category = SettingsCategory.General,
         parentPage = Integrations,
     ),
     UsenetSorting(
         titleRes = Res.string.compose_settings_page_usenet_sorting,
-        category = SettingsCategory.Watch,
+        category = SettingsCategory.General,
         parentPage = Usenet,
     ),
     UsenetDiagnostics(
         titleRes = Res.string.compose_settings_page_usenet_diagnostics,
-        category = SettingsCategory.Watch,
+        category = SettingsCategory.General,
         parentPage = Usenet,
     ),
     UsenetStats(
         titleRes = Res.string.compose_settings_page_usenet_stats,
-        category = SettingsCategory.Watch,
+        category = SettingsCategory.General,
         parentPage = Usenet,
     ),
     TraktAuthentication(

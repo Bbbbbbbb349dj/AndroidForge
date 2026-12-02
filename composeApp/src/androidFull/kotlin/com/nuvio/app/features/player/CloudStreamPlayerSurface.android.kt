@@ -75,7 +75,10 @@ internal fun CloudStreamPlayerSurface(
     session.reportPlaybackError = { error.value(it) }
     val scope = rememberCoroutineScope()
     val autoSync = com.nuvio.app.features.autosync.rememberLibmpvAutoSyncCoordinator(
-        scope, sourceUrl, sourceHeaders, externalSubtitles, "en",
+        scope, sourceUrl, sourceHeaders, externalSubtitles,
+        PlayerSettingsRepository.uiState.value.preferredSubtitleLanguage,
+        getMpvHost = { null }, // CloudStream uses ExoPlayer, not an MPV audio host.
+        onSubtitleDelayChanged = session.controller::setSubtitleDelayMs,
     )
     val controller = remember(session, autoSync) {
         autoSync.wrap(session.controller) { _, path -> session.controller.setSubtitleUri(path) }

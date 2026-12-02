@@ -412,8 +412,9 @@ private fun ModernStreamCard(
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
+    val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val audioVariantLabel = remember(stream) { StreamBadgePresentation.audioVariantOf(stream) }
-    val hasBadges = badgeImages.isNotEmpty() || audioVariantLabel != null ||
+    val hasBadges = labelBadges.isNotEmpty() || badgeImages.isNotEmpty() || audioVariantLabel != null ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
     Row(
@@ -436,6 +437,7 @@ private fun ModernStreamCard(
             if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
+                    labelBadges = labelBadges,
                     audioVariantLabel = audioVariantLabel,
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
@@ -482,6 +484,7 @@ private fun ModernStreamCard(
                 Spacer(modifier = Modifier.height(5.dp))
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
+                    labelBadges = labelBadges,
                     audioVariantLabel = audioVariantLabel,
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,

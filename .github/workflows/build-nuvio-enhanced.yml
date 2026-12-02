@@ -1766,10 +1766,19 @@ jobs:
               if (!fs.existsSync(path)) continue;
               const lines = fs.readFileSync(path, 'utf8').split('\n');
               const errors = lines.filter(l => /^e:|^FAILURE:|^What went wrong:|^Execution failed|^> |^\* What|^Build file|^Settings file|^Script compilation/.test(l));
-              await github.rest.checks.create({...context.repo, head_sha: context.sha,
-                name: `${label} Enhanced merge compiler diagnostics`, status: 'completed', conclusion: 'neutral',
-                output: {title: 'Compiler output only; no tests run', summary: 'Compilation does not establish runtime feature parity.',
-                  text: '```text\n' + (errors.join('\n') + '\n\n' + lines.slice(-70).join('\n')).slice(-60000) + '\n```'}});
+              const chunks = [];
+              let chunk = '';
+              for (const line of errors) {
+                if (chunk.length + line.length > 45000) { chunks.push(chunk); chunk = ''; }
+                chunk += line + '\n';
+              }
+              chunks.push(chunk + '\n' + lines.slice(-35).join('\n'));
+              for (const [index, text] of chunks.entries()) {
+                await github.rest.checks.create({...context.repo, head_sha: context.sha,
+                  name: `${label} Enhanced merge compiler diagnostics ${index + 1}`, status: 'completed', conclusion: 'neutral',
+                  output: {title: 'Compiler output only; no tests run', summary: 'Compilation does not establish runtime feature parity.',
+                    text: '```text\n' + text.slice(0, 60000) + '\n```'}});
+              }
             }
       - uses: actions/upload-artifact@v4
         if: always()

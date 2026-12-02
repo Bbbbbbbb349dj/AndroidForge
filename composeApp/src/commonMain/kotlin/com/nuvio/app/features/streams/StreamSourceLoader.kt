@@ -70,6 +70,7 @@ internal object StreamSourceLoader {
         season: Int?,
         episode: Int?,
         forceRefresh: Boolean = false,
+        parentMetaId: String? = null,
         pluginUiState: PluginsUiState = if (AppFeaturePolicy.pluginsEnabled) {
             PluginRepository.initialize()
             PluginRepository.uiState.value
@@ -102,7 +103,7 @@ internal object StreamSourceLoader {
             )
         }
 
-        val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode)
+        val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
         val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
             streamAddons.map { it.addonName }, streamAddons.map { it.manifest.transportUrl },
             usenetSource?.addonName, UsenetRepository.sources().addonsAbove,
@@ -275,6 +276,7 @@ internal object StreamSourceLoader {
         embeddedStreams: List<StreamItem>,
         timeoutMs: Long,
         meta: MetaDetails? = null,
+        parentMetaId: String? = meta?.id,
         onProgress: ((List<StreamItem>) -> Unit)? = null,
         includeAddon: (addonName: String) -> Boolean = { true },
         includePlugin: (scraperName: String) -> Boolean = { true },
@@ -288,7 +290,7 @@ internal object StreamSourceLoader {
             return present(group).streams
         }
 
-        val targets = resolveTargets(type = type, videoId = videoId, season = season, episode = episode)
+        val targets = resolveTargets(type = type, videoId = videoId, season = season, episode = episode, parentMetaId = parentMetaId)
         val directCloudRoute = parseCloudStreamRouteId(videoId)
             ?: meta?.id?.takeIf { type.equals("movie", ignoreCase = true) }?.let(::parseCloudStreamRouteId)
         val cloudStreamSearchRequest = if (AppFeaturePolicy.pluginsEnabled) {
@@ -332,17 +334,6 @@ internal object StreamSourceLoader {
         } else {
             emptyList()
         }
-        // Fast 0ms seed if StreamsRepository already resolved this exact episode/movie in session
-        val tokenPrefix = "$type::$videoId::$season::$episode::"
-        val cachedState = StreamsRepository.uiState.value
-        if (onProgress != null && cachedState.requestToken?.startsWith(tokenPrefix) == true) {
-            val preloaded = cachedState.groups.flatMap { it.streams }
-            if (preloaded.isNotEmpty()) {
-                onProgress(preloaded)
-                
-            }
-        }
-
         val emissions = Channel<SourceEmission>(Channel.UNLIMITED)
         var nextSourceIndex = 0
 
@@ -396,13 +387,23 @@ internal object StreamSourceLoader {
                 checkDebridCache(group, targets.streamAddonIds)
             }
         }
-        val pluginSources = targets.pluginProviderGroups.map { it.copy(scrapers = it.scrapers.filter { scraper -> includePlugin(scraper.name) }) }.filter { it.scrapers.isNotEmpty() }.map { providerGroup ->
-            nextSourceIndex++
-            StreamSource(providerGroup.addonName, providerGroup.addonId) {
-                loadPluginProviderGroup(providerGroup, type, videoId, season, episode)
+        val pluginSources = targets.pluginProviderGroups.flatMap { providerGroup ->
+            providerGroup.scrapers.filter { includePlugin(it.name) }.map { scraper ->
+                nextSourceIndex++
+                StreamSource(providerGroup.addonName, providerGroup.addonId) {
+                    val completion = executePluginScraper(scraper, providerGroup, type, videoId, season, episode)
+                    AddonStreamGroup(
+                        addonName = providerGroup.addonName,
+                        addonId = providerGroup.addonId,
+                        streams = completion.streams.sortedForGroupedDisplay(),
+                        isLoading = false,
+                        error = completion.error,
+                    )
+                }
             }
         }
         val csSources = cloudStreamGroups
+            .filter { includePlugin(it.addonName) }
             .filterNot { it.providerId == directCloudRoute?.providerId }
             .map { csGroup ->
                 val myIndex = nextSourceIndex++

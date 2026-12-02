@@ -110,7 +110,7 @@ internal class AutoSyncMpvCoordinator(
                 if (operationToken == token) attach(playable)
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) {
-                if (operationToken == token) platform.showMessage("Subtitle download failed. Select another result or retry.")
+                if (operationToken == token) com.nuvio.app.core.ui.NuvioToastController.show("Subtitle download failed. Select another result or retry.")
             }
         }
     }

@@ -694,7 +694,7 @@ private fun MobileSettingsScreen(
             when (target) {
                 is SettingsSearchTarget.Page -> when (target.page) {
                     SettingsPage.Account -> onAccountClick()
-                    SettingsPage.SupportersContributors, SettingsPage.About -> openPage(target.page)
+                    SettingsPage.SupportersContributors, SettingsPage.About -> onPageChange(target.page)
                     SettingsPage.LicensesAttributions -> onLicensesAttributionsClick()
                     SettingsPage.WhatsNew -> onWhatsNewClick()
                     SettingsPage.ContinueWatching -> onContinueWatchingClick()

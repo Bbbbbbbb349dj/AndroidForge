@@ -21,6 +21,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Toc
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
@@ -70,6 +72,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository
+
+internal val LocalPlayerNightModeAction = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 internal fun playerOrientationToggleIcon(isPortraitPlayback: Boolean): ImageVector =
     if (isPortraitPlayback) Icons.Rounded.StayCurrentLandscape else Icons.Rounded.StayCurrentPortrait
@@ -178,7 +182,16 @@ internal fun playerToolbarActionMap(
         NuvioEnhancedSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
 
+    val playerSettings by PlayerSettingsRepository.uiState.collectAsStateWithLifecycle()
+    val nightModeAction = LocalPlayerNightModeAction.current
     return listOfNotNull(
+        nightModeAction?.takeIf { playerSettings.nightModeButtonEnabled }?.let {
+            PlayerToolbarButton.NIGHT_MODE to PlayerControlAction(
+                stringResource(Res.string.player_night_mode), it,
+                icon = Icons.Rounded.NightsStay,
+                tint = if (playerSettings.nightModeEnabled) MaterialTheme.colorScheme.primary else playerControlForeground,
+            )
+        },
         onPartyClick?.takeIf { !enhancedSettings.hidePlayerWatchParty }?.let {
             PlayerToolbarButton.WATCH_PARTY to PlayerControlAction(
                 stringResource(Res.string.party_title), it,
