@@ -1739,6 +1739,8 @@ jobs:
             standalone-apk-${{ runner.os }}-
             source-repair-${{ runner.os }}-
       - name: Recover previous compiler log
+        timeout-minutes: 1
+        continue-on-error: true
         if: ${{ inputs.compiler_log_run != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
