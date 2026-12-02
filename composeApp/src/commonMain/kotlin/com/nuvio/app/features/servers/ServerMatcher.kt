@@ -183,6 +183,14 @@ internal class ServerMatcher(
         return title
     }
 
+    fun warm() {
+        ServerRepository.enabledConnections().forEach { connection ->
+            listOf(ServerMediaKind.MOVIE, ServerMediaKind.SERIES).filter { supports(connection, it) }.forEach { kind ->
+                connection.selectedLibraries(kind).forEach { library -> build(connection, library, forceRefresh = false) }
+            }
+        }
+    }
+
     fun clear() {
         synchronized(lock) {
             indexes.clear()
@@ -295,6 +303,7 @@ internal class ServerMatcher(
         suspend fun match(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<ServerItemRef> =
             shared.match(connection, request, forceRefresh)
         fun clear() = shared.clear()
+        fun warm() = shared.warm()
         private val YEAR = Regex("""\b\d{4}\b""")
         private const val INDEX_PAGE_SIZE = 500
         private const val INDEX_TTL_MS = 10 * 60_000L
