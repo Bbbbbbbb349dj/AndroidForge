@@ -96,6 +96,8 @@ import com.nuvio.app.features.autosync.rememberAutoSyncCoordinator
 import com.nuvio.app.features.player.aiostreams.AiostreamsAss
 import com.nuvio.app.features.player.aiostreams.AiostreamsAssEngine
 import com.nuvio.app.features.player.swdecoder.SoftwareVideoRenderer
+import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.player.bluray.BlurayPlaybackSession
 import com.nuvio.app.features.autosync.rememberLibmpvAutoSyncCoordinator
 import com.nuvio.app.R
 import com.nuvio.app.core.logging.InAppLogger
@@ -252,6 +254,8 @@ actual fun PlatformPlayerSurface(
             resizeMode = resizeMode,
             useNativeController = useNativeController,
             animeContent = animeContent,
+            liveStream = liveStream,
+            discPlaybackEnabled = discPlaybackEnabled,
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = surfaceOnControllerReady,
             onSnapshot = surfaceOnSnapshot,
@@ -337,6 +341,8 @@ private fun ExoPlayerSurface(
     resizeMode: PlayerResizeMode,
     useNativeController: Boolean,
     animeContent: Boolean,
+    liveStream: Boolean,
+    discPlaybackEnabled: Boolean,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
@@ -459,15 +465,17 @@ private fun ExoPlayerSurface(
         )
     }
 
+    val stallSession = remember(playerSourceKey) { PlaybackReopenSession(initialPositionMs) }
+    var playbackResumeGeneration by remember(playerSourceKey) { mutableStateOf(0) }
     var probeAttempted by remember(playerSourceKey) { mutableStateOf(false) }
 
     val isLocalFileSource = remember(resolvedMediaItem) {
         resolvedMediaItem.isLocalFileSource()
     }
 
-    val extractorsFactory = remember(sourceUrl) {
+    val extractorsFactory = remember(sourceUrl, liveStream) {
         DefaultExtractorsFactory()
-            .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS)
+            .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or liveTsExtractorFlags(liveStream))
             .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
             .let { factory -> // AutoSync hook: no observation while disabled.
                 AutoSyncPreferencesRepository.ensureLoaded()
@@ -494,6 +502,7 @@ private fun ExoPlayerSurface(
         sanitizedSourceResponseHeaders,
         useYoutubeChunkedPlayback,
         externalSubtitles,
+        liveStream,
     ) {
         PlatformPlaybackDataSourceFactory.create(
             context = context,
@@ -502,10 +511,12 @@ private fun ExoPlayerSurface(
             useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
             useLongReadTimeout = isLoopbackPlaybackSource(sourceUrl),
             externalSubtitles = externalSubtitles,
-        ).withPlaybackBuffering(
+        ).let { factory ->
+            if (resolvedMediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8) HlsParameterSetInitDataSource.Factory(factory) else factory
+        }.withPlaybackBuffering(
             context = context,
             settings = playerSettings,
-            bufferedUrls = if (useYoutubeChunkedPlayback || isLoopbackPlaybackSource(sourceUrl)) {
+            bufferedUrls = if (liveStream || useYoutubeChunkedPlayback || isLoopbackPlaybackSource(sourceUrl)) {
                 emptySet()
             } else {
                 listOfNotNull(sourceUrl, sourceAudioUrl?.takeIf { it.isNotBlank() })
@@ -527,8 +538,32 @@ private fun ExoPlayerSurface(
         )
     }
 
+    val bluraySession = remember(playerSourceKey, discPlaybackEnabled) {
+        val adaptive = normalizedStreamType in setOf("hls", "m3u8", "dash", "mpd", "smoothstreaming", "ss")
+        if (liveStream || !discPlaybackEnabled || !sourceAudioUrl.isNullOrBlank() || useYoutubeChunkedPlayback || adaptive) {
+            null
+        } else {
+            BlurayPlaybackSession(
+                sourceUrl = sourceUrl,
+                metadataFactory = PlatformPlaybackDataSourceFactory.create(
+                    context = context,
+                    defaultRequestHeaders = sanitizedSourceHeaders,
+                    defaultResponseHeaders = sanitizedSourceResponseHeaders,
+                    useYoutubeChunkedPlayback = false,
+                    useLongReadTimeout = isLoopbackPlaybackSource(sourceUrl),
+                ),
+            )
+        }
+    }
+    var discSnapshotVersion by remember(playerSourceKey) { mutableStateOf(0) }
+
     fun ExoPlayer.setPlaybackMediaItem(videoMediaItem: MediaItem, startPositionMs: Long? = null) {
-        if (!sourceAudioUrl.isNullOrBlank()) {
+        val discSource = bluraySession?.mediaSource(dataSourceFactory, videoMediaItem)
+        if (discSource != null) {
+            val delayed = AudioDelayMediaSource(discSource, audioDelayUs::get)
+            if (startPositionMs != null) setMediaSource(delayed, startPositionMs.coerceAtLeast(0L))
+            else setMediaSource(delayed)
+        } else if (!sourceAudioUrl.isNullOrBlank()) {
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).apply {
                 drmSessionManagerProvider?.let(::setDrmSessionManagerProvider)
             }
@@ -541,6 +576,12 @@ private fun ExoPlayerSurface(
             } else {
                 setMediaSource(mergedSource)
             }
+        } else if (liveStream) {
+            val source = AudioDelayMediaSource(
+                createLiveMediaSource(dataSourceFactory, extractorsFactory, videoMediaItem, drmSessionManagerProvider),
+                audioDelayUs::get,
+            )
+            setMediaSource(source)
         } else if (drmSessionManagerProvider != null) {
             val factory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
                 .setDrmSessionManagerProvider(drmSessionManagerProvider)
@@ -563,6 +604,7 @@ private fun ExoPlayerSurface(
         useYoutubeChunkedPlayback,
         effectiveDecoderPriority,
         initialPositionRequestKey,
+        liveStream,
     ) {
         aiostreamsAss?.reset(
             PlatformPlaybackDataSourceFactory.create(
@@ -662,7 +704,7 @@ private fun ExoPlayerSurface(
         val playerBuilder = ExoPlayer.Builder(context)
             .setAudioAttributes(playbackAudioAttributes, true)
             .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl)
+            .setLoadControl(if (liveStream) LiveStartLoadControl(loadControl) else loadControl)
 
         val player = if (useLibass) {
             // Set render scale before building the player
@@ -733,6 +775,8 @@ private fun ExoPlayerSurface(
 
     val exoMediaInfoCache = remember(exoPlayer) { ExoMediaInfoCache() }
 
+    val liveEdgeRejoin = remember(exoPlayer) { if (liveStream) LiveEdgeRejoin() else null }
+
     fun dispatchExoPlayerSnapshot() {
         val snapshot = exoPlayer.snapshot(
             initializedVideoDecoderName,
@@ -740,8 +784,15 @@ private fun ExoPlayerSurface(
             playerChapters,
             exoMediaInfoCache,
         )
-        latestOnSnapshot.value(snapshot.copy(animeEnhancement = animeStatus))
-        nowPlayingController.syncPlayback(snapshot)
+        val discSnapshot = bluraySession?.takeIf { it.hasTitles }?.let { session ->
+            snapshot.copy(
+                isEnded = snapshot.isEnded && !session.isExtraPlaying,
+                discTitles = session.titles(), activeDiscTitleIndex = session.activeIndex,
+                discExtraPlaying = session.isExtraPlaying, discFeaturePositionMs = session.featurePositionMs,
+            )
+        } ?: snapshot
+        latestOnSnapshot.value(discSnapshot.copy(animeEnhancement = animeStatus))
+        nowPlayingController.syncPlayback(discSnapshot)
     }
 
     LaunchedEffect(exoPlayer, playerSourceKey) {
@@ -784,15 +835,23 @@ private fun ExoPlayerSurface(
         }
     }
 
-    LaunchedEffect(exoPlayer, resolvedMediaItem, initialPositionRequestKey) {
+    LaunchedEffect(exoPlayer, resolvedMediaItem, initialPositionRequestKey, playbackResumeGeneration) {
         val mediaItem = resolvedMediaItem
         InAppLogger.info(
             "ExoPlayer/Android",
             "load mediaItem uri=${InAppLogger.redactUrl(mediaItem.localConfiguration?.uri?.toString() ?: sourceUrl)} " +
                 "mime=${mediaItem.localConfiguration?.mimeType ?: "unknown"} startPositionMs=${fallbackStartPositionMs ?: 0L}",
         )
-        val requestedStartPositionMs = fallbackStartPositionMs
-            ?: initialPositionMs?.takeIf { it > 0L }
+        val requestedStartPositionMs = stallSession.prepareStartPositionMs(fallbackStartPositionMs)
+        val mediaMimeType = mediaItem.localConfiguration?.mimeType
+        if (bluraySession != null && mediaMimeType != MimeTypes.APPLICATION_M3U8 &&
+            mediaMimeType != MimeTypes.APPLICATION_MPD && mediaMimeType != MimeTypes.APPLICATION_SS
+        ) {
+            if (bluraySession.resolveBeforePlayback() != null) {
+                InAppLogger.info("ExoPlayer/Android", "Blu-ray source detected url=${InAppLogger.redactUrl(sourceUrl)}")
+                discSnapshotVersion += 1
+            }
+        }
         playbackDiagnostics.attempt += 1
         playbackDiagnostics.prepareStartedAtMs = SystemClock.elapsedRealtime()
         Log.i(
@@ -802,6 +861,7 @@ private fun ExoPlayerSurface(
                 "mime=${mediaItem.localConfiguration?.mimeType ?: "auto"} " +
                 "startPositionMs=${requestedStartPositionMs ?: 0L}",
         )
+        UsenetPlayback.markStartup(sourceUrl, "prepare")
         exoPlayer.setPlaybackMediaItem(mediaItem, requestedStartPositionMs)
         exoPlayer.prepare()
         if (fallbackStartPositionMs == null) {
@@ -859,6 +919,26 @@ private fun ExoPlayerSurface(
         Log.d(TAG, "$reason: preserving audio track index=${selection.index} id=${selection.id}")
     }
 
+    fun playDiscTitle(startPositionMs: Long, reason: String) {
+        val mediaItem = resolvedMediaItem
+        InAppLogger.info(
+            "ExoPlayer/Android",
+            "Blu-ray $reason title=${bluraySession?.activeIndex} startPositionMs=$startPositionMs",
+        )
+        exoPlayer.setPlaybackMediaItem(mediaItem, startPositionMs)
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+        discSnapshotVersion += 1
+    }
+
+    fun returnToDiscFeature(reason: String): Boolean {
+        val resumeMs = bluraySession?.returnToFeature() ?: return false
+        playDiscTitle(resumeMs, reason)
+        return true
+    }
+
+    LaunchedEffect(exoPlayer, discSnapshotVersion) { dispatchExoPlayerSnapshot() }
+
     DisposableEffect(exoPlayer) {
         PlayerPictureInPictureManager.registerPausePlaybackCallback {
             exoPlayer.pause()
@@ -909,31 +989,7 @@ private fun ExoPlayerSurface(
             latestOnError.value(error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) })
         }
 
-        val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                syncPlayerViewKeepScreenOn()
-                InAppLogger.error(
-                    "ExoPlayer/Android",
-                    "onPlayerError code=${error.errorCodeName} recoverableProbe=${!probeAttempted} " +
-                        "message=${error.localizedMessage ?: error.message ?: "unknown"}",
-                )
-                Log.e(
-                    PLAYER_DIAGNOSTIC_TAG,
-                    "error attempt=${playbackDiagnostics.attempt} " +
-                        "elapsedMs=${diagnosticElapsedSince(playbackDiagnostics.prepareStartedAtMs)} " +
-                        "code=${error.errorCodeName} cause=${error.cause?.javaClass?.simpleName ?: "none"} " +
-                        "positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)} " +
-                        "bufferedMs=${exoPlayer.bufferedPosition.coerceAtLeast(0L)} " +
-                        "durationMs=${exoPlayer.duration.coerceAtLeast(0L)} " +
-                        "message=${diagnosticPlayerMessage(error.message)} " +
-                        "causeChain=${diagnosticThrowableChain(error)}",
-                    error,
-                )
-
-                val isSourceError = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
-                        error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
-                        error.cause?.toString()?.contains("UnrecognizedInputFormatException") == true
-
+        fun handleSourceError(error: PlaybackException, isSourceError: Boolean) {
                 if (isSourceError && !probeAttempted) {
                     probeAttempted = true
                     coroutineScope.launch {
@@ -961,6 +1017,59 @@ private fun ExoPlayerSurface(
                 }
 
                 reportPlayerError(error)
+        }
+
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                if (liveEdgeRejoin?.tryRejoin(error, exoPlayer) == true) return
+                if (bluraySession?.isExtraPlaying == true && returnToDiscFeature("extra failed")) return
+                syncPlayerViewKeepScreenOn()
+                InAppLogger.error(
+                    "ExoPlayer/Android",
+                    "onPlayerError code=${error.errorCodeName} recoverableProbe=${!probeAttempted} " +
+                        "message=${error.localizedMessage ?: error.message ?: "unknown"}",
+                )
+                Log.e(
+                    PLAYER_DIAGNOSTIC_TAG,
+                    "error attempt=${playbackDiagnostics.attempt} " +
+                        "elapsedMs=${diagnosticElapsedSince(playbackDiagnostics.prepareStartedAtMs)} " +
+                        "code=${error.errorCodeName} cause=${error.cause?.javaClass?.simpleName ?: "none"} " +
+                        "positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)} " +
+                        "bufferedMs=${exoPlayer.bufferedPosition.coerceAtLeast(0L)} " +
+                        "durationMs=${exoPlayer.duration.coerceAtLeast(0L)} " +
+                        "message=${diagnosticPlayerMessage(error.message)} " +
+                        "causeChain=${diagnosticThrowableChain(error)}",
+                    error,
+                )
+
+                if (stallSession.onFailure(error.toPlaybackSourceFailure(), exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration.coerceAtLeast(0L))) {
+                    pendingAudioTrackSelection.clear()
+                    exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let { pendingAudioTrackSelection.add(it) }
+                    playbackResumeGeneration = stallSession.resumeGeneration
+                    latestOnError.value(null)
+                    return
+                }
+
+                val isSourceError = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
+                        error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
+                        error.cause?.toString()?.contains("UnrecognizedInputFormatException") == true ||
+                        (liveStream && error.errorCode in LIVE_PROBE_ERROR_CODES)
+
+                val discSession = bluraySession
+                val isContainerError = isSourceError ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                if (discSession != null && discSession.canProbeAfterFailure && isContainerError && exoPlayer.duration == C.TIME_UNSET) {
+                    val resumeMs = stallSession.prepareStartPositionMs(fallbackStartPositionMs) ?: exoPlayer.currentPosition.coerceAtLeast(0L)
+                    coroutineScope.launch {
+                        if (discSession.probeAfterFailure() != null) {
+                            latestOnError.value(null)
+                            playDiscTitle(resumeMs, "container probe")
+                        } else handleSourceError(error, isSourceError)
+                    }
+                    return
+                }
+                handleSourceError(error, isSourceError)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -983,8 +1092,13 @@ private fun ExoPlayerSurface(
                         "playWhenReady=${exoPlayer.playWhenReady} " +
                         "terminalError=${exoPlayer.playerError?.errorCodeName ?: "none"}",
                 )
+                if (playbackState == Player.STATE_ENDED && bluraySession?.isExtraPlaying == true &&
+                    returnToDiscFeature("extra ended")
+                ) return
                 if (playbackState == Player.STATE_READY) {
                     fallbackStartPositionMs = null
+                    stallSession.onReady()
+                    UsenetPlayback.markStartup(sourceUrl, "player_ready")
                     latestOnError.value(null)
                     exoPlayer.logCurrentTracks("STATE_READY")
                     exoPlayer.logSelectedPlaybackDetails("STATE_READY")
@@ -1006,6 +1120,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onRenderedFirstFrame() {
+                UsenetPlayback.onFirstFrame(sourceUrl)
                 InAppLogger.info(
                     "ExoPlayer/Android",
                     "firstFrame attempt=${playbackDiagnostics.attempt} " +
@@ -1044,6 +1159,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                if (!tracks.isEmpty) UsenetPlayback.markStartup(sourceUrl, "tracks_known")
                 Log.d(TAG, "onTracksChanged: ${tracks.groups.size} groups total")
                 InAppLogger.info("ExoPlayer/Android", "tracksChanged groups=${tracks.groups.size}")
                 exoPlayer.logCurrentTracks("onTracksChanged")
@@ -1332,6 +1448,20 @@ private fun ExoPlayerSurface(
 
                 override fun getAudioTracks(): List<AudioTrack> =
                     audioTrackCache.tracks(exoPlayer, context)
+
+                override fun selectDiscTitle(index: Int) {
+                    val session = bluraySession ?: return
+                    val startMs = session.select(index, exoPlayer.currentPosition) ?: return
+                    playDiscTitle(startMs, "select")
+                }
+
+                override fun loadDiscTitleDetails() {
+                    val session = bluraySession ?: return
+                    if (!session.hasTitles) return
+                    coroutineScope.launch {
+                        session.loadLanguages { discSnapshotVersion += 1 }
+                    }
+                }
 
                 override suspend fun getMediaInfo(): PlayerMediaInfo {
                     val video = exoPlayer.videoFormat
@@ -2302,7 +2432,10 @@ private class NuvioLibmpvView(
             ?.takeIf { it >= 0 }
             ?.toLong()
         val durationMs = mpv.getPropertyDouble("duration").toMillis()
-        val positionMs = mpv.getPropertyDouble("time-pos").toMillis()
+        val positionMs = mpv.getPropertyDouble("time-pos")?.let { timePos ->
+            mpvPlaybackPositionSec(timePos, mpv.getPropertyDouble("audio-pts"), seeking,
+                mpv.getPropertyDouble("audio-delay") ?: 0.0)
+        }.toMillis()
         val cachePositionMs = mpv.getPropertyDouble("demuxer-cache-time").toMillis()
         val isCacheBuffering = cacheBufferingState != null && cacheBufferingState in 0 until 100
         val isLoading = pausedForCache ||
@@ -4577,3 +4710,10 @@ private fun Format.exoBitDepth(): Int? {
         else -> null
     }
 }
+
+private val LIVE_PROBE_ERROR_CODES = setOf(
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+    PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+    PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+)

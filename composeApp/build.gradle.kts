@@ -563,6 +563,7 @@ kotlin {
                 implementation(libs.androidx.media3.exoplayer.dash)
                 implementation(libs.androidx.media3.exoplayer.smoothstreaming)
                 implementation(libs.androidx.media3.exoplayer.rtsp)
+                implementation("androidx.annotation:annotation-experimental:1.3.1")
                 implementation("com.google.guava:guava:33.3.1-android")
                 implementation(libs.androidx.media3.datasource)
                 implementation(libs.androidx.media3.database)
