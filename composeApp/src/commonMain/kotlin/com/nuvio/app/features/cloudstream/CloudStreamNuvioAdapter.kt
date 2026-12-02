@@ -92,17 +92,7 @@ fun CloudStreamPlaybackSource.toStreamItem(
     providerName: String,
 ): StreamItem {
     val parsedUrl = parseCloudStreamPlaybackUrl(url)
-    val requestHeaders = linkedMapOf<String, String>()
-    fun addHeader(key: String, value: String) {
-        val name = key.trim()
-        if (name.isBlank() || name.any { it <= ' ' || it >= '\u007f' || it == ':' } ||
-            value.any { it == '\r' || it == '\n' || it == '\u0000' }) return
-        requestHeaders.keys.firstOrNull { it.equals(name, ignoreCase = true) }?.let(requestHeaders::remove)
-        requestHeaders[name] = value
-    }
-    parsedUrl.headers.forEach { (key, value) -> addHeader(key, value) }
-    headers.forEach { (key, value) -> addHeader(key, value) }
-    referer?.takeIf { it.isNotBlank() }?.let { addHeader("Referer", it) }
+    val requestHeaders = cloudStreamRequestHeaders(parsedUrl.headers, headers, referer)
 
     val qualityLabel = quality?.cloudStreamQualityLabel()
     val inferredStreamType = inferCloudStreamType(parsedUrl.url)
@@ -129,7 +119,7 @@ fun CloudStreamPlaybackSource.toStreamItem(
                 url = parsedSubtitle.url,
                 language = subtitle.language,
                 name = subtitle.name,
-                headers = (parsedSubtitle.headers + subtitle.headers).takeIf { it.isNotEmpty() },
+                headers = cloudStreamRequestHeaders(parsedSubtitle.headers, subtitle.headers).takeIf { it.isNotEmpty() },
                 source = "CloudStream Extension",
             )
         },
@@ -142,12 +132,12 @@ private fun Int.cloudStreamQualityLabel(): String? =
 
 private val knownCloudStreamQualities = setOf(144, 240, 360, 480, 540, 576, 720, 1080, 1440, 2160, 4320)
 
-private data class ParsedCloudStreamPlaybackUrl(
+internal data class ParsedCloudStreamPlaybackUrl(
     val url: String,
     val headers: Map<String, String>,
 )
 
-private fun parseCloudStreamPlaybackUrl(rawUrl: String): ParsedCloudStreamPlaybackUrl {
+internal fun parseCloudStreamPlaybackUrl(rawUrl: String): ParsedCloudStreamPlaybackUrl {
     val trimmed = rawUrl.trim()
     val url = trimmed.substringBefore('|').trim()
     val headerPayload = trimmed.substringAfter('|', missingDelimiterValue = "")
@@ -184,4 +174,24 @@ private fun inferCloudStreamType(url: String): String? {
         format.any { it in setOf("dash", "mpd", "application/dash+xml") } -> "dash"
         else -> null
     }
+}
+
+/** One validated, case-insensitive header merge for media, subtitle and metadata identities. */
+internal fun cloudStreamRequestHeaders(
+    inlineHeaders: Map<String, String>,
+    explicitHeaders: Map<String, String>,
+    referer: String? = null,
+): Map<String, String> {
+    val requestHeaders = linkedMapOf<String, String>()
+    fun addHeader(key: String, value: String) {
+        val name = key.trim()
+        if (name.isBlank() || name.any { it <= ' ' || it >= '\u007f' || it == ':' } ||
+            value.any { it == '\r' || it == '\n' || it == '\u0000' }) return
+        requestHeaders.keys.firstOrNull { it.equals(name, ignoreCase = true) }?.let(requestHeaders::remove)
+        requestHeaders[name] = value
+    }
+    inlineHeaders.forEach { (key, value) -> addHeader(key, value) }
+    explicitHeaders.forEach { (key, value) -> addHeader(key, value) }
+    referer?.takeIf { it.isNotBlank() }?.let { addHeader("Referer", it) }
+    return requestHeaders
 }

@@ -8,18 +8,24 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
  */
 internal object CloudStreamExtractedLinkStore {
     private data class Entry(val link: ExtractorLink, val at: Long)
-    private val entries = LinkedHashMap<String, Entry>()
+    private data class Key(val url: String, val headers: Map<String, String>)
+    private fun key(url: String, headers: Map<String, String>) = Key(url,
+        com.nuvio.app.features.player.sanitizePlaybackHeaders(headers).mapKeys { it.key.lowercase() })
+    private val entries = LinkedHashMap<Key, Entry>()
     @Synchronized fun put(link: ExtractorLink) {
         val now = android.os.SystemClock.elapsedRealtime()
         entries.entries.removeAll { now - it.value.at > 30 * 60_000L }
-        entries.remove(link.url.substringBefore('|'))
-        entries[link.url.substringBefore('|')] = Entry(link, now)
+        val parsed = parseCloudStreamPlaybackUrl(link.url)
+        val identity = key(parsed.url, cloudStreamRequestHeaders(parsed.headers, link.headers, link.referer))
+        entries.remove(identity)
+        entries[identity] = Entry(link, now)
         while (entries.size > 128) entries.remove(entries.keys.first())
     }
-    @Synchronized fun get(url: String): ExtractorLink? {
-        val entry = entries[url] ?: return null
+    @Synchronized fun get(url: String, headers: Map<String, String>): ExtractorLink? {
+        val identity = key(url, headers)
+        val entry = entries[identity] ?: return null
         if (android.os.SystemClock.elapsedRealtime() - entry.at > 30 * 60_000L) {
-            entries.remove(url)
+            entries.remove(identity)
             return null
         }
         return entry.link

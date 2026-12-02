@@ -61,4 +61,22 @@ class CloudStreamSubtitleRepairTest {
         val cues = parse(body, MimeTypes.TEXT_SSA)
         assertTrue(cues.flatMap { it.cues }.any { it.text.toString().contains("日本語") })
     }
+    @Test fun originalExtractorMetadataIsScopedToRequestCredentials(): Unit = kotlinx.coroutines.runBlocking {
+        val url = "https://cdn.test/shared-metadata"
+        val first = com.lagradost.cloudstream3.utils.newExtractorLink("First", "First", url) {
+            headers = mapOf("Cookie" to "session=first")
+            referer = "https://provider.test/"
+        }
+        val second = com.lagradost.cloudstream3.utils.newExtractorLink("Second", "Second", url) {
+            headers = mapOf("Cookie" to "session=second")
+            referer = "https://provider.test/"
+        }
+        val store = com.nuvio.app.features.cloudstream.CloudStreamExtractedLinkStore
+        store.put(first)
+        store.put(second)
+        assertSame(first, store.get(url, mapOf("cookie" to "session=first", "referer" to "https://provider.test/")))
+        assertSame(second, store.get(url, mapOf("Cookie" to "session=second", "Referer" to "https://provider.test/")))
+        assertNull(store.get(url, mapOf("Cookie" to "unknown")))
+    }
+
 }

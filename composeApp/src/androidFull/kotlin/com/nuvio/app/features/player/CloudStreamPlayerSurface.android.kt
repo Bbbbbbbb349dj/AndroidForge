@@ -125,7 +125,7 @@ internal fun CloudStreamPlayerSurface(
             session.externalSubtitles = externalSubtitles
             val subtitles = emptySet<SubtitleData>()
             val local = sourceUrl.startsWith("file:") || sourceUrl.startsWith("content:")
-            val extracted = com.nuvio.app.features.cloudstream.CloudStreamExtractedLinkStore.get(sourceUrl)
+            val extracted = com.nuvio.app.features.cloudstream.CloudStreamExtractedLinkStore.get(sourceUrl, sourceHeaders)
             val link = if (local) null else if (extracted?.url == sourceUrl) extracted else newExtractorLink(
                 source = extracted?.source ?: "Nuvio", name = extracted?.name ?: "Nuvio source", url = sourceUrl,
                 type = when {

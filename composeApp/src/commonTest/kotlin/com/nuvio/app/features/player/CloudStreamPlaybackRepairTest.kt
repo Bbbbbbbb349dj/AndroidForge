@@ -97,4 +97,16 @@ class CloudStreamPlaybackRepairTest {
         assertTrue(buildSubtitleSelectionOptions(SubtitleOffLanguageKey, listOf(embedded), addons).isEmpty())
         assertEquals(listOf("CloudStream Extension", "External"), addons.map { it.addonName })
     }
+    @Test fun subtitleHeadersOverrideSuffixWithoutDuplicatesOrInjection() {
+        val stream = CloudStreamPlaybackSource("Extension", "https://cdn.test/video", subtitles = listOf(
+            CloudStreamSubtitle("https://subs.test/track.srt|USER-AGENT=old&X-Bad=bad%0D%0AInjected%3Ayes", "hi", "Hindi",
+                mapOf("user-agent" to "new", "Cookie" to "token=kept")),
+        )).toStreamItem("provider", "Provider")
+        val headers = stream.externalSubtitles.single().headers.orEmpty()
+        assertEquals(1, headers.keys.count { it.equals("User-Agent", true) })
+        assertEquals("new", headers["user-agent"])
+        assertEquals("token=kept", headers["Cookie"])
+        assertFalse(headers.containsKey("X-Bad"))
+    }
+
 }
