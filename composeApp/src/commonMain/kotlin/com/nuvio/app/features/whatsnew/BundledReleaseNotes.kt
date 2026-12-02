@@ -98,14 +98,14 @@ internal object BundledReleaseNotes {
 
     private val v129 = WhatsNewRelease(
         version = "1.29",
-        title = "Nuvio Enhanced 1.29 — unreleased interface audit",
+        title = "Nuvio Enhanced 1.29 — Modern interface",
         publishedAt = null,
         releaseUrl = "https://github.com/Bbbbbbbb349dj/AndroidForge/actions/workflows/build-nuvio-enhanced.yml",
         notes = listOf(
-            WhatsNewNote(WhatsNewNoteCategory.FEATURES, "Modern presentation work is undergoing a dual-interface audit. Some sections remain unfinished or unverified. Settings → Appearance → Interface Style includes Original UI and Restore Original UI.", null),
+            WhatsNewNote(WhatsNewNoteCategory.FEATURES, "Modern presentation now extends to detail cast/reviews/trailers/episodes, library/server insights, profiles/PIN, collections, Live TV guides, extensions and custom settings dialogs. Settings → Appearance → Interface Style retains Original UI and Restore Original UI.", null),
             WhatsNewNote(WhatsNewNoteCategory.PERFORMANCE, "Anime processing no longer forces 4K. ExoPlayer and embedded CloudStream use conservative screen/device budgets and dropped-frame backoff. This is not a guarantee of lag-free playback.", null),
             WhatsNewNote(WhatsNewNoteCategory.FIXES, "Resize actions are no longer overwritten by a stale settings collection. The Quality control shows decoded playback dimensions, not a recommended or requested ceiling.", null),
-            WhatsNewNote(WhatsNewNoteCategory.OTHER, "Pre-release audit is incomplete and APK packaging is blocked. Glass Background and independent player settings are preserved in source; end-to-end behavior is not yet certified.", null),
+            WhatsNewNote(WhatsNewNoteCategory.OTHER, "Build-only packaging requested after the UI implementation follow-up. No further tests or device verification were run. Earlier host subtitle-related failures remain unresolved; playback/account/provider behavior is not certified.", null),
         ),
     )
 

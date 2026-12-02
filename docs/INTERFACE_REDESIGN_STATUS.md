@@ -1,68 +1,46 @@
-# Modern / Original interface — audit blocked, not release-ready
+# Modern / Original interface — implementation follow-up, build-only delivery
 
-**APK packaging is paused. The redesign is NOT complete.** The current instruction requires a complete screen-by-screen visual/interaction audit in both modes before packaging. Earlier coverage wording overstated completion by treating shared Modern tokens/components as whole-screen redesign evidence; that claim is withdrawn.
+## Current instruction and scope
 
-- First v1.29 packaging attempt `46902994368` failed during Kotlin compilation (missing `dp` import in `DropdownChip.kt`; corrected in source).
-- Subsequent packaging attempt `46904326732` is **cancelled**. No completed new APK is claimed.
-- `INTERFACE_RELEASE_GATE.json` blocks all three APK packaging jobs before JDK/signing/assembly until the dual-mode audit is actually completed.
-- Source/host-test audit jobs do **not** assemble an APK. Host regression success cannot turn the release gate green.
+The latest user instruction supersedes the previous audit-before-packaging requirement: finish the remaining UI implementation, then build the APK **without further verification or tests**. The build workflow now requires implementation-ready source rather than fabricating a passed runtime audit. Compilation/signing/packaging are still necessary.
 
-## What was actually reviewed
+This document records implementation, not visual or end-to-end certification. Android/Compose shared primitives are intentionally reused; native OS permission prompts and external applications remain platform-owned, not custom replacement interfaces.
 
-`INTERFACE_SOURCE_AUDIT.md` / `.json` inventory detected block-bodied composables across common/full/platform source sets, all 25 declared navigation routes, 41 settings-page entries, and dialog/sheet/panel/selector call sites. These are source references, not screenshots or clicked routes. The inventory labels shared/unreviewed content explicitly; it does not treat inherited colors or a shared page wrapper as full redesign.
+## Remaining-section implementation delivered in this follow-up
 
-Source checks cover retained Original bodies, Glass Background hashes, route registration, previously used callback references in separated presentations, mode-aware navigation entry points, the narrow restore mutation path, and the packaging gate. Callback references do not prove callbacks are invoked correctly at runtime.
-
-## Definite remaining presentation / review work
-
-| Area | Remaining gap / acceptance blocker |
+| Area previously flagged | Source implementation now integrated |
 |---|---|
-| Details | Cast/crew cards, trailers, production rows, comments/loading comments, horizontal episode/navigator components still have shared old structural bodies; shared Modern palette/headers are not sufficient. Review all source/action/selection states and phone/tablet widths. |
-| Profiles | AddProfileCard, profile identity/editor and PIN dialogs need complete presentation/interaction review beyond the new avatar and option rows. |
-| Library | Health summary/metrics, server-specific content and category/folder management have shared structural sections still needing Modern composition and review. |
-| Collections | Collection editor subpages, folder list items, reordering/deletion dialogs and empty/error paths require complete dual-mode review. |
-| Live TV | Guide/EPG controls, favorites, loading/error/no-program states need review beyond new channel grid/list cards. |
-| Settings | Category navigation, custom subdialogs, color/language/font/engine selectors, reorderable catalog controls and integration forms are not all separately redesigned or visually reviewed. |
-| CloudStream/extensions | Browser cards/source/preferences have Modern paths; installed plugin filters, configuration/security prompts and native embedded-engine overlays require review. Full upstream parity is not certified. |
-| Navigation | Found and corrected the classic phone bar bypassing Modern dispatch. Floating and tablet bars have Modern paths. Native/platform navigation and profile popups remain unexercised. |
-| Dialogs/sheets/player | Shared wrappers dispatch on mode, but every inner panel/selector/error/disabled state still requires runtime review; native Android/external-player dialogs are not covered by common Compose theming alone. |
-| Other shared destinations | Authentication/device link, account/integration pages, entity browsing, Watch Party companion, licenses/What's New and all other shared/unreviewed entries in the inventory still require destination-level acceptance. |
+| Detail cast | Mode-dispatched portrait cast cards with rectangular artwork, left-aligned identity and multi-line roles; image caching, transition keys/scopes and person callbacks retained. |
+| Detail trailers / production | Dedicated thumbnail/play/identity trailer composition; layered company/network identity tiles retain entity navigation and real logos. |
+| Detail comments | Modern section context, review/author/source/metadata hierarchy, spoiler handling and matching loading cards; pagination, source links, review clicks and retry logic remain. |
+| Horizontal episodes / navigator | Separate artwork, watched/availability/progress signals, synopsis expansion, download state, date/runtime/ratings; grouped navigator/search actions and semantic filter tags retain their real state/callbacks. |
+| Library health / servers | Score/summary/progress and wrapping metric layout; server identity panels around real catalog shelves retain watched markers, pagination, retry and poster actions. |
+| Profiles / PIN | Add-profile card matches Modern profile selection; identity editor has a distinct Modern group; PIN indicators/keypad use a separate layout while PIN verification, lockout and dialog state remain shared. |
+| Collections / folders | Folder identity/source summary and persistent drag/edit/delete action lane; Modern editor sections, toggle rows and source cards retain the existing collection editor state machine. |
+| Live TV / EPG / on demand / sports | Section tags, bounded channel controls, recent channels, guide timeline rows, live-program panels, counted filters, selection rows, VOD posters/episodes and sports event groups have selected-interface rendering. Existing EPG timing, expansion, favorites, channel/program callbacks and real data remain. |
+| Settings categories / controls | Modern sidebar and enhanced-category tags, intro group, reorderable catalog controls and slider groups supplement the existing shared navigation/switch/choice/form system. |
+| Custom settings / integrations | Mode-aware custom dialog host for icon, library-list, tracking and playback dialogs; dedicated subtitle-background preview/control layout and subtitle appearance preview. Dialog state and save/cancel handlers stay in the caller. |
+| Extensions | Installed plugin identity/action groups and filter tags supplement repository, source, configuration and preference presentations; security/compatibility checks and pin/install/enable/configuration handlers remain. |
+| Companion / player recommendations | Layered companion identity/chat/error compositions; recommendations use the shared Modern bottom-sheet host while retaining actual content/open/dismiss behavior and the Original implementation. |
 
-## Original restoration: evidence and limits
+There are 44 additional explicitly separated feature/control presentations in this follow-up, plus the shared custom-dialog host and server-shelf composition. No data repository, provider/extractor route, account operation, download scheduler or playback engine has been replaced by a separate Modern implementation.
 
-- Published reference `850b366`, history preserved through `4b8cf41` / `7ea6b81`.
-- All **77 separated Original function bodies** match their baseline counterparts exactly (overloads matched by parameter names). The earlier 6-body guard and independent Glass Background hash checks also pass.
-- `Restore Original UI` calls `InterfaceStyleRepository.restoreOriginal()`, selecting/persisting only the device-local style key. The app theme publishes this as a composition local; navigation/playback are not keyed on that choice.
-- Android storage uses `device_interface_style_v1` outside profile-scoped/cloud-synced theme keys. iOS uses device defaults. Modern remains the unset-choice default in current source; explicit Original is retained and unknown identifiers fall back to Original.
-- Added host tests exercise repeated repository/storage round trips, both persisted choices, cloud-payload exclusion, and unchanged saved theme/navigation/player/subtitle preferences. All three new storage/repository tests passed in host run `46905859881`. This does not exercise Compose clicks or live playback.
-- **Not verified:** complete rendered Original layout/interaction fidelity, current navigation/back-stack retention during a live switch, uninterrupted playback, transient sheet/selection state, account/download/library state on device, process-death recovery, or iOS runtime behavior. Exact body preservation is necessary evidence, not sufficient acceptance.
+## Original UI and stored data
 
-## Functional audit boundaries
+Existing Original function bodies remain in place when introducing these render-only variants. The shared theme continues to publish the selected interface without keying/recreating the app navigation or playback tree. Restore Original persists only the device-local interface choice. Shared low-level platform controls keep their callbacks and business logic.
 
-There is no local Java/Android SDK/ADB/emulator or attached physical device in this workspace. GitHub runners can execute host/Robolectric regressions and shared Android compilation without assembling an APK. They do not provide this session with an interactive Moto G85, authenticated accounts, provider sessions or real subtitle/download playback evidence.
+Glass Background and independent player themes are not moved or reset. No further preservation checks, persistence tests, rendered comparisons or process-restart tests were executed in this follow-up, as requested. Earlier preservation evidence is historical and does not certify these latest changes.
 
-The required scenarios and their unverified status are in `INTERFACE_RUNTIME_AUDIT.md`. Do not change them to passed based on source grep, unit tests or successful compilation. Device testing must cover day/night, phone/tablet, navigation/back, content/empty/loading/error/offline/disabled/selected states and Modern → Original → Modern round trips.
+## Known verification limits and prior failures
 
-## Existing playback changes (not device-certified)
+The earlier audit-only run [46905859881](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46905859881), on source `30ea539`, compiled shared Android main code but reported **11 failures across 300 host test entries**, including a Java-17/Android-36 Robolectric setup failure and subtitle download/startup/restoration/appearance-sync expectations. Those failures were not waived or fixed by this UI follow-up. Details remain in `INTERFACE_HOST_AUDIT_RESULT.json`.
 
-Anime device/screen budgets and conservative dropped-frame backoff, the resize settings-sync correction, and decoded-dimension quality labeling remain in source. Legacy mpv shader preparation is not called by the current mpv route, so adaptive anime execution parity must not be claimed. Preserve Glass Background, independent player themes, original seekbar, engine choices, providers/extractors and stored data. No lag-free, provider-parity or Moto G85 certification is claimed.
+**No new tests, full screen-by-screen audit, emulator/physical-device installation or live playback/provider/account verification are claimed.** The historical inventories in `INTERFACE_SOURCE_AUDIT.md` / `.json`, the earlier audit plan and runtime checklist describe the earlier checkpoint; they are not final-source acceptance reports.
 
-## Host results — failing, not accepted
+Adaptive anime behavior, actual resize rendering, decoded-quality labels and complete embedded CloudStream parity remain unverified on a real device. The mpv playback route still does not execute the legacy adaptive shader preparation API. Do not claim lag-free Moto G85 playback or upstream feature parity.
 
-[Audit-only run 46905859881](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46905859881), source `30ea539`:
+## APK packaging
 
-- Shared Android main compilation: **passed**. No APK assembly task was requested; all APK jobs were skipped.
-- Source/preservation guards: **10 passed** (also run locally). The expanded local source inventory includes 367 app Kotlin UI files, 25 routes, 41 settings-page entries and 411 modal/panel/selector call sites. Its platform/distribution source-set expansion was made after that host run and does not change application code.
-- Selected JVM/Robolectric suite: **300 reported test entries; 11 failures, 0 errors, 0 reported skips**. One failure is class-level SDK setup, so this is not a claim that every selected test method ran.
-- Interface decode tests: **3 passed**. New interface persistence/restore tests: **3 passed**. Theme storage/repository tests: **19 passed**.
-- Failure: AndroidDownloadLifecycleTest could not create its Android 36 sandbox under Java 17; it requires Java 21. Lifecycle coverage is blocked, not passed.
-- Failures: two DownloadSubtitlesTest cases (missing expected language and missing local subtitle file).
-- Failure: PlayerStartupSubtitlesTest sidecar merge includes a local file URI not expected by the test.
-- Failures: six PlayerSubtitleRestoreTest cases did not select/restore the expected addon subtitle.
-- Failure: SubtitleAppearanceStorageTest found a subtitle color in the sync payload where the test expected exclusion.
+Target: **1.29 / code 290**, **com.nuvio.enhanced**, full **ARM64**, existing persistent release signing identity. Build-only workflow executes assembly/signing and uploads the APK/checksum/source metadata. Optional tests and device verification are not run. It does not overwrite the published 1.28 release.
 
-These failures have **not been waived, removed, or relabeled as passes**. Root cause/regression attribution is unresolved; some expectations may conflict with later policies, but that requires review and is not presumed. Full details and suite counts: `INTERFACE_HOST_AUDIT_RESULT.json`.
-
-## Current outcome
-
-Source audit: partial evidence; remaining gaps explicitly tracked. Host audit: **failed** (11 reported failures). Runtime/visual audit: **not performed**. Release gate: **BLOCKED**. APK: **not started again after the audit requirement**.
+Build result: pending the implementation-follow-up packaging run; no successful APK is claimed here until that run completes.

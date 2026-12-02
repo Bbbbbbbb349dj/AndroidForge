@@ -1,5 +1,7 @@
 # Dual-interface source audit
 
+> Historical audit checkpoint, superseded by the latest build-without-further-tests instruction. See INTERFACE_REDESIGN_STATUS.md for the implementation follow-up and current build status. No runtime audit pass is claimed.
+
 > **BLOCKED — not a completed visual or functional audit. No APK may be packaged on this evidence.**
 
 This report inventories every detected block-bodied composable in the listed source sets, every declared navigation route, settings-page entry, and dialog/sheet/panel/selector call site. A source reference is not a runtime pass.

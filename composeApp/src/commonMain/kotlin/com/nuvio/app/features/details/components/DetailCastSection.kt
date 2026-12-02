@@ -1,9 +1,14 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.details.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,6 +102,20 @@ fun DetailCastSection(
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun CastItem(
+    person: MetaPerson,
+    modifier: Modifier = Modifier,
+    sharedTransitionKey: String? = null,
+    sizing: CastSectionSizing,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernCastItem(person = person, modifier = modifier, sharedTransitionKey = sharedTransitionKey, sizing = sizing, sharedTransitionScope = sharedTransitionScope, animatedVisibilityScope = animatedVisibilityScope, onClick = onClick)
+    else OriginalCastItem(person = person, modifier = modifier, sharedTransitionKey = sharedTransitionKey, sizing = sizing, sharedTransitionScope = sharedTransitionScope, animatedVisibilityScope = animatedVisibilityScope, onClick = onClick)
+}
+
+@Composable
+private fun OriginalCastItem(
     person: MetaPerson,
     modifier: Modifier = Modifier,
     sharedTransitionKey: String? = null,
@@ -249,5 +267,114 @@ private fun String.initials(): String {
         parts.size >= 2 -> "${parts.first().first().uppercaseChar()}${parts.last().first().uppercaseChar()}"
         parts.size == 1 -> parts.first().take(2).uppercase()
         else -> ""
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernCastItem(
+    person: MetaPerson,
+    modifier: Modifier = Modifier,
+    sharedTransitionKey: String? = null,
+    sizing: CastSectionSizing,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val avatarCacheKey = sharedTransitionKey
+    val platformContext = LocalPlatformContext.current
+    val avatarRequest = if (!person.photo.isNullOrBlank() && !avatarCacheKey.isNullOrBlank()) {
+        remember(platformContext, person.photo, avatarCacheKey) {
+            ImageRequest.Builder(platformContext)
+                .data(person.photo)
+                .memoryCacheKey(avatarCacheKey)
+                .placeholderMemoryCacheKey(avatarCacheKey)
+                .diskCacheKey(person.photo)
+                .build()
+        }
+    } else {
+        null
+    }
+
+    val avatarSharedElementModifier = if (
+        sharedTransitionScope != null &&
+            animatedVisibilityScope != null &&
+            !sharedTransitionKey.isNullOrBlank()
+    ) {
+        with(sharedTransitionScope) {
+            Modifier.sharedElement(
+                sharedContentState = rememberSharedContentState(
+                    key = sharedTransitionKey,
+                ),
+                animatedVisibilityScope = animatedVisibilityScope,
+            )
+        }
+    } else {
+        Modifier
+    }
+
+    Column(
+        modifier = modifier
+            .width(sizing.itemWidth)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .then(avatarSharedElementModifier)
+                .fillMaxWidth().height(sizing.avatarSize * 1.25f)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = CircleShape,
+                )
+                .nuvioCardDepth(
+                    shape = CircleShape,
+                    surface = NuvioCardDepthSurface.Cast,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (person.photo != null) {
+                AsyncImage(
+                    model = avatarRequest ?: person.photo,
+                    contentDescription = person.name,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Text(
+                    text = person.name.initials(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Text(
+            text = person.name,
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = sizing.nameLabelSize,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Start,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!person.role.isNullOrBlank()) {
+            Text(
+                text = person.role,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = sizing.subLabelSize,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Start,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

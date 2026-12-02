@@ -2,6 +2,10 @@
 
 package com.nuvio.app.features.plugins
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +15,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -56,7 +59,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -804,6 +806,20 @@ internal fun CloudStreamPluginCard(
     onMessage: (String) -> Unit,
     onOpenConfig: () -> Unit = {},
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernCloudStreamPluginCard(plugin = plugin, securityWarningAccepted = securityWarningAccepted, pinnedSourceIds = pinnedSourceIds, copy = copy, useNuvioSettingsUi = useNuvioSettingsUi, onMessage = onMessage, onOpenConfig = onOpenConfig)
+    else OriginalCloudStreamPluginCard(plugin = plugin, securityWarningAccepted = securityWarningAccepted, pinnedSourceIds = pinnedSourceIds, copy = copy, useNuvioSettingsUi = useNuvioSettingsUi, onMessage = onMessage, onOpenConfig = onOpenConfig)
+}
+
+@Composable
+internal fun OriginalCloudStreamPluginCard(
+    plugin: CloudStreamPluginItem,
+    securityWarningAccepted: Boolean,
+    pinnedSourceIds: Set<String>,
+    copy: CloudStreamSettingsCopy,
+    useNuvioSettingsUi: Boolean = false,
+    onMessage: (String) -> Unit,
+    onOpenConfig: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     val sourceId = remember(plugin.metadata.id.value) { cloudStreamAddonId(plugin.metadata.id.value) }
     val isPinnedSource = sourceId in pinnedSourceIds
@@ -1177,6 +1193,16 @@ private fun String.localizedCloudStreamFailure(copy: CloudStreamSettingsCopy): S
 
 @Composable
 private fun CloudStreamFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernCloudStreamFilterChip(label = label, selected = selected, onClick = onClick)
+    else OriginalCloudStreamFilterChip(label = label, selected = selected, onClick = onClick)
+}
+
+@Composable
+private fun OriginalCloudStreamFilterChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -2314,6 +2340,186 @@ private fun ModernPreferenceEntryCard(
                             tint = tokens.colors.accent,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernCloudStreamFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernTag(label, selected, onClick)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernCloudStreamPluginCard(
+    plugin: CloudStreamPluginItem,
+    securityWarningAccepted: Boolean,
+    pinnedSourceIds: Set<String>,
+    copy: CloudStreamSettingsCopy,
+    useNuvioSettingsUi: Boolean = false,
+    onMessage: (String) -> Unit,
+    onOpenConfig: () -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
+    val sourceId = remember(plugin.metadata.id.value) { cloudStreamAddonId(plugin.metadata.id.value) }
+    val isPinnedSource = sourceId in pinnedSourceIds
+    com.nuvio.app.core.ui.ModernPanel {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(
+                model = plugin.metadata.iconUrl,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)),
+                contentScale = ContentScale.Crop,
+            )
+            Spacer(Modifier.width(18.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(plugin.metadata.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    plugin.metadata.authors.joinToString().ifBlank { copy.unknownAuthor },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NuvioIconActionButton(
+                    icon = Icons.Rounded.PushPin,
+                    contentDescription = if (isPinnedSource) copy.unpinSource else copy.pinSource,
+                    tint = if (isPinnedSource) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    onClick = {
+                        if (isPinnedSource) {
+                            StreamSourcePreferencesRepository.unpinSource(sourceId)
+                        } else {
+                            StreamSourcePreferencesRepository.pinSource(sourceId, plugin.metadata.name)
+                        }
+                    },
+                )
+                if (plugin.isInstalled) {
+                    IconButton(
+                        enabled = plugin.verified && plugin.compatibility.isRunnable,
+                        onClick = {
+                            if (CloudStreamExtensionConfigBridge.isSupported && useNuvioSettingsUi) {
+                                onOpenConfig()
+                            } else {
+                                scope.launch {
+                                    CloudStreamRepository.openPluginSettings(plugin.metadata.id.value)
+                                        .onFailure { error ->
+                                            if (CloudStreamExtensionConfigBridge.isSupported) {
+                                                NuvioToastController.show(
+                                                    "Native CloudStream UI unavailable — opening Nuvio extension settings",
+                                                )
+                                                onOpenConfig()
+                                            } else {
+                                                val errText = error.message
+                                                    ?: "This extension does not provide configurable settings"
+                                                onMessage(errText)
+                                                NuvioToastController.show(errText)
+                                            }
+                                        }
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Configure ${plugin.metadata.name}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Switch(
+                    checked = plugin.enabled,
+                    enabled = plugin.isInstalled && plugin.verified && plugin.compatibility.isRunnable,
+                    onCheckedChange = { CloudStreamRepository.setPluginEnabled(plugin.metadata.id.value, it) },
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            plugin.metadata.description ?: copy.noDescription,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            NuvioInfoBadge(text = copy.currentVersion(plugin.metadata.version))
+            plugin.installedVersion?.let { NuvioInfoBadge(text = copy.installedVersion(it)) }
+            plugin.metadata.language?.let { NuvioInfoBadge(text = it.uppercase()) }
+            plugin.metadata.rawTvTypes.forEach { NuvioInfoBadge(text = it) }
+            NuvioInfoBadge(
+                text = when {
+                    plugin.metadata.fileHash != null && plugin.verified -> copy.sha256Verified
+                    plugin.metadata.fileHash != null -> copy.hashUnverified
+                    plugin.verified -> copy.packageChecked
+                    else -> copy.packageUnchecked
+                },
+            )
+            NuvioInfoBadge(
+                text = when (plugin.compatibility.platformSupport) {
+                    CloudStreamPlatformSupport.AndroidAndIos -> copy.androidAndIosCompatible
+                    CloudStreamPlatformSupport.AndroidOnly -> copy.androidCompatible
+                    CloudStreamPlatformSupport.Unsupported -> copy.runtimeIncompatible
+                },
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = copy.compatibilityReason(plugin.compatibility.platformSupport),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (plugin.compatibility.isRunnable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        )
+        plugin.errorMessage?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            OutlinedButton(
+                modifier = Modifier.weight(1f),
+                enabled = securityWarningAccepted && !plugin.isInstalling,
+                onClick = {
+                    scope.launch {
+                        val result = if (plugin.hasUpdate) {
+                            CloudStreamRepository.updatePlugin(plugin.metadata.id.value)
+                        } else {
+                            CloudStreamRepository.installPlugin(plugin.metadata.id.value)
+                        }
+                        onMessage(
+                            when (result) {
+                                is CloudStreamInstallResult.Success -> copy.pluginInstalled(result.plugin.metadata.name)
+                                is CloudStreamInstallResult.Error -> result.message.localizedCloudStreamFailure(copy)
+                            },
+                        )
+                    }
+                },
+            ) {
+                Text(
+                    when {
+                        plugin.isInstalling -> copy.downloading
+                        plugin.hasUpdate -> copy.update
+                        plugin.isInstalled -> copy.reinstall
+                        else -> copy.install
+                    },
+                )
+            }
+            if (plugin.isInstalled) {
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = { CloudStreamRepository.removePlugin(plugin.metadata.id.value) },
+                ) {
+                    Text(copy.remove)
                 }
             }
         }

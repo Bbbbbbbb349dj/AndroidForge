@@ -1,4 +1,10 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.details.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -18,7 +24,6 @@ import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.details.groupedEpisodesForDisplay
 import com.nuvio.app.features.details.seasonSortKey
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +66,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -200,6 +204,18 @@ internal fun EpisodeNavigatorBar(
     onSubmitNumber: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEpisodeNavigatorBar(state = state, shownCount = shownCount, totalCount = totalCount, onSubmitNumber = onSubmitNumber, modifier = modifier)
+    else OriginalEpisodeNavigatorBar(state = state, shownCount = shownCount, totalCount = totalCount, onSubmitNumber = onSubmitNumber, modifier = modifier)
+}
+
+@Composable
+internal fun OriginalEpisodeNavigatorBar(
+    state: EpisodeNavigatorState,
+    shownCount: Int,
+    totalCount: Int,
+    onSubmitNumber: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val tokens = MaterialTheme.nuvio
     val fieldShape = RoundedCornerShape(14.dp)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -286,6 +302,12 @@ internal fun EpisodeNavigatorBar(
 
 @Composable
 private fun EpisodeNavigatorChip(text: String, onClick: () -> Unit) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEpisodeNavigatorChip(text = text, onClick = onClick)
+    else OriginalEpisodeNavigatorChip(text = text, onClick = onClick)
+}
+
+@Composable
+private fun OriginalEpisodeNavigatorChip(text: String, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val shape = RoundedCornerShape(14.dp)
     Box(
@@ -308,6 +330,12 @@ private fun EpisodeNavigatorChip(text: String, onClick: () -> Unit) {
 
 @Composable
 internal fun EpisodeNavigatorEmptyState(query: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEpisodeNavigatorEmptyState(query = query, onClear = onClear, modifier = modifier)
+    else OriginalEpisodeNavigatorEmptyState(query = query, onClear = onClear, modifier = modifier)
+}
+
+@Composable
+internal fun OriginalEpisodeNavigatorEmptyState(query: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
     val tokens = MaterialTheme.nuvio
     Column(
         modifier = modifier
@@ -767,4 +795,115 @@ private fun EpisodeNavigatorStickyBar(
             onDismiss = { navigator.sortSheetVisible = false },
         )
     }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEpisodeNavigatorBar(
+    state: EpisodeNavigatorState,
+    shownCount: Int,
+    totalCount: Int,
+    onSubmitNumber: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    val fieldShape = RoundedCornerShape(16.dp)
+    Column(modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(fieldShape)
+                    .background(tokens.colors.surfaceSheet.copy(alpha = 0.6f))
+                    .border(1.dp, tokens.colors.borderDefault, fieldShape)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = tokens.colors.textMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (state.query.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.episode_navigator_search_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = state.query,
+                        onValueChange = { state.query = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = tokens.colors.textPrimary),
+                        cursorBrush = SolidColor(tokens.colors.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { state.query.trim().toIntOrNull()?.let(onSubmitNumber) },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (state.query.isNotEmpty()) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(Res.string.episode_navigator_clear_search),
+                        tint = tokens.colors.textMuted,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable { state.query = "" },
+                    )
+                }
+            }
+            EpisodeNavigatorChip(
+                text = stringResource(Res.string.episode_navigator_go_to),
+                onClick = { state.goToSheetVisible = true },
+            )
+            EpisodeNavigatorChip(
+                text = stringResource(Res.string.episode_navigator_sort),
+                onClick = { state.sortSheetVisible = true },
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(Res.string.episode_navigator_count, shownCount, totalCount),
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.colors.textMuted,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(state.sort.labelRes()),
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.colors.textMuted,
+            )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEpisodeNavigatorChip(text: String, onClick: () -> Unit) {
+    com.nuvio.app.core.ui.ModernTag(text, false, onClick)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEpisodeNavigatorEmptyState(query: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    com.nuvio.app.core.ui.ModernEmptyState(
+        stringResource(Res.string.episode_navigator_no_match, query.trim()), null, modifier,
+        stringResource(Res.string.episode_navigator_clear_search), onClear)
 }

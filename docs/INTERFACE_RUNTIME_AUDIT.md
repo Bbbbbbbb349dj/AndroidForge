@@ -1,5 +1,7 @@
 # Dual-interface runtime audit — NOT EXECUTED / release blocked
 
+> Historical audit checkpoint, superseded by the latest build-without-further-tests instruction. See INTERFACE_REDESIGN_STATUS.md for the implementation follow-up and current build status. No runtime audit pass is claimed.
+
 No device/emulator is available in this session. This is the required test matrix, **not a record of successful execution**. Source checks and host/Robolectric tests are reported separately. No live account login, network-provider playback, extension installation, completed transfer or rendered Compose navigation has been exercised by this audit.
 
 For every scenario record: source SHA, device/API, dimensions/orientation, font scale, day/night/AMOLED, mode, starting persisted state, steps, expected/actual result, screenshot/log reference and defects. Run in **Modern and Original**, then repeat after **Modern → Original → Modern** and **Restore Original UI → restart**. Reuse existing business data; do not clear app data between mode comparisons.

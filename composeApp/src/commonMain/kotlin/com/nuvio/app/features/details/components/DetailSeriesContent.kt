@@ -2,6 +2,10 @@
 
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import com.nuvio.app.features.details.seasonLabel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -13,7 +17,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -61,7 +64,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -958,6 +960,26 @@ private fun EpisodeHorizontalRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EpisodeHorizontalCard(
+    video: MetaVideo,
+    userRating: Int? = null,
+    fallbackImage: String?,
+    progressEntry: WatchProgressEntry?,
+    tmdbRating: Double?,
+    imdbRating: Double?,
+    isWatched: Boolean,
+    downloadItem: DownloadItem? = null,
+    episodeRatingsVisibility: EpisodeRatingsVisibility,
+    blurUnwatchedEpisodes: Boolean,
+    metrics: EpisodeHorizontalCardMetrics,
+    onClick: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEpisodeHorizontalCard(video = video, userRating = userRating, fallbackImage = fallbackImage, progressEntry = progressEntry, tmdbRating = tmdbRating, imdbRating = imdbRating, isWatched = isWatched, downloadItem = downloadItem, episodeRatingsVisibility = episodeRatingsVisibility, blurUnwatchedEpisodes = blurUnwatchedEpisodes, metrics = metrics, onClick = onClick, onLongPress = onLongPress)
+    else OriginalEpisodeHorizontalCard(video = video, userRating = userRating, fallbackImage = fallbackImage, progressEntry = progressEntry, tmdbRating = tmdbRating, imdbRating = imdbRating, isWatched = isWatched, downloadItem = downloadItem, episodeRatingsVisibility = episodeRatingsVisibility, blurUnwatchedEpisodes = blurUnwatchedEpisodes, metrics = metrics, onClick = onClick, onLongPress = onLongPress)
+}
+
+@Composable
+private fun OriginalEpisodeHorizontalCard(
     video: MetaVideo,
     userRating: Int? = null,
     fallbackImage: String?,
@@ -2214,5 +2236,91 @@ private fun ModernEpisodeListCard(
                     fillColor = MaterialTheme.colorScheme.primary,
                 )
             }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEpisodeHorizontalCard(
+    video: MetaVideo,
+    userRating: Int? = null,
+    fallbackImage: String?,
+    progressEntry: WatchProgressEntry?,
+    tmdbRating: Double?,
+    imdbRating: Double?,
+    isWatched: Boolean,
+    downloadItem: DownloadItem? = null,
+    episodeRatingsVisibility: EpisodeRatingsVisibility,
+    blurUnwatchedEpisodes: Boolean,
+    metrics: EpisodeHorizontalCardMetrics,
+    onClick: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+) {
+    val cardShape = RoundedCornerShape(metrics.cornerRadius)
+    val showsRating = episodeRatingsVisibility.showRating(isWatched)
+    val tmdbRatingLabel = remember(tmdbRating, showsRating) {
+        tmdbRating?.takeIf { it > 0.0 && showsRating }?.let(::formatEpisodeRating)
+    }
+    val imdbRatingLabel = remember(imdbRating, showsRating) {
+        imdbRating?.takeIf { it > 0.0 && showsRating }?.let(::formatEpisodeRating)
+    }
+    val hasAnyRating = tmdbRatingLabel != null || imdbRatingLabel != null || userRating != null
+    val formattedDate = remember(video.released) { video.released?.let { formatReleaseDateForDisplay(it) } }
+    val runtimeLabel = remember(video.runtime) { video.runtime?.takeIf { it > 0 }?.let(::formatEpisodeRuntime) }
+    val episodeImage = rememberEpisodeImageState(video.thumbnail, fallbackImage)
+    val imageUrl = episodeImage.url
+    val visibleProgressEntry = progressEntry?.takeIf { it.progressFraction > 0f && !it.isEffectivelyCompleted }
+    val progressBarHeight = 3.dp
+    val progressBarContentSpacing = 6.dp
+    val progressBarBottomSpacing = 8.dp
+    val contentBottomPadding = if (visibleProgressEntry != null) {
+        progressBarContentSpacing + progressBarHeight + progressBarBottomSpacing
+    } else {
+        metrics.contentBottomPadding
+    }
+    Column(Modifier.width(metrics.cardWidth).clip(RoundedCornerShape(22.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .posterCardClickable(onClick = onClick, onLongClick = onLongPress, zoomImageUrl = imageUrl,
+            zoomCornerRadius = metrics.cornerRadius), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            if (imageUrl != null) AsyncImage(imageUrl, video.title, Modifier.fillMaxSize()
+                .then(if (blurUnwatchedEpisodes && !isWatched) Modifier.blur(18.dp) else Modifier),
+                contentScale = ContentScale.Crop, onError = { episodeImage.onError() })
+            NuvioAnimatedWatchedBadge(isVisible = isWatched, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
+            EpisodeAvailabilityBadge(video, Modifier.align(Alignment.TopStart).padding(10.dp))
+            if (visibleProgressEntry != null) NuvioProgressBar(visibleProgressEntry.progressFraction,
+                Modifier.align(Alignment.BottomStart).fillMaxWidth(), height = 4.dp)
+        }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(video.episodeBadge(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (downloadItem != null) EpisodeDownloadBadge(downloadItem)
+            }
+            Text(localizedEpisodeTitle(video.title, video.episode) ?: video.title,
+                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!video.overview.isNullOrBlank()) {
+                var expanded by remember(video.id) { mutableStateOf(false) }
+                var overflow by remember(video.id, video.overview) { mutableStateOf(false) }
+                Text(video.overview, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (expanded) Int.MAX_VALUE else metrics.overviewMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!expanded && it.hasVisualOverflow) overflow = true })
+                if (overflow || expanded) Text(if (expanded) "Show less" else "Show more",
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { expanded = !expanded }.padding(vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                runtimeLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                formattedDate?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            if (hasAnyRating) androidx.compose.material3.Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF192131)) {
+                Row(Modifier.padding(8.dp)) {
+                    EpisodeRatingBadges(imdbRatingLabel, tmdbRatingLabel, userRating,
+                        logoSize = metrics.tmdbLogoSize, textSize = metrics.metaTextSize)
+                }
+            }
+        }
     }
 }

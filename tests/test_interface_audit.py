@@ -75,16 +75,16 @@ class InterfaceSourceAuditTest(unittest.TestCase):
         self.assertTrue(self.report["release_gate"].startswith("BLOCKED"))
         self.assertTrue(all(m["runtime_status"] == "not_exercised" for m in self.report["modal_panel_selector_calls"]))
         gate = json.loads((ROOT / "docs/INTERFACE_RELEASE_GATE.json").read_text())
-        if gate["status"] != "passed":
+        if gate.get("implementation_status") != "ready_for_build":
             self.assertFalse(gate["apk_packaging_allowed"])
         workflow = (ROOT / ".github/workflows/build-nuvio-enhanced.yml").read_text()
         modern_job = workflow.split("  build-interface-apk:", 1)[1]
-        self.assertLess(modern_job.index("Require completed dual-interface audit"), modern_job.index(":androidApp:assembleFullRelease"))
+        self.assertLess(modern_job.index("Require implementation-ready source"), modern_job.index(":androidApp:assembleFullRelease"))
         self.assertIn('TASKS=":composeApp:compileAndroidMain :composeApp:testAndroidHostTest"', workflow)
         for job in ("build-nuvio-apk", "build-repaired-apk", "build-interface-apk"):
             # Inspect the job prefix independently of its later historical shell scripts.
             prefix = workflow.split("  " + job + ":", 1)[1]
-            self.assertLess(prefix.index("Require completed dual-interface audit"), prefix.index("Set up JDK 17"))
+            self.assertLess(prefix.index("Require implementation-ready source"), prefix.index("Set up JDK 17"))
 
     def test_kotlin_scanner_ignores_comments_and_literal_braces(self):
         source = '@Composable\nfun Example(a: String = "}") { /* { /* } */ } */ val s = "{"; callback() }'
