@@ -322,7 +322,8 @@ internal fun PlayerScreenRuntime.handleDoubleTapSeek(direction: PlayerSeekDirect
 internal fun PlayerScreenRuntime.cycleResizeMode() {
     val nextMode = resizeMode.next()
     resizeMode = nextMode
-    lastSyncedSettingsResizeMode = nextMode
+    // Keep the watermark at the last COLLECTED settings value. Advancing it here
+    // lets an intervening composition apply stale settings over this user action.
     PlayerSettingsRepository.setResizeMode(nextMode)
     rawVideoZoom = 1f
     if (videoZoom != 1f) {

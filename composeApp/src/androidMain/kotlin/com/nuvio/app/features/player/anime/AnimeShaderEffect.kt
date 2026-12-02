@@ -39,7 +39,7 @@ internal class AnimeShaderEffect(
         )
 
     override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean =
-        planFor(passes, inputWidth, inputHeight, displayLongSide, displayShortSide).passes.isEmpty()
+        planFor(passes, inputWidth, inputHeight, displayLongSide, displayShortSide).let { it.passes.isEmpty() && it.outputSize == MpvTextureSize(inputWidth, inputHeight) }
 
     companion object {
         fun planFor(
@@ -56,17 +56,11 @@ internal class AnimeShaderEffect(
                 output = fitToDisplay(input, displayLongSide, displayShortSide),
             )
             val target = targetSize(input, displayLongSide, displayShortSide)
-            // CNN x2 is followed by the GPU resampler when needed: output really is a
-            // 3840x2160-bounded frame, not a badge applied to a 1440p buffer.
-            val resized = plan.outputSize != input
-            return if (resized) plan.copy(outputSize = target) else plan
+            return plan.copy(outputSize = target)
         }
 
-        fun targetSize(input: MpvTextureSize, displayLongSide: Int, displayShortSide: Int): MpvTextureSize {
-            // Never downscale a source already larger than the 4K target.
-            val uhd = fitToDisplay(input, AnimeShaders.MINIMUM_UPSCALE_LONG_SIDE, AnimeShaders.MINIMUM_UPSCALE_SHORT_SIDE)
-            return if (uhd.width > input.width && uhd.height > input.height) uhd else input
-        }
+        fun targetSize(input: MpvTextureSize, displayLongSide: Int, displayShortSide: Int): MpvTextureSize =
+            fitToDisplay(input, displayLongSide, displayShortSide)
 
         fun fitToDisplay(input: MpvTextureSize, displayLongSide: Int, displayShortSide: Int): MpvTextureSize {
             if (input.width <= 0 || input.height <= 0 || displayLongSide <= 0 || displayShortSide <= 0) {
@@ -164,7 +158,7 @@ private class AnimeShaderProgram(
                         }
                         val target = reusable ?: run {
                             textureBytes += planned.size.width.toLong() * planned.size.height * if (highPrecision) 8L else 4L
-                            require(textureBytes <= 256L * 1024 * 1024) { "Anime shader texture budget exceeded" }
+                            require(textureBytes <= 64L * 1024 * 1024) { "Anime shader texture budget exceeded" }
                             val texId = GlUtil.createTexture(planned.size.width, planned.size.height, highPrecision)
                             val fbo = try { GlUtil.createFboForTexture(texId) } catch (error: Exception) {
                                 GlUtil.deleteTexture(texId)
@@ -201,6 +195,10 @@ private class AnimeShaderProgram(
             GLES20.glDisable(GLES20.GL_BLEND)
             val textures = mutableMapOf(MAIN to (inputTexId to inputSize))
             var mainWrittenToOutput = false
+            if (statusTracker?.bypassEffects == true && plan.passes.isNotEmpty()) {
+                releaseTargets()
+                plan = plan.copy(passes = emptyList())
+            }
             plan.passes.forEachIndexed { index, planned ->
                 val target = targets[index]
                 if (target == null) {

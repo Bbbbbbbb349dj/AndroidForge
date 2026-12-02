@@ -34,10 +34,7 @@ class LatestFixesTest(unittest.TestCase):
             write('ShaderCode.kt', 'package com.nuvio.app.features.player.anime\ninternal const val ANIME_PASS_VERTEX_SHADER' + effect.split('internal const val ANIME_PASS_VERTEX_SHADER', 1)[1])
             write('Plan.kt', 'package com.nuvio.app.features.player.anime\nimport kotlin.math.*\ninternal class AnimeShaderEffect { companion object {' + methods + '\n}\n')
             shaders = (PLAYER / 'AnimeShaders.kt').read_text()
-            condition = shaders.split('    private const val UPSCALE_CONDITION = ', 1)[1].split('\n', 1)[0]
-            constants = '\n'.join(line for line in shaders.splitlines() if 'const val MINIMUM_UPSCALE_' in line)
-            method = shaders.split('    fun withMinimumUpscaleTarget(', 1)[1].split('\n    private fun displaySize', 1)[0]
-            write('Shaders.kt', 'package com.nuvio.app.features.player.anime\nobject AnimeShaders { private const val UPSCALE_CONDITION = ' + condition + '\n' + constants + '\nfun withMinimumUpscaleTarget(' + method + '\n}')
+            write('Shaders.kt', 'package com.nuvio.app.features.player.anime\nobject AnimeShaders { fun withMinimumUpscaleTarget(source: String): String = source }')
             write('Preference.kt', (COMMON / 'downloads/BatchSourcePreference.kt').read_text())
             write('Appender.kt', (DOWNLOAD / 'VerifiedDownloadAppender.kt').read_text())
             sink = (DOWNLOAD / 'AndroidDownloadSink.kt').read_text().split('internal interface DownloadSink', 1)[1].split('internal class DocumentDownloadSink', 1)[0]
@@ -104,13 +101,13 @@ fun main() {
  checkCase(passes.size == 5, "all CNN passes parsed")
  for ((w,h) in listOf(640 to 360, 1280 to 720, 1920 to 1080, 2560 to 1440, 3200 to 1800)) {
    val p = AnimeShaderEffect.planFor(passes,w,h,2400,1080)
-   checkCase(p.outputSize == MpvTextureSize(3840,2160), "4K output for $w x $h")
-   checkCase(p.passes.size == 5, "CNN really selected at $w x $h")
+   checkCase(p.outputSize == MpvTextureSize(1920,1080), "screen output for $w x $h")
+   checkCase(p.passes.size == (if(w < 1600) 5 else 0), "CNN gated at $w x $h")
  }
- checkCase(AnimeShaderEffect.planFor(passes,1080,1920,2400,1080).outputSize == MpvTextureSize(2160,3840), "portrait")
- checkCase(AnimeShaderEffect.planFor(passes,1440,1080,2400,1080).outputSize == MpvTextureSize(2880,2160), "4:3 aspect preserved")
- checkCase(AnimeShaderEffect.planFor(passes,3840,2160,7680,4320).passes.isEmpty(), "native4K not upscaled again")
- checkCase(AnimeShaderEffect.planFor(passes,7680,4320,2400,1080).outputSize == MpvTextureSize(7680,4320), "8K not downscaled")
+ checkCase(AnimeShaderEffect.planFor(passes,1080,1920,2400,1080).outputSize == MpvTextureSize(1080,1920), "portrait")
+ checkCase(AnimeShaderEffect.planFor(passes,1440,1080,2400,1080).outputSize == MpvTextureSize(1440,1080), "4:3 aspect preserved")
+ checkCase(AnimeShaderEffect.planFor(passes,3840,2160,2400,1080).passes.isEmpty(), "native4K not upscaled on smaller display")
+ checkCase(AnimeShaderEffect.planFor(passes,7680,4320,2400,1080).outputSize == MpvTextureSize(1920,1080), "8K downscaled to screen")
  checkCase(AnimeShaderEffect.planFor(emptyList(),1920,1080,2400,1080).outputSize == MpvTextureSize(1920,1080), "off unchanged")
  val shadersRoot = File("composeApp/src/androidMain/assets/anime4k")
  val restore = listOf("Anime4K_Restore_CNN_S.glsl", "Anime4K_Darken_HQ.glsl", "Anime4K_Thin_HQ.glsl").flatMap { MpvUserShaderParser.parse(File(shadersRoot,it).readText()) }

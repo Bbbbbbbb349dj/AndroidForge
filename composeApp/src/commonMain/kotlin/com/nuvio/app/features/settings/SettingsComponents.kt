@@ -94,6 +94,10 @@ private fun SettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernPanel(modifier, content)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.card),

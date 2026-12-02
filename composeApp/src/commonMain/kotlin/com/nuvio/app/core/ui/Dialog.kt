@@ -53,6 +53,16 @@ fun DialogSurface(
     properties: DialogProperties = DialogProperties(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (isModernInterface) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+            ModernPanel(modifier.widthIn(max = MaterialTheme.nuvio.components.dialogMaxWidth)) {
+                if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)
+                if (message != null) Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.nuvio.colors.textMuted)
+                content()
+            }
+        }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
         Surface(

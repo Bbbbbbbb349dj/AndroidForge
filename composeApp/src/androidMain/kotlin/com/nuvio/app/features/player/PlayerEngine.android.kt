@@ -1064,6 +1064,10 @@ private fun ExoPlayerSurface(
                 )
             }
 
+            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                animeTracker.onDroppedFrames(droppedFrames, elapsedMs)
+            }
+
             override fun onBandwidthEstimate(
                 eventTime: AnalyticsListener.EventTime,
                 totalLoadTimeMs: Int,

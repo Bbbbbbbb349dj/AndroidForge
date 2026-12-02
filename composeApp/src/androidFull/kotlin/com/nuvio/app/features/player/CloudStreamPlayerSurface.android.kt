@@ -166,7 +166,7 @@ internal fun CloudStreamPlayerSurface(
                     isPlaying = player.isPlaying, isEnded = player.playbackState == Player.STATE_ENDED,
                     durationMs = player.duration.coerceAtLeast(0), positionMs = player.currentPosition.coerceAtLeast(0),
                     bufferedPositionMs = player.bufferedPosition.coerceAtLeast(0), playbackSpeed = player.playbackParameters.speed,
-                    videoWidth = player.videoSize.width, videoHeight = player.videoSize.height,
+                    videoWidth = player.videoFormat?.width?.takeIf { it > 0 }, videoHeight = player.videoFormat?.height?.takeIf { it > 0 },
                     animeEnhancement = session.animeStatus,
                 ))
             }
@@ -239,11 +239,19 @@ private class CloudStreamSession(
         sidecar.bindSubtitleView(view.subtitleView)
     }
     private var playerListener: Player.Listener? = null
+    private val frameAnalytics = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+        override fun onDroppedVideoFrames(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                                          droppedFrames: Int, elapsedMs: Long) {
+            animeTracker.onDroppedFrames(droppedFrames, elapsedMs)
+        }
+    }
     fun attachPlayer(value: ExoPlayer?) {
         playerListener?.let { player?.removeListener(it) }
+        player?.removeAnalyticsListener(frameAnalytics)
         releaseAudioBoost?.invoke()
         releaseAudioBoost = null
         player = value
+        value?.addAnalyticsListener(frameAnalytics)
         gate.resetPlayer()
         waitingSinceMs = android.os.SystemClock.elapsedRealtime()
         value?.playWhenReady = false
@@ -512,6 +520,7 @@ private class CloudStreamSession(
         mainHandler.removeCallbacksAndMessages(null)
         playerListener?.let { player?.removeListener(it) }
         playerListener = null
+        player?.removeAnalyticsListener(frameAnalytics)
         (view.videoSurfaceView as? android.view.SurfaceView)?.holder?.removeCallback(surfaceCallback)
         view.player = null
         releaseAudioBoost?.invoke()

@@ -163,6 +163,7 @@ internal fun LazyListScope.appearanceSettingsContent(
     onContinueWatchingClick: () -> Unit,
     onPosterCustomizationClick: () -> Unit,
 ) {
+    item(key = "interface-style") { InterfaceStyleSettings() }
     item { PlayerControlThemeSettings(isTablet = isTablet) }
     item {
         val customFirst by remember { ThemeSettingsRepository.customThemeFirstColor }.collectAsState()

@@ -954,16 +954,11 @@ private fun PlayerScreenRuntime.openQualityPanel() {
 }
 
 private fun PlayerScreenRuntime.playerQualityControlLabel(): String {
-    if (playerQualityState.isLoading) return playbackResolutionLabel(forButton = true) ?: "Quality"
-    val label = playerQualityState.labelFor(selectedPlayerQualityId, forButton = true)
-    if (!label.isNullOrBlank()) {
-        return if (selectedPlayerQualityId == null && playerQualityState.hasSelectableQualities) {
-            "Auto $label"
-        } else {
-            label
-        }
-    }
-    return playbackResolutionLabel(forButton = true) ?: "Quality"
+    val actual = playbackResolutionLabel(forButton = true)
+    val adaptive = selectedPlayerQualityId.isNullOrBlank() || selectedPlayerQualityId == PlayerQualityAutoId
+    // A requested ceiling or a recommendation is not evidence of the decoded rendition.
+    return actual?.let { if (adaptive && playerQualityState.hasSelectableQualities) "Auto · $it" else it }
+        ?: "Quality"
 }
 
 private fun PlayerScreenRuntime.currentQualityPanelResolutionLabel(): String? {

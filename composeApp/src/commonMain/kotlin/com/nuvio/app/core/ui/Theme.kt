@@ -10,6 +10,10 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.nuvio.app.features.settings.InterfaceStyleRepository
+import com.nuvio.app.features.settings.InterfaceStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -228,6 +232,9 @@ fun NuvioTheme(
     catppuccinAccent: CatppuccinAccent = CatppuccinPalettes.activeAccent,
     content: @Composable () -> Unit,
 ) {
+    InterfaceStyleRepository.ensureLoaded()
+    val interfaceStyle by InterfaceStyleRepository.style.collectAsState()
+    val modern = interfaceStyle == InterfaceStyle.Modern
     val palette = remember(appTheme, customFirst, customSecond, catppuccinAccent) {
         ThemeColors.getColorPalette(
             theme = appTheme,
@@ -238,7 +245,8 @@ fun NuvioTheme(
     }
     val animatedVisuals = rememberAnimatedThemeVisuals(appTheme, customFirst, customSecond)
     val colorScheme = buildColorScheme(palette, amoled = amoled)
-    val tokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
+    val originalTokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
+    val tokens = if (modern) ModernDesign.tokens(originalTokens) else originalTokens
     val rippleConfig = remember(palette.isLight, palette.textPrimary) {
         RippleConfiguration(color = if (palette.isLight) palette.textPrimary else Color.Black)
     }
@@ -249,9 +257,10 @@ fun NuvioTheme(
 
     val density = LocalDensity.current
     CompositionLocalProvider(
+        LocalInterfaceStyle provides interfaceStyle,
         LocalDensity provides Density(
             density = density.density,
-            fontScale = 1f,
+            fontScale = if (modern) density.fontScale.coerceIn(.85f, 2f) else 1f,
         ),
         LocalNuvioThemeTokens provides tokens,
         LocalNuvioTypeScale provides NuvioTypeTokens,
@@ -262,7 +271,7 @@ fun NuvioTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = NuvioTypography,
+            typography = if (modern) ModernDesign.typography(NuvioTypography) else NuvioTypography,
         ) {
             SharedCardStylesProvider {
                 SkeletonAnimationProvider(content = content)

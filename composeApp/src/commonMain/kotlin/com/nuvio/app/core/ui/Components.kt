@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -162,7 +163,7 @@ internal fun Modifier.nuvioConsumePointerEvents(): Modifier =
     }
 
 @Composable
-fun NuvioSurfaceCard(
+private fun OriginalNuvioSurfaceCard(
     modifier: Modifier = Modifier,
     tonalElevation: Int = 0,
     content: @Composable ColumnScope.() -> Unit,
@@ -183,7 +184,7 @@ fun NuvioSurfaceCard(
 }
 
 @Composable
-fun NuvioScreenHeader(
+private fun OriginalNuvioScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
     includeStatusBarPadding: Boolean = true,
@@ -281,7 +282,7 @@ fun NuvioScreenHeader(
 }
 
 @Composable
-fun NuvioSectionLabel(
+private fun OriginalNuvioSectionLabel(
     text: String,
     modifier: Modifier = Modifier,
 ) {
@@ -371,7 +372,7 @@ fun NuvioBackButton(
 }
 
 @Composable
-fun NuvioPrimaryButton(
+private fun OriginalNuvioPrimaryButton(
     text: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -636,4 +637,36 @@ object NuvioToastController {
             _currentToast.value = null
         }
     }
+}
+
+
+// Original bodies above are intentionally retained. Modern dispatch changes presentation only.
+@Composable
+fun NuvioSurfaceCard(modifier: Modifier = Modifier, tonalElevation: Int = 0, content: @Composable ColumnScope.() -> Unit) {
+    if (isModernInterface) ModernPanel(modifier, content)
+    else OriginalNuvioSurfaceCard(modifier, tonalElevation, content)
+}
+
+@Composable
+fun NuvioScreenHeader(title: String, modifier: Modifier = Modifier, includeStatusBarPadding: Boolean = true,
+    topPadding: Dp? = null, onBack: (() -> Unit)? = null, coverAbove: Boolean = true,
+    actions: @Composable RowScope.() -> Unit = {}) {
+    if (isModernInterface) ModernScreenHeader(title, modifier, includeStatusBarPadding, topPadding, onBack, actions)
+    else OriginalNuvioScreenHeader(title, modifier, includeStatusBarPadding, topPadding, onBack, coverAbove, actions)
+}
+
+@Composable
+fun NuvioPrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit = {}) {
+    if (!isModernInterface) { OriginalNuvioPrimaryButton(text, modifier, enabled, onClick); return }
+    Button(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = ModernDesign.minTouch),
+        shape = RoundedCornerShape(ModernDesign.controlRadius), enabled = enabled) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 4.dp))
+    }
+}
+
+@Composable
+fun NuvioSectionLabel(text: String, modifier: Modifier = Modifier) {
+    if (!isModernInterface) { OriginalNuvioSectionLabel(text, modifier); return }
+    Text(text, modifier.padding(vertical = 6.dp), color = MaterialTheme.nuvio.colors.textPrimary,
+        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 }

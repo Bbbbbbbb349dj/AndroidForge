@@ -118,6 +118,7 @@ internal fun FloatingNavigationBar(
     scrollBounceDirection: Float = 0f,
 ) {
     if (items.isEmpty()) return
+    if (isModernInterface) { ModernNavigation(items, modifier, contentPadding); return }
     val showGlow = !floatingNavigationGlowSupported || glowEnabled
     val glowStrength by animateFloatAsState(
         targetValue = if (showGlow) 1f else 0f,

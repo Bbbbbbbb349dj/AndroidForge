@@ -185,6 +185,7 @@ fun DownloadsScreen(
         }
     }
 
+    val modernInterface = com.nuvio.app.core.ui.isModernInterface
     NuvioScreen {
         stickyHeader {
             NuvioScreenHeader(
@@ -213,6 +214,15 @@ fun DownloadsScreen(
             )
         }
 
+        if (modernInterface && selectedShowId == null && activeLocalSeries == null) {
+            item(key = "modern-download-summary") {
+                com.nuvio.app.core.ui.ModernPanel {
+                    Text("Your offline collection", style = MaterialTheme.typography.titleLarge)
+                    Text("${uiState.completedItems.size} ready to watch · ${uiState.items.size} in manager",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.nuvio.colors.textMuted)
+                }
+            }
+        }
         val showId = selectedShowId
         if (activeLocalSeries != null) {
             localSeriesShowContent(
@@ -573,6 +583,10 @@ private fun DownloadsEmptyState(
     title: String,
     message: String? = null,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernEmptyState(title, message)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     Column(
         modifier = Modifier

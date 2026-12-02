@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -103,6 +105,17 @@ fun NuvioModalBottomSheet(
     fullHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (isModernInterface) {
+        ModalBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState,
+            modifier = modifier.then(if (fullHeight) Modifier.fillMaxSize(.95f) else Modifier), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = containerColor, contentColor = contentColor,
+            dragHandle = if (showDragHandle) ({ BottomSheetDefaults.DragHandle() }) else null) {
+            CompositionLocalProvider(LocalBottomInsetsConsumed provides true) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = ModernDesign.pageInset).navigationBarsPadding(), content = content)
+            }
+        }
+        return
+    }
     if (usesNativeNuvioBottomSheet && !isGlassUiActive()) {
         NuvioNativeModalBottomSheet(
             onDismissRequest = onDismissRequest,

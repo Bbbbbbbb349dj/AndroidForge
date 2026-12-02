@@ -1169,6 +1169,7 @@ fun HomeScreen(
             { url -> activeHeroArtworkUrl = url }
         }
 
+        val modernInterface = com.nuvio.app.core.ui.isModernInterface
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
             NuvioScreen(
                 modifier = Modifier.fillMaxSize().then(heroStretchModifier),
@@ -1177,6 +1178,11 @@ fun HomeScreen(
                 listState = homeListState,
                 autoHidesNativeTabBar = true,
             ) {
+                if (modernInterface) {
+                    item(key = "modern-discovery-header", contentType = "modern-header") {
+                        com.nuvio.app.core.ui.ModernDiscoveryHeader(onSearchClick)
+                    }
+                }
                 if (showHeroSlot) {
                     item(key = "home_hero", contentType = "hero") {
                         Crossfade(
