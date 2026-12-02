@@ -64,3 +64,11 @@ ExoPlayer now uses upstream's shared audio-focus helper and playback-ready callb
 instead of Media3's default focus-denial suppression. MPV subtitle timeline and audio
 fallback analysis now share stream/addon header resolution. These changes are source
 integrations, pending compilation and without device or runtime verification.
+
+The runtime-effects comparison found engine features whose UI orchestration was still
+missing: chapter adoption/reset/skip merging, disc-extra skip suppression, and track
+carry-over after an engine switch. Those effects are now connected. Offline-aware
+subtitle retries/P2P hash readiness, bounded skip resolution, parental-guide gating,
+coarser playback progress signals, fold-aware control hiding and launch-payload cleanup
+are restored without replacing local episode playlists, recommendations, random-next,
+or the fork's separate startup/stall fallback watchdog. Compilation is pending.
