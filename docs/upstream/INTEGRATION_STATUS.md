@@ -56,3 +56,11 @@ without adding a fixed delay. Compilation demonstrates type/API compatibility on
 
 APK build logs and source SHA identify exactly what was packaged. Earlier v1.29 APKs do
 not contain this merge. A failed build is not an APK delivery.
+
+## Additional compatibility review
+
+The server matcher keeps the fork startup warm-up API alongside upstream title lookup.
+ExoPlayer now uses upstream's shared audio-focus helper and playback-ready callback,
+instead of Media3's default focus-denial suppression. MPV subtitle timeline and audio
+fallback analysis now share stream/addon header resolution. These changes are source
+integrations, pending compilation and without device or runtime verification.

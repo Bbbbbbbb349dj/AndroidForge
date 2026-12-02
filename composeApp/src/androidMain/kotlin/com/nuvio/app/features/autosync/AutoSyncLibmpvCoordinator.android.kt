@@ -37,20 +37,16 @@ internal fun rememberLibmpvAutoSyncCoordinator(
         val subtitleHeaders: (String) -> Map<String, String> = { subtitleUrl ->
             latestExternalSubtitles.value
                 .firstOrNull { it.url == subtitleUrl }
-                ?.headers
-                .orEmpty()
+                ?.headers?.takeIf { it.isNotEmpty() }
+                ?: com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value
+                    .firstOrNull { it.url == subtitleUrl }?.headers
+                ?: emptyMap()
         }
         AutoSyncMpvCoordinator(
             scope = scope,
             sourceUrl = sourceUrl,
             sourceHeaders = sourceHeaders,
-            getSubtitleHeaders = { subtitleUrl ->
-                latestExternalSubtitles.value
-                    .firstOrNull { it.url == subtitleUrl }
-                    ?.headers?.takeIf { it.isNotEmpty() }
-                    ?: com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == subtitleUrl }?.headers
-                    ?: emptyMap()
-            },
+            getSubtitleHeaders = subtitleHeaders,
             getPreferredLanguage = { latestPreferredLanguage.value },
             resolvePlaybackSubtitle = { url ->
                 if (url.startsWith("file:") || url.startsWith("content:") || url.startsWith("/")) url
