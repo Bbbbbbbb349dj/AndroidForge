@@ -108,3 +108,13 @@ The user subsequently requested “Build it”. The saved subtitle/header/MPV id
 and Continue Watching navigation fixes are included in this build candidate. This
 authorizes one signed ARM64 build, without tests or device checks; it does not mean
 the remaining semantic feature review is complete.
+
+## Requested single build result
+
+Run `46964171066` at `5f080f81` failed during Kotlin compilation. No APK was
+produced. The diagnostics identify duplicate package-level `isNetworkOffline()`
+declarations in `PlayerNetworkUtils.kt` and `PlayerScreenRuntimeEffects.kt`; the
+other reported call-site ambiguities stem from those conflicting overloads.
+The duplicated runtime-effects declaration has been removed, preserving the fork's
+existing shared network helper. This correction has not been compiled. No automatic
+retry was launched, respecting the user's one-attempt restriction.

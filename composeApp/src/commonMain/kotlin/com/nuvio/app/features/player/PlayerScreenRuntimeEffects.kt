@@ -71,13 +71,6 @@ private data class PlayerSnapshotSignals(
     val positionSeconds: Long,
 )
 
-/**
- * True when the app already knows it has no usable connection. Unknown/Checking states are
- * treated as "not offline" so we never suppress work we are not sure about.
- */
-internal fun isNetworkOffline(): Boolean =
-    NetworkStatusRepository.uiState.value.condition == NetworkCondition.NoInternet
-
 @Composable
 private fun rememberNetworkCondition(): NetworkCondition {
     val uiState by remember { NetworkStatusRepository.uiState }.collectAsStateWithLifecycle()
