@@ -11,8 +11,10 @@ Original UI and preferences are retained; OnePlayer is deferred and VLC is uncha
 - Run `46954861833`, source `4674a850`: Android full shared source compilation passed.
 - Run `46956094101`, source `68db417f`: Android full shared source compilation passed,
   including the connected live-TV, Blu-ray and bounded source-reopen paths.
-- Subsequent chapter/badge/overlay and anime/ASS pipeline wiring must still be compiled
-  by the APK build. The first v1.30 packaging attempt was superseded before delivery.
+- Run `46965482253`, source `ec491a2a`: signed ARM64 v1.30 APK assembly succeeded,
+  including chapter/badge/overlay, anime/ASS, server/TMDB, and subtitle follow-ups.
+  Published release: `nuvio-enhanced-v1.30-apk`. This is compilation/packaging evidence,
+  not device verification or confirmation of full upstream parity.
 - Tests and device verification were **not run**, as requested. No iOS build was run.
 
 ## Integration coverage
@@ -45,7 +47,7 @@ without adding a fixed delay. Compilation demonstrates type/API compatibility on
   completed per-feature acceptance review. Further semantic comparison remains open.
 - The anime/ASS rebuild follow-up now uses upstream-style combined effects and retains
   selected audio/subtitles. Native ASS, video effects and Dolby Vision combinations
-  remain unverified on actual hardware; the follow-up is pending APK compilation.
+  remain unverified on actual hardware; Android APK compilation has succeeded.
 - CloudStream remains the embedded fork integration, not certified complete upstream
   CloudStream parity. Its ExoPlayer engine does not expose an MPV PCM host.
 - Native Usenet executable packaging, ASR model loading, DRM providers, audio processing,
@@ -118,3 +120,25 @@ other reported call-site ambiguities stem from those conflicting overloads.
 The duplicated runtime-effects declaration has been removed, preserving the fork's
 existing shared network helper. This correction has not been compiled. No automatic
 retry was launched, respecting the user's one-attempt restriction.
+
+## Published signed APK
+
+The user authorized repeated builds/publication after the earlier one-attempt hold.
+Build `46965482253` at `ec491a2ab524f381ee266ab033a24de4d68d2589` succeeded.
+The existing build artifacts were published without rebuilding; publication workflow
+`46967531594` succeeded on its second attempt after a release draft was created using
+the connected GitHub identity (the Actions token could not create the release).
+The release is published, not a draft:
+
+https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-enhanced-v1.30-apk
+
+- File: `Nuvio-Enhanced-v1.30-full-arm64-v8a-release.apk`
+- Version/package: 1.30 (300), `com.nuvio.enhanced`, ARM64.
+- Size: 125097652 bytes.
+- SHA-256: `43c3777ff59cab0b26c56b86d089f217be665ad5d8abc0cd36fd2a4e5e437a6b`.
+- Assets include source ZIP from the exact APK commit, build metadata/checksum,
+  six optional 20 MiB transport parts and reassembly instructions.
+- The APK's archived integration-status document predates the successful build;
+  this repository section records the subsequent success/publication.
+- No tests or device verification were run. iOS was not compiled. Full semantic
+  feature parity and Original UI/resize runtime behavior remain unverified.
