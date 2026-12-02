@@ -15,14 +15,7 @@ internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
 
 internal val PlayerScreenRuntime.visibleAddonSubtitles: List<AddonSubtitle>
     get() {
-        val filtered = filterAddonSubtitlesForSettings(
-            subtitles = addonSubtitles,
-            settings = playerSettingsUiState,
-        )
-        val selectedId = selectedAddonSubtitleId ?: return filtered
-        if (filtered.any { it.matchesSelection(selectedId) }) return filtered
-        val selectedSub = addonSubtitles.findSelectedAddon(selectedId) ?: return filtered
-        return listOf(selectedSub) + filtered
+        return addonSubtitles
     }
 
 internal val PlayerScreenRuntime.selectedAddonSubtitle: AddonSubtitle?
@@ -144,7 +137,7 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                     selectedSubtitleIndex = -1
                     useCustomSubtitles = true
                     if (!maybeAutoSyncRestoredSubtitleAtStart(subtitle.url)) { // AutoSync hook
-                        playerController?.setSubtitleUri(subtitle.url)
+                        attachRuntimeAddonSubtitle(subtitle, AddonSubtitleAttachment.Restored)
                     }
                     preferredSubtitleSelectionApplied = true
                     isUserExplicitSubtitleSelection = true
@@ -161,9 +154,20 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
 
 internal fun PlayerScreenRuntime.refreshTracks() {
     val ctrl = playerController ?: return
+    val nativeQualities = ctrl.getVideoQualities()
+    if (nativeQualities.size > 1) {
+        playerQualityState = PlayerQualitySelectionState(sourceUrl = activeSourceUrl, variants = nativeQualities.map {
+            PlayerQualityVariant("native:${it.id}", it.height?.let { height -> "${height}p" }.orEmpty(),
+                it.width, it.height, it.bandwidth, it.codec, null, activeSourceUrl, activeSourceUrl)
+        })
+    } else if (playerQualityState.variants.any { it.id.startsWith("native:") }) {
+        playerQualityState = PlayerQualitySelectionState(sourceUrl = activeSourceUrl)
+        selectedPlayerQualityId = null
+    }
     val previousAudioIndex = selectedAudioIndex
     audioTracks = ctrl.getAudioTracks()
-    subtitleTracks = ctrl.getSubtitleTracks()
+    val allSubtitleTracks = ctrl.getSubtitleTracks()
+    subtitleTracks = allSubtitleTracks
     val selectedAudio = audioTracks.firstOrNull { it.isSelected }
     if (selectedAudio != null) selectedAudioIndex = selectedAudio.index
     val selectedSub = subtitleTracks.firstOrNull { it.isSelected }
@@ -204,11 +208,7 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
     ) {
         emptyList()
     } else {
-        resolvePreferredSubtitleLanguageTargets(
-            preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
-            secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
-            deviceLanguages = DeviceLanguagePreferences.preferredLanguageCodes(),
-        )
+        listOf("en")
     }
     val primaryTarget = preferredSubtitleTargets.firstOrNull()
 
@@ -274,7 +274,7 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
                 selectedSubtitleIndex = -1
                 useCustomSubtitles = true
                 if (!maybeAutoSyncPreferredSubtitleAtStart(primaryAddonMatch)) { // AutoSync hook
-                    playerController?.setSubtitleUri(primaryAddonMatch.url)
+                    attachRuntimeAddonSubtitle(primaryAddonMatch, AddonSubtitleAttachment.Preferred)
                 }
                 return
             }
@@ -317,7 +317,7 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
             selectedAddonSubtitleId = forcedAddonMatch.selectionKey
             selectedSubtitleIndex = -1
             useCustomSubtitles = true
-            playerController?.setSubtitleUri(forcedAddonMatch.url)
+            attachRuntimeAddonSubtitle(forcedAddonMatch)
         } else {
             disableAutomaticSubtitleSelection()
         }
@@ -357,7 +357,7 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
         selectedSubtitleIndex = -1
         useCustomSubtitles = true
         if (!maybeAutoSyncPreferredSubtitleAtStart(addonMatch)) { // AutoSync hook
-            playerController?.setSubtitleUri(addonMatch.url)
+            attachRuntimeAddonSubtitle(addonMatch, AddonSubtitleAttachment.Preferred)
         }
     } else if (!preferredSubtitleSelectionApplied) {
         disableAutomaticSubtitleSelection()

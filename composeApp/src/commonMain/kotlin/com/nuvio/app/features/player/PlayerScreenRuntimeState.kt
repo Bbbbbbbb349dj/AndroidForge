@@ -83,6 +83,8 @@ internal class PlayerScreenRuntime(
     val isLiveTvPlayback: Boolean get() = contentType == "live"
 
     lateinit var scope: CoroutineScope
+    var subtitleAttachmentJob: Job? = null
+    var manualSubtitleDelayRevision = 0L
     lateinit var hapticFeedback: HapticFeedback
 
     var playerSettingsUiState by mutableStateOf(PlayerSettingsUiState())
@@ -235,8 +237,9 @@ internal class PlayerScreenRuntime(
     var playerMoreLikeThis by mutableStateOf<List<MetaPreview>?>(null)
     val isAnimePlayback: Boolean
         get() {
-            val genres = playerMeta?.genres.orEmpty()
-            val country = playerMeta?.country
+            val metadata = playerMeta ?: metaUiState.meta?.takeIf { it.id == parentMetaId }
+            val genres = metadata?.genres.orEmpty()
+            val country = metadata?.country
             return isAnimeContent(activeVideoId, genres, country) || isAnimeContent(parentMetaId, genres, country)
         }
     var skipIntervals by mutableStateOf<List<SkipInterval>>(emptyList())
@@ -255,6 +258,7 @@ internal class PlayerScreenRuntime(
     var nextEpisodeInfo by mutableStateOf<NextEpisodeInfo?>(null)
     var showNextEpisodeCard by mutableStateOf(false)
     var nextEpisodeCardDismissed by mutableStateOf(false)
+    var showManualRecommendations by mutableStateOf(false)
     var showMovieRecommendationCard by mutableStateOf(false)
     var movieRecommendationDismissedStage by mutableStateOf(0)
     var movieRecommendationStage by mutableStateOf(0)
@@ -276,6 +280,8 @@ internal class PlayerScreenRuntime(
     var sourceFallbackAttempts = 0
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null
+    /** Nuvio Enhanced: transient non-blocking status shown while a backup stream is tried. */
+    var sourceFallbackStatus: String? = null
 
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
@@ -334,7 +340,7 @@ internal class PlayerScreenRuntime(
     var autoSubtitleMuteActivationJob by mutableStateOf<Job?>(null)
 
     val isAnyOverlayVisible: Boolean
-        get() = showAudioModal ||
+        get() = showManualRecommendations || showAudioModal ||
             showSubtitleModal ||
             showVideoSettingsModal ||
             showDiscTitlesPanel ||

@@ -8,6 +8,14 @@ import kotlin.test.assertTrue
 
 class PlayerStartupSubtitlesTest {
     @Test
+    fun authenticatedStreamSubtitleKeepsItsOwnHeaders() {
+        val headers = mapOf("Authorization" to "Bearer subtitle-token", "Referer" to "https://subtitle.example/")
+        val addon = StreamSubtitle("https://subtitle.example/english", "en", "English", headers).toAddonSubtitle()
+        assertEquals(headers, addon.headers)
+        assertEquals("en", addon.language)
+    }
+
+    @Test
     fun localUriDetectionMatchesFileAndContentSchemes() {
         assertTrue("file:///storage/emulated/0/Movie.en.srt".isLocalSubtitleUri())
         assertTrue("content://downloads/captions.vtt".isLocalSubtitleUri())

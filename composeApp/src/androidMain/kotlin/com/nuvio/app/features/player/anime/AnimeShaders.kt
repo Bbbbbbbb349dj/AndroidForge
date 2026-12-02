@@ -20,8 +20,8 @@ internal object AnimeShaders {
     private const val UPSCALE_SHADER = "Anime4K_Upscale_CNN_x2_S.glsl"
     private const val FINAL_SHARPEN_SHADER = "Nuvio_Line_Sharpen.glsl"
     private const val UPSCALE_CONDITION = "//!WHEN OUTPUT.w MAIN.w / 1.200 > OUTPUT.h MAIN.h / 1.200 > *"
-    const val MINIMUM_UPSCALE_LONG_SIDE = 2560
-    const val MINIMUM_UPSCALE_SHORT_SIDE = 1440
+    const val MINIMUM_UPSCALE_LONG_SIDE = 3840
+    const val MINIMUM_UPSCALE_SHORT_SIDE = 2160
 
     fun shaderNames(upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): List<String> = buildList {
         if (lineSharpenEnabled) addAll(listOf(RESTORE_SHADER, DARKEN_SHADER, THIN_SHADER))
@@ -130,9 +130,8 @@ internal object AnimeShaders {
     fun withMinimumUpscaleTarget(source: String): String {
         val long = MINIMUM_UPSCALE_LONG_SIDE
         val short = MINIMUM_UPSCALE_SHORT_SIDE
-        val condition = "$UPSCALE_CONDITION " +
-            "$long MAIN.w / 1.200 > $short MAIN.h / 1.200 > * + " +
-            "$short MAIN.w / 1.200 > $long MAIN.h / 1.200 > * + 0 >"
+        val condition = "//!WHEN $long MAIN.w > $short MAIN.h > * " +
+            "$short MAIN.w > $long MAIN.h > * + 0 >"
         return source.replace(UPSCALE_CONDITION + "\n", condition + "\n")
     }
 

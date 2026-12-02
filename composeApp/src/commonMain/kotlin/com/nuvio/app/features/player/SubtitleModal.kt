@@ -34,6 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.nuvio.app.features.autosync.AutoSyncedChip
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilterChip
+import nuvio.composeapp.generated.resources.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,21 +91,25 @@ fun SubtitleModal(
     onAutoSyncReload: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    searchTitle: String = "",
 ) {
+    val availableTracks = subtitleTracks
+    val availableAddons = addonSubtitles
+
     val effectiveSelectedAddonSubtitle = selectedAddonSubtitle
-        ?: addonSubtitles.findSelectedAddon(selectedAddonSubtitleId)
+        ?: availableAddons.findSelectedAddon(selectedAddonSubtitleId)
     val playbackLanguageKey = selectedSubtitleLanguageKey(
-        subtitleTracks = subtitleTracks,
+        subtitleTracks = availableTracks,
         selectedSubtitleIndex = selectedSubtitleIndex,
         selectedAddonSubtitle = effectiveSelectedAddonSubtitle,
     )
     val playbackOptionId = selectedSubtitleOptionId(
-        subtitleTracks = subtitleTracks,
+        subtitleTracks = availableTracks,
         selectedSubtitleIndex = selectedSubtitleIndex,
         selectedAddonSubtitle = effectiveSelectedAddonSubtitle,
     )
-    val subtitleStructureKey = subtitleTracksStructureKey(subtitleTracks)
-    val addonStructureKey = addonSubtitlesStructureKey(addonSubtitles)
+    val subtitleStructureKey = subtitleTracksStructureKey(availableTracks)
+    val addonStructureKey = addonSubtitlesStructureKey(availableAddons)
     val languageItems = remember(
         subtitleStructureKey,
         addonStructureKey,
@@ -111,11 +119,11 @@ fun SubtitleModal(
         playbackLanguageKey,
     ) {
         buildSubtitleLanguageItems(
-            subtitleTracks = subtitleTracks,
-            addonSubtitles = addonSubtitles,
+            subtitleTracks = availableTracks,
+            addonSubtitles = availableAddons,
             preferredLanguage = preferredSubtitleLanguage,
             secondaryPreferredLanguage = secondaryPreferredSubtitleLanguage,
-            showOnlyPreferredLanguages = subtitleStyle.showOnlyPreferredLanguages,
+            showOnlyPreferredLanguages = false,
             selectedLanguageKey = playbackLanguageKey,
         )
     }
@@ -127,8 +135,11 @@ fun SubtitleModal(
         )
     }
     var pendingOptionId by remember(visible) { mutableStateOf<String?>(playbackOptionId) }
-    val options = remember(activeLanguageKey, subtitleStructureKey, addonStructureKey) {
-        buildSubtitleSelectionOptions(activeLanguageKey, subtitleTracks, addonSubtitles)
+    var trackKind by remember(visible) { mutableStateOf(SubtitleTrackKind.All) }
+    val subtitleError by SubtitleRepository.error.collectAsState()
+    val options = remember(activeLanguageKey, subtitleStructureKey, addonStructureKey, trackKind) {
+        buildSubtitleSelectionOptions(activeLanguageKey, availableTracks, availableAddons)
+            .filter { it.matchesKind(trackKind) }
     }
     val keyedOptions = remember(options) { options.withDuplicateSafeLazyKeys { it.id } }
     val selectedOptionId = pendingOptionId ?: playbackOptionId
@@ -169,14 +180,15 @@ fun SubtitleModal(
         visible = visible,
         onDismiss = onDismiss,
         modifier = modifier,
-        contentPadding = PaddingValues(start = 52.dp, end = 52.dp, top = 36.dp, bottom = 76.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val railMaxHeight = (maxHeight - 72.dp).coerceAtLeast(120.dp)
+            val railMaxHeight = (maxHeight - 180.dp).coerceAtLeast(48.dp)
+            val subtitleRailWidth = (maxWidth - 120.dp).coerceIn(150.dp, 300.dp)
 
             Column(
-                modifier = Modifier.align(Alignment.BottomStart),
-                verticalArrangement = Arrangement.Bottom,
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Top,
             ) {
                 Text(
                     text = stringResource(Res.string.compose_player_subtitles),
@@ -185,6 +197,33 @@ fun SubtitleModal(
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
 
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    InternetSubtitleSearchButton(initialTitle = searchTitle, onSubtitleSelected = onAddonSubtitleSelected)
+                    TextButton(onClick = onFetchAddonSubtitles, enabled = !isLoadingAddonSubtitles) {
+                        Text(stringResource(if (isLoadingAddonSubtitles) Res.string.v121_subtitles_fetching else Res.string.v121_subtitles_fetch))
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SubtitleTrackKind.entries.forEach { kind ->
+                        FilterChip(
+                            selected = kind == trackKind,
+                            onClick = { trackKind = kind },
+                            label = { Text(stringResource(kind.labelResource)) },
+                        )
+                    }
+                    }
+                }
+                Text(
+                    stringResource(Res.string.v121_subtitles_offline_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                subtitleError?.let { message ->
+                    Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
+                }
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -192,7 +231,7 @@ fun SubtitleModal(
                 ) {
                     SubtitleRail(
                         title = stringResource(Res.string.compose_player_languages),
-                        width = 200.dp,
+                        width = 100.dp,
                     ) {
                         LazyColumn(
                             state = languageListState,
@@ -208,8 +247,8 @@ fun SubtitleModal(
                                         activeLanguageKey = item.key
                                         val availableOptions = buildSubtitleSelectionOptions(
                                             item.key,
-                                            subtitleTracks,
-                                            addonSubtitles,
+                                            availableTracks,
+                                            availableAddons,
                                         )
                                         pendingOptionId = playbackOptionId?.takeIf { id ->
                                             availableOptions.any { it.id == id }
@@ -225,7 +264,7 @@ fun SubtitleModal(
 
                     SubtitleRail(
                         title = stringResource(Res.string.compose_player_subtitles),
-                        width = 300.dp,
+                        width = subtitleRailWidth,
                     ) {
                         when {
                             options.isEmpty() -> {

@@ -41,6 +41,7 @@ internal class AutoSyncMpvCoordinator(
     private val getSubtitleHeaders: (String) -> Map<String, String>,
     private val getPreferredLanguage: () -> String?,
     private val platform: AutoSyncMpvPlatform,
+    private val resolvePlaybackSubtitle: suspend (String) -> String = { it },
 ) {
     private var job: Job? = null
     private var operationToken = 0L
@@ -76,6 +77,21 @@ internal class AutoSyncMpvCoordinator(
         appliedListener = null
     }
 
+    fun attachWithoutAutoSync(url: String, attach: (String) -> Unit) {
+        cancel()
+        val token = operationToken
+        job = scope.launch {
+            try {
+                val playable = resolvePlaybackSubtitle(url)
+                currentCoroutineContext().ensureActive()
+                if (operationToken == token) attach(playable)
+            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (_: Exception) {
+                if (operationToken == token) platform.showMessage("English subtitle download failed. Select another result or retry.")
+            }
+        }
+    }
+
     private fun showFailure(token: Long, resource: StringResource) {
         scope.launch {
             val text = getString(resource)
@@ -91,21 +107,26 @@ internal class AutoSyncMpvCoordinator(
     ) {
         cancel()
         val token = operationToken
-        base.setSubtitleUri(url)
-        AutoSyncPreferencesRepository.ensureLoaded()
-        if (decideAutoSyncStart(AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) ==
-            AutoSyncStartAction.ATTACH_ORIGINAL ||
-            !(sourceUrl.startsWith("https://", true) || sourceUrl.startsWith("http://", true))) {
-            return
-        }
-
-        val subtitleHeaders = getSubtitleHeaders(url)
-        val subtitleLanguage = candidates.firstOrNull { it.url == url }?.language
-            ?.takeIf { it.isNotBlank() } ?: getPreferredLanguage()
-        EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
-
+        var attachedOriginal = false
         job = scope.launch {
             try {
+                val playable = resolvePlaybackSubtitle(url)
+                currentCoroutineContext().ensureActive()
+                if (token != operationToken) return@launch
+                base.setSubtitleUri(playable)
+                attachedOriginal = true
+                AutoSyncPreferencesRepository.ensureLoaded()
+                if (decideAutoSyncStart(AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) ==
+                    AutoSyncStartAction.ATTACH_ORIGINAL ||
+                    !(sourceUrl.startsWith("https://", true) || sourceUrl.startsWith("http://", true))) {
+                    return@launch
+                }
+
+                val subtitleHeaders = getSubtitleHeaders(url)
+                val subtitleLanguage = candidates.firstOrNull { it.url == url }?.language
+                    ?.takeIf { it.isNotBlank() } ?: getPreferredLanguage()
+                EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
+
                 var outcome: AutoSyncAnalysisOutcome? = null
                 suspend fun search(searchScope: AutoSyncCandidateScope) =
                     AutomaticSubtitleSync.findTimelineRetime(
@@ -156,7 +177,7 @@ internal class AutoSyncMpvCoordinator(
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                // Technical failures stay silent: the original subtitle keeps its timing.
+                if (!attachedOriginal && token == operationToken) platform.showMessage("English subtitle download failed. Select another result or retry.")
             }
         }
     }
@@ -215,8 +236,7 @@ internal open class AutoSyncMpvEngineController(
     ) = coordinator.setAppliedListener(listener)
 
     override fun setSubtitleUri(url: String) {
-        coordinator.cancel()
-        base.setSubtitleUri(url)
+        coordinator.attachWithoutAutoSync(url, base::setSubtitleUri)
     }
 
     override fun setSubtitleUriWithAutoSync(url: String) =

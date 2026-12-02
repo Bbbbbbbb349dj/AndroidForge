@@ -11,7 +11,8 @@ data class StreamSubtitle(
     val url: String,
     val language: String,
     val name: String? = null,
-    val headers: Map<String, String>? = null
+    val headers: Map<String, String>? = null,
+    val source: String = "External",
 )
 
 data class StreamItem(

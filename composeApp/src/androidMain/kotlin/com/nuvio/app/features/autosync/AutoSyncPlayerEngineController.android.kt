@@ -44,8 +44,9 @@ internal fun rememberAutoSyncCoordinator(
             getSubtitleHeaders = { subtitleUrl ->
                 latestExternalSubtitles.value
                     .firstOrNull { it.url == subtitleUrl }
-                    ?.headers
-                    .orEmpty()
+                    ?.headers?.takeIf { it.isNotEmpty() }
+                    ?: com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == subtitleUrl }?.headers
+                    ?: emptyMap()
             },
             getUseLibass = { latestUseLibass.value },
             getPreferredLanguage = { latestPreferredLanguage.value },

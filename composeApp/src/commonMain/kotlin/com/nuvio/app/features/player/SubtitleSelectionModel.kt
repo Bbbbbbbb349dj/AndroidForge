@@ -106,7 +106,7 @@ internal fun buildSubtitleSelectionOptions(
     val addonOptions = addonSubtitles
         .filter { subtitleLanguageKey(it.language) == languageKey }
         .map(SubtitleSelectionOption::Addon)
-        .filter { seenAddonIds.add(it.id) }
+        .filter { seenAddonIds.add(it.subtitle.selectionKey) }
 
     return builtInOptions + addonOptions
 }

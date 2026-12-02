@@ -134,6 +134,21 @@ private fun LicensesAttributionsBody(
                 item = platformLicenseItem(),
                 isTablet = isTablet,
             )
+            if (!isIos && com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) {
+                PlainStackDivider()
+                LicenseRow(LicenseItem(Res.string.v128_cloudstream_title, Res.string.v128_cloudstream_notice,
+                    Res.string.v128_cloudstream_license, "https://github.com/Bbbbbbbb349dj/AndroidForge/tree/arena/3ce57ebf-androidforge/third_party/cloudstream-player"), isTablet)
+            }
+            if (!isIos) {
+                PlainStackDivider()
+                LicenseRow(
+                    item = LicenseItem(
+                        Res.string.v123_vlc_title, Res.string.v123_vlc_notice,
+                        Res.string.v123_vlc_license, "https://code.videolan.org/videolan/libvlcjni",
+                    ),
+                    isTablet = isTablet,
+                )
+            }
         }
 
         PlainSettingsStack(

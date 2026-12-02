@@ -157,15 +157,8 @@ private fun NuvioEnhancedSettingsPageContent(
         settings.isNew(NuvioEnhancedFeature.PersistentEpisodeShuffle) ||
         settings.isNew(NuvioEnhancedFeature.LiveTvControls) ||
         settings.isNew(NuvioEnhancedFeature.VolumeBoost)
-    var selectedCategory by rememberSaveable {
-        mutableStateOf(
-            if (hasNewFeatures) {
-                EnhancedSettingsCategory.New
-            } else {
-                EnhancedSettingsCategory.Core
-            },
-        )
-    }
+    // Opening settings must show settings, not a transient "New" subset.
+    var selectedCategory by rememberSaveable { mutableStateOf(EnhancedSettingsCategory.All) }
     val backupImportedMessage = stringResource(Res.string.nuvio_enhanced_toast_backup_imported)
     val invalidBackupPayloadMessage = stringResource(Res.string.nuvio_enhanced_toast_invalid_backup)
     val backupFileReadyMessage = stringResource(Res.string.nuvio_enhanced_toast_backup_ready)
@@ -306,6 +299,18 @@ private fun NuvioEnhancedSettingsPageContent(
                     onCheckedChange = {
                         markSeen(NuvioEnhancedFeature.HomeExperienceControls)
                         NuvioEnhancedSettingsRepository.setProfileStatsEnabled(it)
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "CloudStream Columns Grid Layout",
+                    description = "Display CloudStream extension discovery catalogs in a multi-column poster grid instead of horizontal rows",
+                    checked = settings.cloudStreamHomeLayout == CloudStreamHomeLayout.COLUMNS,
+                    isTablet = isTablet,
+                    onCheckedChange = { useColumns ->
+                        NuvioEnhancedSettingsRepository.setCloudStreamHomeLayout(
+                            if (useColumns) CloudStreamHomeLayout.COLUMNS else CloudStreamHomeLayout.ROWS,
+                        )
                     },
                 )
             }
@@ -961,19 +966,6 @@ private fun NuvioEnhancedSettingsPageContent(
                         },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.nuvio_enhanced_live_tv_title),
-                        description = stringResource(Res.string.nuvio_enhanced_live_tv_desc),
-                        checked = liveTvUiState.showInNavigation,
-                        isTablet = isTablet,
-                        highlighted = isNew(NuvioEnhancedFeature.LiveTvControls),
-                        onCheckedChange = {
-                            markSeen(NuvioEnhancedFeature.LiveTvControls)
-                            LiveTvRepository.setNavigationEnabled(it)
-                            NuvioEnhancedSettingsRepository.setLiveTvEnabled(it)
-                        },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_appearance_app_icon),
                         description = stringResource(appIconState.selected.labelResource),
@@ -1348,6 +1340,7 @@ private fun EnhancedNewBadge() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EnhancedSettingsCategoryBar(
     selected: EnhancedSettingsCategory,
@@ -1372,12 +1365,10 @@ private fun EnhancedSettingsCategoryBar(
         shape = tokens.shapes.compactCard,
         border = BorderStroke(tokens.borders.hairline, tokens.colors.borderSubtle),
     ) {
-        Row(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(10.dp),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             categories.forEach { (category, label) ->
                 val isSelected = selected == category

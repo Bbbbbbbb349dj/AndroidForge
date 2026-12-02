@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +36,7 @@ object DownloadsRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val activeHandles = mutableMapOf<String, DownloadsTaskHandle>()
+    private val attemptRegistry = DownloadAttemptRegistry()
     private var hasLoaded = false
     private var isObservingInputs = false
     private var nextDownloadOrdinal = 0L
@@ -59,12 +59,20 @@ object DownloadsRepository {
             .distinctUntilChanged()
             .onEach { (_, allowMobile, networkAllowed) ->
                 if (!hasLoaded) return@onEach
+                // Nuvio Enhanced: transient transportState flickers must not queue running
+                // transfers — only act on a denial that still holds after the settle window.
+                val networkDenied = if (!networkAllowed) {
+                    kotlinx.coroutines.delay(2_500L)
+                    !isDownloadNetworkAllowed()
+                } else {
+                    false
+                }
                 // Running transfers keep the network rule they started with, so restart them when it
                 // changes. Where a restart loses progress (iOS), only do so when the rule gets stricter.
                 val ruleChanged = lastAllowMobile != null && lastAllowMobile != allowMobile
                 val becameWifiOnly = lastAllowMobile == true && !allowMobile
                 lastAllowMobile = allowMobile
-                if (!networkAllowed || becameWifiOnly || (ruleChanged && DownloadsPlatformDownloader.restartKeepsProgress)) {
+                if (networkDenied || becameWifiOnly || (ruleChanged && DownloadsPlatformDownloader.restartKeepsProgress)) {
                     val runningIds = _uiState.value.items
                         .filter { it.status == DownloadStatus.Downloading }
                         .mapTo(mutableSetOf()) { it.id }
@@ -92,6 +100,7 @@ object DownloadsRepository {
      * Unfinished records for every profile are removed by the platform storage wipe.
      */
     fun clearLocalState() {
+        attemptRegistry.clear()
         activeHandles.values.forEach(DownloadsTaskHandle::cancel)
         activeHandles.clear()
         lastProgressPersistAt.clear()
@@ -197,6 +206,27 @@ object DownloadsRepository {
             return DownloadEnqueueResult.UnsupportedFormat
         }
 
+        val audioVariant = com.nuvio.app.features.streams.StreamBadgePresentation.audioVariantOf(stream)
+        val now = DownloadsClock.nowEpochMs()
+        val logicalKey = buildLogicalKey(
+            parentMetaId = parentMetaId,
+            seasonNumber = seasonNumber,
+            episodeNumber = episodeNumber,
+            audioVariant = audioVariant,
+        )
+
+        val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey }
+        if (existing != null) {
+            val repeated = repeatedDownloadResult(existing, sourceUrl)
+            if (repeated == DownloadEnqueueResult.AlreadyQueued) return repeated
+            if (repeated == DownloadEnqueueResult.AlreadyDownloaded && playableLocalFileUri(existing) != null) return repeated
+            if (repeated == DownloadEnqueueResult.Resumed) {
+                if (!isDownloadNetworkAllowed()) return DownloadEnqueueResult.RequiresWifi
+                resumeDownload(existing.id)
+                return repeated
+            }
+        }
+
         // Fork: mobile-data gate (OFF = Wi-Fi only, ON = mobile data allowed too).
         // This setting and DownloadNetworkGuard existed for a long time but
         // were never read here, so downloads ran on mobile data regardless.
@@ -205,13 +235,6 @@ object DownloadsRepository {
         if (!isDownloadNetworkAllowed()) {
             return DownloadEnqueueResult.RequiresWifi
         }
-
-        val now = DownloadsClock.nowEpochMs()
-        val logicalKey = buildLogicalKey(
-            parentMetaId = parentMetaId,
-            seasonNumber = seasonNumber,
-            episodeNumber = episodeNumber,
-        )
 
         updateOfflineMetadata(
             meta = showMeta,
@@ -274,11 +297,12 @@ object DownloadsRepository {
                 extras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
             ),
             sourceSubtitles = stream.externalSubtitles,
+            audioVariant = audioVariant,
             localFileUri = null,
             fileName = fileName,
             status = DownloadStatus.Queued,
             downloadedBytes = 0L,
-            totalBytes = null,
+            totalBytes = stream.behaviorHints.videoSize?.takeIf { it > 0L },
             errorMessage = null,
             createdAtEpochMs = now,
             updatedAtEpochMs = now,
@@ -320,6 +344,8 @@ object DownloadsRepository {
     private fun replaceExistingDownload(logicalKey: String): DownloadItem? {
         val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey } ?: return null
         dropHandle(existing.id)?.cancel()
+        // Active/completed downloads are protected at enqueue. A deliberately changed,
+        // inactive source cannot reuse another URL's partial bytes or transfer record.
         DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
         DownloadsPlatformDownloader.removePartialFile(existing.fileName)
         return existing
@@ -552,18 +578,20 @@ object DownloadsRepository {
 
     private fun startDownload(item: DownloadItem) {
         val request = DownloadPlatformRequest(item)
+        val attempt = attemptRegistry.begin(item.id)
 
-        val handle = DownloadsPlatformDownloader.start(
+        val handle = try { DownloadsPlatformDownloader.start(
             request = request,
             onProgress = { downloadedBytes, totalBytes ->
                 scope.launch {
+                    if (!attemptRegistry.isCurrent(item.id, attempt)) return@launch
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) {
                             current
                         } else {
                             current.copy(
                                 downloadedBytes = downloadedBytes.coerceAtLeast(0L),
-                                totalBytes = totalBytes?.takeIf { it > 0L },
+                                totalBytes = totalBytes?.takeIf { it > 0L } ?: current.totalBytes,
                                 updatedAtEpochMs = DownloadsClock.nowEpochMs(),
                                 errorMessage = null,
                             )
@@ -573,6 +601,7 @@ object DownloadsRepository {
             },
             onSuccess = { localFileUri, totalBytes ->
                 scope.launch {
+                    if (!attemptRegistry.isCurrent(item.id, attempt)) return@launch
                     dropHandle(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) return@mutateItem current
@@ -594,6 +623,8 @@ object DownloadsRepository {
             },
             onFailure = { message ->
                 scope.launch {
+                    if (!attemptRegistry.isCurrent(item.id, attempt)) return@launch
+                    val failureMessage = message.ifBlank { getString(Res.string.download_failed) }
                     dropHandle(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) {
@@ -601,7 +632,7 @@ object DownloadsRepository {
                         } else {
                             current.copy(
                                 status = DownloadStatus.Failed,
-                                errorMessage = message.ifBlank { runBlocking { getString(Res.string.download_failed) } },
+                                errorMessage = failureMessage,
                                 updatedAtEpochMs = DownloadsClock.nowEpochMs(),
                             )
                         }
@@ -611,6 +642,7 @@ object DownloadsRepository {
             },
             onPaused = {
                 scope.launch {
+                    if (!attemptRegistry.isCurrent(item.id, attempt)) return@launch
                     dropHandle(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) return@mutateItem current
@@ -621,6 +653,7 @@ object DownloadsRepository {
             },
             onQueued = {
                 scope.launch {
+                    if (!attemptRegistry.isCurrent(item.id, attempt)) return@launch
                     dropHandle(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status == DownloadStatus.Downloading) current.copy(status = DownloadStatus.Queued, errorMessage = null) else current
@@ -629,7 +662,17 @@ object DownloadsRepository {
             },
         )
 
-        activeHandles[item.id] = handle
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            dropHandle(item.id)
+            mutateItem(item.id) { current ->
+                current.copy(status = DownloadStatus.Failed, errorMessage = error.message ?: "Could not start download")
+            }
+            scope.launch { advanceDownloadQueue() }
+            return
+        }
+        if (attemptRegistry.isCurrent(item.id, attempt)) activeHandles[item.id] = handle
+        else handle.cancel()
     }
 
     private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
@@ -652,6 +695,7 @@ object DownloadsRepository {
 
     /** Forgets a transfer's handle and its progress-save timestamp. */
     private fun dropHandle(downloadId: String): DownloadsTaskHandle? {
+        attemptRegistry.invalidate(downloadId)
         lastProgressPersistAt.remove(downloadId)
         return activeHandles.remove(downloadId)
     }
@@ -792,10 +836,14 @@ internal fun buildLogicalKey(
     parentMetaId: String,
     seasonNumber: Int?,
     episodeNumber: Int?,
-): String = if (seasonNumber != null && episodeNumber != null) {
-    "${parentMetaId.trim()}|$seasonNumber|$episodeNumber"
-} else {
-    "${parentMetaId.trim()}|movie"
+    audioVariant: String? = null,
+): String {
+    val base = if (seasonNumber != null && episodeNumber != null) {
+        "${parentMetaId.trim()}|$seasonNumber|$episodeNumber"
+    } else {
+        "${parentMetaId.trim()}|movie"
+    }
+    return audioVariant?.takeIf { it.isNotBlank() }?.let { "$base|$it" } ?: base
 }
 
 private fun buildFileName(
@@ -838,11 +886,17 @@ private fun String.sanitizeFileName(): String =
 
 private fun String.fileExtensionFromUrl(): String {
     val withoutQuery = substringBefore('?').substringBefore('#')
+    val lowerUrl = lowercase()
+    if (lowerUrl.contains(".m3u8") || lowerUrl.contains("/hls/")) {
+        return "ts"
+    }
     val suffix = withoutQuery.substringAfterLast('.', missingDelimiterValue = "")
         .lowercase()
         .trim()
 
-    return if (suffix.length in 2..5 && suffix.all { it.isLetterOrDigit() }) {
+    return if (suffix in setOf("m3u8", "m3u", "txt", "php", "aspx", "jsp")) {
+        "ts"
+    } else if (suffix.length in 2..5 && suffix.all { it.isLetterOrDigit() }) {
         suffix
     } else {
         "mp4"
@@ -852,7 +906,6 @@ private fun String.fileExtensionFromUrl(): String {
 internal fun String.isSupportedDownloadUrl(): Boolean {
     val normalized = trim().lowercase()
     if (normalized.startsWith("magnet:")) return false
-    if (normalized.endsWith(".m3u8") || normalized.contains(".m3u8?")) return false
     if (normalized.endsWith(".mpd") || normalized.contains(".mpd?")) return false
     if (normalized.endsWith(".torrent") || normalized.contains(".torrent?")) return false
     return normalized.startsWith("http://") || normalized.startsWith("https://")

@@ -1,0 +1,22 @@
+{
+  "source_commit": "e9c71caffc2ec85a1d01a2148fb2d1c6bcc5a6d4",
+  "run_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46432997713",
+  "conclusion": "success",
+  "focused_host_test_counts": {
+    "tests": 187,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "suite_count": 42,
+  "android_app_kotlin_compilation": "passed",
+  "local_python_tests": {
+    "tests": 14,
+    "failures": 0,
+    "errors": 0
+  },
+  "new_apk_built": false,
+  "physical_device_or_live_provider_validation": false,
+  "compiler_errors": [],
+  "failures": []
+}

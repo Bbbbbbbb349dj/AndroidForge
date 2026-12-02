@@ -321,7 +321,10 @@ fun runtimeConfigBoolean(key: String, default: Boolean): Boolean =
 
 val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generateRuntimeConfigs") {
     outputDir.set(generatedRuntimeConfigDir)
-    localPropertiesFile.set(rootProject.layout.projectDirectory.file("local.properties"))
+    // @Optional permits an unset input, not a configured path to a missing file.
+    rootProject.layout.projectDirectory.file("local.properties").takeIf { it.asFile.isFile }?.let {
+        localPropertiesFile.set(it)
+    }
     appVersionName.set(releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL", "SUPABASE_URL", fallback = publicNuvioApiUrl))
@@ -463,6 +466,11 @@ kotlin {
                 implementation(libs.androidx.biometric)
                 implementation(libs.coil.gif)
                 implementation("androidx.recyclerview:recyclerview:1.4.0")
+                implementation("com.google.android.material:material:1.12.0")
+                implementation("androidx.constraintlayout:constraintlayout:2.2.0")
+                implementation("androidx.cardview:cardview:1.0.0")
+                implementation("androidx.coordinatorlayout:coordinatorlayout:1.2.0")
+                implementation("androidx.preference:preference-ktx:1.2.1")
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
                 implementation("com.google.code.gson:gson:2.11.0")
@@ -487,6 +495,8 @@ kotlin {
                 implementation(libs.androidx.media3.container)
                 implementation(libs.androidx.media3.extractor)
                 implementation(libs.mpv.android.lib)
+                // Embedded VideoLAN engine: no external VLC application is required.
+                implementation("org.videolan.android:libvlc-all:3.7.8")
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
                 if (androidDistribution == "full") {
                     implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
@@ -499,6 +509,7 @@ kotlin {
                     implementation(libs.conscrypt.android)
                     implementation("me.xdrop:fuzzywuzzy:1.4.0")
                     implementation("org.mozilla:rhino:1.8.1")
+                    implementation("com.github.albfernandez:juniversalchardet:2.5.0")
                     implementation("com.uwetrottmann.tmdb2:tmdb-java:2.13.0")
                     implementation("dev.whyoleg.cryptography:cryptography-core:0.6.0")
                     implementation("dev.whyoleg.cryptography:cryptography-provider-optimal:0.6.0")
@@ -562,6 +573,28 @@ kotlin {
             implementation(libs.supabase.realtime)
             implementation(libs.reorderable)
         }
+        // The pinned archive contains obsolete server tests that do not compile against
+        // its own APIs. Keep the full suite available; opt into a focused release gate.
+        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123", "v125", "repair")) {
+            named("commonTest") {
+                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/EnglishSubtitlePolicyTest.kt", "**/CloudStreamNuvioAdapterTest.kt", "**/CloudStreamRepositoryParserTest.kt", "**/CloudStreamPackageInspectorTest.kt", "**/NuvioV119VerificationTest.kt")
+            }
+            if (providers.gradleProperty("nuvio.testSuite").orNull == "repair") {
+                named("commonTest") {
+                    kotlin.include(
+                        "**/LibrarySyncReconcilerTest.kt", "**/LibraryDeltaStateTest.kt",
+                        "**/LibraryDisplaySettingsTest.kt", "**/SearchHistoryRepositoryTest.kt",
+                        "**/ProfileSelectionRoutingTest.kt", "**/SettingsNavigationTest.kt",
+                        "**/AppUrlBridgeTest.kt", "**/DownloadQueuePolicyTest.kt",
+                        "**/EpisodeDownloadIndexTest.kt", "**/HomeCatalogParserTest.kt",
+                        "**/HomeCatalogDefinitionTest.kt", "**/HomeCatalogSectionTest.kt",
+                    )
+                }
+            }
+            named("androidHostTest") {
+                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/AndroidDownloadTransferTest.kt", "**/DownloadsTransferWorkerTest.kt", "**/ThemeSettingsStorageTest.kt", "**/ThemeSettingsRepositoryTest.kt")
+            }
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
@@ -589,4 +622,10 @@ configurations.matching { it.name == "iosMainImplementation" }.configureEach {
 configurations.all {
     exclude(group = "androidx.media3", module = "media3-exoplayer")
     exclude(group = "androidx.media3", module = "media3-ui")
+}
+
+// Robolectric resolves SDK images outside Gradle's repositories. Use Maven Central's
+// canonical endpoint rather than repo1, whose redirects/TLS can fail on CI runners.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
