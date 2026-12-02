@@ -925,6 +925,10 @@ internal fun PlayPauseControlButton(
     metrics: PlayerLayoutMetrics,
     onClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        ModernPlayPauseControlButton(isPlaying, isBuffering, metrics, onClick)
+        return
+    }
     val playPausePainter = appIconPainter(
         if (isPlaying) AppIconResource.PlayerPause else AppIconResource.PlayerPlay,
     )
@@ -1618,3 +1622,20 @@ private fun PlayerBatteryGlyph(
     }
 }
 
+
+
+@Composable
+private fun ModernPlayPauseControlButton(isPlaying: Boolean, isBuffering: Boolean,
+    metrics: PlayerLayoutMetrics, onClick: () -> Unit) {
+    // Uses the independent player theme's accent. No glass/frame capture or video subtree key.
+    val painter = appIconPainter(if (isPlaying) AppIconResource.PlayerPause else AppIconResource.PlayerPlay)
+    androidx.compose.material3.OutlinedIconButton(onClick = onClick,
+        modifier = Modifier.size(metrics.playIconSize + metrics.playButtonPadding * 2),
+        shape = RoundedCornerShape(24.dp),
+        colors = androidx.compose.material3.IconButtonDefaults.outlinedIconButtonColors(
+            containerColor = Color.Black.copy(alpha = .45f), contentColor = LocalPlayerControlAccent.current)) {
+        if (isBuffering) NuvioLoadingIndicator(Modifier.size(metrics.playIconSize))
+        else Icon(painter, if (isPlaying) stringResource(Res.string.compose_action_pause) else stringResource(Res.string.detail_btn_play),
+            modifier = Modifier.size(metrics.playIconSize))
+    }
+}

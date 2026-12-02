@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
@@ -311,6 +312,10 @@ internal fun SettingsNavigationRow(
     highlighted: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        ModernSettingsNavigationRow(title, description, icon, iconPainter, enabled, trailingContent, highlighted, onClick)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val iconSize = if (isTablet) 42.dp else 36.dp
     val verticalPadding = if (isTablet) 16.dp else 14.dp
@@ -714,3 +719,25 @@ internal fun HomescreenCatalogRow(
     }
 }
 
+
+
+@Composable
+private fun ModernSettingsNavigationRow(title: String, description: String?, icon: ImageVector?,
+    iconPainter: Painter?, enabled: Boolean, trailingContent: (@Composable RowScope.() -> Unit)?,
+    highlighted: Boolean, onClick: () -> Unit) {
+    val tokens = MaterialTheme.nuvio
+    Surface(onClick = onClick, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = if (highlighted) tokens.colors.accent.copy(alpha = .1f) else tokens.colors.surface,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (icon != null) Icon(icon, null, tint = tokens.colors.accent, modifier = Modifier.size(22.dp))
+                else if (iconPainter != null) Icon(iconPainter, null, tint = tokens.colors.accent, modifier = Modifier.size(22.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f))
+                trailingContent?.invoke(this)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = tokens.colors.textMuted, modifier = Modifier.size(20.dp))
+            }
+            if (!description.isNullOrBlank()) Text(description, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted)
+        }
+    }
+}

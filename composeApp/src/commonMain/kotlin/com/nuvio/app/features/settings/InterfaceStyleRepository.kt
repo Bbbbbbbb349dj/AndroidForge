@@ -7,7 +7,7 @@ enum class InterfaceStyle(val key: String) {
     Modern("modern"), Original("original");
     companion object {
         fun decode(key: String?): InterfaceStyle = when (key) {
-            null, "modern" -> Modern
+            "modern" -> Modern
             else -> Original // Safe recovery from unknown future/corrupt styles.
         }
     }
@@ -16,7 +16,7 @@ enum class InterfaceStyle(val key: String) {
 /** Device-local presentation preference. Never touches accounts, profiles or synced content. */
 object InterfaceStyleRepository {
     private var loaded = false
-    private val selected = MutableStateFlow(InterfaceStyle.Modern)
+    private val selected = MutableStateFlow(InterfaceStyle.Original)
     val style = selected.asStateFlow()
     fun ensureLoaded() {
         if (loaded) return

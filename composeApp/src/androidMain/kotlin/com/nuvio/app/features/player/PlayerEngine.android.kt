@@ -2218,11 +2218,11 @@ private class NuvioLibmpvView(
         val isCacheBuffering = cacheBufferingState != null && cacheBufferingState in 0 until 100
         val isLoading = pausedForCache ||
             (!paused && !ended && (seeking || isCacheBuffering || (idle && durationMs <= 0L)))
-        val videoWidth = mpv.getPropertyInt("video-out-params/dw")
-            ?: mpv.getPropertyInt("video-params/dw")
+        val videoWidth = mpv.getPropertyInt("video-params/dw")
+            ?: mpv.getPropertyInt("video-params/w")
             ?: 0
-        val videoHeight = mpv.getPropertyInt("video-out-params/dh")
-            ?: mpv.getPropertyInt("video-params/dh")
+        val videoHeight = mpv.getPropertyInt("video-params/dh")
+            ?: mpv.getPropertyInt("video-params/h")
             ?: 0
         return PlayerPlaybackSnapshot(
             isLoading = isLoading,

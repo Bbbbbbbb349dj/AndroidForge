@@ -688,6 +688,10 @@ private fun ContinueWatchingCard(
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        ModernContinueWatchingCard(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick)
+        return
+    }
     val posterCardStyle = rememberPosterCardStyleUiState()
     val cardMetrics = remember(posterCardStyle.widthDp, posterCardStyle.cornerRadiusDp) {
         continueWatchingLandscapeCardMetrics(
@@ -1404,3 +1408,42 @@ private fun ContinueWatchingItem.localizedSmartSignal(compactAirDateText: String
         progressFraction >= 0.70f -> stringResource(Res.string.home_continue_watching_signal_almost_there)
         else -> stringResource(Res.string.home_continue_watching_signal_resume_ready)
     }
+
+
+@Composable
+private fun ModernContinueWatchingCard(item: ContinueWatchingItem, useEpisodeThumbnails: Boolean,
+    blurNextUp: Boolean, onClick: (() -> Unit)?, onLongClick: (() -> Unit)?) {
+    val style = rememberPosterCardStyleUiState()
+    val artwork = item.continueWatchingCardArtworkUrl(useEpisodeThumbnails, item.isNextUp)
+    val blur = item.shouldBlurContinueWatchingArtwork(blurNextUp, useEpisodeThumbnails, artwork)
+    val imageModel = artwork?.let {
+        continuewatchingImageModel(cloudLibraryDisplayArtworkUrl(it), item.fallbackUrlForArtwork(it))
+    }
+    val airDate = if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null)
+        computeAirDateBadgeText(item.released, CurrentDateProvider.todayIsoDate()) else null
+    val badge = continueWatchingCardBadgeText(item, airDate)
+    Column(Modifier.width(continueWatchingLandscapeCardWidth(style.widthDp))
+        .clip(RoundedCornerShape(style.cornerRadiusDp.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .posterCardClickable(onClick = onClick, onLongClick = onLongClick, zoomImageUrl = artwork,
+            zoomCornerRadius = style.cornerRadiusDp.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(PosterLandscapeAspectRatio)) {
+            if (imageModel != null) AsyncImage(imageModel, item.title,
+                Modifier.fillMaxSize().then(if (blur) Modifier.blur(18.dp) else Modifier), contentScale = ContentScale.Crop)
+            Text(badge, Modifier.align(Alignment.TopStart).padding(10.dp)
+                .clip(RoundedCornerShape(8.dp)).background(continueWatchingBadgeBackground(item)).padding(8.dp),
+                color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(localizedContinueWatchingMetaLine(item), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            localizedEpisodeTitle(item.episodeTitle, item.episodeNumber)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (item.progressFraction > 0f) androidx.compose.material3.LinearProgressIndicator(
+                progress = { item.progressFraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}

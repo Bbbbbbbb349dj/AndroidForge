@@ -700,6 +700,7 @@ fun LibraryScreen(
                 )
             }
 
+            val modernInterface = com.nuvio.app.core.ui.isModernInterface
             NuvioScreen(
                 modifier = Modifier.fillMaxSize(),
                 horizontalPadding = 0.dp,
@@ -708,6 +709,15 @@ fun LibraryScreen(
                 autoHidesNativeTabBar = true,
             ) {
 
+            if (modernInterface && sourceMode == LibraryViewMode.Saved) {
+                item(key = "modern-library-overview") {
+                    com.nuvio.app.core.ui.ModernPanel(Modifier.padding(horizontal = 20.dp)) {
+                        Text("Your collection", style = MaterialTheme.typography.headlineLarge)
+                        Text("${uiState.items.size} saved titles", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.nuvio.colors.textMuted)
+                    }
+                }
+            }
             if (sourceMode == LibraryViewMode.Cloud) {
                 cloudLibraryContent(
                     uiState = cloudUiState,

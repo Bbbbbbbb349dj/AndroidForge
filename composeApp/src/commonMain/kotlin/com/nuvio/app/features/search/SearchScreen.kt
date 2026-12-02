@@ -413,7 +413,17 @@ fun SearchScreen(
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
                     }
                     }
-                    if (query.isBlank()) {
+                    if (modernInterface && query.isNotBlank()) {
+                    item(key = "modern-search-context") {
+                        com.nuvio.app.core.ui.ModernPanel(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                            Text(query, style = MaterialTheme.typography.headlineLarge, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis)
+                            Text("Results across enabled sources", style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.nuvio.colors.textMuted)
+                        }
+                    }
+                }
+                if (query.isBlank()) {
                         DiscoverFilterRow(
                             state = discoverUiState,
                             modifier = Modifier
@@ -428,6 +438,7 @@ fun SearchScreen(
             }
 
             // Search spans every searchable catalog, independent of Discover's type.
+            val modernInterface = com.nuvio.app.core.ui.isModernInterface
             val searchResultSections = uiState.sections
             NuvioScreen(
                 horizontalPadding = 0.dp,
