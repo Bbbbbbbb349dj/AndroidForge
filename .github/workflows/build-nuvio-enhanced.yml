@@ -854,7 +854,7 @@ jobs:
           PY
 
   validate-standalone-source:
-    name: Validate repaired standalone source (no APK)
+    name: Validate source and assemble debug (no publication)
     if: ${{ inputs.validate_source_only == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -891,7 +891,7 @@ jobs:
           set -euo pipefail
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.testSuite=repair \
             -Pkotlin.compiler.execution.strategy=in-process \
-            :composeApp:testAndroidHostTest :androidApp:compileFullDebugKotlin \
+            :composeApp:testAndroidHostTest :androidApp:assembleFullDebug \
             --no-daemon --stacktrace --max-workers=2 2>&1 | tee /tmp/source-validation.log
       - name: Record source validation result
         if: always()
