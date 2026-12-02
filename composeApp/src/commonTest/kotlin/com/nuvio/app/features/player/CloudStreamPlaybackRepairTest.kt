@@ -109,4 +109,12 @@ class CloudStreamPlaybackRepairTest {
         assertFalse(headers.containsKey("X-Bad"))
     }
 
+    @Test fun readyRequiresDecodableVideoAndDoesNotSilentlyIgnoreUnsupportedAudio() {
+        assertNotNull(cloudStreamTrackReadinessError(false, false, true, true))
+        assertNotNull(cloudStreamTrackReadinessError(true, false, true, true))
+        assertNotNull(cloudStreamTrackReadinessError(true, true, true, false))
+        assertNull(cloudStreamTrackReadinessError(true, true, true, true))
+        assertNull(cloudStreamTrackReadinessError(true, true, false, false))
+    }
+
 }

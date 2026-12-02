@@ -331,7 +331,7 @@ class CS3IPlayer : IPlayer {
 
     private var currentSubtitles: SubtitleData? = null
     private var transientRecoveryCount = 0
-    private var playerGeneration = 0L
+    @Volatile private var playerGeneration = 0L
     /** The host's sidecar owns the same SubtitleView while an external track is active. */
     var hostSubtitleOutputEnabled: () -> Boolean = { true }
 
@@ -549,13 +549,17 @@ class CS3IPlayer : IPlayer {
     override fun setSubtitleOffset(offset: Long) {
         currentSubtitleOffset = offset
         CustomDecoder.subtitleOffset = offset
-        if (currentTextRenderer?.state == STATE_ENABLED || currentTextRenderer?.state == STATE_STARTED) {
-            exoPlayer?.currentPosition?.also { pos ->
-                // This seems to properly refresh all subtitles
-                // It needs to be done as all subtitle cues with timings are pre-processed
-                currentTextRenderer?.resetPosition(pos * 1_000L)
+        val player = exoPlayer ?: return
+        val renderer = currentTextRenderer ?: return
+        val positionUs = player.currentPosition * 1_000L
+        val generation = playerGeneration
+        // Renderer state belongs to Media3's playback looper, not the Compose/UI thread.
+        player.createMessage { _, _ ->
+            if (generation == playerGeneration &&
+                (renderer.state == STATE_ENABLED || renderer.state == STATE_STARTED)) {
+                renderer.resetPosition(positionUs)
             }
-        }
+        }.send()
     }
 
     override fun getSubtitleOffset(): Long {

@@ -260,9 +260,10 @@ private class CloudStreamSession(
                 if (state == Player.STATE_BUFFERING) waitingSinceMs = android.os.SystemClock.elapsedRealtime()
                 if (state == Player.STATE_READY) {
                     val videoGroups = attached.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
-                    if (videoGroups.none { it.isSelected }) {
-                        fail(if (videoGroups.isEmpty()) "This source contains no playable video track."
-                            else "No supported video decoder for this stream on this device. Try another quality or engine.")
+                    val audioGroups = attached.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                    cloudStreamTrackReadinessError(videoGroups.isNotEmpty(), videoGroups.any { it.isSelected },
+                        audioGroups.isNotEmpty(), audioGroups.any { it.isSelected })?.let {
+                        fail(it)
                         return
                     }
                 }

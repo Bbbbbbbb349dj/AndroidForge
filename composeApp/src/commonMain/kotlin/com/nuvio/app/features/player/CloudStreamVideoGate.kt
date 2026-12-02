@@ -21,3 +21,13 @@ internal class CloudStreamVideoGate {
         failed = false
     }
 }
+
+/** READY may mean Media3 selected only the decodable half of an A/V stream. */
+internal fun cloudStreamTrackReadinessError(
+    hasVideo: Boolean, videoSelected: Boolean, hasAudio: Boolean, audioSelected: Boolean,
+): String? = when {
+    !hasVideo -> "This source contains no playable video track."
+    !videoSelected -> "No supported video decoder for this stream on this device. Try another quality or engine."
+    hasAudio && !audioSelected -> "No supported audio decoder for this stream on this device. Try another audio track or engine."
+    else -> null // A genuinely silent video is allowed; an unsupported audio track is not silently ignored.
+}
