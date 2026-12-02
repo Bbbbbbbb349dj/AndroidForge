@@ -884,6 +884,8 @@ jobs:
           org.gradle.workers.max=2
           PROPS
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+      - name: Guard preserved Original components and independent Glass Background
+        run: python3 -m unittest discover -s tests -p "test_original_ui_preservation.py" -v
       - name: Test actual checked-out source and compile Android app
         run: |
           set -euo pipefail

@@ -1,6 +1,8 @@
 """Structural guard: compare retained Original function bodies to the published source.
 Not a screenshot, navigation or device performance test.
 """
+import json
+import hashlib
 import re
 import subprocess
 import unittest
@@ -28,17 +30,12 @@ def body(text, name):
 
 class OriginalUiPreservationTest(unittest.TestCase):
     def test_retained_bodies_match_pre_redesign(self):
-        targets = {
-            UI + 'Components.kt': ['NuvioSurfaceCard', 'NuvioScreenHeader', 'NuvioPrimaryButton', 'NuvioSectionLabel'],
-            UI + 'ShelfComponents.kt': ['NuvioPosterCard'],
-            'composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/components/DetailHero.kt': ['DetailHero'],
-        }
+        targets = json.loads((ROOT / 'docs/ORIGINAL_UI_COMPONENT_BODIES.json').read_text())['components']
         for path, names in targets.items():
-            old = subprocess.check_output(['git', 'show', '850b366:' + path], cwd=ROOT, text=True)
             new = (ROOT / path).read_text()
-            for name in names:
+            for name, expected in names.items():
                 with self.subTest(component=name):
-                    self.assertEqual(body(old, name), body(new, 'Original' + name))
+                    self.assertEqual(expected, hashlib.sha256(body(new, 'Original' + name).encode()).hexdigest())
 
     def test_presentation_switch_does_not_key_or_recreate_app_tree(self):
         theme = (ROOT / UI / 'Theme.kt').read_text()
@@ -50,8 +47,13 @@ class OriginalUiPreservationTest(unittest.TestCase):
 
     def test_glass_background_source_unchanged(self):
         # Independent Glass Background implementation is intentionally outside this redesign.
-        paths = subprocess.check_output(['git', 'diff', '--name-only', '850b366', '--', 'composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/background'], cwd=ROOT, text=True)
-        self.assertEqual('', paths.strip())
+        baseline = json.loads((ROOT / 'docs/ORIGINAL_UI_BASELINE.json').read_text())['files']
+        paths = {p: h for p, h in baseline.items() if '/core/ui/background/' in p}
+        self.assertTrue(paths)
+        for path, expected in paths.items():
+            with self.subTest(path=path):
+                self.assertEqual(expected, hashlib.sha256((ROOT / path).read_bytes()).hexdigest())
+
 
 
 if __name__ == '__main__':
