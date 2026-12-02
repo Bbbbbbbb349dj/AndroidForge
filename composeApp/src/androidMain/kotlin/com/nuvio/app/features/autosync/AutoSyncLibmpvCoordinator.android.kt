@@ -36,10 +36,22 @@ internal fun rememberLibmpvAutoSyncCoordinator(
             getSubtitleHeaders = { subtitleUrl ->
                 latestExternalSubtitles.value
                     .firstOrNull { it.url == subtitleUrl }
-                    ?.headers
-                    .orEmpty()
+                    ?.headers?.takeIf { it.isNotEmpty() }
+                    ?: com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == subtitleUrl }?.headers
+                    ?: emptyMap()
             },
             getPreferredLanguage = { latestPreferredLanguage.value },
+            resolvePlaybackSubtitle = { url ->
+                if (url.startsWith("file:") || url.startsWith("content:") || url.startsWith("/")) url
+                else {
+                    val addon = com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == url }
+                    val stream = latestExternalSubtitles.value.firstOrNull { it.url == url }
+                    com.nuvio.app.features.player.prepareInternetSubtitle(addon ?: com.nuvio.app.features.player.AddonSubtitle(
+                        id = url, url = url, language = "en", display = "English",
+                        headers = stream?.headers.orEmpty(),
+                    ))
+                }
+            },
             platform = AndroidAutoSyncMpvPlatform(context.applicationContext),
         )
     }

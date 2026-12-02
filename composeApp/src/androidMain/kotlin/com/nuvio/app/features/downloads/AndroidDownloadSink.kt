@@ -9,12 +9,16 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 internal interface DownloadSink {
+    fun input(): java.io.InputStream = throw IOException("This location cannot verify an existing partial download")
+
     fun length(): Long
 
     fun open(append: Boolean): FileOutputStream
 }
 
 internal class FileDownloadSink(private val file: File) : DownloadSink {
+    override fun input(): java.io.InputStream = file.inputStream()
+
     override fun length(): Long = file.takeIf(File::isFile)?.length() ?: 0L
 
     override fun open(append: Boolean): FileOutputStream {
@@ -28,6 +32,8 @@ internal class DocumentDownloadSink(
     private val context: Context,
     private val uri: Uri,
 ) : DownloadSink {
+    override fun input(): java.io.InputStream = ParcelFileDescriptor.AutoCloseInputStream(openDescriptor("r"))
+
     override fun length(): Long = try {
         openDescriptor("r").use { it.statSize.coerceAtLeast(0L) }
     } catch (_: FileNotFoundException) {

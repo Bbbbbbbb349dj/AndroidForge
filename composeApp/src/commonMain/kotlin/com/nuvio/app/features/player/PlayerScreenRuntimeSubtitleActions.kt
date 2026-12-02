@@ -6,12 +6,9 @@ import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 
 internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
-    if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) {
-        SubtitleRepository.clear()
-        return
-    }
     // Without a network the addon lookup can only hang; keep the local state untouched.
     if (isNetworkOffline()) return
     val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return
@@ -61,6 +58,7 @@ private fun PlayerScreenRuntime.persistComputedVideoHash(enriched: SubtitleReque
 }
 
 internal fun PlayerScreenRuntime.setSubtitleDelay(delayMs: Int) {
+    manualSubtitleDelayRevision++ // Pending downloads may attach, but must not restart AutoSync.
     (playerController as? AutoSyncPlayerController)?.cancelForManualSubtitleDelay() // AutoSync hook
     val clamped = delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS)
     subtitleDelayMs = clamped
@@ -74,14 +72,18 @@ internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false
     // Offline: the cue download would only hang, so skip it and leave the state as is.
     if (isNetworkOffline()) return
     subtitleAutoSyncState = subtitleAutoSyncState.copy(isLoading = true, errorMessage = null)
+    val sourceIdentity = activePlaybackIdentity
+    val subtitleKey = subtitle.selectionKey
     scope.launch {
         val result = runCatching {
             val body = httpGetTextWithHeaders(
                 url = subtitle.url,
-                headers = sanitizePlaybackHeaders(activeSourceHeaders),
+                headers = subtitle.headers,
             )
             PlayerSubtitleCueParser.parse(body, subtitle.url)
         }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        if (activePlaybackIdentity != sourceIdentity || selectedAddonSubtitleId != subtitleKey) return@launch
         result.fold(
             onSuccess = { cues ->
                 subtitleAutoSyncState = subtitleAutoSyncState.copy(

@@ -58,12 +58,13 @@ actual object CloudStreamRepository {
     private val loadLinksCacheMutex = Mutex()
     private val loadResultCache = linkedMapOf<String, CachedCloudStreamLoadItem>()
     private val loadResultCacheMutex = Mutex()
-    private const val LOAD_LINKS_CACHE_MAX_ENTRIES = 16
-    private const val LOAD_LINKS_CACHE_TTL_MS = 120_000L
-    private const val LOAD_RESULT_CACHE_MAX_ENTRIES = 16
-    private const val LOAD_RESULT_CACHE_TTL_MS = 600_000L
+    private const val LOAD_LINKS_CACHE_MAX_ENTRIES = 32
+    private const val LOAD_LINKS_CACHE_TTL_MS = 600_000L
+    private const val LOAD_RESULT_CACHE_MAX_ENTRIES = 32
+    private const val LOAD_RESULT_CACHE_TTL_MS = 900_000L
     private const val REPOSITORY_DISCOVERY_CONCURRENCY = 6
-    private const val PROVIDER_REQUEST_CONCURRENCY = 4
+    private const val PROVIDER_REQUEST_CONCURRENCY = 8
+    private var playbackStopObserverStarted = false
     // A single slow/blocked extension must not hold the complete search open.
     private const val PROVIDER_SEARCH_TIMEOUT_MS = 28_000L
 
@@ -73,8 +74,29 @@ actual object CloudStreamRepository {
         currentProfileId = profileId
         CloudStreamPlatformStorage.setActiveProfile(profileId)
         initialized = true
-        _uiState.value = restoreState(profileId)
-
+        val restored = restoreState(profileId)
+        _uiState.value = restored
+        if (!playbackStopObserverStarted) {
+            playbackStopObserverStarted = true
+            scope.launch {
+                var lastToken = CloudStreamLiveLinkHub.playbackStartedSignals.value
+                CloudStreamLiveLinkHub.playbackStartedSignals.collect { token ->
+                    if (token != lastToken) {
+                        lastToken = token
+                        if (!CloudStreamLiveLinkHub.isPlayerLoadingActive()) {
+                            cancelInFlightLoadLinksRequests()
+                        }
+                    }
+                }
+            }
+        }
+        scope.launch {
+            restored.plugins
+                .filter(CloudStreamPluginItem::isRunnable)
+                .forEach { plugin ->
+                    runCatching { CloudStreamPlatformRuntime.provider(plugin) }
+                }
+        }
     }
 
     actual fun onProfileChanged(profileId: Int) {
@@ -92,6 +114,7 @@ actual object CloudStreamRepository {
                 try { loadResultCache.clear() } finally { loadResultCacheMutex.unlock() }
             }
         }
+        CloudStreamLiveLinkHub.clearAll()
         CloudStreamPlatformRuntime.clear()
         currentProfileId = profileId.coerceAtLeast(1)
         CloudStreamPlatformStorage.setActiveProfile(currentProfileId)
@@ -117,6 +140,7 @@ actual object CloudStreamRepository {
                 try { loadResultCache.clear() } finally { loadResultCacheMutex.unlock() }
             }
         }
+        CloudStreamLiveLinkHub.clearAll()
         CloudStreamPlatformRuntime.clear()
         CloudStreamPlatformStorage.clearPackages()
         CloudStreamPlatformStorage.clearAllState()
@@ -437,6 +461,9 @@ actual object CloudStreamRepository {
         } else {
             val enabledPlugin = _uiState.value.plugins.firstOrNull { it.metadata.id.value == pluginId }
             if (enabledPlugin?.isRunnable == true) {
+                scope.launch {
+                    runCatching { CloudStreamPlatformRuntime.provider(enabledPlugin) }
+                }
             }
         }
         persist()
@@ -453,6 +480,7 @@ actual object CloudStreamRepository {
                     if (item.metadata.id.value == pluginId) {
                         item.copy(
                             installedVersion = null,
+                            installedFileHash = null,
                             installedAtEpochMs = 0L,
                             enabled = false,
                             verified = false,
@@ -547,7 +575,7 @@ actual object CloudStreamRepository {
                         RuntimeDiagnostics.recordLog("cs-search-provider-start id=$id")
                         val providerResult = withTimeoutOrNull(PROVIDER_SEARCH_TIMEOUT_MS) {
                             providerResult(id) { search(query.trim()) }
-                        } ?: Result.failure(
+                        } ?: Result.failure<List<CloudStreamSearchItem>>(
                             IllegalStateException("CloudStream provider search timed out after ${PROVIDER_SEARCH_TIMEOUT_MS}ms"),
                         ).also {
                             RuntimeDiagnostics.recordLog("cs-search-provider-timeout id=$id timeoutMs=$PROVIDER_SEARCH_TIMEOUT_MS")
@@ -565,7 +593,7 @@ actual object CloudStreamRepository {
 
     actual suspend fun load(providerId: String, data: String): Result<CloudStreamLoadItem> {
         initialize()
-        val cacheKey = "$providerId\\u0000$data"
+        val cacheKey = "$providerId|cs|$data"
         val now = currentEpochMillis()
         loadResultCacheMutex.withLock {
             val entry = loadResultCache[cacheKey]
@@ -601,7 +629,7 @@ actual object CloudStreamRepository {
                         expiresAtEpochMs = currentEpochMillis() + LOAD_RESULT_CACHE_TTL_MS,
                     )
                     loadResultCache[cacheKey] = entry
-                    loadResultCache["$providerId\\u0000${item.data}"] = entry
+                    loadResultCache["$providerId|cs|${item.data}"] = entry
                     while (loadResultCache.size > LOAD_RESULT_CACHE_MAX_ENTRIES) {
                         loadResultCache.remove(loadResultCache.entries.first().key)
                     }
@@ -622,7 +650,11 @@ actual object CloudStreamRepository {
 
     actual suspend fun loadLinks(providerId: String, data: String): Result<List<CloudStreamPlaybackSource>> {
         initialize()
-        val requestKey = "$providerId\\u0000$data"
+        val requestKey = "$providerId|cs|$data"
+        val bypassCache = CloudStreamLiveLinkHub.consumeForceRefresh(providerId, data)
+        if (bypassCache) {
+            loadLinksCacheMutex.withLock { loadLinksCache.remove(requestKey) }
+        }
         val now = currentEpochMillis()
         loadLinksCacheMutex.withLock {
             val entry = loadLinksCache[requestKey]
@@ -635,6 +667,12 @@ actual object CloudStreamRepository {
                 null
             }
         }?.let { cached ->
+            CloudStreamLiveLinkHub.publish(
+                providerId = providerId,
+                routeData = data,
+                sources = cached,
+                isComplete = true,
+            )
             RuntimeDiagnostics.recordLog("cs-load-links-cache-hit provider=$providerId links=${cached.size}")
             return Result.success(cached)
         }
@@ -710,33 +748,41 @@ actual object CloudStreamRepository {
         if (!_uiState.value.securityWarningAccepted) {
             return CloudStreamInstallResult.Error("Accept the third-party plugin security warning before installation")
         }
-        val item = _uiState.value.plugins.firstOrNull { it.metadata.id.value == pluginId }
+        var item = _uiState.value.plugins.firstOrNull { it.metadata.id.value == pluginId }
             ?: return CloudStreamInstallResult.Error("CloudStream plugin was not found")
         if (!item.metadata.status.canInstall) {
             return CloudStreamInstallResult.Error("This CloudStream plugin is marked as down")
         }
         markInstalling(pluginId, true, null)
         return runCatching {
-            val bytes = httpGetBytesWithHeaders(
-                item.metadata.packageUrl,
-                headers = mapOf("Accept" to "application/zip, application/octet-stream"),
-            )
-            require(bytes.isNotEmpty()) { "Downloaded .cs3 package is empty" }
-            item.metadata.fileSize?.let { expectedSize ->
-                if (bytes.size.toLong() != expectedSize) {
-                    log.w {
-                        "CloudStream package metadata size mismatch id=$pluginId expected=$expectedSize actual=${bytes.size}"
-                    }
+            suspend fun downloadPackage(metadata: CloudStreamPluginMetadata): ByteArray = httpGetBytesWithHeaders(
+                metadata.packageUrl,
+                headers = mapOf("Accept" to "application/zip, application/octet-stream", "Cache-Control" to "no-cache", "Pragma" to "no-cache"),
+            ).also { require(it.isNotEmpty()) { "Downloaded .cs3 package is empty" } }
+            var bytes = downloadPackage(item.metadata)
+            val originalHash = item.metadata.fileHash
+            if (originalHash != null && !originalHash.matches(bytes)) {
+                // Repository lists and release assets can be updated at different times.
+                // Refresh both once, but NEVER accept a hash disappearing on retry.
+                val (_, refreshedPlugins) = fetchRepository(item.metadata.repositoryManifestUrl, fresh = true)
+                val refreshed = refreshedPlugins.firstOrNull { it.id.value == pluginId }
+                    ?: error("Extension was removed from its repository; package was not installed")
+                require(refreshed.status.canInstall) { "This extension is marked as down" }
+                val refreshedHash = requireNotNull(refreshed.fileHash) { "Repository removed its checksum; package was not installed" }
+                bytes = downloadPackage(refreshed)
+                require(refreshedHash.matches(bytes)) {
+                    ".cs3 SHA-256 hash mismatch after refreshing metadata and package. The repository publisher must fix the checksum; existing installation was kept."
                 }
+                item = item.copy(metadata = refreshed, compatibility = resolveCompatibility(refreshed))
             }
             CloudStreamPackageInspector.inspect(bytes)
-            val expectedHash = item.metadata.fileHash
-            val verified = expectedHash?.matches(bytes) ?: true
-            if (expectedHash != null) require(verified) { ".cs3 SHA-256 hash mismatch" }
+            val verified = item.metadata.fileHash?.matches(bytes) ?: true
+            require(verified) { ".cs3 SHA-256 hash mismatch; package was not installed" }
             CloudStreamPlatformRuntime.unload(pluginId)
             CloudStreamPlatformStorage.savePackageAtomically(item.metadata.id.storageKey, bytes)
             val installed = item.copy(
                 installedVersion = item.metadata.version,
+                installedFileHash = CloudStreamFileHash("sha256", sha256Hex(bytes)),
                 installedAtEpochMs = currentEpochMillis(),
                 enabled = item.enabled && verified && item.compatibility.isRunnable,
                 verified = verified,
@@ -763,11 +809,15 @@ actual object CloudStreamRepository {
 
     private suspend fun fetchRepository(
         manifestUrl: String,
+        fresh: Boolean = false,
     ): Pair<CloudStreamRepositoryManifest, List<CloudStreamPluginMetadata>> {
+        suspend fun fetchText(url: String): String = if (fresh) {
+            com.nuvio.app.features.addons.httpGetTextWithHeaders(url, mapOf("Cache-Control" to "no-cache", "Pragma" to "no-cache"))
+        } else httpGetText(url)
         var lastManifestError: Throwable? = null
         val manifest = cloudStreamManifestCandidates(manifestUrl).firstNotNullOfOrNull { candidate ->
             runCatching {
-                CloudStreamRepositoryParser.parseRepository(candidate, httpGetText(candidate))
+                CloudStreamRepositoryParser.parseRepository(candidate, fetchText(candidate))
             }.onFailure { error ->
                 lastManifestError = error
                 log.w(error) { "CloudStream repository manifest failed url=$candidate" }
@@ -776,7 +826,7 @@ actual object CloudStreamRepository {
         var loadedListCount = 0
         val lists = manifest.pluginListUrls.mapNotNull { pluginListUrl ->
             runCatching {
-                val listPayload = httpGetText(pluginListUrl)
+                val listPayload = fetchText(pluginListUrl)
                 CloudStreamRepositoryParser.parsePluginList(manifest.sourceUrl, pluginListUrl, listPayload)
             }.onSuccess {
                 loadedListCount += 1
@@ -807,6 +857,9 @@ actual object CloudStreamRepository {
             val refreshed = plugins.map { metadata ->
                 previousById[metadata.id.value]?.copy(
                     metadata = metadata,
+                    installedFileHash = previousById[metadata.id.value]?.let { old ->
+                        old.installedFileHash ?: old.metadata.fileHash.takeIf { old.installedVersion == old.metadata.version }
+                    },
                     compatibility = resolveCompatibility(metadata),
                     enabled = previousById[metadata.id.value]?.enabled == true && metadata.status.canInstall,
                     errorMessage = null,
@@ -815,7 +868,7 @@ actual object CloudStreamRepository {
             current.copy(
                 repositories = current.repositories.map { item ->
                     if (item.manifest.sourceUrl == repository.sourceUrl) {
-                        CloudStreamRepositoryItem(repository)
+                        CloudStreamRepositoryItem(repository, enabled = item.enabled)
                     } else item
                 },
                 plugins = (current.plugins.filterNot { it.metadata.repositoryManifestUrl == repository.sourceUrl } + refreshed)
@@ -879,6 +932,7 @@ actual object CloudStreamRepository {
                 metadata = metadata,
                 compatibility = compatibility,
                 installedVersion = plugin.installedVersion.takeIf { packageExists },
+                installedFileHash = CloudStreamFileHash.parse(plugin.installedFileHash).takeIf { packageExists },
                 installedAtEpochMs = plugin.installedAtEpochMs.takeIf { packageExists } ?: 0L,
                 enabled = plugin.enabled && isRepoEnabled && packageExists && plugin.verified && compatibility.isRunnable && metadata.status.canInstall,
                 verified = plugin.verified && packageExists,
@@ -929,6 +983,7 @@ actual object CloudStreamRepository {
         iconUrl = metadata.iconUrl,
         apiVersion = metadata.apiVersion,
         fileHash = metadata.fileHash?.wireValue,
+        installedFileHash = installedFileHash?.wireValue,
         enabled = enabled,
         verified = verified,
         installedAtEpochMs = installedAtEpochMs.takeIf { installedVersion != null } ?: 0L,

@@ -89,34 +89,13 @@ internal fun PlayerScreenRuntime.attachSelectedAddonSubtitleWithAutoSync(url: St
  * not, look for another same-language subtitle that does.
  */
 internal fun PlayerScreenRuntime.maybeAutoSyncRestoredSubtitleAtStart(url: String): Boolean {
-    val controller = playerController ?: return false
-    if (controller !is AutoSyncPlayerController) return false
-    if (!AutoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
-        return false
-    }
-    controller.setSubtitleUriWithRestoredAutoSync(url)
+    val subtitle = addonSubtitles.firstOrNull { it.url == url } ?: return false
+    attachRuntimeAddonSubtitle(subtitle, AddonSubtitleAttachment.Restored)
     return true
 }
 
-internal fun PlayerScreenRuntime.maybeAutoSyncPreferredSubtitleAtStart(
-    subtitle: AddonSubtitle,
-): Boolean {
+internal fun PlayerScreenRuntime.maybeAutoSyncPreferredSubtitleAtStart(subtitle: AddonSubtitle): Boolean {
     if (isUserExplicitSubtitleSelection) return false
-    val preferredLanguage =
-        normalizeLanguageCode(playerSettingsUiState.preferredSubtitleLanguage) ?: return false
-    if (
-        preferredLanguage.isBlank() ||
-        preferredLanguage == SubtitleLanguageOption.NONE ||
-        preferredLanguage == SubtitleLanguageOption.FORCED
-    ) {
-        return false
-    }
-
-    val controller = playerController ?: return false
-    if (controller !is AutoSyncPlayerController) return false
-    if (!AutoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
-        return false
-    }
-    controller.setSubtitleUriWithAutoSync(subtitle.url)
+    attachRuntimeAddonSubtitle(subtitle, AddonSubtitleAttachment.Preferred)
     return true
 }

@@ -94,7 +94,7 @@ internal fun addonSubtitleRequests(
 ): List<SubtitleAddonRequest> {
     if (ServerItemRef.isServerId(videoId)) return emptyList()
     val requestType = canonicalSubtitleType(type)
-    return AddonRepository.uiState.value.addons.enabledAddons().mapNotNull { addon ->
+    val installed = AddonRepository.uiState.value.addons.enabledAddons().mapNotNull { addon ->
         val manifest = addon.manifest ?: return@mapNotNull null
         if (manifest.resources.none { resource ->
                 (resource.name.equals("subtitles", true) || resource.name.equals("subtitle", true)) &&
@@ -106,6 +106,8 @@ internal fun addonSubtitleRequests(
             addonName = addon.displayTitle,
         )
     }
+    return (installed + listOfNotNull(builtInEnglishSubtitleRequest(requestType, videoId))).distinctBy { it.url }
+
 }
 
 internal suspend fun loadAddonSubtitles(
@@ -147,7 +149,16 @@ private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddon
                 request.addonName,
             ),
             addonName = request.addonName,
-            label = addonProvidedId?.takeIf { it != language && it != url },
+            label = obj.stringValue("name") ?: obj.stringValue("label")
+                ?: addonProvidedId?.takeIf { it != language && it != url },
+            isForced = obj.stringValue("forced").equals("true", true) ||
+                obj.stringValue("isForced").equals("true", true),
+            isSdh = obj.stringValue("sdh").equals("true", true) ||
+                obj.stringValue("hearingImpaired").equals("true", true),
+            format = obj.stringValue("format"),
+            headers = ((obj["headers"] ?: obj["requestHeaders"]) as? JsonObject)?.mapNotNull { (key, value) ->
+                (value as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.let { key to it }
+            }?.toMap().orEmpty(),
         )
     }
 }

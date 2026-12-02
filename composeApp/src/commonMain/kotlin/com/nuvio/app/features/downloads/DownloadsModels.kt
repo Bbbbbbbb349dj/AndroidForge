@@ -5,6 +5,9 @@ import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.downloads_already_queued
+import nuvio.composeapp.generated.resources.downloads_already_downloaded
+import nuvio.composeapp.generated.resources.downloads_resumed
 import nuvio.composeapp.generated.resources.downloads_enqueue_missing_url
 import nuvio.composeapp.generated.resources.downloads_enqueue_replaced
 import nuvio.composeapp.generated.resources.downloads_enqueue_requires_wifi
@@ -51,10 +54,14 @@ enum class DownloadConcurrencyLimit(
     EpisodesPerShow("max_series_episode_concurrency", 1),
     ConcurrentShows("max_concurrent_shows", 1);
 
-    fun clamp(value: Int): Int = value.coerceIn(1, MAX_VALUE)
+    fun clamp(value: Int): Int =
+        if (value == UNLIMITED) UNLIMITED else value.coerceIn(1, MAX_VALUE)
 
     companion object {
-        const val MAX_VALUE = 5
+        const val MAX_VALUE = 16
+
+        /** Sentinel accepted by [clamp] meaning "no cap". */
+        const val UNLIMITED = Int.MAX_VALUE
     }
 }
 
@@ -82,6 +89,8 @@ data class DownloadItem(
     val sourceResponseHeaders: Map<String, String> = emptyMap(),
     val subtitleRequests: List<SubtitleAddonRequest> = emptyList(),
     val sourceSubtitles: List<StreamSubtitle> = emptyList(),
+    /** "SUB", "DUB" or "DUAL" when known — part of the logical content identity. */
+    val audioVariant: String? = null,
     val localFileUri: String? = null,
     val fileName: String,
     val status: DownloadStatus,
@@ -110,6 +119,24 @@ data class DownloadItem(
     val displaySubtitle: String
         get() = episodeTitle.orEmpty()
 
+    /** Provider / quality / audio-variant descriptor used by download notifications. */
+    val sourceInfoLine: String
+        get() {
+            val parts = mutableListOf<String>()
+            if (providerName.isNotBlank()) parts += "Source: $providerName"
+            qualityLabel?.let { parts += it }
+            audioVariant?.takeIf { it.isNotBlank() }?.let { parts += it }
+            return parts.joinToString(" | ")
+        }
+
+    private val qualityLabel: String?
+        get() {
+            val pattern = Regex("\\b(\\d{3,4}p)\\b", RegexOption.IGNORE_CASE)
+            return pattern.find(streamTitle)?.value
+                ?: streamSubtitle?.let { pattern.find(it)?.value }
+                ?: pattern.find(fileName)?.value
+        }
+
     val progressFraction: Float
         get() {
             val total = totalBytes?.takeIf { it > 0L } ?: return 0f
@@ -119,10 +146,13 @@ data class DownloadItem(
         }
 
     val logicalContentKey: String
-        get() = if (isEpisode) {
-            "${parentMetaId.trim()}|${seasonNumber ?: -1}|${episodeNumber ?: -1}"
-        } else {
-            "${parentMetaId.trim()}|movie"
+        get() {
+            val base = if (isEpisode) {
+                "${parentMetaId.trim()}|${seasonNumber ?: -1}|${episodeNumber ?: -1}"
+            } else {
+                "${parentMetaId.trim()}|movie"
+            }
+            return audioVariant?.takeIf { it.isNotBlank() }?.let { "$base|$it" } ?: base
         }
 }
 
@@ -138,6 +168,9 @@ data class DownloadsUiState(
 
 enum class DownloadEnqueueResult {
     Started,
+    AlreadyQueued,
+    AlreadyDownloaded,
+    Resumed,
     Replaced,
     Queued,
     MissingUrl,
@@ -147,10 +180,13 @@ enum class DownloadEnqueueResult {
     RequiresWifi;
 
     val isSuccess: Boolean
-        get() = this == Started || this == Replaced || this == Queued
+        get() = this in setOf(Started, Replaced, Queued, AlreadyQueued, AlreadyDownloaded, Resumed)
 
     fun toastMessage(): String = runBlocking {
         when (this@DownloadEnqueueResult) {
+            AlreadyQueued -> getString(Res.string.downloads_already_queued)
+            AlreadyDownloaded -> getString(Res.string.downloads_already_downloaded)
+            Resumed -> getString(Res.string.downloads_resumed)
             Started -> getString(Res.string.downloads_enqueue_started)
             Replaced -> getString(Res.string.downloads_enqueue_replaced)
             Queued -> getString(Res.string.downloads_enqueue_queued)
@@ -200,3 +236,11 @@ internal fun DownloadItem.displayTitle(): String =
 
 internal fun isDownloadableDirectUrl(url: String?): Boolean =
     url?.trim()?.takeIf { it.isNotBlank() }?.isSupportedDownloadUrl() == true
+
+/** Keep the transfer ID/file on repeated taps; only a different inactive source replaces it. */
+internal fun repeatedDownloadResult(item: DownloadItem, sourceUrl: String): DownloadEnqueueResult? = when {
+    item.status == DownloadStatus.Completed -> DownloadEnqueueResult.AlreadyDownloaded
+    item.isActive -> DownloadEnqueueResult.AlreadyQueued
+    item.sourceUrl == sourceUrl && item.isResumable -> DownloadEnqueueResult.Resumed
+    else -> null
+}

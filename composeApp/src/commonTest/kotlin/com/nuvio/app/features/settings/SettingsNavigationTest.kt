@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 class SettingsNavigationTest {
     @Test
-    fun layoutChildrenReturnToLayout() {
+    fun appearanceChildrenReturnToAppearance() {
         listOf(
             SettingsPage.Homescreen,
             SettingsPage.MetaScreen,
@@ -16,17 +16,17 @@ class SettingsNavigationTest {
             SettingsPage.PosterCustomization,
             SettingsPage.Streams,
         ).forEach { page ->
-            assertEquals(SettingsPage.Layout, page.previousPage())
-            assertEquals(SettingsCategory.Look, page.category)
+            assertEquals(SettingsPage.Appearance, page.previousPage())
+            assertEquals(SettingsCategory.General, page.category)
         }
-        assertEquals(SettingsPage.Root, SettingsPage.Layout.previousPage())
+        assertEquals(SettingsPage.Root, SettingsPage.Appearance.previousPage())
     }
 
     @Test
-    fun playbackChildrenReturnToPlaybackInTheWatchGroup() {
+    fun playbackChildrenReturnToPlaybackInTheGeneralGroup() {
         PlaybackSection.entries.forEach { section ->
             assertEquals(SettingsPage.Playback, section.page.previousPage())
-            assertEquals(SettingsCategory.Watch, section.page.category)
+            assertEquals(SettingsCategory.General, section.page.category)
         }
         assertEquals(SettingsPage.Root, SettingsPage.Playback.previousPage())
     }
@@ -47,12 +47,17 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun oldTabletCategoriesRestoreToTheirNewGroups() {
-        assertEquals(SettingsCategory.You, settingsCategoryForName("Account"))
-        assertEquals(SettingsCategory.Look, settingsCategoryForName("General"))
-        assertEquals(SettingsCategory.System, settingsCategoryForName("About"))
-        assertEquals(SettingsCategory.System, settingsCategoryForName("Advanced"))
-        assertEquals(SettingsCategory.Services, settingsCategoryForName("Services"))
-        assertEquals(SettingsCategory.Look, settingsCategoryForName("unknown"))
+    fun savedTabletCategoriesAreSafeAfterUpdates() {
+        SettingsCategory.entries.forEach { category ->
+            assertEquals(category, settingsCategoryForName(category.name))
+        }
+        assertEquals(SettingsCategory.Account, settingsCategoryForName("You"))
+        assertEquals(SettingsCategory.General, settingsCategoryForName("Look"))
+        assertEquals(SettingsCategory.Advanced, settingsCategoryForName("System"))
+        assertEquals(SettingsCategory.General, settingsCategoryForName("Watch"))
+        assertEquals(SettingsCategory.General, settingsCategoryForName("Services"))
+        assertEquals(SettingsCategory.General, settingsCategoryForName("unknown"))
+        assertEquals(SettingsCategory.General, settingsCategoryForName(""))
+        assertEquals(SettingsCategory.Enhanced, settingsCategoryForName(" enhanced "))
     }
 }

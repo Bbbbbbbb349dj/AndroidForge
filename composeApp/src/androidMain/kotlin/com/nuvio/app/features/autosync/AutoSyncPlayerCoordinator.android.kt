@@ -79,13 +79,24 @@ internal class AutoSyncPlayerCoordinator(
     fun attachWithoutAutoSync(url: String, attach: (String) -> Unit) {
         cancel()
         forgetLibassCopies()
-        val generationBefore = sidecar.currentGenerationFor(url)
-        attach(url)
-        val generationAfter = sidecar.currentGenerationFor(url)
-        if (generationAfter != null && generationAfter != generationBefore) {
-            onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(url))
-        } else {
-            sidecar.stopSidecarAddonSubtitle(clearView = true)
+        val token = operationToken
+        job = scope.launch {
+            try {
+                val subtitle = com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == url }
+                    ?: com.nuvio.app.features.player.AddonSubtitle(url, url, "en", "English", headers = getSubtitleHeaders(url))
+                val playable = com.nuvio.app.features.player.prepareInternetSubtitle(subtitle)
+                currentCoroutineContext().ensureActive()
+                if (token != operationToken) return@launch
+                val generationBefore = sidecar.currentGenerationFor(playable)
+                attach(playable)
+                val generationAfter = sidecar.currentGenerationFor(playable)
+                if (generationAfter != null && generationAfter != generationBefore) {
+                    onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(playable))
+                } else sidecar.stopSidecarAddonSubtitle(clearView = true)
+            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (_: Exception) {
+                if (token == operationToken) Toast.makeText(context, "English subtitle download failed. Select another result or retry.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -104,7 +115,7 @@ internal class AutoSyncPlayerCoordinator(
         if (decideAutoSyncStart(AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) ==
             AutoSyncStartAction.ATTACH_ORIGINAL ||
             !(sourceUrl.startsWith("https://", true) || sourceUrl.startsWith("http://", true))) {
-            fallbackAttach(url)
+            attachWithoutAutoSync(url, fallbackAttach)
             return
         }
 
@@ -119,7 +130,7 @@ internal class AutoSyncPlayerCoordinator(
             return
         }
         if (!sidecar.canAttachAddonSubtitleViaSidecar(url, useLibass)) {
-            fallbackAttach(url)
+            attachWithoutAutoSync(url, fallbackAttach)
             return
         }
 
@@ -132,7 +143,7 @@ internal class AutoSyncPlayerCoordinator(
                 useLibass = useLibass,
                 rawBodyLoader = { bodyDeferred.await() ?: error("Subtitle body unavailable") },
             )) {
-            fallbackAttach(url)
+            attachWithoutAutoSync(url, fallbackAttach)
             return
         }
         onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(url))
