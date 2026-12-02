@@ -2523,7 +2523,7 @@ private class NuvioLibmpvView(
                     val seconds = mpv.getPropertyDouble("chapter-list/$i/time") ?: return@mapNotNull null
                     PlayerChapter(
                         startMs = (seconds * 1000.0).toLong(),
-                        title = mpv.getPropertyString("chapter-list/$i/title")?.trim()?.takeIf { it.isNotBlank() },
+                        title = mpv.getPropertyString("chapter-list/$i/title")?.trim().orEmpty(),
                     )
                 }
             }
@@ -4933,4 +4933,17 @@ private fun androidx.media3.common.Tracks.hasSelectedAssWithoutDolbyVision(): Bo
             }
     }
     return hasSelectedAss && !hasDvVideo
+}
+
+private fun androidx.media3.common.Tracks.selectedTextTrackOrdinal(): Int {
+    var ordinal = 0
+    var selected = -1
+    for (group in groups) {
+        if (group.type != C.TRACK_TYPE_TEXT) continue
+        for (i in 0 until group.length) {
+            if (group.isTrackSelected(i)) selected = ordinal
+            ordinal++
+        }
+    }
+    return selected
 }
