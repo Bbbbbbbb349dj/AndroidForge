@@ -11,7 +11,8 @@ Original UI and preferences are retained; OnePlayer is deferred and VLC is uncha
 - Run `46954861833`, source `4674a850`: Android full shared source compilation passed.
 - Run `46956094101`, source `68db417f`: Android full shared source compilation passed,
   including the connected live-TV, Blu-ray and bounded source-reopen paths.
-- Subsequent chapter/badge/overlay wiring must still be compiled by the APK build.
+- Subsequent chapter/badge/overlay and anime/ASS pipeline wiring must still be compiled
+  by the APK build. The first v1.30 packaging attempt was superseded before delivery.
 - Tests and device verification were **not run**, as requested. No iOS build was run.
 
 ## Integration coverage
@@ -27,7 +28,9 @@ Follow-up source work connected progressive Usenet results to both stream reposi
 parent-title identity to background lookups, scoped smart-download searches, FFmpeg
 center mix/downmix controls, live startup/rejoin/cache policy, Blu-ray title selection,
 feature return and container probing, MPV timing correction/native chapter access, and
-libass overlay geometry updates. Compilation demonstrates type/API compatibility only.
+libass overlay geometry updates. A further follow-up connects MPV anime shaders and
+opening state, and combines Exo anime/ASS effects with selection-preserving rebuilds
+without adding a fixed delay. Compilation demonstrates type/API compatibility only.
 
 ## Explicit limits / unfinished acceptance
 
@@ -35,9 +38,9 @@ libass overlay geometry updates. Compilation demonstrates type/API compatibility
 
 - The 380 fork-divergent source/resource entries in the initial inventory are not a
   completed per-feature acceptance review. Further semantic comparison remains open.
-- ExoPlayer's fork-retained anime/video-effects and subtitle pipeline still differs from
-  upstream's player-rebuild implementation. In particular, switching native ASS with
-  video effects and Dolby Vision requires further integration review.
+- The anime/ASS rebuild follow-up now uses upstream-style combined effects and retains
+  selected audio/subtitles. Native ASS, video effects and Dolby Vision combinations
+  remain unverified on actual hardware; the follow-up is pending APK compilation.
 - CloudStream remains the embedded fork integration, not certified complete upstream
   CloudStream parity. Its ExoPlayer engine does not expose an MPV PCM host.
 - Native Usenet executable packaging, ASR model loading, DRM providers, audio processing,

@@ -249,7 +249,10 @@ val rust = tasks.register<CargoNdkBuild>("buildRust") {
     workspace = native
     sources.from(fileTree(native) { exclude("target/**", "**/*.md") })
     crate = "aiostreams-native-android"
-    abis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+    abis = providers.gradleProperty("nuvio.apk.abis").orNull
+        ?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
+        ?.also { requested -> require(requested.all { it in setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }) }
+        ?: listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
     minSdk = libs.versions.android.minSdk.get().toInt()
     ndkVersion = androidComponents.sdkComponents.ndkDirectory.map { it.asFile.name }
     ndk = androidComponents.sdkComponents.ndkDirectory

@@ -1618,13 +1618,9 @@ jobs:
     - name: Set up Rust (2024 edition) & cargo-ndk
       run: |
         set -euo pipefail
-        rustup update stable --no-self-update
+        rustup toolchain install stable --profile minimal --no-self-update
         rustup default stable
-        rustup target add \
-          aarch64-linux-android \
-          armv7-linux-androideabi \
-          i686-linux-android \
-          x86_64-linux-android
+        rustup target add aarch64-linux-android
         mkdir -p "$HOME/.cargo/bin"
         if ! command -v cargo-ndk >/dev/null 2>&1; then
           curl -fsSL "https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz" \
