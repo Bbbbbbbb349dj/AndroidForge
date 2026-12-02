@@ -43,4 +43,13 @@ Adaptive anime behavior, actual resize rendering, decoded-quality labels and com
 
 Target: **1.29 / code 290**, **com.nuvio.enhanced**, full **ARM64**, existing persistent release signing identity. Build-only workflow executes assembly/signing and uploads the APK/checksum/source metadata. Optional tests and device verification are not run. It does not overwrite the published 1.28 release.
 
-Build result: pending the implementation-follow-up packaging run; no successful APK is claimed here until that run completes.
+Build result: **SUCCESS**, [build-only run 46911001312](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46911001312), implementation source `4c65692babdda764279fc7535eaf8534302c1cf9`.
+
+- [Signed APK artifact](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46911001312/artifacts/15624420876) — download the ZIP and extract the APK.
+- [Optional 20 MiB transport parts](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46911001312/artifacts/15624291252) — includes reassembly instructions; parts are not individually installable.
+- APK size: **107,824,602 bytes**.
+- SHA-256: `ee552f7c3afa0650cd9498749d3285bfa3af04922e5bc1af086e15fa9619b5dc`.
+- Optional tests/audit/device verification: **not run** for this implementation follow-up, as requested. All separate audit/test jobs were skipped.
+- The earlier 11 host-test failures remain unresolved. Successful compilation/packaging does not establish functional, visual or device acceptance.
+
+Machine-readable build metadata: `INTERFACE_APK_BUILD.json`. These are Actions artifacts (30-day retention), not a replacement of the published 1.28 release.

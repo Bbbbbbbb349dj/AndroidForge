@@ -11,5 +11,9 @@
   "host_audit_run": 46905859881,
   "host_audit_status": "failed_11_of_300_reported_entries_including_SDK_setup_failure",
   "shared_android_compilation": "passed_on_30ea539_not_runtime_acceptance",
-  "implementation_status": "ready_for_build"
+  "implementation_status": "ready_for_build",
+  "implementation_packaging_run": 46911001312,
+  "implementation_packaging_status": "success",
+  "implementation_packaged_source": "4c65692babdda764279fc7535eaf8534302c1cf9",
+  "implementation_optional_tests": "not_run_as_requested"
 }
