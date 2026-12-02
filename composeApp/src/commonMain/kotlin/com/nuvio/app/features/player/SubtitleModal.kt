@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
@@ -392,6 +394,16 @@ private fun SubtitleLanguageRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernSubtitleLanguageRow(item = item, selected = selected, onClick = onClick)
+    else OriginalSubtitleLanguageRow(item = item, selected = selected, onClick = onClick)
+}
+
+@Composable
+private fun OriginalSubtitleLanguageRow(
+    item: SubtitleLanguageItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     val label = when (item.key) {
         SubtitleOffLanguageKey -> stringResource(Res.string.compose_player_none)
@@ -437,6 +449,16 @@ private fun SubtitleLanguageRow(
 
 @Composable
 private fun SubtitleOptionRow(
+    option: SubtitleSelectionOption,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernSubtitleOptionRow(option = option, selected = selected, onClick = onClick)
+    else OriginalSubtitleOptionRow(option = option, selected = selected, onClick = onClick)
+}
+
+@Composable
+private fun OriginalSubtitleOptionRow(
     option: SubtitleSelectionOption,
     selected: Boolean,
     onClick: () -> Unit,
@@ -591,4 +613,109 @@ private suspend fun LazyListState.scrollItemIntoViewIfNeeded(targetIndex: Int) {
     if (targetIndex < 0) return
     if (layoutInfo.visibleItemsInfo.any { it.index == targetIndex }) return
     scrollToItem(targetIndex)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernSubtitleLanguageRow(
+    item: SubtitleLanguageItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = when (item.key) {
+        SubtitleOffLanguageKey -> stringResource(Res.string.compose_player_none)
+        SubtitleUnknownLanguageKey -> stringResource(Res.string.subtitle_language_unknown)
+        else -> languageLabelForCode(item.key)
+    }
+    com.nuvio.app.core.ui.ModernChoiceRow(label, selected = selected, onClick = onClick,
+        trailing = { if (item.count > 0) Text(item.count.toString(), color = MaterialTheme.nuvio.colors.accent) })
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernSubtitleOptionRow(
+    option: SubtitleSelectionOption,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val sourceLabel: String
+    val title: String
+    val metadata: String?
+
+    when (option) {
+        is SubtitleSelectionOption.BuiltIn -> {
+            sourceLabel = stringResource(Res.string.compose_player_built_in)
+            title = localizedTrackDisplayName(
+                option.track.label,
+                option.track.language,
+                option.track.index,
+            )
+            metadata = if (option.track.isForced) {
+                stringResource(Res.string.settings_playback_option_forced)
+            } else {
+                null
+            }
+        }
+
+        is SubtitleSelectionOption.Addon -> {
+            sourceLabel = option.subtitle.addonName ?: stringResource(Res.string.addon_title)
+            title = languageLabelForCode(option.subtitle.language)
+            metadata = (option.subtitle.label ?: option.subtitle.display).takeIf { it.isNotBlank() && it != title }
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) tokens.colors.accent.copy(alpha = .12f) else tokens.colors.surfaceCard)
+            .clickableIncludingFlingStop(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SubtitleSourceChip(label = sourceLabel, selected = selected)
+                (option as? SubtitleSelectionOption.Addon)?.let {
+                    AutoSyncedChip(it.subtitle.url, selected) // AutoSync hook
+                }
+            }
+            Text(
+                text = title,
+                color = if (selected) tokens.colors.accent else tokens.colors.textPrimary,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            metadata?.let {
+                Text(
+                    text = it,
+                    color = if (selected) tokens.colors.accent.copy(alpha = 0.72f) else tokens.colors.textMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = tokens.colors.accent,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(20.dp),
+            )
+        }
+    }
 }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.plugins
 
 import androidx.compose.foundation.background
@@ -168,7 +170,16 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                     if (repositoryUrl == null && !installedOnly) {
                         items(repositories, key = { it.manifest.sourceUrl }) { repository ->
                             val entries = state.plugins.filter { it.metadata.repositoryManifestUrl == repository.manifest.sourceUrl }
-                            Row(Modifier.fillMaxWidth().clickable { repositoryUrl = repository.manifest.sourceUrl }.padding(vertical = 20.dp),
+                            if (com.nuvio.app.core.ui.isModernInterface) ModernExtensionBrowserEntry(
+                                name = repository.manifest.name, icon = repository.manifest.iconUrl,
+                                metadata = "${entries.count { it.isInstalled }} / ${entries.size} extensions installed",
+                                description = repository.manifest.description, error = repository.errorMessage,
+                                status = if (repository.enabled) "Repository" else "Disabled repository",
+                                onOpen = { repositoryUrl = repository.manifest.sourceUrl },
+                                action = { if (repository.isRefreshing) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                else IconButton(onClick = { removeUrl = repository.manifest.sourceUrl }) { Icon(Icons.Rounded.DeleteOutline, "Remove ${repository.manifest.name}") }
+                             })
+                            else Row(Modifier.fillMaxWidth().clickable { repositoryUrl = repository.manifest.sourceUrl }.padding(vertical = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 BrowserIcon(repository.manifest.iconUrl, repository.manifest.name)
                                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
@@ -187,7 +198,27 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                         if (repositories.isEmpty()) item { BrowserEmpty(if (state.repositories.isEmpty()) "Add a repository to browse its extensions." else "No matching repositories.") }
                     } else {
                         items(plugins, key = { it.metadata.id.value }) { plugin ->
-                            Row(Modifier.fillMaxWidth().clickable { selectedPluginId = plugin.metadata.id.value }.padding(vertical = 18.dp),
+                            if (com.nuvio.app.core.ui.isModernInterface) ModernExtensionBrowserEntry(
+                                name = plugin.metadata.name, icon = plugin.metadata.iconUrl,
+                                metadata = "${cloudStreamBrowserLanguage(plugin.metadata.language)} · v${plugin.installedVersion ?: plugin.metadata.version}" + plugin.metadata.fileSize?.let { " · ${it / 1024} kB" }.orEmpty(),
+                                description = plugin.metadata.description, error = plugin.errorMessage,
+                                status = if (plugin.isInstalled && !plugin.enabled) "Disabled" else if (plugin.hasUpdate) "Update available" else if (plugin.isInstalled) "Installed" else "Available",
+                                onOpen = { selectedPluginId = plugin.metadata.id.value },
+                                action = { if (plugin.isInstalling) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                else IconButton(enabled = plugin.isInstalled || (state.securityWarningAccepted && plugin.metadata.status.canInstall && plugin.compatibility.isRunnable), onClick = {
+                                    if (plugin.isInstalled && !plugin.hasUpdate) selectedPluginId = plugin.metadata.id.value
+                                    else scope.launch {
+                                        val result = if (plugin.hasUpdate) CloudStreamRepository.updatePlugin(plugin.metadata.id.value)
+                                            else CloudStreamRepository.installPlugin(plugin.metadata.id.value)
+                                        NuvioToastController.show(when (result) {
+                                            is CloudStreamInstallResult.Success -> "Installed ${result.plugin.metadata.name}"
+                                            is CloudStreamInstallResult.Error -> result.message
+                                        })
+                                    }
+                                }) { Icon(when { plugin.hasUpdate -> Icons.Rounded.Update; plugin.isInstalled -> Icons.Rounded.CheckCircleOutline; else -> Icons.Rounded.DownloadForOffline },
+                                    if (plugin.hasUpdate) "Update ${plugin.metadata.name}" else if (plugin.isInstalled) "Manage ${plugin.metadata.name}" else "Download ${plugin.metadata.name}") }
+                             })
+                            else Row(Modifier.fillMaxWidth().clickable { selectedPluginId = plugin.metadata.id.value }.padding(vertical = 18.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 BrowserIcon(plugin.metadata.iconUrl, plugin.metadata.name)
                                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
@@ -293,9 +324,31 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable private fun BrowserEmpty(message: String) { Text(message, Modifier.fillMaxWidth().padding(vertical = 40.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+@Composable private fun BrowserEmpty(message: String) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernEmptyState("Extensions", message)
+        return
+    }
+    Text(message, Modifier.fillMaxWidth().padding(vertical = 40.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
 @Composable private fun ExtensionSummary(summary: CloudStreamExtensionSummary, selected: String, onSelect: (String) -> Unit) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernPanel {
+            com.nuvio.app.core.ui.ModernSectionHeading("Extensions")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("downloaded" to summary.downloaded, "disabled" to summary.disabled, "available" to summary.available).forEach { (key, count) ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { onSelect(key) }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(count.toString(), style = MaterialTheme.typography.headlineMedium,
+                            color = if (selected == key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Text(when(key) { "downloaded" -> "Installed"; "disabled" -> "Disabled"; else -> "Available" }, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+        return
+    }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Extensions", style = MaterialTheme.typography.titleMedium)
@@ -315,6 +368,32 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun ModernExtensionBrowserEntry(name: String, icon: String?, metadata: String,
+    description: String?, error: String?, status: String, onOpen: () -> Unit, action: @Composable () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onOpen, shape = RoundedCornerShape(22.dp), color = c.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant.copy(alpha = .6f)),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                BrowserIcon(icon, name)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(status, style = MaterialTheme.typography.labelSmall, color = c.primary)
+                }
+                action()
+            }
+            HorizontalDivider(color = c.outlineVariant.copy(alpha = .4f))
+            Text(metadata, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+            if (!description.isNullOrBlank()) Text(description, style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (!error.isNullOrBlank()) Text(error, color = c.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

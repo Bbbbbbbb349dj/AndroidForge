@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.background.appGlassBackdrop
@@ -400,6 +402,21 @@ internal fun SettingsSwitchRow(
     highlighted: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernSettingsSwitchRow(title = title, description = description, checked = checked, enabled = enabled, isTablet = isTablet, horizontalPadding = horizontalPadding, highlighted = highlighted, onCheckedChange = onCheckedChange)
+    else OriginalSettingsSwitchRow(title = title, description = description, checked = checked, enabled = enabled, isTablet = isTablet, horizontalPadding = horizontalPadding, highlighted = highlighted, onCheckedChange = onCheckedChange)
+}
+
+@Composable
+internal fun OriginalSettingsSwitchRow(
+    title: String,
+    description: String? = null,
+    checked: Boolean,
+    enabled: Boolean = true,
+    isTablet: Boolean,
+    horizontalPadding: Dp = if (isTablet) 20.dp else 16.dp,
+    highlighted: Boolean = false,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     val verticalPadding = if (isTablet) 16.dp else 14.dp
 
@@ -491,6 +508,18 @@ private fun SettingsGradientSwitch(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsChipRow(
+    title: String,
+    description: String,
+    isTablet: Boolean,
+    footer: String? = null,
+    chips: @Composable FlowRowScope.() -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernSettingsChipRow(title = title, description = description, isTablet = isTablet, footer = footer, chips = chips)
+    else OriginalSettingsChipRow(title = title, description = description, isTablet = isTablet, footer = footer, chips = chips)
+}
+
+@Composable
+internal fun OriginalSettingsChipRow(
     title: String,
     description: String,
     isTablet: Boolean,
@@ -739,5 +768,42 @@ private fun ModernSettingsNavigationRow(title: String, description: String?, ico
             }
             if (!description.isNullOrBlank()) Text(description, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted)
         }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernSettingsSwitchRow(
+    title: String,
+    description: String? = null,
+    checked: Boolean,
+    enabled: Boolean = true,
+    isTablet: Boolean,
+    horizontalPadding: Dp = if (isTablet) 20.dp else 16.dp,
+    highlighted: Boolean = false,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernChoiceRow(title, description, selected = highlighted,
+        enabled = enabled, onClick = { onCheckedChange(!checked) },
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp), trailing = {
+            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        })
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernSettingsChipRow(
+    title: String,
+    description: String,
+    isTablet: Boolean,
+    footer: String? = null,
+    chips: @Composable FlowRowScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        com.nuvio.app.core.ui.ModernSectionHeading(title, supporting = description)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = chips)
+        if (!footer.isNullOrBlank()) Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.textMuted)
     }
 }

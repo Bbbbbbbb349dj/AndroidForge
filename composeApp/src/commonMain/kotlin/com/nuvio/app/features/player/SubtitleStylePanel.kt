@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.LocalIndication
@@ -180,6 +182,15 @@ fun SubtitleStylePanel(
 
 @Composable
 internal fun SubtitleStyleSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernSubtitleStyleSection(title = title, content = content)
+    else OriginalSubtitleStyleSection(title = title, content = content)
+}
+
+@Composable
+internal fun OriginalSubtitleStyleSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -504,4 +515,17 @@ private fun formatCueTimestamp(timeMs: Long): String {
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
     return "$minutes:${seconds.toString().padStart(2, '0')}"
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernSubtitleStyleSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernPanel {
+        com.nuvio.app.core.ui.ModernSectionHeading(title)
+        content()
+    }
 }

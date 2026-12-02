@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,16 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun NuvioNetworkOfflineCard(
+    condition: NetworkCondition,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioNetworkOfflineCard(condition = condition, modifier = modifier, onRetry = onRetry)
+    else OriginalNuvioNetworkOfflineCard(condition = condition, modifier = modifier, onRetry = onRetry)
+}
+
+@Composable
+fun OriginalNuvioNetworkOfflineCard(
     condition: NetworkCondition,
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
@@ -40,4 +52,17 @@ fun NuvioNetworkOfflineCard(
             )
         }
     }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernNuvioNetworkOfflineCard(
+    condition: NetworkCondition,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null,
+) {
+    ModernEmptyState(condition.titleForEmptyState(), condition.messageForEmptyState(), modifier,
+        actionLabel = if (onRetry != null) stringResource(Res.string.action_retry) else null,
+        onAction = onRetry)
 }

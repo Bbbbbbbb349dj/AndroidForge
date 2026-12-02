@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.collection
 
 import androidx.compose.foundation.background
@@ -1854,6 +1856,16 @@ private fun PickerPanel(
     subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPickerPanel(title = title, subtitle = subtitle, content = content)
+    else OriginalPickerPanel(title = title, subtitle = subtitle, content = content)
+}
+
+@Composable
+private fun OriginalPickerPanel(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     NuvioSurfaceCard {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1880,6 +1892,17 @@ private fun PickerPanel(
 
 @Composable
 private fun PickerOptionRow(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPickerOptionRow(title = title, subtitle = subtitle, selected = selected, onClick = onClick)
+    else OriginalPickerOptionRow(title = title, subtitle = subtitle, selected = selected, onClick = onClick)
+}
+
+@Composable
+private fun OriginalPickerOptionRow(
     title: String,
     subtitle: String? = null,
     selected: Boolean,
@@ -2620,5 +2643,31 @@ private fun GenrePickerOptionRow(
                 modifier = Modifier.size(20.dp),
             )
         }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPickerOptionRow(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernChoiceRow(title, subtitle, selected = selected, onClick = onClick)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPickerPanel(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernPanel {
+        com.nuvio.app.core.ui.ModernSectionHeading(title, supporting = subtitle)
+        content()
     }
 }

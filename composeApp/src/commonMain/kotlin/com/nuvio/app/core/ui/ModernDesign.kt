@@ -11,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -30,7 +32,28 @@ object ModernDesign {
     val controlRadius = 14.dp
     val minTouch = 48.dp
     const val motionMillis = 180
-    fun tokens(original: NuvioThemeTokens): NuvioThemeTokens = original.copy(
+    fun colors(base: ColorScheme): ColorScheme {
+        val light = base.background.luminance() > .5f
+        val background = if (light) Color(0xFFF6F4EF) else if (base.background == Color.Black) Color.Black else Color(0xFF0D1119)
+        val surface = if (light) Color(0xFFFFFEFB) else Color(0xFF171E29)
+        val elevated = if (light) Color(0xFFEDEAE3) else Color(0xFF222C3B)
+        return base.copy(background = background, surface = surface, surfaceVariant = elevated,
+            surfaceContainerLowest = background, surfaceContainerLow = surface,
+            surfaceContainer = surface, surfaceContainerHigh = elevated, surfaceContainerHighest = elevated,
+            onBackground = if (light) Color(0xFF172234) else Color(0xFFF1F4FA),
+            onSurface = if (light) Color(0xFF172234) else Color(0xFFF1F4FA),
+            onSurfaceVariant = if (light) Color(0xFF566174) else Color(0xFFA8B4C7),
+            outline = if (light) Color(0xFFBCC3CD) else Color(0xFF455268),
+            outlineVariant = if (light) Color(0xFFDADDE2) else Color(0xFF303D50))
+    }
+    fun tokens(original: NuvioThemeTokens, scheme: ColorScheme): NuvioThemeTokens = original.copy(
+        colors = original.colors.copy(background = scheme.background, surface = scheme.surface,
+            surfaceCard = scheme.surfaceContainer, surfaceElevated = scheme.surfaceContainerHigh,
+            surfaceSheet = scheme.surface, surfaceDialog = scheme.surface, surfacePopover = scheme.surface,
+            nativeChrome = scheme.surface, textPrimary = scheme.onSurface, textSecondary = scheme.onSurfaceVariant,
+            textMuted = scheme.onSurfaceVariant, textDisabled = scheme.onSurfaceVariant.copy(alpha = .45f),
+            borderSubtle = scheme.outlineVariant.copy(alpha = .65f), borderDefault = scheme.outlineVariant,
+            borderStrong = scheme.outline),
         spacing = original.spacing.copy(screenHorizontal = pageInset, sectionGap = 28.dp,
             listGap = 16.dp, cardPadding = 20.dp, controlGap = 12.dp),
         shapes = original.shapes.copy(card = RoundedCornerShape(cardRadius),

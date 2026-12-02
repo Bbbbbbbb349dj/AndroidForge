@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.core.ui.nuvioScreenSideBleed
@@ -879,6 +881,19 @@ private fun LiveTvChannelGridCell(
     onPlayClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvChannelGridCell(channel = channel, isFavorite = isFavorite, currentProgramTitle = currentProgramTitle, onFavoriteClick = onFavoriteClick, onPlayClick = onPlayClick, modifier = modifier)
+    else OriginalLiveTvChannelGridCell(channel = channel, isFavorite = isFavorite, currentProgramTitle = currentProgramTitle, onFavoriteClick = onFavoriteClick, onPlayClick = onPlayClick, modifier = modifier)
+}
+
+@Composable
+private fun OriginalLiveTvChannelGridCell(
+    channel: LiveTvChannel,
+    isFavorite: Boolean,
+    currentProgramTitle: String?,
+    onFavoriteClick: () -> Unit,
+    onPlayClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = modifier,
@@ -1454,6 +1469,22 @@ private fun LiveTvChannelCard(
     nowMillis: Long = 0L,
     onGuideClick: () -> Unit = {},
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvChannelCard(channel = channel, categoryName = categoryName, isFavorite = isFavorite, onFavoriteClick = onFavoriteClick, onPlayClick = onPlayClick, modifier = modifier, programs = programs, nowMillis = nowMillis, onGuideClick = onGuideClick)
+    else OriginalLiveTvChannelCard(channel = channel, categoryName = categoryName, isFavorite = isFavorite, onFavoriteClick = onFavoriteClick, onPlayClick = onPlayClick, modifier = modifier, programs = programs, nowMillis = nowMillis, onGuideClick = onGuideClick)
+}
+
+@Composable
+private fun OriginalLiveTvChannelCard(
+    channel: LiveTvChannel,
+    categoryName: String,
+    isFavorite: Boolean,
+    onFavoriteClick: () -> Unit,
+    onPlayClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    programs: List<LiveTvEpgProgram> = emptyList(),
+    nowMillis: Long = 0L,
+    onGuideClick: () -> Unit = {},
+) {
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -1676,3 +1707,142 @@ private fun categoryNameForChannel(
     channel: LiveTvChannel,
     uncategorizedGroupName: String,
 ): String = channel.group?.trim()?.takeIf(String::isNotBlank) ?: uncategorizedGroupName
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLiveTvChannelGridCell(
+    channel: LiveTvChannel,
+    isFavorite: Boolean,
+    currentProgramTitle: String?,
+    onFavoriteClick: () -> Unit,
+    onPlayClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    Surface(
+        modifier = modifier,
+        onClick = onPlayClick,
+        color = tokens.colors.surface,
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box {
+                ChannelLogo(
+                    channel = channel,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.5f),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(onClick = onFavoriteClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = if (isFavorite) tokens.colors.warning else Color.White,
+                    )
+                }
+            }
+            Text(
+                text = channel.name,
+                style = MaterialTheme.typography.labelLarge,
+                color = tokens.colors.textPrimary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = currentProgramTitle.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLiveTvChannelCard(
+    channel: LiveTvChannel,
+    categoryName: String,
+    isFavorite: Boolean,
+    onFavoriteClick: () -> Unit,
+    onPlayClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    programs: List<LiveTvEpgProgram> = emptyList(),
+    nowMillis: Long = 0L,
+    onGuideClick: () -> Unit = {},
+) {
+    val tokens = MaterialTheme.nuvio
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        onClick = onPlayClick,
+        color = tokens.colors.surface,
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            ChannelLogo(channel = channel)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = channel.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                LiveTvCategoryLine(categoryName = categoryName)
+                if (programs.isNotEmpty()) {
+                    LiveTvEpgNowNext(
+                        programs = programs,
+                        nowMillis = nowMillis,
+                        onClick = onGuideClick,
+                    )
+                }
+            }
+            IconButton(onClick = onFavoriteClick) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    contentDescription = null,
+                    tint = if (isFavorite) tokens.colors.warning else tokens.colors.textMuted,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(tokens.shapes.avatar)
+                    .background(tokens.colors.overlaySelected)
+                    .clickable(onClick = onPlayClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = tokens.colors.accent,
+                )
+            }
+        }
+    }
+}

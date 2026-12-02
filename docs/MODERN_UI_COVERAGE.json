@@ -1,0 +1,248 @@
+{
+  "version": "1.29",
+  "destinations": [
+    "features/addons/AddonsScreen.kt",
+    "features/auth/AuthScreen.kt",
+    "features/catalog/CatalogScreen.kt",
+    "features/collection/CollectionEditorScreen.kt",
+    "features/collection/CollectionManagementScreen.kt",
+    "features/collection/FolderDetailScreen.kt",
+    "features/details/MetaDetailsScreen.kt",
+    "features/details/PersonDetailScreen.kt",
+    "features/details/TmdbEntityBrowseScreen.kt",
+    "features/downloads/DownloadsScreen.kt",
+    "features/home/HomeScreen.kt",
+    "features/library/LibraryScreen.kt",
+    "features/livetv/LiveTvScreen.kt",
+    "features/party/PartyCompanionScreen.kt",
+    "features/party/PartyScreen.kt",
+    "features/player/PlayerScreen.kt",
+    "features/profiles/ProfileEditScreen.kt",
+    "features/profiles/ProfileSelectionScreen.kt",
+    "features/search/SearchScreen.kt",
+    "features/settings/AccountSettingsPage.kt",
+    "features/settings/AddonsSettingsPage.kt",
+    "features/settings/AdvancedSettingsPage.kt",
+    "features/settings/AppearanceSettingsPage.kt",
+    "features/settings/CloudStreamSettingsPage.kt",
+    "features/settings/ContentDiscoverySettingsPage.kt",
+    "features/settings/ContinueWatchingSettingsPage.kt",
+    "features/settings/DebridSettingsPage.kt",
+    "features/settings/DebugLogsSettingsPage.kt",
+    "features/settings/DiscordRpcSettingsPage.kt",
+    "features/settings/DownloadsSettingsPage.kt",
+    "features/settings/DownloadsSettingsScreen.kt",
+    "features/settings/HomescreenSettingsPage.kt",
+    "features/settings/IntegrationsSettingsPage.kt",
+    "features/settings/LayoutSettingsPage.kt",
+    "features/settings/LicensesAttributionsPage.kt",
+    "features/settings/LiveTvSettingsPage.kt",
+    "features/settings/MdbListSettingsPage.kt",
+    "features/settings/MediaServerSettingsPage.kt",
+    "features/settings/MediaServersSettingsPage.kt",
+    "features/settings/MetaScreenSettingsPage.kt",
+    "features/settings/NotificationsSettingsPage.kt",
+    "features/settings/NuvioEnhancedSettingsPage.kt",
+    "features/settings/OmdbSettingsPage.kt",
+    "features/settings/PlaybackSettingsPage.kt",
+    "features/settings/PluginsSettingsPage.kt",
+    "features/settings/PosterCustomizationSettingsPage.kt",
+    "features/settings/ProfileInsightsSettingsPage.kt",
+    "features/settings/SettingsRootPage.kt",
+    "features/settings/SettingsScreen.kt",
+    "features/settings/StreamsSettingsPage.kt",
+    "features/settings/TmdbSettingsPage.kt",
+    "features/settings/TrackingSettingsPage.kt",
+    "features/streams/StreamsScreen.kt",
+    "features/whatsnew/WhatsNewScreen.kt"
+  ],
+  "separate_modern_components": {
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/AppShellComponents.kt": [
+      "ModernTabletFloatingTopBar"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/BottomSheet.kt": [
+      "ModernNuvioBottomSheetActionRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/Chip.kt": [
+      "ModernChip"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/Components.kt": [
+      "ModernNuvioScreen",
+      "ModernNuvioInputField"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/Dialog.kt": [
+      "ModernDialogOption"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/DropdownChip.kt": [
+      "ModernNuvioDropdownChip"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/LoadingIndicator.kt": [
+      "ModernNuvioLoadingIndicator"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/Menu.kt": [
+      "ModernMenuItem"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/NetworkOfflineCard.kt": [
+      "ModernNuvioNetworkOfflineCard"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/ShelfComponents.kt": [
+      "ModernNuvioShelfSectionHeader"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/ModernDesign.kt": [
+      "ModernPanel",
+      "ModernScreenHeader",
+      "ModernNavigation",
+      "ModernEmptyState",
+      "ModernDiscoveryHeader",
+      "ModernMediaRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/ModernLayouts.kt": [
+      "ModernSectionHeading",
+      "ModernChoiceRow",
+      "ModernControlGroup",
+      "ModernCompactHeader",
+      "ModernTag"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/addons/AddonsScreen.kt": [
+      "ModernInstalledAddonCard"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/auth/AuthScreen.kt": [
+      "ModernAuthMobileLayout",
+      "ModernAuthLargeLayout",
+      "ModernAuthForm",
+      "ModernAuthTextField",
+      "ModernAuthModeToggle",
+      "ModernAuthTermsAcknowledgement",
+      "ModernAuthPrimaryButton",
+      "ModernAuthSecondaryButton",
+      "ModernAuthHeading",
+      "ModernAuthDivider"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/home/components/PosterGrid.kt": [
+      "ModernPosterGridTile"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/home/components/HomeContinueWatchingSection.kt": [
+      "ModernContinueWatchingCard",
+      "ModernContinueWatchingSizedCard",
+      "ModernContinueWatchingWideCard",
+      "ModernContinueWatchingPosterCard"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/home/components/HomeHeroSection.kt": [
+      "ModernHeroContentBlock"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/catalog/CatalogScreen.kt": [
+      "ModernCatalogPosterTile",
+      "ModernCatalogHeader"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/collection/CollectionEditorScreen.kt": [
+      "ModernPickerOptionRow",
+      "ModernPickerPanel"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/collection/CollectionManagementScreen.kt": [
+      "ModernCollectionListItem"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/collection/FolderDetailScreen.kt": [
+      "ModernErrorMessage",
+      "ModernEmptyMessage"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/PersonDetailScreen.kt": [
+      "ModernHeroSection",
+      "ModernPersonIdentitySidebar"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/components/DetailHero.kt": [
+      "ModernDetailHero"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/components/DetailAdditionalInfoSection.kt": [
+      "ModernDetailInfoRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/components/DetailSection.kt": [
+      "ModernDetailSectionTitle",
+      "ModernDetailSection"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/components/DetailSeriesContent.kt": [
+      "ModernEpisodeListCard"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/components/TabletDetailHero.kt": [
+      "ModernTabletDetailHero"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/DownloadsQueueDialog.kt": [
+      "ModernDialogHeader",
+      "ModernActiveDownloadQueueRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/DownloadsScreen.kt": [
+      "ModernLocalMovieRow",
+      "ModernLocalSeriesRow",
+      "ModernLocalSeriesEpisodeRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/library/LibraryScreen.kt": [
+      "ModernCloudLibraryRow",
+      "ModernCloudLibraryFileRow",
+      "ModernLibraryCalendarEmptyState",
+      "ModernLibraryCalendarCard"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/LiveTvScreen.kt": [
+      "ModernLiveTvChannelGridCell",
+      "ModernLiveTvChannelCard"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/party/PartyScreen.kt": [
+      "ModernPartyPage"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/AudioTrackModal.kt": [
+      "ModernAudioTrackRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/NuvioAudioTrackModal.kt": [
+      "ModernNuvioAudioTrackRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerChaptersPanel.kt": [
+      "ModernChapterRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerControls.kt": [
+      "ModernPlayPauseControlButton",
+      "ModernPlayerHeader"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerEpisodesPanel.kt": [
+      "ModernEpisodeRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerOverlayScaffold.kt": [
+      "ModernPlayerOverlayScaffold"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerQualityPanel.kt": [
+      "ModernQualityOptionRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/SubtitleModal.kt": [
+      "ModernSubtitleLanguageRow",
+      "ModernSubtitleOptionRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerSidePanel.kt": [
+      "ModernPlayerPanelHeader",
+      "ModernPlayerDialogButton",
+      "ModernPlayerSidePanel"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/SubtitleStylePanel.kt": [
+      "ModernSubtitleStyleSection"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/ModernPlayerChrome.kt": [
+      "ModernPlayerChrome"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/profiles/ProfileSelectionScreen.kt": [
+      "ModernProfileAvatarCard"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/SettingsComponents.kt": [
+      "ModernSettingsNavigationRow",
+      "ModernSettingsSwitchRow",
+      "ModernSettingsChipRow"
+    ],
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamCard.kt": [
+      "ModernStreamCard"
+    ],
+    "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/CloudStreamRepositoryBrowser.kt": [
+      "ModernExtensionBrowserEntry"
+    ],
+    "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/CloudStreamSettingsSection.kt": [
+      "ModernInternalSourceRowCard",
+      "ModernSubProviderConfigCard",
+      "ModernPreferenceEntryCard"
+    ]
+  },
+  "note": "Destinations use shared Modern primitives plus feature-specific presentations. Inventory is source coverage, not visual/device verification."
+}

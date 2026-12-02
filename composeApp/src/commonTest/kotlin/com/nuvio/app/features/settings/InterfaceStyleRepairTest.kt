@@ -3,8 +3,8 @@ package com.nuvio.app.features.settings
 import kotlin.test.*
 
 class InterfaceStyleRepairTest {
-    @Test fun existingInstallKeepsOriginal() {
-        assertEquals(InterfaceStyle.Original, InterfaceStyle.decode(null))
+    @Test fun unsetChoiceUsesModern() {
+        assertEquals(InterfaceStyle.Modern, InterfaceStyle.decode(null))
     }
     @Test fun bothPersistedChoicesDecodeExactly() {
         InterfaceStyle.entries.forEach { assertEquals(it, InterfaceStyle.decode(it.key)) }

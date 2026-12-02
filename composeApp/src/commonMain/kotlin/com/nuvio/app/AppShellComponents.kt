@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app
 
 import com.nuvio.app.features.settings.ThemeSettingsRepository
@@ -298,6 +300,20 @@ internal fun AppTabHost(
 
 @Composable
 internal fun TabletFloatingTopBar(
+    selectedTab: AppScreenTab,
+    showLiveTv: Boolean,
+    onTabSelected: (AppScreenTab) -> Unit,
+    onProfileSelected: (NuvioProfile) -> Unit,
+    onAddProfileRequested: () -> Unit,
+    modifier: Modifier = Modifier,
+    topInset: Dp? = null,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernTabletFloatingTopBar(selectedTab = selectedTab, showLiveTv = showLiveTv, onTabSelected = onTabSelected, onProfileSelected = onProfileSelected, onAddProfileRequested = onAddProfileRequested, modifier = modifier, topInset = topInset)
+    else OriginalTabletFloatingTopBar(selectedTab = selectedTab, showLiveTv = showLiveTv, onTabSelected = onTabSelected, onProfileSelected = onProfileSelected, onAddProfileRequested = onAddProfileRequested, modifier = modifier, topInset = topInset)
+}
+
+@Composable
+internal fun OriginalTabletFloatingTopBar(
     selectedTab: AppScreenTab,
     showLiveTv: Boolean,
     onTabSelected: (AppScreenTab) -> Unit,
@@ -703,5 +719,143 @@ internal fun AppLaunchOverlay(
             modifier = Modifier.fillMaxSize(),
         )
         AppLoadingContent(modifier = Modifier.fillMaxSize(), profile = profile)
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernTabletFloatingTopBar(
+    selectedTab: AppScreenTab,
+    showLiveTv: Boolean,
+    onTabSelected: (AppScreenTab) -> Unit,
+    onProfileSelected: (NuvioProfile) -> Unit,
+    onAddProfileRequested: () -> Unit,
+    modifier: Modifier = Modifier,
+    topInset: Dp? = null,
+) {
+    val tokens = MaterialTheme.nuvio
+    val statusBarPadding = topInset ?: (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + NuvioTokens.Space.s10)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = statusBarPadding, bottom = tokens.spacing.controlGap),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Surface(
+            color = tokens.colors.surface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+            tonalElevation = tokens.elevation.playerControls,
+            shadowElevation = 2.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TabletTopPillItem(
+                    label = stringResource(Res.string.compose_nav_home),
+                    selected = selectedTab == AppScreenTab.Home,
+                    onClick = { onTabSelected(AppScreenTab.Home) },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Filled.Home,
+                            contentDescription = stringResource(Res.string.compose_nav_home),
+                            modifier = Modifier.size(NuvioTokens.Space.s18),
+                            tint = if (selectedTab == AppScreenTab.Home) {
+                                tokens.colors.textPrimary
+                            } else {
+                                tokens.colors.textMuted
+                            },
+                        )
+                    },
+                )
+                TabletTopPillItem(
+                    label = stringResource(Res.string.compose_nav_search),
+                    selected = selectedTab == AppScreenTab.Search,
+                    onClick = { onTabSelected(AppScreenTab.Search) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(Res.drawable.sidebar_search),
+                            contentDescription = stringResource(Res.string.compose_nav_search),
+                            modifier = Modifier.size(NuvioTokens.Space.s18),
+                            tint = if (selectedTab == AppScreenTab.Search) {
+                                tokens.colors.textPrimary
+                            } else {
+                                tokens.colors.textMuted
+                            },
+                        )
+                    },
+                )
+                TabletTopPillItem(
+                    label = stringResource(Res.string.compose_nav_library),
+                    selected = selectedTab == AppScreenTab.Library,
+                    onClick = { onTabSelected(AppScreenTab.Library) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(Res.drawable.sidebar_library),
+                            contentDescription = stringResource(Res.string.compose_nav_library),
+                            modifier = Modifier.size(NuvioTokens.Space.s18),
+                            tint = if (selectedTab == AppScreenTab.Library) {
+                                tokens.colors.textPrimary
+                            } else {
+                                tokens.colors.textMuted
+                            },
+                        )
+                    },
+                )
+                if (showLiveTv) {
+                    TabletTopPillItem(
+                        label = stringResource(Res.string.compose_settings_root_downloads_title),
+                        selected = selectedTab == AppScreenTab.LiveTv,
+                        onClick = { onTabSelected(AppScreenTab.LiveTv) },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = stringResource(Res.string.compose_settings_root_downloads_title),
+                                modifier = Modifier.size(18.dp),
+                                tint = if (selectedTab == AppScreenTab.LiveTv) {
+                                    tokens.colors.textPrimary
+                                } else {
+                                    tokens.colors.textMuted
+                                },
+                            )
+                        },
+                    )
+                }
+                Surface(
+                    color = if (selectedTab == AppScreenTab.Settings) {
+                        tokens.colors.overlaySelected
+                    } else {
+                        tokens.colors.surface
+                    },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = tokens.spacing.listGap, vertical = tokens.spacing.controlGap),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ProfileSwitcherTab(
+                            selected = selectedTab == AppScreenTab.Settings,
+                            onClick = { onTabSelected(AppScreenTab.Settings) },
+                            onProfileSelected = onProfileSelected,
+                            onAddProfileRequested = onAddProfileRequested,
+                        )
+                        Text(
+                            text = stringResource(Res.string.compose_nav_profile),
+                            modifier = Modifier.clickable { onTabSelected(AppScreenTab.Settings) },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selectedTab == AppScreenTab.Settings) {
+                                tokens.colors.textPrimary
+                            } else {
+                                tokens.colors.textMuted
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }

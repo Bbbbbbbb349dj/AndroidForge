@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.plugins
 
 import androidx.compose.foundation.BorderStroke
@@ -1735,6 +1737,15 @@ private fun InternalSourceRowCard(
     source: CloudStreamInternalSource,
     onToggle: (Boolean) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernInternalSourceRowCard(source = source, onToggle = onToggle)
+    else OriginalInternalSourceRowCard(source = source, onToggle = onToggle)
+}
+
+@Composable
+private fun OriginalInternalSourceRowCard(
+    source: CloudStreamInternalSource,
+    onToggle: (Boolean) -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     Surface(
         shape = RoundedCornerShape(NuvioTokens.Radius.md),
@@ -1823,6 +1834,15 @@ private fun InternalSourceRowCard(
 
 @Composable
 private fun SubProviderConfigCard(
+    sub: CloudStreamSubProviderConfig,
+    onSave: (enabled: Boolean, overrideUrl: String) -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernSubProviderConfigCard(sub = sub, onSave = onSave)
+    else OriginalSubProviderConfigCard(sub = sub, onSave = onSave)
+}
+
+@Composable
+private fun OriginalSubProviderConfigCard(
     sub: CloudStreamSubProviderConfig,
     onSave: (enabled: Boolean, overrideUrl: String) -> Unit,
 ) {
@@ -1917,6 +1937,16 @@ private fun PreferenceEntryCard(
     onSave: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPreferenceEntryCard(entry = entry, onSave = onSave, onDelete = onDelete)
+    else OriginalPreferenceEntryCard(entry = entry, onSave = onSave, onDelete = onDelete)
+}
+
+@Composable
+private fun OriginalPreferenceEntryCard(
+    entry: CloudStreamPreferenceEntry,
+    onSave: (String) -> Unit,
+    onDelete: () -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     var draft by remember(entry.prefFile, entry.key, entry.value) { mutableStateOf(entry.value) }
     val friendlyTitle = when (entry.key) {
@@ -1986,6 +2016,289 @@ private fun PreferenceEntryCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        NuvioInputField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            placeholder = "Enter ${entry.key}...",
+                        )
+                    }
+                    IconButton(onClick = { onSave(draft) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Save ${entry.key}",
+                            tint = tokens.colors.accent,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernInternalSourceRowCard(
+    source: CloudStreamInternalSource,
+    onToggle: (Boolean) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = tokens.colors.surfaceCard,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (source.enabled) tokens.colors.borderSubtle else tokens.colors.borderSubtle.copy(alpha = 0.45f),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (source.canToggle) Modifier.clickable { onToggle(!source.enabled) } else Modifier,
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = source.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (source.enabled) tokens.colors.textPrimary else tokens.colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = tokens.colors.accent.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(4.dp),
+                            )
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    ) {
+                        Text(
+                            text = source.kind.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.colors.accent,
+                        )
+                    }
+                    if (!source.id.contains("::")) {
+                        Text(
+                            text = source.id,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            if (source.canToggle) {
+                Switch(
+                    checked = source.enabled,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = tokens.colors.onAccent,
+                        checkedTrackColor = tokens.colors.accent,
+                        uncheckedThumbColor = tokens.colors.textSecondary,
+                        uncheckedTrackColor = tokens.colors.surfaceElevated,
+                    ),
+                )
+            } else {
+                Text(
+                    text = "ACTIVE",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.colors.accent,
+                )
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernSubProviderConfigCard(
+    sub: CloudStreamSubProviderConfig,
+    onSave: (enabled: Boolean, overrideUrl: String) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    var urlDraft by remember(sub.apiClassName, sub.overrideMainUrl) {
+        mutableStateOf(sub.overrideMainUrl)
+    }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = tokens.colors.surfaceCard,
+        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = sub.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.colors.textPrimary,
+                    )
+                    Text(
+                        text = "${sub.lang.uppercase()} • ${sub.defaultMainUrl}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Switch(
+                    checked = sub.enabled,
+                    onCheckedChange = { checked -> onSave(checked, urlDraft) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = tokens.colors.onAccent,
+                        checkedTrackColor = tokens.colors.accent,
+                        uncheckedThumbColor = tokens.colors.textSecondary,
+                        uncheckedTrackColor = tokens.colors.surfaceElevated,
+                    ),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    NuvioInputField(
+                        value = urlDraft,
+                        onValueChange = { urlDraft = it },
+                        placeholder = "Custom domain override (${sub.defaultMainUrl})",
+                    )
+                }
+                IconButton(
+                    onClick = { onSave(sub.enabled, urlDraft) },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Save domain",
+                        tint = tokens.colors.accent,
+                    )
+                }
+                if (urlDraft.isNotBlank()) {
+                    IconButton(
+                        onClick = {
+                            urlDraft = ""
+                            onSave(sub.enabled, "")
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Reset domain",
+                            tint = tokens.colors.textSecondary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPreferenceEntryCard(
+    entry: CloudStreamPreferenceEntry,
+    onSave: (String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    var draft by remember(entry.prefFile, entry.key, entry.value) { mutableStateOf(entry.value) }
+    val friendlyTitle = when (entry.key) {
+        "token" -> "FebBox / SuperStream UI Token (token)"
+        "wyzie_key" -> "Wyzie Subtitles API Key (wyzie_key)"
+        "provider_concurrency" -> "Scraper Concurrency (provider_concurrency)"
+        "tmdb_language_code" -> "TMDB Metadata Language (tmdb_language_code)"
+        "streamplay_stremio_saved_links" -> "Stremio Addon Links"
+        else -> entry.key
+    }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = tokens.colors.surfaceCard,
+        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = friendlyTitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.colors.textPrimary,
+                    )
+                    Text(
+                        text = if (entry.isDiscoveredHint) "Available key (${entry.valueType}) — not set" else "${entry.prefFile} (${entry.valueType})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textMuted,
+                    )
+                }
+                if (entry.valueType == "boolean") {
+                    Switch(
+                        checked = draft.equals("true", ignoreCase = true),
+                        onCheckedChange = { checked ->
+                            val next = checked.toString()
+                            draft = next
+                            onSave(next)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = tokens.colors.onAccent,
+                            checkedTrackColor = tokens.colors.accent,
+                            uncheckedThumbColor = tokens.colors.textSecondary,
+                            uncheckedTrackColor = tokens.colors.surfaceElevated,
+                        ),
+                    )
+                }
+                if (!entry.isDiscoveredHint) {
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = "Delete ${entry.key}",
+                            tint = tokens.colors.danger,
+                        )
+                    }
+                }
+            }
+            if (entry.valueType != "boolean") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         NuvioInputField(

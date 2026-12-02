@@ -33,7 +33,7 @@ internal fun InterfaceStyleSettings() {
                     Column(Modifier.weight(1f)) {
                         Text(if (style == InterfaceStyle.Modern) "Modern UI" else "Original UI",
                             style = MaterialTheme.typography.titleMedium)
-                        Text(if (style == InterfaceStyle.Modern) "Preview · editorial layouts and layered panels"
+                        Text(if (style == InterfaceStyle.Modern) "Cinematic layouts · refined navigation · layered panels"
                             else "The preserved interface from before this redesign",
                             style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
                     }

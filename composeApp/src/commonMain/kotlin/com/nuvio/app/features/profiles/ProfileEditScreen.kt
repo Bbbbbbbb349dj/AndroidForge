@@ -887,6 +887,12 @@ private fun ProfileOptionRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernChoiceRow(title, description, enabled = true, onClick = { onCheckedChange(!checked) },
+            trailing = { Switch(checked, onCheckedChange, enabled = true) })
+        return
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -930,6 +936,12 @@ private fun ProfileOptionRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernChoiceRow(title, description, enabled = enabled, onClick = { onCheckedChange(!checked) },
+            trailing = { Switch(checked, onCheckedChange, enabled = enabled) })
+        return
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.core.ui
 
 import androidx.compose.ui.layout.layout
@@ -112,6 +114,19 @@ internal fun Modifier.nuvioScreenSideBleed(): Modifier {
 
 @Composable
 fun NuvioScreen(
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = MaterialTheme.nuvio.spacing.screenHorizontal,
+    topPadding: Dp? = null,
+    listState: LazyListState = rememberLazyListState(),
+    autoHidesNativeTabBar: Boolean = false,
+    content: LazyListScope.() -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioScreen(modifier = modifier, horizontalPadding = horizontalPadding, topPadding = topPadding, listState = listState, autoHidesNativeTabBar = autoHidesNativeTabBar, content = content)
+    else OriginalNuvioScreen(modifier = modifier, horizontalPadding = horizontalPadding, topPadding = topPadding, listState = listState, autoHidesNativeTabBar = autoHidesNativeTabBar, content = content)
+}
+
+@Composable
+fun OriginalNuvioScreen(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = MaterialTheme.nuvio.spacing.screenHorizontal,
     topPadding: Dp? = null,
@@ -430,6 +445,23 @@ fun NuvioInputField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioInputField(value = value, onValueChange = onValueChange, placeholder = placeholder, modifier = modifier, shape = shape, textStyle = textStyle, trailingContent = trailingContent, containerColor = containerColor, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions)
+    else OriginalNuvioInputField(value = value, onValueChange = onValueChange, placeholder = placeholder, modifier = modifier, shape = shape, textStyle = textStyle, trailingContent = trailingContent, containerColor = containerColor, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions)
+}
+
+@Composable
+fun OriginalNuvioInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.nuvio.shapes.compactCard,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    trailingContent: (@Composable (() -> Unit))? = null,
+    containerColor: Color = MaterialTheme.nuvio.colors.surfaceCard,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
     val tokens = MaterialTheme.nuvio
     OutlinedTextField(
         value = value,
@@ -669,4 +701,95 @@ fun NuvioSectionLabel(text: String, modifier: Modifier = Modifier) {
     if (!isModernInterface) { OriginalNuvioSectionLabel(text, modifier); return }
     Text(text, modifier.padding(vertical = 6.dp), color = MaterialTheme.nuvio.colors.textPrimary,
         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernNuvioScreen(
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = MaterialTheme.nuvio.spacing.screenHorizontal,
+    topPadding: Dp? = null,
+    listState: LazyListState = rememberLazyListState(),
+    autoHidesNativeTabBar: Boolean = false,
+    content: LazyListScope.() -> Unit,
+) {
+    NativeTabBarScrollEffect(listState = listState, enabled = autoHidesNativeTabBar)
+    val tokens = MaterialTheme.nuvio
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val screenBackground = if (LocalDynamicArtworkBackgroundActive.current) {
+        Color.Transparent
+    } else {
+        tokens.colors.background
+    }
+    val metrics = remember(horizontalPadding, listState) { NuvioScreenMetrics(horizontalPadding, listState) }
+    val resolvedTopPadding = topPadding ?: if (metrics.hasPinnedHeader) {
+        NuvioTokens.Space.none
+    } else {
+        tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
+    }
+    CompositionLocalProvider(LocalNuvioScreenMetrics provides metrics) {
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = modifier.fillMaxSize().background(screenBackground).background(modernCanvasBrush()),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        val sideInset = if (maxWidth > 1000.dp && horizontalPadding > 0.dp) ((maxWidth - 1000.dp) / 2) + horizontalPadding else horizontalPadding
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = sideInset,
+                top = resolvedTopPadding,
+                end = sideInset,
+                bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom),
+            ).withVerticalBar(),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+            content = content,
+        )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernNuvioInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.nuvio.shapes.compactCard,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    trailingContent: (@Composable (() -> Unit))? = null,
+    containerColor: Color = MaterialTheme.nuvio.colors.surfaceCard,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val tokens = MaterialTheme.nuvio
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth().heightIn(min = 60.dp),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = true,
+        shape = RoundedCornerShape(18.dp),
+        label = { Text(placeholder, style = MaterialTheme.typography.labelMedium) },
+        placeholder = {
+            Text(
+                text = placeholder,
+                color = tokens.colors.textMuted,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        },
+        textStyle = textStyle.copy(color = tokens.colors.textPrimary),
+        trailingIcon = trailingContent,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = tokens.colors.borderFocus,
+            unfocusedBorderColor = tokens.colors.borderDefault,
+            focusedContainerColor = containerColor,
+            unfocusedContainerColor = containerColor,
+            cursorColor = tokens.colors.accent,
+        ),
+    )
 }

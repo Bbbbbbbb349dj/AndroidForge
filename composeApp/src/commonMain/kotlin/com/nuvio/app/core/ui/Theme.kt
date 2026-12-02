@@ -5,6 +5,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Typography
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -244,9 +245,10 @@ fun NuvioTheme(
         )
     }
     val animatedVisuals = rememberAnimatedThemeVisuals(appTheme, customFirst, customSecond)
-    val colorScheme = buildColorScheme(palette, amoled = amoled)
-    val originalTokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
-    val tokens = if (modern) ModernDesign.tokens(originalTokens) else originalTokens
+    val originalColorScheme = buildColorScheme(palette, amoled = amoled)
+    val colorScheme = if (modern) ModernDesign.colors(originalColorScheme) else originalColorScheme
+    val originalTokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = originalColorScheme)
+    val tokens = if (modern) ModernDesign.tokens(originalTokens, colorScheme) else originalTokens
     val rippleConfig = remember(palette.isLight, palette.textPrimary) {
         RippleConfiguration(color = if (palette.isLight) palette.textPrimary else Color.Black)
     }
@@ -272,6 +274,12 @@ fun NuvioTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = if (modern) ModernDesign.typography(NuvioTypography) else NuvioTypography,
+            shapes = if (modern) androidx.compose.material3.Shapes(
+                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)) else androidx.compose.material3.Shapes(),
         ) {
             SharedCardStylesProvider {
                 SkeletonAnimationProvider(content = content)

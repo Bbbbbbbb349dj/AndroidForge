@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -523,6 +525,46 @@ internal fun PlayerControlsShell(
 
 @Composable
 private fun PlayerHeader(
+    title: String,
+    titleLogo: String? = null,
+    showTitleLogo: Boolean = false,
+    streamTitle: String,
+    providerName: String,
+    seasonNumber: Int?,
+    episodeNumber: Int?,
+    episodeTitle: String?,
+    metrics: PlayerLayoutMetrics,
+    isLocked: Boolean,
+    showActions: Boolean,
+    onSubmitIntroClick: (() -> Unit)?,
+    parentalWarnings: List<ParentalWarning>,
+    showParentalGuide: Boolean,
+    onParentalGuideAnimationComplete: () -> Unit,
+    onLockToggle: () -> Unit,
+    onVideoSettingsClick: (() -> Unit)?,
+    onCastClick: (() -> Unit)?,
+    isCasting: Boolean,
+    onPictureInPictureClick: (() -> Unit)?,
+    onOrientationToggleClick: (() -> Unit)? = null,
+    isPortraitPlayback: Boolean = false,
+    onInfoClick: (() -> Unit)?,
+    onRateClick: (() -> Unit)? = null,
+    userRating: Int? = null,
+    onOpenInExternalPlayer: (() -> Unit)?,
+    onPartyClick: (() -> Unit)?,
+    partyActive: Boolean,
+    randomNextEpisodeMode: Boolean = false,
+    onRandomNextEpisodeModeToggle: (() -> Unit)? = null,
+    onSwitchEngineClick: (() -> Unit)? = null,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPlayerHeader(title = title, titleLogo = titleLogo, showTitleLogo = showTitleLogo, streamTitle = streamTitle, providerName = providerName, seasonNumber = seasonNumber, episodeNumber = episodeNumber, episodeTitle = episodeTitle, metrics = metrics, isLocked = isLocked, showActions = showActions, onSubmitIntroClick = onSubmitIntroClick, parentalWarnings = parentalWarnings, showParentalGuide = showParentalGuide, onParentalGuideAnimationComplete = onParentalGuideAnimationComplete, onLockToggle = onLockToggle, onVideoSettingsClick = onVideoSettingsClick, onCastClick = onCastClick, isCasting = isCasting, onPictureInPictureClick = onPictureInPictureClick, onOrientationToggleClick = onOrientationToggleClick, isPortraitPlayback = isPortraitPlayback, onInfoClick = onInfoClick, onRateClick = onRateClick, userRating = userRating, onOpenInExternalPlayer = onOpenInExternalPlayer, onPartyClick = onPartyClick, partyActive = partyActive, randomNextEpisodeMode = randomNextEpisodeMode, onRandomNextEpisodeModeToggle = onRandomNextEpisodeModeToggle, onSwitchEngineClick = onSwitchEngineClick, onBack = onBack, modifier = modifier)
+    else OriginalPlayerHeader(title = title, titleLogo = titleLogo, showTitleLogo = showTitleLogo, streamTitle = streamTitle, providerName = providerName, seasonNumber = seasonNumber, episodeNumber = episodeNumber, episodeTitle = episodeTitle, metrics = metrics, isLocked = isLocked, showActions = showActions, onSubmitIntroClick = onSubmitIntroClick, parentalWarnings = parentalWarnings, showParentalGuide = showParentalGuide, onParentalGuideAnimationComplete = onParentalGuideAnimationComplete, onLockToggle = onLockToggle, onVideoSettingsClick = onVideoSettingsClick, onCastClick = onCastClick, isCasting = isCasting, onPictureInPictureClick = onPictureInPictureClick, onOrientationToggleClick = onOrientationToggleClick, isPortraitPlayback = isPortraitPlayback, onInfoClick = onInfoClick, onRateClick = onRateClick, userRating = userRating, onOpenInExternalPlayer = onOpenInExternalPlayer, onPartyClick = onPartyClick, partyActive = partyActive, randomNextEpisodeMode = randomNextEpisodeMode, onRandomNextEpisodeModeToggle = onRandomNextEpisodeModeToggle, onSwitchEngineClick = onSwitchEngineClick, onBack = onBack, modifier = modifier)
+}
+
+@Composable
+private fun OriginalPlayerHeader(
     title: String,
     titleLogo: String? = null,
     showTitleLogo: Boolean = false,
@@ -1637,5 +1679,280 @@ private fun ModernPlayPauseControlButton(isPlaying: Boolean, isBuffering: Boolea
         if (isBuffering) NuvioLoadingIndicator(Modifier.size(metrics.playIconSize))
         else Icon(painter, if (isPlaying) stringResource(Res.string.compose_action_pause) else stringResource(Res.string.detail_btn_play),
             modifier = Modifier.size(metrics.playIconSize))
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPlayerHeader(
+    title: String,
+    titleLogo: String? = null,
+    showTitleLogo: Boolean = false,
+    streamTitle: String,
+    providerName: String,
+    seasonNumber: Int?,
+    episodeNumber: Int?,
+    episodeTitle: String?,
+    metrics: PlayerLayoutMetrics,
+    isLocked: Boolean,
+    showActions: Boolean,
+    onSubmitIntroClick: (() -> Unit)?,
+    parentalWarnings: List<ParentalWarning>,
+    showParentalGuide: Boolean,
+    onParentalGuideAnimationComplete: () -> Unit,
+    onLockToggle: () -> Unit,
+    onVideoSettingsClick: (() -> Unit)?,
+    onCastClick: (() -> Unit)?,
+    isCasting: Boolean,
+    onPictureInPictureClick: (() -> Unit)?,
+    onOrientationToggleClick: (() -> Unit)? = null,
+    isPortraitPlayback: Boolean = false,
+    onInfoClick: (() -> Unit)?,
+    onRateClick: (() -> Unit)? = null,
+    userRating: Int? = null,
+    onOpenInExternalPlayer: (() -> Unit)?,
+    onPartyClick: (() -> Unit)?,
+    partyActive: Boolean,
+    randomNextEpisodeMode: Boolean = false,
+    onRandomNextEpisodeModeToggle: (() -> Unit)? = null,
+    onSwitchEngineClick: (() -> Unit)? = null,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val typeScale = MaterialTheme.nuvioTypeScale
+    val enhancedSettings by remember {
+        NuvioEnhancedSettingsRepository.ensureLoaded()
+        NuvioEnhancedSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val metadataAlpha by animateFloatAsState(
+        targetValue = if (!showParentalGuide && showActions) 1f else 0f,
+        animationSpec = tween(durationMillis = if (!showParentalGuide && showActions) 260 else 160),
+        label = "playerHeaderMetadataAlpha",
+    )
+    Column(modifier = modifier) {
+        Box(Modifier.width(28.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(LocalPlayerControlAccent.current))
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = if (enhancedSettings.playerStatusOverlayEnabled) 36.dp else 12.dp),
+            ) {
+                Column(
+                    modifier = Modifier.graphicsLayer { alpha = metadataAlpha },
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PlayerTitleArtwork(
+                        title = title,
+                        logoUrl = titleLogo,
+                        showLogo = showTitleLogo,
+                        textStyle = typeScale.titleLg.copy(
+                            fontSize = metrics.titleSize,
+                            lineHeight = metrics.titleSize * 1.16f,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        textColor = playerControlForeground,
+                        maxLines = 2,
+                        maxLogoHeight = metrics.titleLogoMaxHeight,
+                        maxLogoWidth = metrics.logoMaxWidth,
+                    )
+                    if (seasonNumber != null && episodeNumber != null && !episodeTitle.isNullOrBlank()) {
+                        val displayEpisodeTitle = localizedEpisodeTitle(episodeTitle, episodeNumber) ?: episodeTitle
+                        Text(
+                            text = stringResource(
+                                Res.string.compose_player_episode_title_format,
+                                seasonNumber,
+                                episodeNumber,
+                                displayEpisodeTitle,
+                            ),
+                            style = typeScale.bodyMd.copy(
+                                fontSize = metrics.episodeInfoSize,
+                                lineHeight = metrics.episodeInfoSize * 1.3f,
+                            ),
+                            color = playerControlForeground.copy(alpha = 0.9f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = streamTitle,
+                            style = typeScale.labelSm.copy(
+                                fontSize = metrics.metadataSize,
+                                lineHeight = metrics.metadataSize * 1.25f,
+                            ),
+                            color = playerControlForeground.copy(alpha = 0.82f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = providerName,
+                            style = typeScale.labelSm.copy(
+                                fontSize = metrics.metadataSize,
+                                lineHeight = metrics.metadataSize * 1.25f,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = playerControlForeground.copy(alpha = 0.82f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                ParentalGuideOverlay(
+                    warnings = parentalWarnings,
+                    isVisible = showParentalGuide,
+                    onAnimationComplete = onParentalGuideAnimationComplete,
+                    contentPadding = PaddingValues(0.dp),
+                )
+            }
+
+            if (showActions) {
+                Row(
+                    modifier = Modifier.padding(start = if (enhancedSettings.playerStatusOverlayEnabled) 36.dp else 0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onSubmitIntroClick != null && !enhancedSettings.hidePlayerSubmitIntro) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.Flag,
+                            contentDescription = stringResource(Res.string.submit_intro_action),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onSubmitIntroClick,
+                        )
+                    }
+                    if (onOpenInExternalPlayer != null && !enhancedSettings.hidePlayerExternalPlayer) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = stringResource(Res.string.streams_open_external_player),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onOpenInExternalPlayer,
+                        )
+                    }
+                    if (onRandomNextEpisodeModeToggle != null && !enhancedSettings.hidePlayerShuffle) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.Shuffle,
+                            contentDescription = if (randomNextEpisodeMode) {
+                                stringResource(Res.string.player_random_next_enabled)
+                            } else {
+                                stringResource(Res.string.player_random_next_disabled)
+                            },
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            selected = randomNextEpisodeMode,
+                            tint = if (randomNextEpisodeMode) MaterialTheme.colorScheme.primary else playerControlForeground,
+                            onClick = onRandomNextEpisodeModeToggle,
+                        )
+                    }
+                    if (onSwitchEngineClick != null && !enhancedSettings.hidePlayerEngineSwitch) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.SwapHoriz,
+                            contentDescription = stringResource(Res.string.cd_switch_player_engine),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onSwitchEngineClick,
+                        )
+                    }
+                    if (onPartyClick != null && !enhancedSettings.hidePlayerWatchParty) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.Groups,
+                            contentDescription = stringResource(Res.string.party_title),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onPartyClick,
+                            tint = if (partyActive) MaterialTheme.colorScheme.primary else playerControlForeground,
+                        )
+                    }
+                    if (onCastClick != null && !enhancedSettings.hidePlayerCast) {
+                        PlayerHeaderIconButton(
+                            icon = if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
+                            contentDescription = stringResource(Res.string.player_cast),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onCastClick,
+                        )
+                    }
+                    if (onPictureInPictureClick != null) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.PictureInPictureAlt,
+                            contentDescription = stringResource(Res.string.compose_player_picture_in_picture),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onPictureInPictureClick,
+                        )
+                    }
+                    if (onOrientationToggleClick != null && !enhancedSettings.hidePlayerOrientation) {
+                        PlayerHeaderIconButton(
+                            icon = playerOrientationToggleIcon(isPortraitPlayback),
+                            contentDescription = stringResource(playerOrientationToggleLabel(isPortraitPlayback)),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onOrientationToggleClick,
+                        )
+                    }
+                    if (onRateClick != null && !enhancedSettings.hidePlayerRating) {
+                        PlayerHeaderIconButton(
+                            icon = if (userRating != null) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = userRating?.let {
+                                stringResource(Res.string.user_rating_action_rated, it)
+                            } ?: stringResource(Res.string.user_rating_action_rate),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onRateClick,
+                        )
+                    }
+                    if (onInfoClick != null && !enhancedSettings.hidePlayerInfo) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.Info,
+                            contentDescription = stringResource(Res.string.compose_player_playback_info),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onInfoClick,
+                        )
+                    }
+                    if (onVideoSettingsClick != null && !enhancedSettings.hidePlayerVideoSettings) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.Build,
+                            contentDescription = stringResource(Res.string.player_action_video_settings),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onVideoSettingsClick,
+                        )
+                    }
+                    if (!enhancedSettings.hidePlayerLock) {
+                        PlayerHeaderIconButton(
+                            icon = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            contentDescription = if (isLocked) {
+                                stringResource(Res.string.compose_player_unlock_controls)
+                            } else {
+                                stringResource(Res.string.compose_player_lock_controls)
+                            },
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onLockToggle,
+                        )
+                    }
+                    NuvioBackButton(
+                        onClick = onBack,
+                        modifier = Modifier.playerLiquidGlass(CircleShape, refractionHeight = 6.dp, refractionAmount = 8.dp),
+                        shape = CircleShape,
+                        containerColor = Color.Transparent,
+                        contentColor = playerControlForeground,
+                        buttonSize = metrics.headerIconSize + 16.dp,
+                        iconSize = metrics.headerIconSize,
+                        contentDescription = stringResource(Res.string.compose_player_close),
+                    )
+                }
+            }
+        }
     }
 }

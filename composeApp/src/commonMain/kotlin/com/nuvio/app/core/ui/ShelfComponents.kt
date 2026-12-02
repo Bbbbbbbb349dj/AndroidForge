@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -277,6 +279,17 @@ private fun NuvioShelfSectionHeader(
     onViewAllClick: (() -> Unit)? = null,
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioShelfSectionHeader(title = title, modifier = modifier, onViewAllClick = onViewAllClick, viewAllPillSize = viewAllPillSize)
+    else OriginalNuvioShelfSectionHeader(title = title, modifier = modifier, onViewAllClick = onViewAllClick, viewAllPillSize = viewAllPillSize)
+}
+
+@Composable
+private fun OriginalNuvioShelfSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    onViewAllClick: (() -> Unit)? = null,
+    viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
+) {
     val tokens = MaterialTheme.nuvio
     val showAccent = rememberShowCatalogAccentEnabled()
     Column(
@@ -433,5 +446,19 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
             if (!detailLine.isNullOrBlank()) Text(detailLine, style = MaterialTheme.typography.labelSmall,
                 color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernNuvioShelfSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    onViewAllClick: (() -> Unit)? = null,
+    viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
+) {
+    ModernSectionHeading(title, modifier) {
+        if (onViewAllClick != null) NuvioViewAllPill(onClick = onViewAllClick, size = viewAllPillSize)
     }
 }
