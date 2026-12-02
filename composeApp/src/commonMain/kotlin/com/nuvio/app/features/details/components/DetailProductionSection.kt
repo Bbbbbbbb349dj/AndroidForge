@@ -1,6 +1,11 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -109,6 +113,18 @@ private fun ProductionChip(
     logoHeight: androidx.compose.ui.unit.Dp,
     onClick: (() -> Unit)? = null,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernProductionChip(item = item, chipHeight = chipHeight, logoWidth = logoWidth, logoHeight = logoHeight, onClick = onClick)
+    else OriginalProductionChip(item = item, chipHeight = chipHeight, logoWidth = logoWidth, logoHeight = logoHeight, onClick = onClick)
+}
+
+@Composable
+private fun OriginalProductionChip(
+    item: MetaCompany,
+    chipHeight: androidx.compose.ui.unit.Dp,
+    logoWidth: androidx.compose.ui.unit.Dp,
+    logoHeight: androidx.compose.ui.unit.Dp,
+    onClick: (() -> Unit)? = null,
+) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
@@ -144,3 +160,29 @@ private fun ProductionChip(
 
 private val ProductionChipBackground = androidx.compose.ui.graphics.Color(0xE6F5F5F5)
 private val ProductionTextColor = androidx.compose.ui.graphics.Color(0xFF333333)
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernProductionChip(
+    item: MetaCompany,
+    chipHeight: androidx.compose.ui.unit.Dp,
+    logoWidth: androidx.compose.ui.unit.Dp,
+    logoHeight: androidx.compose.ui.unit.Dp,
+    onClick: (() -> Unit)? = null,
+) {
+    androidx.compose.material3.Surface(
+        modifier = Modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        androidx.compose.foundation.layout.Row(Modifier.padding(14.dp).heightIn(min = chipHeight),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!item.logo.isNullOrBlank()) androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(10.dp), color = androidx.compose.ui.graphics.Color.White) {
+                AsyncImage(item.logo, item.name, Modifier.padding(8.dp).width(logoWidth).height(logoHeight), contentScale = ContentScale.Fit)
+            }
+            Text(item.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.widthIn(max = 180.dp), maxLines = 2)
+        }
+    }
+}

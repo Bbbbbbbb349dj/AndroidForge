@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.produceState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -57,6 +58,11 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val controlPreferences by remember {
+        com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.ensureLoaded()
+        com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val controlAccent = Color(com.nuvio.app.features.settings.PlayerControlThemes.color(controlPreferences) or 0xFF000000.toInt())
     val p2pSettingsUiState by remember {
         P2pSettingsRepository.ensureLoaded()
         P2pSettingsRepository.uiState
@@ -209,15 +215,39 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         }
         runtime.BindMiniPlayerEffects(miniPresentation)
         runtime.BindPlayerRuntimeEffects()
-        CompositionLocalProvider(
-            LocalLiquidGlassBackdrop provides rememberVideoFrameBackdrop(enabled = !runtime.isMiniPresentation && isLiquidGlassSupported()),
-            LocalPlayerControlGlassEnabled provides playerSettingsUiState.playerControlGlassEnabled,
+        runtime.BindSourceFallbackStallWatchdog()
+        val hdrVideo by produceState(
+            initialValue = false,
+            runtime.playerController,
+            runtime.activeSourceUrl,
+            runtime.playbackSnapshot.isLoading,
         ) {
-            runtime.RenderPlayerRuntimeUi(
-                partyPanelWidth = partyPanelWidth,
-                partyPanelInset = partyPanelInset,
-                dockPartyPanel = dockPartyPanel,
-            )
+            val controller = runtime.playerController
+            value = if (controller == null || runtime.playbackSnapshot.isLoading) {
+                value
+            } else {
+                runCatching { controller.getMediaInfo().hdr.isNotEmpty() }.getOrDefault(value)
+            }
+        }
+        CompositionLocalProvider(
+            // Never copy decoded video frames into Compose at 30 fps. Player chrome uses
+            // inexpensive tinted translucency; video rendering retains its own surface.
+            LocalLiquidGlassBackdrop provides null,
+            LocalPlayerControlGlassEnabled provides playerSettingsUiState.playerControlGlassEnabled,
+            LocalPlayerThemeGlassTint provides androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
+            LocalPlayerAvoidDisplayCutout provides playerSettingsUiState.avoidDisplayCutout,
+        ) {
+            androidx.compose.material3.MaterialTheme(
+                colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(primary = controlAccent),
+            ) {
+                CompositionLocalProvider(LocalPlayerControlAccent provides controlAccent) {
+                    runtime.RenderPlayerRuntimeUi(
+                        partyPanelWidth = partyPanelWidth,
+                        partyPanelInset = partyPanelInset,
+                        dockPartyPanel = dockPartyPanel,
+                    )
+                }
+            }
         }
     }
 }

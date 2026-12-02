@@ -17,6 +17,8 @@ import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.PluginsUiState
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.servers.ServerStreams
+import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetStreamSource
 
 internal fun AddonManifest.supportsStream(type: String, videoId: String): Boolean =
     supportsResource("stream", type, videoId)
@@ -42,7 +44,8 @@ internal class PlaybackAvailability(
             MetaDetailsRepository.findEmbeddedStreams(videoId).isNotEmpty() ||
             ServerStreams.canServe(type, videoId) ||
             parseCloudStreamRouteId(videoId) != null ||
-            (parentMetaId != null && parseCloudStreamRouteId(parentMetaId) != null)
+            (parentMetaId != null && parseCloudStreamRouteId(parentMetaId) != null) ||
+            UsenetStreamSource.create(type, videoId, season = null, episode = null) != null
 
     fun canPlay(
         type: String,
@@ -107,7 +110,11 @@ internal fun rememberPlaybackAvailability(): PlaybackAvailability {
         ServerRepository.uiState
     }.collectAsStateWithLifecycle()
     val hasCloudStreamProviders = cloudStreamState?.plugins?.any { it.isRunnable } == true
-    return remember(addons, plugins, downloads, servers.revision, hasCloudStreamProviders) {
+    val usenet by remember {
+        UsenetRepository.ensureLoaded()
+        UsenetRepository.uiState
+    }.collectAsStateWithLifecycle()
+    return remember(addons, plugins, downloads, servers.revision, hasCloudStreamProviders, usenet.sources.ready) {
         PlaybackAvailability(addons.addons, plugins, hasCloudStreamProviders)
     }
 }

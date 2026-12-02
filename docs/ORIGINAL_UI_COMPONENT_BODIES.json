@@ -1,0 +1,17 @@
+{
+  "reference": "850b366",
+  "components": {
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/Components.kt": {
+      "NuvioSurfaceCard": "612b87646ab7b345fdb4c9ab59bf81cf6c1b60fbf4d989654b7b182c74698c59",
+      "NuvioScreenHeader": "531e0eadbb6ce156101407725b888fa53df436c07170e9499202e09ee4eb71a9",
+      "NuvioPrimaryButton": "d9a6c6ef09e8b8f1223a01df77046863897ba96228e75d31f456f0b7f8f61236",
+      "NuvioSectionLabel": "1a3963b1c3ef2cdd9d1f536b4f5ae8e5f9b6d20d2315fc292e8cebd3363a97ee"
+    },
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/ShelfComponents.kt": {
+      "NuvioPosterCard": "431cfc591c5eba68843e4a2b1d4d68c672367ffa3d51fcf3b4c4b8e2834bf1ad"
+    },
+    "composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/components/DetailHero.kt": {
+      "DetailHero": "23b6ef810e81fd0b30c44bfbcc116e9a25a6fca6af00e2a24180a84adc732fa9"
+    }
+  }
+}

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.background
@@ -103,6 +105,16 @@ private fun NuvioAudioTrackRow(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioAudioTrackRow(track = track, isSelected = isSelected, onClick = onClick)
+    else OriginalNuvioAudioTrackRow(track = track, isSelected = isSelected, onClick = onClick)
+}
+
+@Composable
+private fun OriginalNuvioAudioTrackRow(
+    track: AudioTrack,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     val primaryColor = if (isSelected) tokens.colors.onAccent else Color.White
     val secondaryColor = if (isSelected) {
@@ -153,4 +165,20 @@ private fun NuvioAudioTrackRow(
             )
         }
     }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernNuvioAudioTrackRow(
+    track: AudioTrack,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernChoiceRow(
+        title = localizedTrackDisplayName(track.label, track.language, track.index),
+        detail = track.language?.takeIf { it.isNotBlank() && it != "und" }?.let { languageLabelForCode(it) },
+        selected = isSelected, onClick = onClick, trailing = {
+            if (isSelected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.nuvio.colors.accent)
+        })
 }

@@ -1,9 +1,14 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.profiles
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,7 +50,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -426,6 +430,18 @@ private fun ProfileAvatarCard(
     enabled: Boolean,
     onClick: (Offset) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernProfileAvatarCard(profile = profile, isEditMode = isEditMode, animDelay = animDelay, enabled = enabled, onClick = onClick)
+    else OriginalProfileAvatarCard(profile = profile, isEditMode = isEditMode, animDelay = animDelay, enabled = enabled, onClick = onClick)
+}
+
+@Composable
+private fun OriginalProfileAvatarCard(
+    profile: NuvioProfile,
+    isEditMode: Boolean,
+    animDelay: Int,
+    enabled: Boolean,
+    onClick: (Offset) -> Unit,
+) {
     val avatarColor = remember(profile.avatarColorHex) {
         parseHexColor(profile.avatarColorHex)
     }
@@ -609,6 +625,16 @@ private fun AddProfileCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAddProfileCard(animDelay = animDelay, enabled = enabled, onClick = onClick)
+    else OriginalAddProfileCard(animDelay = animDelay, enabled = enabled, onClick = onClick)
+}
+
+@Composable
+private fun OriginalAddProfileCard(
+    animDelay: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     val animAlpha = remember { Animatable(0f) }
     val animScale = remember { Animatable(0.85f) }
     val animOffset = remember { Animatable(30f) }
@@ -677,5 +703,67 @@ private fun AddProfileCard(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernProfileAvatarCard(
+    profile: NuvioProfile,
+    isEditMode: Boolean,
+    animDelay: Int,
+    enabled: Boolean,
+    onClick: (Offset) -> Unit,
+) {
+    val avatarColor = remember(profile.avatarColorHex) {
+        parseHexColor(profile.avatarColorHex)
+    }
+    val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+    val avatarItem = remember(profile.avatarId, avatars) {
+        profile.avatarId?.let { id -> avatars.find { it.id == id } }
+    }
+    val avatarImageUrl = remember(profile.avatarUrl, avatarItem) {
+        profileAvatarImageUrl(profile, avatarItem)
+    }
+
+    var center by remember { mutableStateOf(Offset.Zero) }
+    Column(Modifier.width(152.dp).clip(RoundedCornerShape(24.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .clickable(enabled = enabled) { onClick(center) }
+        .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(104.dp).clip(RoundedCornerShape(24.dp)).background(avatarColor.copy(alpha = .15f))
+            .onGloballyPositioned { c -> center = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) },
+            contentAlignment = Alignment.Center) {
+            if (avatarImageUrl != null) NuvioAsyncImage(avatarImageUrl, profile.name,
+                Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animateIfPossible = true)
+            else Text(profile.name.take(1).uppercase(), style = MaterialTheme.typography.displaySmall, color = avatarColor)
+        }
+        Text(profile.name.ifBlank { stringResource(Res.string.profile_label_number, profile.profileIndex) },
+            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (isEditMode) Icon(Icons.Rounded.Edit, stringResource(Res.string.profile_edit_accessibility), modifier = Modifier.size(18.dp))
+        else if (profile.pinEnabled) Icon(Icons.Rounded.Lock, stringResource(Res.string.profile_locked_accessibility), modifier = Modifier.size(18.dp))
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAddProfileCard(
+    animDelay: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.width(152.dp).clip(RoundedCornerShape(24.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .clickable(enabled = enabled, onClick = onClick).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(104.dp).clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = .08f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+        }
+        Text(stringResource(Res.string.compose_profile_add_profile), style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

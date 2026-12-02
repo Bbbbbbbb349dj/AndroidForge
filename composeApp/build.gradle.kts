@@ -5,6 +5,7 @@ import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.CommandLineArgumentProvider
@@ -12,6 +13,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.Properties
 
 abstract class GenerateRuntimeConfigsTask : DefaultTask() {
@@ -197,6 +202,21 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
             )
         }
 
+        outDir.resolve("com/nuvio/app/features/settings").apply {
+            mkdirs()
+            resolve("CommunityConfig.kt").writeText(
+                """
+                |package com.nuvio.app.features.settings
+                |
+                |object CommunityConfig {
+                |    const val CONTRIBUTIONS_URL = "${props.getProperty("CONTRIBUTIONS_URL", "")}" 
+                |    const val SUPPORTERS_WALL_URL = "${props.getProperty("SUPPORTERS_WALL_URL", "https://nuvio.tv/api/supporters/wall")}"
+                |    const val DONATIONS_BASE_URL = "${props.getProperty("DONATIONS_BASE_URL", "")}" 
+                |    const val DONATIONS_DONATE_URL = "${props.getProperty("DONATIONS_DONATE_URL", "")}" 
+                |}
+                """.trimMargin()
+            )
+        }
     }
 }
 
@@ -321,7 +341,10 @@ fun runtimeConfigBoolean(key: String, default: Boolean): Boolean =
 
 val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generateRuntimeConfigs") {
     outputDir.set(generatedRuntimeConfigDir)
-    localPropertiesFile.set(rootProject.layout.projectDirectory.file("local.properties"))
+    // @Optional permits an unset input, not a configured path to a missing file.
+    rootProject.layout.projectDirectory.file("local.properties").takeIf { it.asFile.isFile }?.let {
+        localPropertiesFile.set(it)
+    }
     appVersionName.set(releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL", "SUPABASE_URL", fallback = publicNuvioApiUrl))
@@ -340,6 +363,56 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
 
 tasks.withType<KotlinCompilationTask<*>>().configureEach {
     dependsOn(generateRuntimeConfigs)
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+    if (providers.gradleProperty("nuvio.composeCompilerReports").map(String::toBoolean).getOrElse(false)) {
+        reportsDestination.set(layout.buildDirectory.dir("compose_compiler"))
+        metricsDestination.set(layout.buildDirectory.dir("compose_compiler"))
+    }
+}
+
+abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:Input
+    abstract val sha256: Property<String>
+
+    @get:OutputFile
+    abstract val outputFile: RegularFileProperty
+
+    @TaskAction
+    fun download() {
+        val aar = outputFile.get().asFile
+        aar.parentFile.mkdirs()
+        val partial = File(aar.path + ".part")
+        val url = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v${version.get()}/sherpa-onnx-${version.get()}.aar")
+        try {
+            url.toURL().openConnection().apply {
+                connectTimeout = 30_000
+                readTimeout = 60_000
+            }.getInputStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(partial.readBytes()).joinToString("") { "%02x".format(it) }
+            check(digest == sha256.get()) { "Checksum mismatch for $url" }
+            Files.move(partial.toPath(), aar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            partial.delete()
+        }
+    }
+}
+
+// Same pinned speech runtime as NuvioTV. Download only during a build, never at
+// configuration time, and verify the upstream release before adding it to the classpath.
+val sherpaOnnxVersion = "1.13.8"
+val sherpaOnnxSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
+val sherpaOnnxAar = layout.buildDirectory.file("audio-sync/sherpa-onnx-$sherpaOnnxVersion.aar")
+val downloadAudioSyncRuntime = tasks.register<DownloadAudioSyncRuntimeTask>("downloadAudioSyncRuntime") {
+    version.set(sherpaOnnxVersion)
+    sha256.set(sherpaOnnxSha256)
+    outputFile.set(sherpaOnnxAar)
 }
 
 kotlin {
@@ -443,7 +516,13 @@ kotlin {
         }
     }
     
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
+
     sourceSets {
+        all { languageSettings.optIn("coil3.annotation.ExperimentalCoilApi") }
+        matching { it.name.startsWith("ios") }.configureEach {
+            languageSettings.optIn("kotlinx.cinterop.BetaInteropApi")
+        }
         val commonMain by getting {
             kotlin.srcDir(generatedRuntimeConfigDir)
         }
@@ -454,6 +533,8 @@ kotlin {
             }
 
             dependencies {
+                implementation(files(sherpaOnnxAar).builtBy(downloadAudioSyncRuntime))
+                implementation("com.google.re2j:re2j:1.8")
                 implementation(libs.compose.uiToolingPreview)
                 implementation(libs.androidx.appcompat)
                 implementation(libs.androidx.documentfile)
@@ -463,6 +544,11 @@ kotlin {
                 implementation(libs.androidx.biometric)
                 implementation(libs.coil.gif)
                 implementation("androidx.recyclerview:recyclerview:1.4.0")
+                implementation("com.google.android.material:material:1.12.0")
+                implementation("androidx.constraintlayout:constraintlayout:2.2.0")
+                implementation("androidx.cardview:cardview:1.0.0")
+                implementation("androidx.coordinatorlayout:coordinatorlayout:1.2.0")
+                implementation("androidx.preference:preference-ktx:1.2.1")
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
                 implementation("com.google.code.gson:gson:2.11.0")
@@ -487,6 +573,8 @@ kotlin {
                 implementation(libs.androidx.media3.container)
                 implementation(libs.androidx.media3.extractor)
                 implementation(libs.mpv.android.lib)
+                // Embedded VideoLAN engine: no external VLC application is required.
+                implementation("org.videolan.android:libvlc-all:3.7.8")
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
                 if (androidDistribution == "full") {
                     implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
@@ -499,6 +587,7 @@ kotlin {
                     implementation(libs.conscrypt.android)
                     implementation("me.xdrop:fuzzywuzzy:1.4.0")
                     implementation("org.mozilla:rhino:1.8.1")
+                    implementation("com.github.albfernandez:juniversalchardet:2.5.0")
                     implementation("com.uwetrottmann.tmdb2:tmdb-java:2.13.0")
                     implementation("dev.whyoleg.cryptography:cryptography-core:0.6.0")
                     implementation("dev.whyoleg.cryptography:cryptography-provider-optimal:0.6.0")
@@ -562,6 +651,44 @@ kotlin {
             implementation(libs.supabase.realtime)
             implementation(libs.reorderable)
         }
+        // The pinned archive contains obsolete server tests that do not compile against
+        // its own APIs. Keep the full suite available; opt into a focused release gate.
+        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123", "v125", "repair", "interfaceAudit")) {
+            named("commonTest") {
+                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/EnglishSubtitlePolicyTest.kt", "**/CloudStreamNuvioAdapterTest.kt", "**/CloudStreamRepositoryParserTest.kt", "**/CloudStreamPackageInspectorTest.kt", "**/NuvioV119VerificationTest.kt")
+            }
+            if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("repair", "interfaceAudit")) {
+                named("commonTest") {
+                    kotlin.include(
+                        "**/LibrarySyncReconcilerTest.kt", "**/LibraryDeltaStateTest.kt",
+                        "**/LibraryDisplaySettingsTest.kt", "**/SearchHistoryRepositoryTest.kt",
+                        "**/ProfileSelectionRoutingTest.kt", "**/SettingsNavigationTest.kt",
+                        "**/AppUrlBridgeTest.kt", "**/DownloadQueuePolicyTest.kt",
+                        "**/EpisodeDownloadIndexTest.kt", "**/HomeCatalogParserTest.kt",
+                        "**/HomeCatalogDefinitionTest.kt", "**/HomeCatalogSectionTest.kt",
+                    )
+                }
+            }
+            named("androidHostTest") {
+                kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/AndroidDownloadTransferTest.kt", "**/DownloadsTransferWorkerTest.kt", "**/ThemeSettingsStorageTest.kt", "**/ThemeSettingsRepositoryTest.kt", "**/MpvUserShaderTest.kt")
+            }
+        }
+        if (providers.gradleProperty("nuvio.testSuite").orNull == "interfaceAudit") {
+            named("commonTest") {
+                kotlin.include(
+                    "**/DeviceSessionRegistrationTest.kt", "**/AddonEventsTest.kt", "**/AddonModelsTest.kt",
+                    "**/PluginPersistenceTest.kt", "**/PluginContentIdsTest.kt",
+                    "**/SubtitleSelectionModelTest.kt", "**/SubtitleAppearanceTest.kt",
+                    "**/SubtitleDevicePreferencesTest.kt", "**/PlayerStartupSubtitlesTest.kt",
+                )
+            }
+            named("androidHostTest") {
+                kotlin.include(
+                    "**/PlayerSubtitleRestoreTest.kt", "**/SubtitleAppearanceStorageTest.kt",
+                    "**/AndroidDownloadLifecycleTest.kt", "**/DownloadSubtitlesTest.kt",
+                )
+            }
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
@@ -589,4 +716,15 @@ configurations.matching { it.name == "iosMainImplementation" }.configureEach {
 configurations.all {
     exclude(group = "androidx.media3", module = "media3-exoplayer")
     exclude(group = "androidx.media3", module = "media3-ui")
+    exclude(group = "androidx.media3", module = "media3-exoplayer-hls")
+    exclude(group = "androidx.media3", module = "media3-common")
+    exclude(group = "androidx.media3", module = "media3-datasource")
+    exclude(group = "androidx.media3", module = "media3-datasource-okhttp")
+    exclude(group = "androidx.media3", module = "media3-extractor")
+}
+
+// Robolectric resolves SDK images outside Gradle's repositories. Use Maven Central's
+// canonical endpoint rather than repo1, whose redirects/TLS can fail on CI runners.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }

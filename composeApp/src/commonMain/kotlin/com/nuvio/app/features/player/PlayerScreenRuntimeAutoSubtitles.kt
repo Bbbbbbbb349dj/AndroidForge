@@ -111,6 +111,8 @@ internal fun PlayerScreenRuntime.notifyVolumeLevelForAutoSubtitle(level: PlayerA
 }
 
 internal fun PlayerScreenRuntime.clearAutoSubtitleState() {
+    subtitleAttachmentJob?.cancel()
+    subtitleAttachmentJob = null
     autoSubtitleMuteActivationJob?.cancel()
     autoSubtitleMuteActivationJob = null
     isAutoSubtitleShowing = false

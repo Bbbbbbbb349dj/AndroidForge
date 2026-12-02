@@ -120,3 +120,7 @@
 
 -keep class com.nuvio.app.features.player.aiostreams.AssSurface { *; }
 -keep interface com.nuvio.app.features.player.aiostreams.Thumbnails$Listener { *; }
+
+# Speech-recognition JNI reads these fields and classes by name.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keep interface com.k2fsa.sherpa.onnx.** { *; }

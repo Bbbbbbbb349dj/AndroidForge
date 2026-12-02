@@ -1,9 +1,14 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -21,6 +26,19 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 
 @Composable
 internal fun PlayerOverlayScaffold(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    overlayTint: Color = Color.Black.copy(alpha = 0.34f),
+    contentPadding: PaddingValues = PaddingValues(),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPlayerOverlayScaffold(visible = visible, onDismiss = onDismiss, modifier = modifier, overlayTint = overlayTint, contentPadding = contentPadding, content = content)
+    else OriginalPlayerOverlayScaffold(visible = visible, onDismiss = onDismiss, modifier = modifier, overlayTint = overlayTint, contentPadding = contentPadding, content = content)
+}
+
+@Composable
+internal fun OriginalPlayerOverlayScaffold(
     visible: Boolean,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,6 +89,32 @@ internal fun PlayerOverlayScaffold(
                     .padding(contentPadding),
                 content = content,
             )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPlayerOverlayScaffold(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    overlayTint: Color = Color.Black.copy(alpha = 0.34f),
+    contentPadding: PaddingValues = PaddingValues(),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    PlatformBackHandler(enabled = visible, onBack = onDismiss)
+    AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(140)), modifier = modifier) {
+        ModernPlayerChrome {
+            val outside = remember { MutableInteractionSource() }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .72f))
+                .clickable(interactionSource = outside, indication = null, onClick = onDismiss)) {
+                Box(Modifier.fillMaxSize().padding(12.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                    .background(com.nuvio.app.core.ui.modernCanvasBrush()).padding(contentPadding), content = content)
+            }
         }
     }
 }

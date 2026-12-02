@@ -99,4 +99,5 @@
     <string name="settings_nav_bar_style_classic">பாரம்பரியம்</string>
     <string name="settings_appearance_continue_watching_description">தொடர்ந்து பார்ப்பது பகுதியின் அமைப்புகள்.</string>
     <string name="settings_appearance_liquid_glass">திரவக் கண்ணாடி</string>
+    <string name="action_donate">நன்கொடை</string>
 </resources>

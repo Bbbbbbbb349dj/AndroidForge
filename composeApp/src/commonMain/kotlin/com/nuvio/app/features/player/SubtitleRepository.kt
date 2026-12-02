@@ -62,25 +62,25 @@ object SubtitleRepository {
             _error.value = null
             _addonSubtitles.value = emptyList()
 
+            // Title/ID lookup must not wait for a multi-gigabyte video's range/hash probes.
+            executeSubtitleLoad(type, videoId, extras)
+            if (_addonSubtitles.value.isNotEmpty()) return@launch
+            _isLoading.value = true
             val enrichedExtras = try {
-                val hashResult = computeVideoHash(sourceUrl, sourceHeaders)
-                if (hashResult != null) {
-                    val (hash, fileSize) = hashResult
-                    val updated = (extras ?: SubtitleRequestExtras()).copy(
-                        videoHash = hash,
-                        videoSize = extras?.videoSize ?: fileSize,
-                    )
-                    onExtrasUpdated(updated)
-                    updated
-                } else extras
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                extras
-            }
+                val hashResult = kotlinx.coroutines.withTimeoutOrNull(4_000L) { computeVideoHash(sourceUrl, sourceHeaders) }
+                hashResult?.let { (hash, size) ->
+                    (extras ?: SubtitleRequestExtras()).copy(videoHash = hash, videoSize = extras?.videoSize ?: size)
+                        .also(onExtrasUpdated)
+                } ?: extras
+            } catch (e: CancellationException) { throw e
+            } catch (_: Exception) { extras }
 
             executeSubtitleLoad(type, videoId, enrichedExtras)
         }
+    }
+
+    fun registerSubtitle(subtitle: AddonSubtitle) {
+            _addonSubtitles.update { current -> listOf(subtitle) + current.filterNot { it.selectionKey == subtitle.selectionKey } }
     }
 
     fun clear() {
@@ -110,6 +110,7 @@ object SubtitleRepository {
         val requests = addonSubtitleRequests(type, videoId, extras)
         if (requests.isEmpty()) {
             _isLoading.value = false
+            _error.value = "No subtitle lookup is available for this ID. Use Search English subtitles by title."
             return
         }
 

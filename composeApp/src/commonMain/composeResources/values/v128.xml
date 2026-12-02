@@ -1,0 +1,5 @@
+<resources>
+    <string name="v128_cloudstream_title">Embedded CloudStream player</string>
+    <string name="v128_cloudstream_notice">Includes adapted CS3IPlayer, subtitle processing, preview and live helpers from recloudstream/cloudstream, with its Media3 1.8 Matroska extractor. Runs within Nuvio using Nuvio controls. Corresponding source and modification details are included in this release source archive and linked repository.</string>
+    <string name="v128_cloudstream_license">GPL-3.0; retained Apache-2.0 notices for AOSP/Media3-derived files</string>
+</resources>

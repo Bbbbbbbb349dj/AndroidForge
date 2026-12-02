@@ -17,6 +17,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.downloads.LocalEpisodePlaylistRegistry
+import com.nuvio.app.features.downloads.LocalFolderVideosPlatform
+import com.nuvio.app.features.downloads.SmartDownloadsManager
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.P2pStreamRequest
 import com.nuvio.app.features.p2p.P2pStreamingEngine
@@ -37,6 +41,7 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.hasLikelyExpiringPlaybackCredentials
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
+import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.application.WatchingState
@@ -55,22 +60,53 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
-    LaunchedEffect(parentMetaType, parentMetaId) {
-        playerMeta = MetaDetailsRepository.peek(parentMetaType, parentMetaId)
-        playerMetaVideos = playerMeta?.videos.orEmpty()
-        if (playerMetaVideos.isEmpty()) {
+    val localFolderState by LocalFolderVideosPlatform.state.collectAsStateWithLifecycle()
+    val localPlaylistsState by LocalEpisodePlaylistRegistry.playlistsByKey.collectAsStateWithLifecycle()
+
+    fun mergeLocalPlaylistVideos(remoteVideos: List<MetaVideo>): List<MetaVideo> {
+        val localEps = LocalEpisodePlaylistRegistry.episodesForPlayback(parentMetaId, activeSourceUrl)
+        if (localEps.isEmpty()) return remoteVideos
+        return localEps.map { localEp ->
+            val remoteMatch = remoteVideos.firstOrNull {
+                it.season == localEp.seasonNumber && it.episode == localEp.episodeNumber
+            }
+            MetaVideo(
+                id = localEp.videoId,
+                title = localEp.episodeTitle?.takeIf { it.isNotBlank() }
+                    ?: remoteMatch?.title?.takeIf { it.isNotBlank() }
+                    ?: "Episode ${localEp.episodeNumber}",
+                released = remoteMatch?.released?.takeIf { PlayerNextEpisodeRules.hasEpisodeAired(it) }
+                    ?: "2000-01-01T00:00:00.000Z",
+                thumbnail = localEp.thumbnailUrl ?: remoteMatch?.thumbnail,
+                season = localEp.seasonNumber,
+                episode = localEp.episodeNumber,
+                overview = remoteMatch?.overview,
+            )
+        }
+    }
+
+    LaunchedEffect(parentMetaType, parentMetaId, activeSourceUrl, localFolderState.videos, localPlaylistsState) {
+        val peeked = if (parentMetaId.startsWith("local_series:") || parentMetaId.startsWith("local:")) {
+            null
+        } else {
+            MetaDetailsRepository.peek(parentMetaType, parentMetaId)
+        }
+        if (peeked != null) playerMeta = peeked
+        val initialMerged = mergeLocalPlaylistVideos(playerMeta?.videos.orEmpty())
+        playerMetaVideos = initialMerged
+        if (playerMeta == null && !parentMetaId.startsWith("local_series:") && !parentMetaId.startsWith("local:")) {
             MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.let { meta ->
                 playerMeta = meta
-                playerMetaVideos = meta.videos
+                playerMetaVideos = mergeLocalPlaylistVideos(meta.videos)
             }
         }
     }
 
-    LaunchedEffect(metaUiState.meta, parentMetaType, parentMetaId) {
+    LaunchedEffect(metaUiState.meta, parentMetaType, parentMetaId, activeSourceUrl) {
         val currentMeta = metaUiState.meta ?: return@LaunchedEffect
         if (currentMeta.type == parentMetaType && currentMeta.id == parentMetaId) {
             playerMeta = currentMeta
-            playerMetaVideos = currentMeta.videos
+            playerMetaVideos = mergeLocalPlaylistVideos(currentMeta.videos)
         }
     }
 
@@ -89,6 +125,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         playbackSnapshotKey = null
         cancelNextEpisodeAutoPlay()
         isScrubbingTimeline = false
+        pendingSeekTarget = null
         scrubbingPositionMs = null
         seekPreview = null
         liveGestureFeedback = null
@@ -118,6 +155,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         selectedSubtitleIndex = -1
         selectedAddonSubtitleId = null
         useCustomSubtitles = false
+        showManualRecommendations = false
         showSourcesPanel = false
         showEpisodesPanel = false
         showChaptersPanel = false
@@ -207,13 +245,15 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
     BindAudioDelayEffects()
     BindAudioAmplificationEffects()
+    BindNightModeEffects()
 
     LaunchedEffect(selectedAddonSubtitleId, useCustomSubtitles, activeSourceUrl) {
         subtitleAutoSyncState = SubtitleAutoSyncUiState()
     }
 
-    LaunchedEffect(playerController, subtitleStyle) {
-        playerController?.applySubtitleStyle(subtitleStyle)
+    val activeStyle = activeSubtitleStyle
+    LaunchedEffect(playerController, activeStyle) {
+        playerController?.applySubtitleStyle(activeStyle)
     }
 
     // iOS recognises hardware keys in the mpv view controller, because its UIKit view can hold
@@ -389,7 +429,30 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
     DisposableEffect(activeSourceUrl) {
         val effectSourceUrl = activeSourceUrl
-        onDispose { ServerPlayback.stop(effectSourceUrl) }
+        onDispose {
+            ServerPlayback.stop(effectSourceUrl)
+            // Only the session that still plays this URL is closed; a newer one keeps playing.
+            UsenetPlayback.release(effectSourceUrl)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        SmartDownloadsManager.onPlayerEntered(
+            sourceUrl = activeSourceUrl,
+            parentMetaId = playbackSession.parentMetaId,
+            season = activeSeasonNumber,
+            episode = activeEpisodeNumber,
+            videoId = playbackSession.videoId,
+        )
+        PlayerStreamsRepository.pauseSearchForPlayback()
+        onDispose {
+            SmartDownloadsManager.scheduleExitFlush()
+            args.launchId?.let { launchId -> PlayerLaunchStore.update(launchId) { currentLaunch(it) } }
+            playerController?.clearNowPlayingInfo()
+            P2pStreamingEngine.shutdown()
+            cancelNextEpisodePreload()
+            PlayerStreamsRepository.clearAll()
+        }
     }
 
     DisposableEffect(playbackSession.videoId, activeSourceUrl, activeSourceAudioUrl) {
@@ -403,18 +466,9 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                 activeSourceAudioUrl == effectSourceAudioUrl
             ) {
                 flushWatchProgress()
+            } else if (playbackSession.videoId != effectVideoId) {
+                SmartDownloadsManager.flushPendingWatchedDeletions()
             }
-        }
-    }
-
-    DisposableEffect(Unit) {
-        PlayerStreamsRepository.pauseSearchForPlayback()
-        onDispose {
-            args.launchId?.let { launchId -> PlayerLaunchStore.update(launchId) { currentLaunch(it) } }
-            playerController?.clearNowPlayingInfo()
-            P2pStreamingEngine.shutdown()
-            cancelNextEpisodePreload()
-            PlayerStreamsRepository.clearAll()
         }
     }
 }
@@ -430,6 +484,8 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         playbackSnapshot.isLoading,
         showParentalGuide,
         showSpeedPanel,
+        showManualRecommendations,
+        showToolbarCustomizer,
         errorMessage,
     ) {
         if (
@@ -440,6 +496,8 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
             playbackSnapshot.isLoading ||
             showParentalGuide ||
             showSpeedPanel ||
+            showManualRecommendations ||
+            showToolbarCustomizer ||
             errorMessage != null
         ) {
             return@LaunchedEffect
@@ -784,7 +842,15 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 meta = meta,
                 fallbackItemId = parentMetaId,
                 fallbackItemType = parentMetaType,
-            ).moreLikeThis
+            ).moreLikeThis.ifEmpty {
+                com.nuvio.app.features.tmdb.TmdbMetadataService.fetchMoreLikeThisPage(
+                    itemId = meta.imdbId ?: parentMetaId,
+                    itemType = parentMetaType,
+                    page = 1,
+                    settings = com.nuvio.app.features.tmdb.TmdbSettingsRepository.snapshot()
+                        .copy(enabled = true, useMoreLikeThis = true),
+                ).items
+            }
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             .getOrNull()
     }
@@ -910,9 +976,12 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
         try {
             PlayerStreamsRepository.loadSources(
                 type = type,
+                parentMetaId = parentMetaId,
                 videoId = currentVideoId,
+                parentMetaType = parentMetaType,
                 season = season,
                 episode = episode,
+                searchTitle = playerMeta?.name ?: title,
                 forceRefresh = true,
             )
 
@@ -943,8 +1012,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
 
             val candidate = refreshedStream
             if (candidate == null) {
-                errorMessage = message
-                controlsVisible = !playerControlsLocked
+                showErrorUnlessSourceFallback(message)
                 return@launch
             }
             // Debrid links are always requested anew; a prepared or in-memory one may be the expired link.
@@ -959,16 +1027,14 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
             ) {
                 is DirectDebridPlayableResult.Success -> resolved.stream
                 else -> {
-                    errorMessage = message
-                    controlsVisible = !playerControlsLocked
+                    showErrorUnlessSourceFallback(message)
                     return@launch
                 }
             }
 
             val refreshedUrl = stream.playableDirectUrl
             if (refreshedUrl.isNullOrBlank() || refreshedUrl == failedUrl) {
-                errorMessage = message
-                controlsVisible = !playerControlsLocked
+                showErrorUnlessSourceFallback(message)
                 return@launch
             }
 
@@ -994,6 +1060,11 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
             activeInitialProgressFraction = null
             showSourcesPanel = false
             controlsVisible = true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            // Never fail silently: surface through the same fallback gate as other failures.
+            showErrorUnlessSourceFallback(message)
         } finally {
             PlayerStreamsRepository.stopSourcesLoading()
         }
@@ -1011,8 +1082,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     credentialRefreshJob = scope.launch {
         val playback = ServerPlayback.fallback(failedUrl)
         if (playback == null) {
-            errorMessage = message
-            controlsVisible = !playerControlsLocked
+            showErrorUnlessSourceFallback(message)
             return@launch
         }
         externalSubtitles = playback.subtitles

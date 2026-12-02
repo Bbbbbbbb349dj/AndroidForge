@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.home.components
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -52,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -111,9 +114,11 @@ import com.nuvio.app.core.ui.withVerticalBar
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -265,7 +270,8 @@ internal fun HomeHeroSection(
         }
     }
 
-    ScreenActivityEffect(autoScrollPage, items.size, effectiveTrailerPlaybackEnabled) { active ->
+    var heroTouchCount by remember { mutableIntStateOf(0) }
+    ScreenActivityEffect(autoScrollPage, items.size, effectiveTrailerPlaybackEnabled, heroTouchCount) { active ->
         if (!active || items.size <= 1 || effectiveTrailerPlaybackEnabled) return@ScreenActivityEffect
         delay(HERO_AUTO_SCROLL_INTERVAL_MS)
         while (pagerState.isScrollInProgress) {
@@ -273,7 +279,9 @@ internal fun HomeHeroSection(
         }
 
         val nextPage = pagerState.currentPage + 1
-        pagerState.animateScrollToPage(nextPage)
+        withContext(NonCancellable) {
+            pagerState.animateScrollToPage(nextPage)
+        }
     }
 
     val isCardStyle = heroStyle == HomeHeroStyle.CARD
@@ -306,6 +314,7 @@ internal fun HomeHeroSection(
                     pagerState = pagerState,
                     itemCount = items.size,
                     coroutineScope = coroutineScope,
+                    onTouch = { heroTouchCount += 1 },
                 )
                 .clip(heroShape),
         ) {
@@ -841,6 +850,23 @@ private fun HeroContentBlock(
     ratingsAboveMetadata: Boolean = false,
     onItemClick: ((MetaPreview) -> Unit)?,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernHeroContentBlock(item = item, layout = layout, showImdbRating = showImdbRating, showMdbListRatings = showMdbListRatings, showHeroOverview = showHeroOverview, showHeroDetailsButton = showHeroDetailsButton, heroDisplayMode = heroDisplayMode, compactHeroMetadata = compactHeroMetadata, ratingsAboveMetadata = ratingsAboveMetadata, onItemClick = onItemClick)
+    else OriginalHeroContentBlock(item = item, layout = layout, showImdbRating = showImdbRating, showMdbListRatings = showMdbListRatings, showHeroOverview = showHeroOverview, showHeroDetailsButton = showHeroDetailsButton, heroDisplayMode = heroDisplayMode, compactHeroMetadata = compactHeroMetadata, ratingsAboveMetadata = ratingsAboveMetadata, onItemClick = onItemClick)
+}
+
+@Composable
+private fun OriginalHeroContentBlock(
+    item: MetaPreview,
+    layout: HomeHeroLayout,
+    showImdbRating: Boolean,
+    showMdbListRatings: Boolean,
+    showHeroOverview: Boolean,
+    showHeroDetailsButton: Boolean,
+    heroDisplayMode: com.nuvio.app.features.settings.NuvioHeroDisplayMode = com.nuvio.app.features.settings.NuvioHeroDisplayMode.Balanced,
+    compactHeroMetadata: Boolean = false,
+    ratingsAboveMetadata: Boolean = false,
+    onItemClick: ((MetaPreview) -> Unit)?,
+) {
     var logoLoadError by remember(item.type, item.id, item.logo) {
         mutableStateOf(false)
     }
@@ -936,16 +962,45 @@ private fun HeroContentBlock(
         }
 
         if (synopsis != null && showHeroOverview) {
+            var heroSynopsisExpanded by remember(item.type, item.id, synopsis) { mutableStateOf(false) }
+            var heroSynopsisOverflow by remember(item.type, item.id, synopsis) { mutableStateOf(false) }
             Spacer(modifier = Modifier.height(if (compactHeroMetadata) 6.dp else 10.dp))
-            Text(
-                text = synopsis,
-                modifier = Modifier.fillMaxWidth(),
-                style = if (compactHeroMetadata) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
-                textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
-                maxLines = maxOverviewLines,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = heroSynopsisOverflow || heroSynopsisExpanded) {
+                        heroSynopsisExpanded = !heroSynopsisExpanded
+                    },
+                horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = synopsis,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = if (compactHeroMetadata) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+                    textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
+                    maxLines = if (heroSynopsisExpanded) Int.MAX_VALUE else maxOverviewLines,
+                    overflow = if (heroSynopsisExpanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+                    onTextLayout = { result ->
+                        if (!heroSynopsisExpanded && result.hasVisualOverflow) {
+                            heroSynopsisOverflow = true
+                        }
+                    },
+                )
+                if (heroSynopsisOverflow || heroSynopsisExpanded) {
+                    Text(
+                        text = if (heroSynopsisExpanded) "Show less" else "⋯ Show more",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { heroSynopsisExpanded = !heroSynopsisExpanded }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
         }
 
         if (showHeroDetailsButton && onItemClick != null) {
@@ -1106,12 +1161,14 @@ private fun Modifier.homeHeroPagerGesture(
     pagerState: PagerState,
     itemCount: Int,
     coroutineScope: CoroutineScope,
+    onTouch: () -> Unit = {},
 ): Modifier {
     if (itemCount <= 1) return this
 
     return pointerInput(pagerState, itemCount) {
         awaitEachGesture {
             val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            onTouch()
             val widthPx = size.width.toFloat().takeIf { it > 0f } ?: return@awaitEachGesture
             val velocityTracker = VelocityTracker().apply {
                 addPosition(down.uptimeMillis, down.position)
@@ -1182,5 +1239,191 @@ private fun resolveHeroTargetPage(
         totalDx > 0f -> (currentPage - 1).coerceAtLeast(0)
         totalDx < 0f -> (currentPage + 1).coerceAtMost(pageCount - 1)
         else -> currentPage
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernHeroContentBlock(
+    item: MetaPreview,
+    layout: HomeHeroLayout,
+    showImdbRating: Boolean,
+    showMdbListRatings: Boolean,
+    showHeroOverview: Boolean,
+    showHeroDetailsButton: Boolean,
+    heroDisplayMode: com.nuvio.app.features.settings.NuvioHeroDisplayMode = com.nuvio.app.features.settings.NuvioHeroDisplayMode.Balanced,
+    compactHeroMetadata: Boolean = false,
+    ratingsAboveMetadata: Boolean = false,
+    onItemClick: ((MetaPreview) -> Unit)?,
+) {
+    var logoLoadError by remember(item.type, item.id, item.logo) {
+        mutableStateOf(false)
+    }
+    val logoUrl = item.logo?.takeIf { it.isNotBlank() }
+    val effectiveLogoFraction = if (heroDisplayMode == com.nuvio.app.features.settings.NuvioHeroDisplayMode.Cinematic) {
+        (layout.logoWidthFraction * 1.15f).coerceAtMost(0.85f)
+    } else {
+        layout.logoWidthFraction
+    }
+
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (!item.poster.isNullOrBlank()) AsyncImage(item.poster, item.name,
+            Modifier.size(76.dp, 114.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .animateContentSize(),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        if (logoUrl != null && !logoLoadError) {
+            AsyncImage(
+                model = logoUrl,
+                contentDescription = item.name,
+                modifier = Modifier
+                    .fillMaxWidth(effectiveLogoFraction)
+                    .aspectRatio(2.6f)
+                    .clickable(enabled = onItemClick != null) {
+                        onItemClick?.invoke(item)
+                    },
+                alignment = if (layout.isTablet) Alignment.CenterStart else Alignment.Center,
+                contentScale = ContentScale.Fit,
+                onError = { logoLoadError = true },
+            )
+        } else {
+            Text(
+                text = item.name,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = onItemClick != null) {
+                        onItemClick?.invoke(item)
+                    },
+                style = if (layout.isTablet) {
+                    MaterialTheme.typography.displaySmall
+                } else {
+                    MaterialTheme.typography.displaySmall
+                },
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Start,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        val detailsState = remember(item.type, item.id) {
+            mutableStateOf(MetaDetailsRepository.peek(item.type, item.id))
+        }
+        LaunchedEffect(item.type, item.id) {
+            if (detailsState.value == null) {
+                detailsState.value = runCatching {
+                    MetaDetailsRepository.fetch(item.type, item.id)
+                }.getOrNull()
+            }
+        }
+        val details = detailsState.value
+        // Fill the gaps a catalog preview leaves (rating, age rating, genre) from
+        // the cached details so the upstream meta rows stay populated on Enhanced.
+        val metaItem = remember(item, details) {
+            if (details == null) {
+                item
+            } else {
+                item.copy(
+                    imdbRating = item.imdbRating ?: details.imdbRating,
+                    releaseInfo = item.releaseInfo ?: details.releaseInfo,
+                    genres = item.genres.ifEmpty { details.genres },
+                    ageRating = item.ageRating ?: details.ageRating,
+                )
+            }
+        }
+        val synopsis = (item.description ?: details?.description)?.trim()?.takeIf { it.isNotBlank() }
+
+        Spacer(modifier = Modifier.height(if (compactHeroMetadata) 8.dp else 12.dp))
+        HomeHeroMetaRows(
+            item = metaItem,
+            isTablet = layout.isTablet,
+            showImdbRating = showImdbRating,
+            showMdbListRatings = showMdbListRatings,
+            compactMetadata = compactHeroMetadata,
+            ratingsAboveMetadata = ratingsAboveMetadata,
+        )
+
+        val maxOverviewLines = when (heroDisplayMode) {
+            com.nuvio.app.features.settings.NuvioHeroDisplayMode.Cinematic -> 1
+            com.nuvio.app.features.settings.NuvioHeroDisplayMode.InfoRich -> 4
+            com.nuvio.app.features.settings.NuvioHeroDisplayMode.Balanced -> 2
+        }
+
+        if (synopsis != null && showHeroOverview) {
+            var heroSynopsisExpanded by remember(item.type, item.id, synopsis) { mutableStateOf(false) }
+            var heroSynopsisOverflow by remember(item.type, item.id, synopsis) { mutableStateOf(false) }
+            Spacer(modifier = Modifier.height(if (compactHeroMetadata) 6.dp else 10.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = heroSynopsisOverflow || heroSynopsisExpanded) {
+                        heroSynopsisExpanded = !heroSynopsisExpanded
+                    },
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Text(
+                    text = synopsis,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = if (compactHeroMetadata) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+                    textAlign = TextAlign.Start,
+                    maxLines = if (heroSynopsisExpanded) Int.MAX_VALUE else maxOverviewLines,
+                    overflow = if (heroSynopsisExpanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+                    onTextLayout = { result ->
+                        if (!heroSynopsisExpanded && result.hasVisualOverflow) {
+                            heroSynopsisOverflow = true
+                        }
+                    },
+                )
+                if (heroSynopsisOverflow || heroSynopsisExpanded) {
+                    Text(
+                        text = if (heroSynopsisExpanded) "Show less" else "⋯ Show more",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { heroSynopsisExpanded = !heroSynopsisExpanded }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+
+        if (showHeroDetailsButton && onItemClick != null) {
+            Spacer(modifier = Modifier.height(if (compactHeroMetadata) 6.dp else 10.dp))
+            Surface(
+                onClick = { onItemClick(item) },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "Details",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+            }
+        }
+    }
     }
 }

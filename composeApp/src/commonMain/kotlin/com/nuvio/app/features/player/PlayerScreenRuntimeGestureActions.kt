@@ -73,6 +73,7 @@ internal fun PlayerScreenRuntime.lockPlayerControls() {
     showAudioModal = false
     showSubtitleModal = false
     showVideoSettingsModal = false
+    showToolbarCustomizer = false
     showStreamInfoModal = false
     showUserRatingSheet = false
     showStreamInfo = false
@@ -114,23 +115,38 @@ internal fun PlayerScreenRuntime.showSeekFeedback(direction: PlayerSeekDirection
 internal fun PlayerScreenRuntime.showHorizontalSeekPreview(previewPositionMs: Long, baselinePositionMs: Long) {
     val deltaMs = previewPositionMs - baselinePositionMs
     val direction = if (deltaMs < 0L) PlayerSeekDirection.Backward else PlayerSeekDirection.Forward
+    val totalDurationMs = playbackSnapshot.durationMs
+    val formattedTarget = if (totalDurationMs > 0L) {
+        "${formatPlaybackTime(previewPositionMs)} / ${formatPlaybackTime(totalDurationMs)}"
+    } else {
+        formatPlaybackTime(previewPositionMs)
+    }
+    val absDeltaSeconds = (abs(deltaMs) / 1000f).roundToInt()
+    val signedDeltaLabel = buildString {
+        append(if (deltaMs >= 0L) "+" else "-")
+        if (absDeltaSeconds >= 60) {
+            append(formatPlaybackTime(abs(deltaMs)))
+        } else {
+            append("${absDeltaSeconds}s")
+        }
+    }
     liveGestureFeedback = GestureFeedbackState(
-        message = formatPlaybackTime(previewPositionMs),
+        message = formattedTarget,
         icon = if (direction == PlayerSeekDirection.Forward) {
             GestureFeedbackIcon.SeekForward
         } else {
             GestureFeedbackIcon.SeekBackward
         },
-        secondaryMessageRes = if (deltaMs >= 0L) {
-            Res.string.compose_player_seek_delta_forward
-        } else {
-            Res.string.compose_player_seek_delta_backward
-        },
-        secondaryMessageArgs = listOf((abs(deltaMs) / 1000f).roundToInt()),
+        secondaryMessage = signedDeltaLabel,
         secondaryMessageColor = if (direction == PlayerSeekDirection.Forward) {
             Color(0xFF6EE7A8)
         } else {
             Color(0xFFFF9A76)
+        },
+        level = if (totalDurationMs > 0L) {
+            (previewPositionMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
+        } else {
+            null
         },
     )
 }
@@ -223,7 +239,8 @@ internal fun PlayerScreenRuntime.seekBy(offsetMs: Long) {
     val targetMs = if (isPartyControlLocked) ownSeekTarget(requestedMs) ?: return else requestedMs
     lastManualSkipSeekPositions = fromMs to targetMs
     pendingSeekTarget = targetMs to TimeSource.Monotonic.markNow()
-    if (isPartySynced) playerController?.seekTo(targetMs) else playerController?.seekBy(offsetMs)
+    scrubbingPositionMs = targetMs
+    playerController?.seekTo(targetMs)
     scheduleProgressSyncAfterSeek()
     publishPartyPlayback(positionMs = targetMs)
     controlsVisible = true
@@ -250,8 +267,7 @@ internal fun PlayerScreenRuntime.handleKeyboardShortcut(shortcut: PlayerKeyboard
         PlayerKeyboardShortcut.VolumeUp -> changeVolumeBy(PlayerKeyVolumeStep)
         PlayerKeyboardShortcut.VolumeDown -> changeVolumeBy(-PlayerKeyVolumeStep)
         PlayerKeyboardShortcut.Exit -> {
-            flushWatchProgress()
-            args.onBack()
+            exitPlayer()
         }
     }
 }
@@ -306,13 +322,15 @@ internal fun PlayerScreenRuntime.handleDoubleTapSeek(direction: PlayerSeekDirect
 internal fun PlayerScreenRuntime.cycleResizeMode() {
     val nextMode = resizeMode.next()
     resizeMode = nextMode
-    lastSyncedSettingsResizeMode = nextMode
+    // Keep the watermark at the last COLLECTED settings value. Advancing it here
+    // lets an intervening composition apply stale settings over this user action.
     PlayerSettingsRepository.setResizeMode(nextMode)
     rawVideoZoom = 1f
-    if (videoZoom != 1f) {
-        videoZoom = 1f
-        playerController?.setVideoZoom(1f)
-    }
+    videoZoom = 1f
+    // Reset native/manual zoom even if Compose already believes it is at 1x.
+    // Apply the resize after that reset (VLC's manual scale can override its fit mode).
+    playerController?.setVideoZoom(1f)
+    playerController?.setResizeMode(nextMode)
     showGestureMessage(
         when (nextMode) {
             PlayerResizeMode.Fit -> resizeModeFitLabel

@@ -19,9 +19,14 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.pluginContentId
 import com.nuvio.app.features.plugins.PluginsUiState
+import com.nuvio.app.features.cloudstream.CloudStreamLiveLinkHub
 import com.nuvio.app.features.cloudstream.CloudStreamRepository
 import com.nuvio.app.features.cloudstream.parseCloudStreamRouteId
 import com.nuvio.app.features.servers.ServerStreams
+import com.nuvio.app.features.usenet.BuiltInUsenetOrder
+import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetStreamSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -47,11 +53,23 @@ object StreamsRepository {
     private val _uiState = MutableStateFlow(StreamsUiState())
     val uiState: StateFlow<StreamsUiState> = _uiState.asStateFlow()
 
-    private val cloudStreamSemaphore = Semaphore(4)
-    private const val STREAM_PROVIDER_TIMEOUT_MS = 35_000L
+    private val cloudStreamSemaphore = Semaphore(8)
+    private const val STREAM_PROVIDER_TIMEOUT_MS = 90_000L
 
     private var activeJob: Job? = null
     private var activeRequestKey: String? = null
+
+    init {
+        // A release that just failed for good, or played, is relabelled and moved in the list on screen.
+        scope.launch {
+            UsenetPlayback.outcomeChanges.drop(1).collect {
+                _uiState.update { current ->
+                    val groups = UsenetPlayback.arrangeOutcomes(current.groups)
+                    if (groups === current.groups) current else current.copy(groups = groups)
+                }
+            }
+        }
+    }
 
     fun requestToken(
         type: String,
@@ -263,22 +281,43 @@ object StreamsRepository {
                 showDirectAutoPlayOverlay = isDirectAutoPlayFlow,
             )
             activeJob = scope.launch {
-                val result = runCatching {
-                    withTimeoutOrNull(STREAM_PROVIDER_TIMEOUT_MS) {
-                        CloudStreamRepository.loadLinks(cloudStreamRoute.providerId, cloudStreamRoute.data)
-                    } ?: error("$providerName timed out")
-                }.fold(
-                    onSuccess = { it },
-                    onFailure = { Result.failure(it) },
+                val result = loadCloudStreamRouteProgressive(
+                    providerId = cloudStreamRoute.providerId,
+                    providerName = providerName,
+                    linkData = cloudStreamRoute.data,
+                    timeoutMs = STREAM_PROVIDER_TIMEOUT_MS,
+                    forceRefresh = forceRefresh,
+                    onProgress = { partialStreams ->
+                        if (activeRequestKey != requestKey || partialStreams.isEmpty()) return@loadCloudStreamRouteProgressive
+                        val orderedPartial = partialStreams.sortedForGroupedDisplay()
+                        val presentedPartial = StreamBadgePresentation.apply(
+                            groups = listOf(
+                                AddonStreamGroup(
+                                    addonName = providerName,
+                                    addonId = providerAddonId,
+                                    streams = orderedPartial,
+                                    isLoading = true,
+                                ),
+                            ),
+                            rules = streamBadgeRules,
+                        )
+                        _uiState.update { current ->
+                            if (current.requestToken != requestToken) return@update current
+                            val existing = current.groups.firstOrNull { it.addonId == providerAddonId }
+                            if (existing != null && !existing.isLoading) return@update current
+                            current.copy(
+                                groups = presentedPartial,
+                                activeAddonIds = setOf(providerAddonId),
+                                isAnyLoading = true,
+                                emptyStateReason = null,
+                            )
+                        }
+                    },
                 )
                 if (activeRequestKey != requestKey) return@launch
                 result.fold(
-                    onSuccess = { sources ->
-                        val streams = cloudStreamSourcesToStreamItems(
-                            providerId = cloudStreamRoute.providerId,
-                            providerName = providerName,
-                            sources = sources,
-                        )
+                    onSuccess = { rawStreams ->
+                        val streams = rawStreams.sortedForGroupedDisplay()
                         val presentedGroup = StreamBadgePresentation.apply(
                             groups = listOf(
                                 AddonStreamGroup(
@@ -344,6 +383,8 @@ object StreamsRepository {
             repositories = pluginUiState.repositories,
             groupByRepository = pluginUiState.groupStreamsByRepository,
         )
+        // Built-in sources are searched on play, so a title can play even with no addon installed.
+        val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
 
         fun showOnlyDownloadedOrEmpty(reason: StreamsEmptyStateReason, logMessage: String) {
             _uiState.value = if (downloadedGroup != null) {
@@ -365,7 +406,7 @@ object StreamsRepository {
             }
         }
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && cloudStreamProviderGroups.isEmpty()) {
+        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && cloudStreamProviderGroups.isEmpty() && usenetSource == null) {
             showOnlyDownloadedOrEmpty(
                 StreamsEmptyStateReason.NoAddonsInstalled,
                 "No stream addons, plugin scrapers, or CloudStream providers installed for type=$type id=$videoId",
@@ -382,6 +423,7 @@ object StreamsRepository {
                     addonName = addon.displayTitle.ifBlank { manifest.name },
                     addonId = addon.streamAddonInstanceId(manifest.id),
                     manifest = manifest,
+                    manifestUrl = addon.manifestUrl,
                 )
             }
 
@@ -392,7 +434,7 @@ object StreamsRepository {
                 "for type=$type id=$videoId",
         )
 
-        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && cloudStreamProviderGroups.isEmpty()) {
+        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && cloudStreamProviderGroups.isEmpty() && usenetSource == null) {
             showOnlyDownloadedOrEmpty(
                 StreamsEmptyStateReason.NoCompatibleAddons,
                 "No compatible stream addon, plugin, or CloudStream provider for type=$type id=$videoId",
@@ -401,7 +443,12 @@ object StreamsRepository {
         }
 
         // Initialise loading placeholders
-        val installedAddonOrder = streamAddons.map { it.addonName }
+        val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
+            addonNames = streamAddons.map { it.addonName },
+            addonUrls = streamAddons.map { it.manifestUrl },
+            usenetName = usenetSource?.addonName,
+            addonsAbove = UsenetRepository.sources().addonsAbove,
+        )
         val initialGroups = listOfNotNull(downloadedGroup) + StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
             AddonStreamGroup(
                 addonName = addon.addonName,
@@ -423,7 +470,7 @@ object StreamsRepository {
                 streams = emptyList(),
                 isLoading = true,
             )
-        } + serverSources.map { it.loadingGroup() }, installedAddonOrder, preferredGroupIds)
+        } + serverSources.map { it.loadingGroup() } + listOfNotNull(usenetSource?.loadingGroup()), installedAddonOrder, preferredGroupIds)
         val isInitiallyLoading = initialGroups.any { it.isLoading }
         _uiState.value = StreamsUiState(
             requestToken = requestToken,
@@ -445,11 +492,12 @@ object StreamsRepository {
             val totalTasks = streamAddons.size +
                 pluginProviderGroups.sumOf { it.scrapers.size } +
                 serverSources.size +
-                cloudStreamProviderGroups.size
+                cloudStreamProviderGroups.size + if (usenetSource != null) 1 else 0
 
             val installedAddonNames = installedAddonOrder.toSet()
             val installedAddonIds = streamAddons.map { it.addonId }.toSet()
             val debridAvailabilityJobs = mutableListOf<Job>()
+            val autoPlayAddonIds = installedAddonIds + listOfNotNull(usenetSource?.addonId)
             var autoSelectTriggered = false
             var timeoutElapsed = false
             fun smartRanking(): SmartAutoPlayRanking? = smartDevice?.let { device ->
@@ -577,7 +625,7 @@ object StreamsRepository {
                 if (
                     _uiState.value.groups.areAutoPlaySourcesLoaded(
                         source = playerSettings.streamAutoPlaySource,
-                        installedAddonIds = installedAddonIds,
+                        installedAddonIds = autoPlayAddonIds,
                     )
                 ) {
                     settleAutoPlay(evaluateAutoPlay())
@@ -591,14 +639,43 @@ object StreamsRepository {
             }
 
             fun presentStreamGroup(group: AddonStreamGroup): AddonStreamGroup {
+                // Results held from earlier predate releases tried since: label and arrange them again.
+                val arrangedGroup = UsenetPlayback.arrangeOutcomes(group)
                 val badgeGroup = StreamBadgePresentation.apply(
-                    groups = listOf(group),
+                    groups = listOf(arrangedGroup),
                     rules = streamBadgeRules,
-                ).firstOrNull() ?: group
+                ).firstOrNull() ?: arrangedGroup
                 return DebridStreamPresentation.apply(
                     groups = listOf(badgeGroup),
                     settings = debridSettings,
                 ).firstOrNull() ?: badgeGroup
+            }
+
+            fun publishPartialCloudStreamGroup(partialGroup: AddonStreamGroup) {
+                if (partialGroup.streams.isEmpty()) return
+                val presented = presentStreamGroup(partialGroup)
+                _uiState.update { current ->
+                    val target = current.groups.firstOrNull { it.addonId == presented.addonId }
+                    if (target != null && !target.isLoading) return@update current
+                    val updated = StreamAutoPlaySelector.orderAddonStreams(
+                        groups = current.groups.map { g ->
+                            if (g.addonId == presented.addonId) {
+                                presented.copy(isLoading = true, error = null)
+                            } else {
+                                g
+                            }
+                        },
+                        installedOrder = installedAddonOrder,
+                        preferredGroupIds = preferredGroupIds,
+                    )
+                    val anyLoading = updated.any { it.isLoading }
+                    current.copy(
+                        groups = updated,
+                        isAnyLoading = anyLoading,
+                        emptyStateReason = updated.toEmptyStateReason(anyLoading),
+                    )
+                }
+                updateAutoPlayAfterStreamsChanged()
             }
 
             fun publishAddonGroup(group: AddonStreamGroup) {
@@ -759,6 +836,15 @@ object StreamsRepository {
                 }
             }
 
+            usenetSource?.let { source ->
+                launch {
+                    source.search().collect { group ->
+                        if (group.isLoading) publishPartialCloudStreamGroup(group)
+                        else publishCompletion(StreamLoadCompletion.Addon(group))
+                    }
+                }
+            }
+
             serverSources.forEach { source ->
                 launch { publishCompletion(StreamLoadCompletion.Addon(source.load())) }
             }
@@ -817,6 +903,17 @@ object StreamsRepository {
                             resolveCloudStreamProviderStreams(
                                 providerGroup = providerGroup,
                                 request = cloudStreamSearchRequest,
+                                forceRefresh = forceRefresh,
+                                onProgress = { partialStreams ->
+                                    publishPartialCloudStreamGroup(
+                                        AddonStreamGroup(
+                                            addonName = providerGroup.addonName,
+                                            addonId = providerGroup.addonId,
+                                            streams = partialStreams.sortedForGroupedDisplay(),
+                                            isLoading = true,
+                                        ),
+                                    )
+                                },
                             )
                         }
                     } ?: AddonStreamGroup(
@@ -965,6 +1062,7 @@ object StreamsRepository {
         PluginRepository.setLocalPluginSearchPaused(true)
         activeJob?.cancel()
         activeJob = null
+        CloudStreamLiveLinkHub.notifyPlaybackStarted()
         _uiState.update { current ->
             if (!current.isAnyLoading && current.groups.none { it.isLoading }) {
                 current
@@ -989,6 +1087,7 @@ object StreamsRepository {
         PluginRepository.setLocalPluginSearchPaused(true)
         activeJob?.cancel()
         activeJob = null
+        CloudStreamLiveLinkHub.notifyPlaybackStarted()
         activeRequestKey = null
         _uiState.value = StreamsUiState()
     }
