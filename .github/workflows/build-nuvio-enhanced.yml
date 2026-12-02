@@ -879,7 +879,7 @@ jobs:
 
   validate-standalone-source:
     name: Source and host-test audit (no publication)
-    if: ${{ inputs.validate_source_only == true || inputs.audit_interface_only == true }}
+    if: ${{ (inputs.validate_source_only == true || inputs.audit_interface_only == true) && inputs.build_only != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -1717,3 +1717,39 @@ jobs:
         path: ${{ runner.temp }}/interface-build.log
         if-no-files-found: ignore
         retention-days: 14
+
+  compile-enhanced-merge:
+    name: Compile Enhanced source merge (no tests)
+    if: ${{ inputs.validate_source_only == true && inputs.build_only == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: enhanced-compile-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'composeApp/build.gradle.kts') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+      - name: Compile actual checkout only
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew -Pnuvio.android.distribution=full \
+            -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            :composeApp:compileAndroidMain --no-daemon --no-configuration-cache --max-workers=2 \
+            2>&1 | tee compile.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: enhanced-source-compiler-log
+          path: compile.log
