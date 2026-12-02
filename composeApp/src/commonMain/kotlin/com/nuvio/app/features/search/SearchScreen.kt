@@ -413,17 +413,7 @@ fun SearchScreen(
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
                     }
                     }
-                    if (modernInterface && query.isNotBlank()) {
-                    item(key = "modern-search-context") {
-                        com.nuvio.app.core.ui.ModernPanel(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                            Text(query, style = MaterialTheme.typography.headlineLarge, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis)
-                            Text("Results across enabled sources", style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.nuvio.colors.textMuted)
-                        }
-                    }
-                }
-                if (query.isBlank()) {
+                    if (query.isBlank()) {
                         DiscoverFilterRow(
                             state = discoverUiState,
                             modifier = Modifier
@@ -447,6 +437,16 @@ fun SearchScreen(
                 autoHidesNativeTabBar = true,
                 modifier = Modifier.weight(1f),
             ) {
+                if (modernInterface && query.isNotBlank()) {
+                    item(key = "modern-search-context") {
+                        com.nuvio.app.core.ui.ModernPanel(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                            Text(query, style = MaterialTheme.typography.headlineLarge, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis)
+                            Text("Results across enabled sources", style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.nuvio.colors.textMuted)
+                        }
+                    }
+                }
                 if (query.isBlank()) {
                     if ((isSearchFocused || isSearchVisible) && recentSearches.isNotEmpty()) {
                         item(key = "recent_searches") {
