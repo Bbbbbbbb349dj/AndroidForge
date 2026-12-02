@@ -2,6 +2,8 @@
 
 package com.nuvio.app.core.ui
 
+import androidx.compose.ui.unit.dp
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement

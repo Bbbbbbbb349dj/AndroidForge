@@ -1,65 +1,52 @@
-# Modern / Original interface — v1.29
+# Modern / Original interface — audit blocked, not release-ready
 
-## Delivery model
+**APK packaging is paused. The redesign is NOT complete.** The current instruction requires a complete screen-by-screen visual/interaction audit in both modes before packaging. Earlier coverage wording overstated completion by treating shared Modern tokens/components as whole-screen redesign evidence; that claim is withdrawn.
 
-The Modern presentation is integrated across the Android application's destination families. It is not a second application, and it does not replace content repositories, provider/extractor integration, account storage, downloads, watching history or playback engines. Modern is the default when no interface choice has been saved. An explicit Original selection is retained.
+- First v1.29 packaging attempt `46902994368` failed during Kotlin compilation (missing `dp` import in `DropdownChip.kt`; corrected in source).
+- Subsequent packaging attempt `46904326732` is **cancelled**. No completed new APK is claimed.
+- `INTERFACE_RELEASE_GATE.json` blocks the Modern packaging job before signing/assembly until the dual-mode audit is actually completed.
+- Source/host-test audit jobs do **not** assemble an APK. Host regression success cannot turn the release gate green.
 
-**Settings → Appearance → Interface Style** provides **Modern UI**, **Original UI**, and **Restore Original UI**. Selection is device-local and persists across restarts. It is excluded from cloud theme sync. Unknown stored style identifiers recover to Original.
+## What was actually reviewed
 
-The user requested a build-only delivery: optional unit/regression tests, emulator installation, screenshot comparisons and physical-device verification are not run for this APK. Compilation and packaging remain required. Build results are recorded below after completion; this document must not be taken as evidence of device certification.
+`INTERFACE_SOURCE_AUDIT.md` / `.json` inventory detected block-bodied composables across common/full/platform source sets, all 25 declared navigation routes, 41 settings-page entries, and dialog/sheet/panel/selector call sites. These are source references, not screenshots or clicked routes. The inventory labels shared/unreviewed content explicitly; it does not treat inherited colors or a shared page wrapper as full redesign.
 
-## Presentation architecture
+Source checks cover retained Original bodies, Glass Background hashes, route registration, previously used callback references in separated presentations, mode-aware navigation entry points, the narrow restore mutation path, and the packaging gate. Callback references do not prove callbacks are invoked correctly at runtime.
 
-- `ModernDesign.kt`: cinematic day/night surface system, typography, shared headers, navigation, panels, media rows, empty states, dimensions and modal geometry.
-- `ModernLayouts.kt`: section hierarchy, semantic choice rows, filter tags, compact headers, control groups and a lightweight canvas gradient.
-- `NuvioTheme`: publishes the interface composition local, chooses Modern or Original tokens/type/shapes, and respects independent saved accent/theme settings. Modern supports system font scaling; Original retains its former scale behavior. AMOLED black remains available.
-- `NuvioScreen`: separate Modern adaptive canvas/list composition and retained Original implementation. Tablet page insets keep settings/form content bounded rather than stretching it edge to edge.
-- Feature presentation functions dispatch to explicitly separated Modern and Original implementations. Feature state, callbacks, list state and navigation remain shared. The navigation/player tree is not keyed on interface style.
-- `ModernPlayerChrome.kt`: readable cinematic menu surfaces independent of application day mode, using the independent player-theme accent. No decoded-frame capture or universal blur is introduced.
+## Definite remaining presentation / review work
 
-## Destination coverage
-
-| Family | Modern presentation |
+| Area | Remaining gap / acceptance blocker |
 |---|---|
-| Home / popular / trending / provider catalogs | Editorial discovery header; poster-plus-identity hero composition; refreshed shelves, section hierarchy, grid captions and poster surfaces; existing hero/trailer/provider preferences remain. |
-| Search / Discover / results / autocomplete | New query context, recent-search media rows, labeled dropdown filters, poster grids, headers, shared layered empty/error/offline surfaces. Existing all-enabled search routing and suggestion actions remain. |
-| Catalogs / folders / collection management | Separate catalog header and tiles, layered source-picker panels, semantic choice rows, collection identity headings and retained edit/delete/reorder actions. |
-| Movie / series details | Separate mobile and tablet poster/identity hero compositions; new section hierarchy, metadata fact layout and episode list presentation; cast, trailers, comments, ratings, batches and callbacks retained. |
-| Person details / entity browsing | Editorial identity composition and sidebar, Modern headers, grid/poster family and adaptive page surfaces. Shared transition identity remains intact. |
-| Player controls | New central transport button and metadata header; original seekbar, centered main bottom actions and three-dot extras remain. Existing independent player themes, PiP/chapter preferences and Glass Background are not reset. |
-| Player menus | Separate adaptive side panel and cinematic overlay scaffold; new quality/audio/subtitle choices, language/count rows, subtitle-style control groups, episode/chapter cards and source cards. Subtitle cache/autosync/provenance and warnings retained. |
-| Downloads / queue / local files | Collection summary, media-row layout with live transfer/footer slots, dedicated queue header/rows, local movie and series compositions. Progress, selection, pause/delete/play and Unlimited concurrency logic are unchanged. |
-| Library / watchlist / categories / cloud / server | Collection overview, list-management cards, new cloud item/file choices, shared server poster shelves, labeled filters and semantic category tags. Calendar has a separate heading/navigation toolbar above its date grid. |
-| History / Continue Watching | Card, Wide and Poster display choices use the Modern artwork/identity/progress composition, retaining individual sizing, privacy preferences and resume/long-press actions. |
-| Settings / account / integrations / plugins / insights | New navigation/action rows, toggle choices, chip groups, section hierarchy, grouped panels, fields, menus, dialogs and sheets are shared across every settings page; real-data/profile/provider controls remain. |
-| Addons / CloudStream extensions | Separate installed-addon composition; repository/extension cards separate identity, status, metadata, descriptions, errors and actions; live installed/disabled/available summary; extension settings/source/preferences use layered cards. Security/compatibility gates and existing actions are retained. |
-| Sign in / sign up / device link | Dedicated phone and large-window layouts, bounded form panels, secure-field palette, headings and action treatments. Authentication state/IME/device-link callbacks remain shared. |
-| Profiles / profile editing / PIN | New avatar/identity cards and semantic option rows with existing PIN/edit/selection coordinates and storage behavior. |
-| Live TV / guide | New channel grid/list cards, labeled filter tags and shared page/modal hierarchy; favorites, EPG and playback callbacks remain. |
-| Watch Party / companion | Bounded layered party canvas, shared headers/forms/media surfaces, existing room/chat behavior retained. |
-| What's New / licenses / secondary pages | Modern page/header/panel/typography system and bundled v1.29 notes. |
-| Navigation / loading / empty / error / offline | Separate phone navigation and tablet top-bar presentation; Modern action menus, dialogs/sheets, lightweight ring loading cue and real-message empty/error/offline compositions. |
+| Details | Cast/crew cards, trailers, production rows, comments/loading comments, horizontal episode/navigator components still have shared old structural bodies; shared Modern palette/headers are not sufficient. Review all source/action/selection states and phone/tablet widths. |
+| Profiles | AddProfileCard, profile identity/editor and PIN dialogs need complete presentation/interaction review beyond the new avatar and option rows. |
+| Library | Health summary/metrics, server-specific content and category/folder management have shared structural sections still needing Modern composition and review. |
+| Collections | Collection editor subpages, folder list items, reordering/deletion dialogs and empty/error paths require complete dual-mode review. |
+| Live TV | Guide/EPG controls, favorites, loading/error/no-program states need review beyond new channel grid/list cards. |
+| Settings | Category navigation, custom subdialogs, color/language/font/engine selectors, reorderable catalog controls and integration forms are not all separately redesigned or visually reviewed. |
+| CloudStream/extensions | Browser cards/source/preferences have Modern paths; installed plugin filters, configuration/security prompts and native embedded-engine overlays require review. Full upstream parity is not certified. |
+| Navigation | Found and corrected the classic phone bar bypassing Modern dispatch. Floating and tablet bars have Modern paths. Native/platform navigation and profile popups remain unexercised. |
+| Dialogs/sheets/player | Shared wrappers dispatch on mode, but every inner panel/selector/error/disabled state still requires runtime review; native Android/external-player dialogs are not covered by common Compose theming alone. |
+| Other shared destinations | Authentication/device link, account/integration pages, entity browsing, Watch Party companion, licenses/What's New and all other shared/unreviewed entries in the inventory still require destination-level acceptance. |
 
-The implementation deliberately shares design primitives across destinations rather than duplicating repositories or rewriting every standard low-level control. The destination source inventory and separate presentation-component inventory are in `MODERN_UI_COVERAGE.json`.
+## Original restoration: evidence and limits
 
-## Original preservation
+- Published reference `850b366`, history preserved through `4b8cf41` / `7ea6b81`.
+- All **77 separated Original function bodies** match their baseline counterparts exactly (overloads matched by parameter names). The earlier 6-body guard and independent Glass Background hash checks also pass.
+- `Restore Original UI` calls `InterfaceStyleRepository.restoreOriginal()`, selecting/persisting only the device-local style key. The app theme publishes this as a composition local; navigation/playback are not keyed on that choice.
+- Android storage uses `device_interface_style_v1` outside profile-scoped/cloud-synced theme keys. iOS uses device defaults. Modern remains the unset-choice default in current source; explicit Original is retained and unknown identifiers fall back to Original.
+- Added host tests exercise repeated repository/storage round trips, both persisted choices, cloud-payload exclusion, and unchanged saved theme/navigation/player/subtitle preferences. Results must be recorded after execution.
+- **Not verified:** complete rendered Original layout/interaction fidelity, current navigation/back-stack retention during a live switch, uninterrupted playback, transient sheet/selection state, account/download/library state on device, process-death recovery, or iOS runtime behavior. Exact body preservation is necessary evidence, not sufficient acceptance.
 
-Published pre-redesign reference: `850b366`, retained in branch history through preservation commit `4b8cf41` and history merge `7ea6b81`. `ORIGINAL_UI_BASELINE.json` records 967 pre-edit common UI/feature source hashes. `ORIGINAL_UI_COMPONENT_BODIES.json` records the first six explicitly separated component bodies. Newly separated rendering functions retain an `Original…` body; other components retain their original branch after Modern dispatch. Original is a real presentation path, not a color reset. The explicit exception is the added style switch/restore entry itself. Playback bug fixes remain in both interfaces.
+## Functional audit boundaries
 
-Glass Background source and stored setting are not replaced or moved. Saved themes, independent player themes, downloaded files, extension/account state and watching data are not cleared when choosing/restoring an interface.
+There is no local Java/Android SDK/ADB/emulator or attached physical device in this workspace. GitHub runners can execute host/Robolectric regressions and shared Android compilation without assembling an APK. They do not provide this session with an interactive Moto G85, authenticated accounts, provider sessions or real subtitle/download playback evidence.
 
-## Playback work included
+The required scenarios and their unverified status are in `INTERFACE_RUNTIME_AUDIT.md`. Do not change them to passed based on source grep, unit tests or successful compilation. Device testing must cover day/night, phone/tablet, navigation/back, content/empty/loading/error/offline/disabled/selected states and Modern → Original → Modern round trips.
 
-- Resize: retain the settings-sync watermark at the last collected value, preventing stale collected settings from undoing a just-selected resize mode. Existing rendering-engine mappings and zoom reset remain.
-- Quality: label uses playback dimensions, not requested/recommended quality. Unknown format shows `Quality`; adaptive mode can show `Auto · resolution`. CloudStream uses active source format; mpv prefers source parameters over renderer output parameters.
-- Anime: remove forced UHD planning and preserve the upstream ratio condition. Exo/embedded CloudStream use current-window/device startup budgets, a lightweight path on ordinary/unknown devices, texture capability checks and a 64 MiB working allowance. Dropped frames trigger one-way session bypass of passes. HDR/setup failures retain passthrough.
-- Budgets: low-memory/power-save ≤1280×720; ordinary/unknown ≤1920×1080; high memory plus declared media performance class ≥33 ≤2560×1440, aspect-fitted to the window. These are conservative signals, not GPU benchmarks or lag-free guarantees.
-- The legacy mpv shader preparation API also no longer forces UHD, but the current mpv playback route does not call it. Do not claim adaptive mpv anime execution/backoff parity. Explicit VLC/mpv choices remain available.
+## Existing playback changes (not device-certified)
 
-## Build / verification boundaries
+Anime device/screen budgets and conservative dropped-frame backoff, the resize settings-sync correction, and decoded-dimension quality labeling remain in source. Legacy mpv shader preparation is not called by the current mpv route, so adaptive anime execution parity must not be claimed. Preserve Glass Background, independent player themes, original seekbar, engine choices, providers/extractors and stored data. No lag-free, provider-parity or Moto G85 certification is claimed.
 
-The build-only workflow assembles the actual checkout as **1.29 / code 290**, **com.nuvio.enhanced**, full **ARM64**, using the existing persistent release signing identity. It uploads the APK, checksum and source/build metadata as an Actions artifact; it does not overwrite the published 1.28 release.
+## Current outcome
 
-Optional tests and device verification: **not run for this delivery, as requested**. Earlier checkpoint test counts do not validate this final source. No claim is made about Moto G85 frame pacing, real-provider A/V playback, iOS compilation, every screen-size screenshot, leak behavior or physical-device installation.
-
-Build status: pending the build-only workflow. No completed APK is claimed until that workflow succeeds.
+Source audit: partial evidence; remaining gaps explicitly tracked. Host audit: see recorded run/results. Runtime/visual audit: **not performed**. Release gate: **BLOCKED**. APK: **not started again after the audit requirement**.

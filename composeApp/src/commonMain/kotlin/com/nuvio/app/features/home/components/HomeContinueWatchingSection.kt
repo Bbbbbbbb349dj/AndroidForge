@@ -1480,7 +1480,7 @@ private fun ModernContinueWatchingCard(item: ContinueWatchingItem, useEpisodeThu
 
 @Composable
 private fun ModernContinueWatchingSizedCard(item: ContinueWatchingItem, useEpisodeThumbnails: Boolean,
-    blurNextUp: Boolean, onClick: (() -> Unit)?, onLongClick: (() -> Unit)?, width: Dp, artworkHeight: Dp) {
+    blurNextUp: Boolean, onClick: (() -> Unit)?, onLongClick: (() -> Unit)?, width: Dp, artworkHeight: Dp, showReadyBadge: Boolean) {
     val style = rememberPosterCardStyleUiState()
     val artwork = if (artworkHeight > width) item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
         else item.continueWatchingCardArtworkUrl(useEpisodeThumbnails, item.isNextUp)
@@ -1505,6 +1505,10 @@ private fun ModernContinueWatchingSizedCard(item: ContinueWatchingItem, useEpiso
                 color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
         Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (item.shufflePlayback) ShuffleBadge()
+                if (showReadyBadge) ContinueWatchingSmartSignalPill(text = item.localizedSmartSignal(), compact = true)
+            }
             Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(localizedContinueWatchingMetaLine(item), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1530,7 +1534,7 @@ private fun ModernContinueWatchingWideCard(
     onLongClick: (() -> Unit)?,
 ) {
     ModernContinueWatchingSizedCard(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick,
-        layout.wideCardWidth, layout.wideCardHeight * .58f)
+        layout.wideCardWidth, layout.wideCardHeight * .58f, showReadyBadge)
 }
 
 
@@ -1546,5 +1550,5 @@ private fun ModernContinueWatchingPosterCard(
     onLongClick: (() -> Unit)?,
 ) {
     ModernContinueWatchingSizedCard(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick,
-        layout.posterCardWidth, layout.posterCardHeight)
+        layout.posterCardWidth, layout.posterCardHeight, showReadyBadge)
 }

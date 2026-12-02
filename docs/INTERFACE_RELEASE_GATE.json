@@ -1,0 +1,15 @@
+{
+  "status": "blocked",
+  "apk_packaging_allowed": false,
+  "reason": "All-screen Modern redesign and dual-mode visual/functional audit are incomplete.",
+  "required_before_packaging": [
+    "Finish and review every remaining shared/old presentation section; no token-only completion claims.",
+    "Exercise every navigation route and settings destination in Modern and Original on phone and tablet.",
+    "Exercise dialogs, bottom sheets, selectors, player panels, and loading/empty/error/offline/disabled states in both modes.",
+    "Exercise switching/restoring while retaining navigation, playback, downloads, subtitles, extensions, accounts, and settings.",
+    "Record actual runtime/device evidence and unresolved failures; compilation and host tests alone do not satisfy this gate."
+  ],
+  "runtime_audit": "not_run_no_Android_device_or_emulator_available",
+  "latest_completed_packaging_attempt": "46902994368_failed_compilation",
+  "subsequent_packaging_attempt": "46904326732_cancelled_before_completion"
+}

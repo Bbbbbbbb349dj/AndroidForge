@@ -33,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -267,7 +270,8 @@ private fun ModernDialogOption(
     role: Role = Role.RadioButton,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    ModernChoiceRow(text, description, selected, enabled, onClick, modifier,
+    ModernChoiceRow(text, description, selected, enabled, onClick,
+        modifier.semantics { this.role = role; this.selected = selected },
         leading = { leading?.invoke() }, trailing = {
             if (selected) Text("✓", color = MaterialTheme.nuvio.colors.accent, style = MaterialTheme.typography.titleMedium)
         })

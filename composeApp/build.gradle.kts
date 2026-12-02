@@ -575,11 +575,11 @@ kotlin {
         }
         // The pinned archive contains obsolete server tests that do not compile against
         // its own APIs. Keep the full suite available; opt into a focused release gate.
-        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123", "v125", "repair")) {
+        if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("v121", "v122", "v123", "v125", "repair", "interfaceAudit")) {
             named("commonTest") {
                 kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/EnglishSubtitlePolicyTest.kt", "**/CloudStreamNuvioAdapterTest.kt", "**/CloudStreamRepositoryParserTest.kt", "**/CloudStreamPackageInspectorTest.kt", "**/NuvioV119VerificationTest.kt")
             }
-            if (providers.gradleProperty("nuvio.testSuite").orNull == "repair") {
+            if (providers.gradleProperty("nuvio.testSuite").orNull in setOf("repair", "interfaceAudit")) {
                 named("commonTest") {
                     kotlin.include(
                         "**/LibrarySyncReconcilerTest.kt", "**/LibraryDeltaStateTest.kt",
@@ -593,6 +593,22 @@ kotlin {
             }
             named("androidHostTest") {
                 kotlin.include("**/*V121Test.kt", "**/*V122Test.kt", "**/*V123Test.kt", "**/*V125Test.kt", "**/*RepairTest.kt", "**/AndroidDownloadTransferTest.kt", "**/DownloadsTransferWorkerTest.kt", "**/ThemeSettingsStorageTest.kt", "**/ThemeSettingsRepositoryTest.kt", "**/MpvUserShaderTest.kt")
+            }
+        }
+        if (providers.gradleProperty("nuvio.testSuite").orNull == "interfaceAudit") {
+            named("commonTest") {
+                kotlin.include(
+                    "**/DeviceSessionRegistrationTest.kt", "**/AddonEventsTest.kt", "**/AddonModelsTest.kt",
+                    "**/PluginPersistenceTest.kt", "**/PluginContentIdsTest.kt",
+                    "**/SubtitleSelectionModelTest.kt", "**/SubtitleAppearanceTest.kt",
+                    "**/SubtitleDevicePreferencesTest.kt", "**/PlayerStartupSubtitlesTest.kt",
+                )
+            }
+            named("androidHostTest") {
+                kotlin.include(
+                    "**/PlayerSubtitleRestoreTest.kt", "**/SubtitleAppearanceStorageTest.kt",
+                    "**/AndroidDownloadLifecycleTest.kt", "**/DownloadSubtitlesTest.kt",
+                )
             }
         }
         commonTest.dependencies {

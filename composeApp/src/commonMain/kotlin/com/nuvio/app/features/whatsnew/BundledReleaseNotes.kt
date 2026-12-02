@@ -98,14 +98,14 @@ internal object BundledReleaseNotes {
 
     private val v129 = WhatsNewRelease(
         version = "1.29",
-        title = "Nuvio Enhanced 1.29 — Modern interface",
+        title = "Nuvio Enhanced 1.29 — unreleased interface audit",
         publishedAt = null,
         releaseUrl = "https://github.com/Bbbbbbbb349dj/AndroidForge/actions/workflows/build-nuvio-enhanced.yml",
         notes = listOf(
-            WhatsNewNote(WhatsNewNoteCategory.FEATURES, "Modern presentation across discovery, search, details, player menus, downloads, library, collections, extensions, profiles and settings. Settings → Appearance → Interface Style includes Original UI and Restore Original UI.", null),
+            WhatsNewNote(WhatsNewNoteCategory.FEATURES, "Modern presentation work is undergoing a dual-interface audit. Some sections remain unfinished or unverified. Settings → Appearance → Interface Style includes Original UI and Restore Original UI.", null),
             WhatsNewNote(WhatsNewNoteCategory.PERFORMANCE, "Anime processing no longer forces 4K. ExoPlayer and embedded CloudStream use conservative screen/device budgets and dropped-frame backoff. This is not a guarantee of lag-free playback.", null),
             WhatsNewNote(WhatsNewNoteCategory.FIXES, "Resize actions are no longer overwritten by a stale settings collection. The Quality control shows decoded playback dimensions, not a recommended or requested ceiling.", null),
-            WhatsNewNote(WhatsNewNoteCategory.OTHER, "Glass Background, independent player themes, original seekbar, existing data and provider/extractor integrations remain. Build-only delivery: optional tests and device verification were not run for this APK.", null),
+            WhatsNewNote(WhatsNewNoteCategory.OTHER, "Pre-release audit is incomplete and APK packaging is blocked. Glass Background and independent player settings are preserved in source; end-to-end behavior is not yet certified.", null),
         ),
     )
 

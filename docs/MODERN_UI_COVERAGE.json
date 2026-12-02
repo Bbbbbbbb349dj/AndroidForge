@@ -244,5 +244,5 @@
       "ModernPreferenceEntryCard"
     ]
   },
-  "note": "Destinations use shared Modern primitives plus feature-specific presentations. Inventory is source coverage, not visual/device verification."
+  "note": "SUPERSEDED by INTERFACE_SOURCE_AUDIT.json: names inventory only, not redesign completion, visual review or runtime acceptance."
 }
