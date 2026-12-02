@@ -166,7 +166,7 @@ internal fun CloudStreamPlayerSurface(
                     isPlaying = player.isPlaying, isEnded = player.playbackState == Player.STATE_ENDED,
                     durationMs = player.duration.coerceAtLeast(0), positionMs = player.currentPosition.coerceAtLeast(0),
                     bufferedPositionMs = player.bufferedPosition.coerceAtLeast(0), playbackSpeed = player.playbackParameters.speed,
-                    videoWidth = player.videoFormat?.width?.takeIf { it > 0 }, videoHeight = player.videoFormat?.height?.takeIf { it > 0 },
+                    videoWidth = player.videoFormat?.width?.takeIf { it > 0 } ?: 0, videoHeight = player.videoFormat?.height?.takeIf { it > 0 } ?: 0,
                     animeEnhancement = session.animeStatus,
                 ))
             }
