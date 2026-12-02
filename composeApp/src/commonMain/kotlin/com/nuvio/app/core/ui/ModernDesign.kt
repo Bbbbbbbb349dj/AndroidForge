@@ -2,6 +2,7 @@ package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -126,5 +127,33 @@ internal fun ModernDiscoveryHeader(onSearch: (() -> Unit)?) {
         }
         Text("Stories worth your time.", style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.nuvio.colors.textPrimary)
+    }
+}
+
+/** Slot-based media row keeps progress, transfer actions and artwork owned by their feature. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun ModernMediaRow(title: String, subtitle: String?, onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null, modifier: Modifier = Modifier,
+    artwork: @Composable () -> Unit = {}, footer: @Composable ColumnScope.() -> Unit = {},
+    trailing: @Composable () -> Unit = {}) {
+    val tokens = MaterialTheme.nuvio
+    Surface(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        shape = RoundedCornerShape(18.dp), color = tokens.colors.surface,
+        border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                artwork()
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, color = tokens.colors.textPrimary)
+                    if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, color = tokens.colors.textMuted)
+                }
+                trailing()
+            }
+            footer()
+        }
     }
 }

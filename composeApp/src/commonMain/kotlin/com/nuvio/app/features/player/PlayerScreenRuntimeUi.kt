@@ -953,13 +953,12 @@ private fun PlayerScreenRuntime.openQualityPanel() {
     controlsVisible = false
 }
 
-private fun PlayerScreenRuntime.playerQualityControlLabel(): String {
-    val actual = playbackResolutionLabel(forButton = true)
-    val adaptive = selectedPlayerQualityId.isNullOrBlank() || selectedPlayerQualityId == PlayerQualityAutoId
-    // A requested ceiling or a recommendation is not evidence of the decoded rendition.
-    return actual?.let { if (adaptive && playerQualityState.hasSelectableQualities) "Auto · $it" else it }
-        ?: "Quality"
-}
+private fun PlayerScreenRuntime.playerQualityControlLabel(): String = actualPlayingQualityLabel(
+    width = playbackSnapshot.videoWidth,
+    height = playbackSnapshot.videoHeight,
+    adaptive = selectedPlayerQualityId.isNullOrBlank() || selectedPlayerQualityId == PlayerQualityAutoId,
+    selectable = playerQualityState.hasSelectableQualities,
+)
 
 private fun PlayerScreenRuntime.currentQualityPanelResolutionLabel(): String? {
     playbackResolutionLabel(forButton = false)?.let { return it }

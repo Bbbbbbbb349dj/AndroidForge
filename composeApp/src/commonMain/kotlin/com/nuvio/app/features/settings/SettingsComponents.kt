@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -269,6 +270,14 @@ internal fun SettingsClickableRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        androidx.compose.material3.TextButton(onClick = onClick, enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        }
+        return
+    }
     val verticalPadding = if (isTablet) 16.dp else 14.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 

@@ -666,6 +666,15 @@ internal fun SearchRecentRow(
     onRemovePress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernMediaRow(query, null, onSearchPress, modifier = modifier,
+            trailing = {
+                IconButton(onClick = onRemovePress) {
+                    Icon(Icons.Rounded.Close, stringResource(Res.string.compose_search_remove_recent_search))
+                }
+            })
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
