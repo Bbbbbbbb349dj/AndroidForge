@@ -2317,7 +2317,7 @@ private fun ModernEpisodeHorizontalCard(
             }
             if (hasAnyRating) androidx.compose.material3.Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF192131)) {
                 Row(Modifier.padding(8.dp)) {
-                    EpisodeRatingBadges(imdbRatingLabel, tmdbRatingLabel, userRating,
+                    EpisodeRatingBadges(imdbRating = imdbRatingLabel, tmdbRating = tmdbRatingLabel, userRating = userRating,
                         logoSize = metrics.tmdbLogoSize, textSize = metrics.metaTextSize)
                 }
             }

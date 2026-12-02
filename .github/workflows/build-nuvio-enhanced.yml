@@ -1669,13 +1669,46 @@ jobs:
         cp "$APK" output/Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk
         sha256sum output/*.apk > output/SHA256SUMS.txt
         printf 'Source: %s\nVersion: 1.29 (290)\nPackage: com.nuvio.enhanced\nOptional tests: not run (user requested build only)\nDevice verification: not run\n' "$GITHUB_SHA" > output/BUILD.txt
+    - name: Prepare optional 20 MiB transport parts
+      run: |
+        mkdir -p apk-parts
+        split -b 20M -d -a 2 output/Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk apk-parts/Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk.part-
+        cp output/SHA256SUMS.txt apk-parts/
+        printf 'These are binary transport parts, not individually installable APKs.\nLinux/macOS: cat Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk.part-* > Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk\nWindows cmd: copy /b Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk.part-* Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk\nInstall the rejoined APK, not a part.\n' > apk-parts/REASSEMBLE.txt
     - name: Upload signed APK
+      id: interface_apk_upload
       uses: actions/upload-artifact@v4
       with:
         name: Nuvio-Enhanced-v1.29-full-arm64-v8a-release
         path: output/
         compression-level: 0
         retention-days: 30
+    - name: Upload optional transport parts
+      uses: actions/upload-artifact@v4
+      with:
+        name: Nuvio-Enhanced-v1.29-20MiB-parts
+        path: apk-parts/
+        compression-level: 0
+        retention-days: 30
+    - name: Publish APK download metadata
+      uses: actions/github-script@v7
+      env:
+        APK_ARTIFACT_URL: ${{ steps.interface_apk_upload.outputs.artifact-url }}
+      with:
+        script: |
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const filename = 'Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk';
+          const bytes = fs.readFileSync('output/' + filename);
+          const metadata = {filename, source_sha: context.sha, version: '1.29', version_code: 290,
+            package: 'com.nuvio.enhanced', architecture: 'arm64-v8a', size_bytes: bytes.length,
+            sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+            artifact_url: process.env.APK_ARTIFACT_URL, optional_parts_artifact: 'Nuvio-Enhanced-v1.29-20MiB-parts',
+            tests: 'not run for this implementation follow-up, as requested', device_verification: 'not run',
+            prior_host_failures: '11 reported at source 30ea539; not resolved or waived by this packaging run'};
+          await github.rest.checks.create({...context.repo, head_sha: context.sha,
+            name: 'interface-apk-download', status: 'completed', conclusion: 'success',
+            output: {title: filename, summary: '```json\n' + JSON.stringify(metadata, null, 2) + '\n```'}});
     - name: Upload compiler and packaging log
       if: always()
       uses: actions/upload-artifact@v4
