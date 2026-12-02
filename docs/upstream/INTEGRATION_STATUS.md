@@ -28,7 +28,12 @@ Follow-up source work connected progressive Usenet results to both stream reposi
 parent-title identity to background lookups, scoped smart-download searches, FFmpeg
 center mix/downmix controls, live startup/rejoin/cache policy, Blu-ray title selection,
 feature return and container probing, MPV timing correction/native chapter access, and
-libass overlay geometry updates. A further follow-up connects MPV anime shaders and
+libass overlay geometry updates. A wider comparison also found older upstream features
+missing below settings that already existed: original-language TMDB artwork/titles,
+server title/original-title lookup and language-aware debrid matching. These services
+are now imported; the iOS Discord login/keychain stubs are replaced with upstream
+implementations. Existing aggregated public reviews and fork provider/UI behavior
+are retained. A further follow-up connects MPV anime shaders and
 opening state, and combines Exo anime/ASS effects with selection-preserving rebuilds
 without adding a fixed delay. Compilation demonstrates type/API compatibility only.
 
