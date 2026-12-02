@@ -29,6 +29,11 @@ on:
         required: false
         type: string
         default: ""
+      publish_interface_run:
+        description: "Publish an already-successful integration APK artifact as a release, without rebuilding"
+        required: false
+        type: string
+        default: ""
       build_interface_apk:
         description: "Build signed Enhanced integration v1.30 APK only; no tests or device verification"
         required: false
@@ -1490,7 +1495,7 @@ jobs:
 
   build-interface-apk:
     name: Build Enhanced integration v1.30 APK (build only)
-    if: ${{ inputs.audit_interface_only != true && inputs.build_interface_apk == true }}
+    if: ${{ inputs.audit_interface_only != true && inputs.build_interface_apk == true && inputs.publish_interface_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:
@@ -1778,3 +1783,71 @@ jobs:
         with:
           name: enhanced-source-compiler-log
           path: compile.log
+
+  publish-interface-apk:
+    name: Publish existing signed integration APK (no rebuild)
+    if: ${{ inputs.build_interface_apk == true && inputs.publish_interface_run != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: ${{ inputs.publish_interface_run }}
+    steps:
+      - name: Identify successful source build
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > "$RUNNER_TEMP/build-run.json"
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          run = json.loads(Path(os.environ['RUNNER_TEMP'], 'build-run.json').read_text())
+          assert run['conclusion'] == 'success', 'Only successful builds can be published'
+          assert run['head_branch'] == 'arena/3ce57ebf-androidforge', 'Unexpected source branch'
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write('APK_SOURCE_SHA=' + run['head_sha'] + '\n')
+          PYTHON
+      - name: Download signed APK and corresponding source
+        uses: actions/download-artifact@v4
+        with:
+          name: Nuvio-Enhanced-v1.30-full-arm64-v8a-release
+          path: output
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.publish_interface_run }}
+      - name: Download optional 20 MiB transport parts
+        uses: actions/download-artifact@v4
+        with:
+          name: Nuvio-Enhanced-v1.30-20MiB-parts
+          path: apk-parts
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.publish_interface_run }}
+      - name: Publish APK, source and transport parts
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx "Source: $APK_SOURCE_SHA" output/BUILD.txt
+          cat > release-notes.md <<EOF
+          Signed ARM64 integration build: Nuvio Enhanced 1.30 (300).
+
+          Source: $APK_SOURCE_SHA
+          Build: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN
+          Package: com.nuvio.enhanced
+
+          Download the full .apk to install. The .part-* files are optional 20 MiB
+          transport chunks, not installable individually; see REASSEMBLE.txt.
+          The source ZIP corresponds to the APK commit.
+
+          Tests and device verification were not run, as requested. Compilation and
+          packaging succeeded; full upstream feature parity and runtime behavior are
+          not established. OnePlayer remains deferred; existing playback engines,
+          fork providers and Original UI customizations are retained.
+          EOF
+          tag=nuvio-enhanced-v1.30-apk
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt --clobber
+          else
+            gh release create "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt \
+              --target "$APK_SOURCE_SHA" --title "Nuvio Enhanced v1.30 APK" --notes-file release-notes.md
+          fi
