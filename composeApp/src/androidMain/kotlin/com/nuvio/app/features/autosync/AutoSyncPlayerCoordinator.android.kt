@@ -112,8 +112,17 @@ internal class AutoSyncPlayerCoordinator(
         val token = operationToken
         job = scope.launch {
             try {
+                val candidate = candidates.firstOrNull { it.url == url }
+                val language = candidate?.language?.takeIf { it.isNotBlank() }
+                    ?: getPreferredLanguage()?.takeIf { it.isNotBlank() } ?: "und"
                 val subtitle = com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == url }
-                    ?: com.nuvio.app.features.player.AddonSubtitle(url, url, "en", "English", headers = getSubtitleHeaders(url))
+                    ?: com.nuvio.app.features.player.AddonSubtitle(
+                        id = url,
+                        url = url,
+                        language = language,
+                        display = candidate?.name?.takeIf { it.isNotBlank() } ?: language,
+                        headers = candidate?.headers?.takeIf { it.isNotEmpty() } ?: getSubtitleHeaders(url),
+                    )
                 val playable = com.nuvio.app.features.player.prepareInternetSubtitle(subtitle)
                 currentCoroutineContext().ensureActive()
                 if (token != operationToken) return@launch
@@ -125,7 +134,7 @@ internal class AutoSyncPlayerCoordinator(
                 } else sidecar.stopSidecarAddonSubtitle(clearView = true)
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) {
-                if (token == operationToken) Toast.makeText(context, "English subtitle download failed. Select another result or retry.", Toast.LENGTH_SHORT).show()
+                if (token == operationToken) Toast.makeText(context, "Subtitle download failed. Select another result or retry.", Toast.LENGTH_SHORT).show()
             }
         }
     }

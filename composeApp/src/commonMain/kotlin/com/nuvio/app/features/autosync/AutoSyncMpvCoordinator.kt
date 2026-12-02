@@ -205,7 +205,9 @@ internal class AutoSyncMpvCoordinator(
                         AutoSyncSyncedSubtitle.mark(url, AutoSyncState.FAILED)
                         return@launch
                     }
-                    replaceExternalSubtitle(url, path)
+                    // The original URL may have been materialized as a local cache URI.
+                    // Remove that attached track, not a remote URL mpv never loaded.
+                    replaceExternalSubtitle(playable, path)
                 }
                 base.setSubtitleDelayMs(0)
                 appliedListener?.invoke(chosenUrl, 0)

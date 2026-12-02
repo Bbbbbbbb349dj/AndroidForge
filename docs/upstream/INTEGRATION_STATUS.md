@@ -72,3 +72,39 @@ subtitle retries/P2P hash readiness, bounded skip resolution, parental-guide gat
 coarser playback progress signals, fold-aware control hiding and launch-payload cleanup
 are restored without replacing local episode playlists, recommendations, random-next,
 or the fork's separate startup/stall fallback watchdog. Compilation is pending.
+
+## Build hold after user correction
+
+The user explicitly stopped the repeated APK-build cycle. Run `46963193004` at
+`1b46a693` was cancelled; it is not compilation evidence. No replacement workflow,
+compile job, APK assembly, tests or device checks have been started since that hold.
+Do not spend the next build attempt while known source integration gaps remain.
+
+The source-only follow-up corrects:
+
+- AutoSync candidate construction discarded addon request headers when no stream
+  subtitle supplied an override. It now retains the addon headers for alternative
+  timeline/audio-sync candidates as well as the selected subtitle.
+- MPV AutoSync attached a materialized local subtitle URI but tried to replace the
+  remote URL, which could leave duplicate external tracks. Replacement now targets
+  the actual attached URI; analysis/status still identify the original URL.
+- Plain subtitle attachment labelled unknown or non-English stream tracks as English.
+  Exo uses candidate/preferred metadata, MPV uses stream/preferred metadata, and unknown
+  language is `und`. Download failure messages are language-neutral.
+- Continue Watching exposed three persisted click actions in settings, but the shared
+  navigation callback always played the item. It now honours Details and Details for
+  Upcoming, keeping cloud-library dispatch and explicit Play/Start-over unchanged.
+  Upcoming classification is shared with the row splitter without changing layouts.
+
+These are source-review fixes, **not compiler-confirmed or runtime-verified results**.
+The source parser is only an aid and reports unsupported constructs even in previously
+compiled code; its output is not a Kotlin compiler verdict. Remaining work is the
+semantic comparison of divergent UI/data orchestration and the final packaging review,
+followed by one deliberate build only after known source blockers are addressed.
+
+## Build hold released by user
+
+The user subsequently requested “Build it”. The saved subtitle/header/MPV identity
+and Continue Watching navigation fixes are included in this build candidate. This
+authorizes one signed ARM64 build, without tests or device checks; it does not mean
+the remaining semantic feature review is complete.

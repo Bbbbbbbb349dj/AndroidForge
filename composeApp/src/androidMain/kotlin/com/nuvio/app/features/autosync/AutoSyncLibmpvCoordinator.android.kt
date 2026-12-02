@@ -54,8 +54,13 @@ internal fun rememberLibmpvAutoSyncCoordinator(
                     val addon = com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == url }
                     val stream = latestExternalSubtitles.value.firstOrNull { it.url == url }
                     com.nuvio.app.features.player.prepareInternetSubtitle(addon ?: com.nuvio.app.features.player.AddonSubtitle(
-                        id = url, url = url, language = "en", display = "English",
-                        headers = stream?.headers.orEmpty(),
+                        id = url,
+                        url = url,
+                        language = stream?.language?.takeIf { it.isNotBlank() }
+                            ?: latestPreferredLanguage.value?.takeIf { it.isNotBlank() } ?: "und",
+                        display = stream?.name?.takeIf { it.isNotBlank() }
+                            ?: stream?.language?.takeIf { it.isNotBlank() } ?: "Subtitle",
+                        headers = subtitleHeaders(url),
                     ))
                 }
             },

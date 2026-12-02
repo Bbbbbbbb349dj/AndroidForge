@@ -16,7 +16,7 @@ private fun List<AddonSubtitle>.toAutoSyncCandidates(
             url = subtitle.url,
             language = subtitle.language,
             name = subtitle.addonName?.takeIf { it.isNotBlank() } ?: subtitle.display,
-            headers = headersByUrl[subtitle.url].orEmpty(),
+            headers = headersByUrl[subtitle.url]?.takeIf { it.isNotEmpty() } ?: subtitle.headers,
         )
     }
 
