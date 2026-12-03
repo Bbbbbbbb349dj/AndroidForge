@@ -27,10 +27,10 @@ edit(p,"""                modifier = Modifier
                 content = content,""")
 # When a modal is shown, normal player controls must not compete for touch or draw on top.
 p=C/"PlayerScreenRuntimeUi.kt"
-edit(p,"        visible = (controlsVisible || showParentalGuide) && !playerControlsLocked && !isInPip,","        visible = (controlsVisible || showParentalGuide) && !playerControlsLocked && !isInPip && !isAnyOverlayVisible,")
+edit(p,"        visible = (controlsVisible || showParentalGuide) && !playerControlsLocked && !isInPip,","        visible = (controlsVisible || showParentalGuide) && !playerControlsLocked && !isInPip && (!isAnyOverlayVisible || showParentalGuide),")
 # Content provider URIs are supported directly by the Media3 Android data source.
 # Avoid opening them via libmpv's raw path handler. Per-session file:// engine switching still works.
-edit(p,"""                    playbackEngine = playbackEngineOverride ?: resolvedAutoEngine,""","""                    playbackEngine = if (activeSourceUrl.startsWith("content:", ignoreCase = true)) {
+edit(p,"""                    playbackEngine = playbackEngineOverride ?: resolvedAutoEngine,""","""                    playbackEngine = if (!isIos && activeSourceUrl.startsWith("content:", ignoreCase = true)) {
                         // An Android document-provider URI is not an FFmpeg file path.
                         // Do not hand the URI to a native path-only engine.
                         AndroidPlaybackEngine.ExoPlayer
@@ -47,11 +47,11 @@ edit(p,"""                !isLiveTvPlayback &&
 p=C/"PlayerScreenRuntimePlaybackActions.kt"
 edit(p,"""internal fun PlayerScreenRuntime.switchPlaybackEngineTo(target: AndroidPlaybackEngine) {
     if (playerController?.playbackEngine == target) return""","""internal fun PlayerScreenRuntime.switchPlaybackEngineTo(target: AndroidPlaybackEngine) {
-    if (activeSourceUrl.startsWith("content:", ignoreCase = true) && target != AndroidPlaybackEngine.ExoPlayer) return
+    if (!com.nuvio.app.isIos && activeSourceUrl.startsWith("content:", ignoreCase = true) && target != AndroidPlaybackEngine.ExoPlayer) return
     if (playerController?.playbackEngine == target) return""")
 edit(p,"""    if (!playerSettingsUiState.autoSwitchPlaybackEngineOnError) return false
     if (engineFailoverDisarmed) return false""","""    if (!playerSettingsUiState.autoSwitchPlaybackEngineOnError) return false
-    if (engineFailoverDisarmed || activeSourceUrl.startsWith("content:", ignoreCase = true)) return false""")
+    if (engineFailoverDisarmed || (!com.nuvio.app.isIos && activeSourceUrl.startsWith("content:", ignoreCase = true))) return false""")
 # Studio shows a same-frame comparison that remains visible when the panel closes.
 p=C/"FusionStudio.kt"
 edit(p,'Text("FUSION / 1.34"','Text("FUSION / 1.35"')
@@ -59,7 +59,7 @@ edit(p,"    val gamma: Int = 0, val neural: Boolean = false, val sdrCorrection: 
 edit(p,"val Original = FusionPicture(contrast = 0, saturation = 0)","val Original = FusionPicture(contrast = 0, saturation = 0)")
 edit(p,"val Cinema = FusionPicture()","val Cinema = FusionPicture(contrast = 18, saturation = 24, gamma = -2)")
 edit(p,"val Vivid = FusionPicture(contrast = 12, saturation = 28, gamma = 2)","val Vivid = FusionPicture(contrast = 30, saturation = 40, gamma = -4)")
-edit(p,"    picture: FusionPicture, sound: FusionSound,","    picture: FusionPicture, sound: FusionSound, comparisonEnabled: Boolean,")
+edit(p,"    picture: FusionPicture, sound: FusionSound,","    picture: FusionPicture, sound: FusionSound, comparisonEnabled: Boolean, canActivateCinema: Boolean,")
 edit(p,"    var compare by remember { mutableStateOf(false) }\n    DisposableEffect(Unit) { onDispose { onCompare(false) } }","    var compare by remember(comparisonEnabled) { mutableStateOf(comparisonEnabled) }")
 edit(p,'Text("Compare original colors")','Text("Split preview · left original / right enhanced")')
 edit(p,"                                onCompare(it)\n                            })","                                onCompare(it)\n                            })")
@@ -67,7 +67,7 @@ edit(p,'                        Text(pictureStatus, style = MaterialTheme.typogr
                         Text(pictureStatus, style = MaterialTheme.typography.bodySmall)''')
 p=C/"PlayerScreenRuntimeUi.kt"
 edit(p,"        val currentPicture = if (fusionCompare) FusionPicture.Original else fusionPicture","        val currentPicture = fusionPicture.copy(splitComparison = fusionCompare)")
-edit(p,"                picture = fusionPicture, sound = fusionSound,","                picture = fusionPicture, sound = fusionSound, comparisonEnabled = fusionCompare,")
+edit(p,"                picture = fusionPicture, sound = fusionSound,","                picture = fusionPicture, sound = fusionSound, comparisonEnabled = fusionCompare,\n                canActivateCinema = !activeSourceUrl.startsWith("content:", ignoreCase = true),")
 edit(p,"                onDismiss = { fusionCompare = false; showFusionStudio = false },","                onDismiss = { showFusionStudio = false },")
 # Grade the final output, after native color management and before dithering. No overlay
 # drawing, no forced changes to artistic intent, no shader reload every slider movement.
@@ -226,4 +226,7 @@ add(Path("docs/fusion35/STATUS.md"),'''
 - Dedicated GPU-next post-color-management shader, with adjustable brightness, contrast, saturation, gamma and same-frame split preview. Original left half bypasses the grade; visible divider is drawn by the shader. Does not imply native HDR support, AI enhancement or successful pixel rendering merely because native properties were accepted. HDR/unknown transfer bypasses custom grade unless SDR output correction is accepted. Native equalizer fallback if shader is not supported.
 - Device playback, shader execution, local URI behavior and crash regression remain unverified until tested on a physical phone.
 ''')
+edit(C/"FusionStudio.kt", 'Button(onClick = onCinemaEngine, modifier = Modifier.fillMaxWidth()) { Text("Activate Cinema engine") }', '''Button(onClick = onCinemaEngine, enabled = canActivateCinema, modifier = Modifier.fillMaxWidth()) { Text("Activate Cinema engine") }
+                        if (!canActivateCinema) Text("Document-provider playback uses the native Android engine.", style = MaterialTheme.typography.bodySmall)''')
+edit(C/"PlayerScreenRuntimeUi.kt", "                kotlinx.coroutines.delay(70)", "                kotlinx.coroutines.delay(180)")
 print("Fusion 1.35 menu, local URI and visible output shader overlay applied")
