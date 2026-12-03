@@ -1,0 +1,1 @@
+Fusion 1.33: reconstruct verified 1.31 baseline, apply 1.32 Studio and 1.33 transport, download, local conversion, clean-screen and extended-gain overlays, compile native tools and ARM64 APK.
