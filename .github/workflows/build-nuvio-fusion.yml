@@ -1,8 +1,8 @@
-name: Nuvio Fusion ARM64 candidate
+name: Nuvio Fusion 1.32 Cinema Studio ARM64
 on:
   push:
     branches: [nuvio-fusion]
-    paths: ['nuvio-fusion-ci/ready.txt']
+    paths: ['nuvio-fusion-ci/ready-v132.txt']
   workflow_dispatch:
 permissions:
   contents: write
@@ -52,6 +52,28 @@ jobs:
                   raise SystemExit('Patched source mismatch: '+p)
           PY
           chmod +x gradlew scripts/build-fusion-ffmpeg.sh
+      - name: Apply verified Cinema Studio overlay
+        run: |
+          set -euo pipefail
+          python3 -m py_compile nuvio-fusion-ci/apply-v132.py
+          python3 nuvio-fusion-ci/apply-v132.py
+          git diff --check
+      - name: Acquire versioned FSRCNNX neural shader and corresponding source
+        run: |
+          set -euo pipefail
+          ASSET=composeApp/src/androidMain/assets/fusion
+          mkdir -p "$ASSET" fusion-shader-source
+          BASE=https://github.com/igv/FSRCNN-TensorFlow/releases/download/1.1
+          curl --fail --location --retry 3 "$BASE/FSRCNNX_x2_8-0-4-1.glsl" -o "$ASSET/FSRCNNX.glsl"
+          grep -q '//!HOOK' "$ASSET/FSRCNNX.glsl"
+          grep -qi 'license' "$ASSET/FSRCNNX.glsl"
+          curl --fail --location --retry 3 "$BASE/checkpoints_params.7z" -o fusion-shader-source/checkpoints_params.7z
+          curl --fail --location --retry 3 https://github.com/igv/FSRCNN-TensorFlow/archive/refs/tags/1.1.tar.gz -o fusion-shader-source/FSRCNN-TensorFlow-1.1.tar.gz
+          tar -tzf fusion-shader-source/FSRCNN-TensorFlow-1.1.tar.gz >/dev/null
+          printf 'FSRCNNX 1.1 by igv, original copyright/license header retained. Corresponding source: https://github.com/igv/FSRCNN-TensorFlow/releases/tag/1.1\n' > "$ASSET/NOTICE.txt"
+          cp "$ASSET/FSRCNNX.glsl" fusion-shader-source/
+          sha256sum "$ASSET/FSRCNNX.glsl" fusion-shader-source/*.7z fusion-shader-source/*.tar.gz > fusion-shader-source/SHA256SUMS.txt
+          git add -N composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/FusionStudio.kt docs/fusion32/STATUS.md "$ASSET/FSRCNNX.glsl" "$ASSET/NOTICE.txt"
       - name: Package source before native or Android build
         run: |
           set -euo pipefail
@@ -61,7 +83,7 @@ jobs:
           import zipfile, subprocess, json
           paths=set(subprocess.check_output(['git','ls-files','-z']).decode().split('\x00'))
           paths.update(json.loads(Path('nuvio-fusion-ci/manifest.json').read_text())['after'])
-          with zipfile.ZipFile('fusion-output/Nuvio-Fusion-v1.31-source.zip','w',zipfile.ZIP_DEFLATED) as z:
+          with zipfile.ZipFile('fusion-output/Nuvio-Fusion-v1.32-source.zip','w',zipfile.ZIP_DEFLATED) as z:
               for name in sorted(paths):
                   p=Path(name)
                   if not p.is_file() or name.startswith(('.github/','nuvio-fusion-ci/','input/','output/','keystore/')) or p.suffix in {'.jks','.keystore'} or name in {'keystore.properties','local.properties'}: continue
@@ -71,7 +93,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/Nuvio-Fusion-v1.31-source.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nuvio Fusion 1.31 candidate" --prerelease --notes "Source candidate; APK is attached only after successful compilation and signature verification. Native/codec/device coverage is not guaranteed."
+          gh release create "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/Nuvio-Fusion-v1.32-source.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nuvio Fusion 1.32 candidate" --prerelease --notes "Cinema Studio source candidate; APK requires successful native and Android compilation and signature verification. Device playback and full codec support are not certified."
       - name: Set up Android licenses, CMake, Rust
         run: |
           set -euo pipefail
@@ -86,7 +108,6 @@ jobs:
           printf '%s\n' 'org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8' 'org.gradle.configuration-cache=false' 'kotlin.compiler.execution.strategy=in-process' 'org.gradle.workers.max=2' > ~/.gradle/gradle.properties
       - name: Build independent FFmpeg compatibility binaries
         id: native
-        continue-on-error: true
         run: |
           set -euo pipefail
           if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
@@ -150,10 +171,10 @@ jobs:
           set -euo pipefail
           APK="$(find androidApp/build/outputs/apk/full/release -name '*arm64-v8a*.apk' -print -quit)"
           test -n "$APK"
-          cp "$APK" fusion-output/Nuvio-Fusion-v1.31-arm64-candidate.apk
+          cp "$APK" fusion-output/Nuvio-Fusion-v1.32-arm64-candidate.apk
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          "$SIGNER" verify --verbose --print-certs fusion-output/Nuvio-Fusion-v1.31-arm64-candidate.apk > fusion-output/SIGNATURE.txt
-          unzip -l fusion-output/Nuvio-Fusion-v1.31-arm64-candidate.apk > fusion-output/APK-CONTENTS.txt
+          "$SIGNER" verify --verbose --print-certs fusion-output/Nuvio-Fusion-v1.32-arm64-candidate.apk > fusion-output/SIGNATURE.txt
+          unzip -l fusion-output/Nuvio-Fusion-v1.32-arm64-candidate.apk > fusion-output/APK-CONTENTS.txt
           sha256sum fusion-output/*.apk > fusion-output/SHA256SUMS.txt
           printf 'Android assembly and signature verification passed. Physical playback/codec tests not run.\n' >> fusion-output/BUILD-STATUS.txt
       - name: Publish verified candidate and corresponding native source
@@ -161,7 +182,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/*.apk fusion-output/*.txt --repo "$GITHUB_REPOSITORY" --clobber
+          tar -czf fusion-output/FSRCNNX-corresponding-source.tar.gz fusion-shader-source
+          gh release upload "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/*.apk fusion-output/*.txt fusion-output/FSRCNNX-corresponding-source.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
           if [ -d native-source-output ]; then
             tar -czf fusion-output/fusion-native-corresponding-source.tar.gz native-source-output
             gh release upload "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/fusion-native-corresponding-source.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
