@@ -44,6 +44,7 @@ add(C/"FusionStudio.kt",'''
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -87,7 +88,9 @@ internal fun FusionStudio(
     var compare by remember { mutableStateOf(false) }
     LaunchedEffect(controller) {
         while (true) {
-            stats = controller?.fusionDiagnostics() ?: FusionDiagnostics()
+            stats = try { controller?.fusionDiagnostics() ?: FusionDiagnostics() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { FusionDiagnostics(engine = "Unavailable") }
             delay(1000)
         }
     }
@@ -108,7 +111,7 @@ internal fun FusionStudio(
                         Button(onClick = onCinemaEngine, modifier = Modifier.fillMaxWidth()) { Text("Activate Cinema engine") }
                     } else {
                         Text("Live picture", style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf("Original" to FusionPicture.Original, "Cinema" to FusionPicture.Cinema,
                                 "Vivid" to FusionPicture.Vivid, "Night" to FusionPicture.Night).forEach { (name, value) ->
                                 FilterChip(selected = picture == value, onClick = { compare = false; onPicture(value) }, label = { Text(name) })
@@ -116,7 +119,7 @@ internal fun FusionStudio(
                         }
                         // A/B leaves the chosen controls intact and temporarily sends a neutral picture.
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Compare with original")
+                            Text("Compare original colors")
                             Switch(checked = compare, onCheckedChange = {
                                 compare = it
                                 onPicture(if (it) FusionPicture.Original else picture)
@@ -198,14 +201,24 @@ edit(p,"        RenderPlayerControls(isEpisode = isEpisode)","""        // Keep 
         LaunchedEffect(fusionController, currentPicture) {
             if (fusionController?.supportsFusionStudio == true) {
                 kotlinx.coroutines.delay(70)
-                pictureStatus.value = fusionController.applyFusionPicture(currentPicture)
+                pictureStatus.value = try { fusionController.applyFusionPicture(currentPicture) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { "Renderer no longer available" }
             }
         }
         LaunchedEffect(fusionController, fusionSound) {
             if (fusionController?.supportsFusionStudio == true)
-                soundStatus.value = fusionController.applyFusionSound(fusionSound)
+                soundStatus.value = try { fusionController.applyFusionSound(fusionSound) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { "Audio pipeline no longer available" }
         }
         RenderPlayerControls(isEpisode = isEpisode)
+        if (!isIos && !isInPip && controlsVisible && !playerControlsLocked && !isAnyOverlayVisible) {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { showFusionStudio = true; controlsActivityTick += 1 },
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = horizontalSafePadding + 18.dp),
+            ) { androidx.compose.material3.Text("Cinema Studio") }
+        }
         if (showFusionStudio && !isInPip && !isIos) {
             FusionStudio(
                 controller = fusionController, snapshot = playbackSnapshot,
@@ -254,9 +267,10 @@ edit(p,"    @Volatile private var activeAnimeShaderPaths: List<String> = emptyLi
             }
         }.getOrNull() else null
         val selected = if (path != null) listOf(path) else activeAnimeShaderPaths
-        val rc = mpv.setPropertyString("glsl-shaders", selected.joinToString(":"))
+        mpv.setPropertyString("glsl-shaders", selected.joinToString(":"))
+        val activeShaders = mpv.getPropertyString("glsl-shaders").orEmpty()
         fusionShaderStatus = when {
-            rc < 0 -> "Renderer rejected shader"
+            path != null && !activeShaders.contains(path) -> "Shader request not confirmed"
             !fusionNeuralRequested -> "Off"
             !neural -> "Suspended by governor"
             path == null -> "Shader asset unavailable"
@@ -274,7 +288,9 @@ edit(p,"            override suspend fun getMediaInfo(): PlayerMediaInfo = media
                 val failed = mutableListOf<String>()
                 for ((key, value) in mapOf("brightness" to picture.brightness, "contrast" to picture.contrast,
                     "saturation" to picture.saturation, "gamma" to picture.gamma)) {
-                    if (mpv.setPropertyString(key, value.coerceIn(-30, 40).toString()) < 0) failed.add(key)
+                    val target = value.coerceIn(-30, 40)
+                    mpv.setPropertyString(key, target.toString())
+                    if (mpv.getPropertyInt(key) != target) failed.add(key)
                 }
                 fusionNeuralRequested = picture.neural
                 updateFusionShadersNow()
@@ -352,4 +368,9 @@ Real source changes: default Auto prefers libmpv for normal SDR; native HDR and 
 
 Not a replacement for the shared libmpv native binary; standalone FFmpeg build retained. Universal Dolby Vision, licensed Atmos/DTS:X, real-time transcoding, parallel progressive streaming and persistent batch redesign remain unverified or unimplemented. No claim of zero buffering or smooth playback on all hardware. Source, native build and signed APK assembly are separate from on-device feature acceptance. FSRCNNX upstream release 1.1 is optional and must retain its license; its shader activation depends on renderer support and source/display ratio. Audio settings and picture controls are session-scoped. No full UI redesign.
 ''')
+edit(A/"PlayerEngine.android.kt", "if (videoOutput == AndroidLibmpvVideoOutput.Cinema && appliedCinemaTier != decision.tier)", "if ((videoOutput == AndroidLibmpvVideoOutput.Cinema || fusionNeuralRequested && videoOutput == AndroidLibmpvVideoOutput.GpuNext) && appliedCinemaTier != decision.tier)")
+edit(A/"PlayerEngine.android.kt", 'val decision = cinemaPolicy.sample(mpv.getPropertyInt("frame-drop-count")?.toLong(), playing, buffering, thermal)', '''val renderDrops = mpv.getPropertyInt("frame-drop-count")
+        val decoderDrops = mpv.getPropertyInt("decoder-frame-drop-count")
+        val totalDrops = if (renderDrops == null && decoderDrops == null) null else (renderDrops ?: 0).toLong() + (decoderDrops ?: 0)
+        val decision = cinemaPolicy.sample(totalDrops, playing, buffering, thermal)''')
 print("Fusion 1.32 overlay applied")
