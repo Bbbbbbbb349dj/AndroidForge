@@ -1,0 +1,178 @@
+name: Nuvio Fusion ARM64 candidate
+on:
+  push:
+    branches: [nuvio-fusion]
+    paths: ['nuvio-fusion-ci/ready.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nuvio-fusion-candidate
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Reconstruct and verify source delta
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64, gzip, hashlib, json
+          root = Path('nuvio-fusion-ci')
+          manifest = json.loads((root/'manifest.json').read_text())
+          parts = sorted(root.glob('part-*.b64'))
+          if len(parts) != manifest['parts']:
+              raise SystemExit('Incomplete patch transfer')
+          raw = base64.b64decode(''.join(p.read_text().strip() for p in parts), validate=True)
+          patch = gzip.decompress(raw)
+          if hashlib.sha256(patch).hexdigest() != manifest['patch_sha256']:
+              raise SystemExit('Patch checksum mismatch')
+          for path, digest in manifest['before'].items():
+              if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
+                  raise SystemExit('Original source mismatch: '+path)
+          (root/'fusion.patch').write_bytes(patch)
+          PY
+          git apply --check --unidiff-zero nuvio-fusion-ci/fusion.patch
+          git apply --unidiff-zero nuvio-fusion-ci/fusion.patch
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json
+          m=json.loads(Path('nuvio-fusion-ci/manifest.json').read_text())
+          for p,d in m['after'].items():
+              if hashlib.sha256(Path(p).read_bytes()).hexdigest()!=d:
+                  raise SystemExit('Patched source mismatch: '+p)
+          PY
+          chmod +x gradlew scripts/build-fusion-ffmpeg.sh
+      - name: Package source before native or Android build
+        run: |
+          set -euo pipefail
+          mkdir -p fusion-output
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile, subprocess, json
+          paths=set(subprocess.check_output(['git','ls-files','-z']).decode().split('\x00'))
+          paths.update(json.loads(Path('nuvio-fusion-ci/manifest.json').read_text())['after'])
+          with zipfile.ZipFile('fusion-output/Nuvio-Fusion-v1.31-source.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for name in sorted(paths):
+                  p=Path(name)
+                  if not p.is_file() or name.startswith(('.github/','nuvio-fusion-ci/','input/','output/','keystore/')) or p.suffix in {'.jks','.keystore'} or name in {'keystore.properties','local.properties'}: continue
+                  z.write(p,name)
+          PY
+      - name: Publish source candidate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/Nuvio-Fusion-v1.31-source.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nuvio Fusion 1.31 candidate" --prerelease --notes "Source candidate; APK is attached only after successful compilation and signature verification. Native/codec/device coverage is not guaranteed."
+      - name: Set up Android licenses, CMake, Rust
+        run: |
+          set -euo pipefail
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" "cmake;3.22.1"
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+          mkdir -p ~/.gradle
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8' 'org.gradle.configuration-cache=false' 'kotlin.compiler.execution.strategy=in-process' 'org.gradle.workers.max=2' > ~/.gradle/gradle.properties
+      - name: Build independent FFmpeg compatibility binaries
+        id: native
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
+            export ANDROID_NDK_HOME="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          fi
+          test -d "$ANDROID_NDK_HOME"
+          bash scripts/build-fusion-ffmpeg.sh 2>&1 | tee "$RUNNER_TEMP/fusion-native.log"
+      - name: Record native build result and remove incomplete native products
+        if: always()
+        env:
+          NATIVE_STATUS: ${{ steps.native.outcome }}
+        run: |
+          printf 'Native compatibility executable build: %s\n' "$NATIVE_STATUS" > fusion-output/BUILD-STATUS.txt
+          if [ "$NATIVE_STATUS" != success ]; then
+            rm -f androidApp/src/main/jniLibs/arm64-v8a/libfusion_ffmpeg.so androidApp/src/main/jniLibs/arm64-v8a/libfusion_ffprobe.so
+            printf 'Local FFmpeg conversion unavailable in this candidate.\n' >> fusion-output/BUILD-STATUS.txt
+          fi
+      - name: Restore original signer if available
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuvio-signing
+          key: nuvio-enhanced-release-keystore-v1
+          restore-keys: nuvio-enhanced-release-keystore-
+      - name: Configure release signing
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${SECRET_KEYSTORE_B64:-}" ] && [ -n "${SECRET_STORE_PASS:-}" ] && [ -n "${SECRET_KEY_ALIAS:-}" ]; then
+            KS="$RUNNER_TEMP/nuvio-signing.jks"
+            printf '%s' "$SECRET_KEYSTORE_B64" | base64 -d > "$KS"
+            PASS="$SECRET_STORE_PASS"
+            ALIAS="$SECRET_KEY_ALIAS"
+            KP="${SECRET_KEY_PASS:-$PASS}"
+          elif [ -f "$HOME/.nuvio-signing/nuvio-enhanced-release.jks" ] && [ -f "$HOME/.nuvio-signing/nuvio-enhanced-release.pass" ]; then
+            KS="$HOME/.nuvio-signing/nuvio-enhanced-release.jks"
+            PASS="$(cat "$HOME/.nuvio-signing/nuvio-enhanced-release.pass")"
+            ALIAS=nuvioenhanced
+            KP="$PASS"
+          else
+            echo 'No previous signing identity; Gradle debug-key fallback requires fresh install if signer differs.' >> fusion-output/BUILD-STATUS.txt
+            exit 0
+          fi
+          echo "::add-mask::$PASS"
+          echo "::add-mask::$KP"
+          {
+            echo "NUVIO_RELEASE_STORE_FILE=$KS"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=$PASS"
+            echo "NUVIO_RELEASE_KEY_ALIAS=$ALIAS"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=$KP"
+          } >> "$GITHUB_ENV"
+      - name: Compile ARM64 application
+        run: |
+          set -euo pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/fusion-build.log"
+      - name: Verify APK and package results
+        run: |
+          set -euo pipefail
+          APK="$(find androidApp/build/outputs/apk/full/release -name '*arm64-v8a*.apk' -print -quit)"
+          test -n "$APK"
+          cp "$APK" fusion-output/Nuvio-Fusion-v1.31-arm64-candidate.apk
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs fusion-output/Nuvio-Fusion-v1.31-arm64-candidate.apk > fusion-output/SIGNATURE.txt
+          unzip -l fusion-output/Nuvio-Fusion-v1.31-arm64-candidate.apk > fusion-output/APK-CONTENTS.txt
+          sha256sum fusion-output/*.apk > fusion-output/SHA256SUMS.txt
+          printf 'Android assembly and signature verification passed. Physical playback/codec tests not run.\n' >> fusion-output/BUILD-STATUS.txt
+      - name: Publish verified candidate and corresponding native source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/*.apk fusion-output/*.txt --repo "$GITHUB_REPOSITORY" --clobber
+          if [ -d native-source-output ]; then
+            tar -czf fusion-output/fusion-native-corresponding-source.tar.gz native-source-output
+            gh release upload "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/fusion-native-corresponding-source.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+      - name: Upload logs and any built artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-Fusion-candidate
+          path: |
+            fusion-output/
+            ${{ runner.temp }}/fusion-build.log
+            ${{ runner.temp }}/fusion-native.log
+          if-no-files-found: warn
