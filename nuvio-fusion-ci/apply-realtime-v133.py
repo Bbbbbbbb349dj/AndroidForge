@@ -23,7 +23,7 @@ package com.nuvio.app.features.player
 internal actual suspend fun startRealtimeLocalRecovery(source: String, resumeMs: Long): String? = null
 internal actual fun releaseRealtimeLocalRecovery(url: String) = Unit
 ''')
-add(A/"FusionRealtime.android.kt",'''
+add(A/"FusionRealtime.android.kt",r'''
 package com.nuvio.app.features.player
 
 import android.net.Uri
