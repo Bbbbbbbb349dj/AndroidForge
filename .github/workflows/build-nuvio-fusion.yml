@@ -64,7 +64,7 @@ jobs:
           python3 -m py_compile nuvio-fusion-ci/apply-v133.py nuvio-fusion-ci/apply-realtime-v133.py
           python3 nuvio-fusion-ci/apply-v133.py
           python3 nuvio-fusion-ci/apply-realtime-v133.py
-          git add -N composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/FusionRealtime.kt composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/FusionRealtime.android.kt composeApp/src/iosMain/kotlin/com/nuvio/app/features/player/FusionRealtime.ios.kt composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/FusionParallelDataSource.kt composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads/FusionBatchJournal.kt
+          git add -N composeApp docs
           git diff --check
       - name: Acquire versioned FSRCNNX neural shader and corresponding source
         run: |
