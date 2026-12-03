@@ -64,6 +64,8 @@ jobs:
           python3 -m py_compile nuvio-fusion-ci/apply-v133.py nuvio-fusion-ci/apply-realtime-v133.py
           python3 nuvio-fusion-ci/apply-v133.py
           python3 nuvio-fusion-ci/apply-realtime-v133.py
+          python3 -m py_compile nuvio-fusion-ci/apply-mpv-parallel-v133.py
+          python3 nuvio-fusion-ci/apply-mpv-parallel-v133.py
           git add -N composeApp docs
           git diff --check
       - name: Acquire versioned FSRCNNX neural shader and corresponding source
