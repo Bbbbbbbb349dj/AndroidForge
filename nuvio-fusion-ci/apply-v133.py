@@ -458,4 +458,83 @@ edit(p,"        val showId = selectedShowId","""        if (selectedShowId == nu
         }
         val showId = selectedShowId""")
 
+
+# Respect the configured gain ceiling. Default users move from the previous
+# 200% limit to 300%; an explicitly lower custom limit stays intact.
+p=C/"settings/NuvioEnhancedSettingsRepository.kt"
+edit(p,"val maxVolumeBoostPercent: Int = 200,","val maxVolumeBoostPercent: Int = 300,",2)
+edit(p,"percent.coerceIn(100, 200)","percent.coerceIn(100, 300)")
+edit(p,"maxVolumeBoostPercent = stored.maxVolumeBoostPercent,","maxVolumeBoostPercent = (if (stored.maxVolumeBoostPercent == 200) 300 else stored.maxVolumeBoostPercent).coerceIn(100, 300),")
+p=Path("composeApp/src/commonMain/composeResources/values/strings.xml")
+edit(p,"Volume Boost (Up to 200%)","Volume Boost (Up to 300%)")
+edit(p,"Boost audio loudness up to 200% via swipe gestures and hardware loudness enhancer for quiet dialogues.","Raise software volume up to 300% on supported engines. Start low to protect your hearing and avoid distortion.")
+p=A/"player/PlayerAudioBoostBridge.kt"
+edit(p,"(maxPercent - 100).coerceIn(0, 100)","(maxPercent - 100).coerceIn(0, 200)")
+edit(p,"val targetGainMb = (fraction * 1200f).toInt().coerceIn(0, 1500)","val targetGainMb = ((if (fraction <= 1f) fraction * 12f else 12f + (fraction - 1f) * 3f) * 100f).toInt().coerceIn(0, 1500)")
+edit(p,"val targetMpvVolume = (1.0 + boostFraction.toDouble()) * 100.0","val targetMpvVolume = 100.0 * Math.pow(playerBoostLinearGain(1f + boostFraction).toDouble(), 1.0 / 3.0)")
+p=C/"player/PlayerScreenSupport.kt"
+edit(p,"    val normalized = target.coerceIn(0f, PlayerMaxVolumeBoost)","""    if (!target.isFinite()) return null
+    val boost = com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.value
+    val limit = if (boost.volumeBoostEnabled) (boost.maxVolumeBoostPercent / 100f).coerceIn(1f, PlayerMaxVolumeBoost) else 1f
+    val normalized = target.coerceIn(0f, limit)""")
+# Disable window dim while the live adjustment dialog is showing.
+p=C/"player/FusionStudio.kt"
+edit(p,"    Dialog(onDismissRequest = onDismiss) {\n        Surface","    Dialog(onDismissRequest = onDismiss) {\n        DisableFusionStudioWindowDim()\n        Surface")
+add(C/"player/FusionStudioWindow.kt",'''
+package com.nuvio.app.features.player
+import androidx.compose.runtime.Composable
+@Composable internal expect fun DisableFusionStudioWindowDim()
+''')
+add(A/"player/FusionStudioWindow.android.kt",'''
+package com.nuvio.app.features.player
+import android.view.WindowManager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+@Composable internal actual fun DisableFusionStudioWindowDim() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    DisposableEffect(window) {
+        window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window?.setDimAmount(0f)
+        onDispose {}
+    }
+}
+''')
+add(I/"player/FusionStudioWindow.ios.kt",'''
+package com.nuvio.app.features.player
+import androidx.compose.runtime.Composable
+@Composable internal actual fun DisableFusionStudioWindowDim() = Unit
+''')
+# Remember the strong representation identity for the whole source factory.
+# Retry a failed range sequentially only against the same bytes.
+p=A/"player/FusionParallelDataSource.kt"
+edit(p,"return DataSource.Factory { FusionParallelDataSource(upstream, urls, disabled) }","""val validators = java.util.concurrent.ConcurrentHashMap<String, String>()
+    return DataSource.Factory { FusionParallelDataSource(upstream, urls, disabled, validators) }""")
+edit(p,"private val disabled: MutableSet<String>,","private val disabled: MutableSet<String>, private val validators: MutableMap<String, String>,")
+edit(p,"val first = try { fetch(dataSpec, 0L, CHUNK, null) }","val first = try { fetch(dataSpec, 0L, CHUNK / 4, validators[dataSpec.uri.toString()]) }")
+edit(p,"                validator = first.etag","                validator = first.etag\n                val previous = validators.putIfAbsent(dataSpec.uri.toString(), validator)\n                if (previous != null && previous != validator) throw IOException(\"Representation changed\")")
+edit(p,"        return source.open(spec).also { headers = source.responseHeaders; resolvedUri = source.uri }","""        val tag = validators[spec.uri.toString()]
+        val request = if (tag == null) spec else spec.buildUpon().setHttpRequestHeaders(
+            spec.httpRequestHeaders.filterKeys { !it.equals("If-Range", true) } + mapOf("If-Range" to tag)
+        ).build()
+        return source.open(request).also {
+            headers = source.responseHeaders
+            if (tag != null && headers.firstHeader("ETag") != tag)
+                throw IOException("Source changed; a fresh playback session is required")
+            resolvedUri = source.uri
+        }""")
+# Use a bounded concurrent implementation, no second unbounded prefetch layer.
+# Direct stream resolution must not leave a successful queue item unpersisted.
+# Existing transfer store remains the source of truth for file bytes.
+add(Path("docs/fusion33/STATUS.md"),'''
+# Fusion 1.33
+- Player-wide black fades removed from regular, locked, and pause overlays and overlay scaffold. Control backgrounds, deliberate letterboxes, and artwork are retained.
+- Volume gesture/player ceiling increased to 300% on supported MPV and Media3 pipelines; gain bounded to +15 dB. MPV digital brightness slider extends to a nominal 300% (not screen luminance). System brightness gestures still use the hardware limit.
+- Media3 progressive parallel reads use a small first chunk and two ahead-of-read workers, restricted to valid byte ranges with strong ETag identity. Unvalidated hosts remain sequential. HLS/DASH, live, and MPV paths do not use this wrapper.
+- Persistent profile-scoped pending batch journal, retry/cancel UI, persistent Android WorkManager fallback for OS job quota, retained existing file integrity and checkpoints. Existing architecture reused, not an exhaustive replacement. Source resolution is resumed when the app opens; no promise to resolve sources while the app is killed.
+- Android on-device FFmpeg HLS conversion for a compatible readable file URI with an early playback error. Actual encoder benchmark, bounded storage, no unsupported encrypted/HDR/multi-track conversion, automatic offline fallback. No remote transcoding. No universal real-time guarantee, no remote-stream input conversion, no arbitrary unconverted seek.
+- Compilation and signature verification do not establish physical-device performance or universal Dolby Vision/Atmos/DTS:X support.
+''')
+
 print("Fusion 1.33 transport and download overlay applied")
