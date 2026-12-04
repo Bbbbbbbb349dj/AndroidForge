@@ -5,6 +5,8 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <jni.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,17 +52,17 @@ static struct {
     int loaded;
 } ff;
 
-static int load_ffmpeg(void) {
-    if (ff.loaded) return ff.loaded > 0;
-    ff.loaded = -1;
+static pthread_once_t ffmpeg_once = PTHREAD_ONCE_INIT;
+
+static void initialize_ffmpeg(void) {
     void *avutil = dlopen("libavutil.so", RTLD_NOW);
     void *swscale = dlopen("libswscale.so", RTLD_NOW);
     void *avcodec = dlopen("libavcodec.so", RTLD_NOW);
     if (!avutil || !swscale || !avcodec) {
         LOGW("FFmpeg libraries are missing");
-        return 0;
+        goto failed;
     }
-#define RESOLVE(lib, name) if (!(ff.name = dlsym(lib, #name))) { LOGW("missing %s", #name); return 0; }
+#define RESOLVE(lib, name) if (!(ff.name = dlsym(lib, #name))) { LOGW("missing %s", #name); goto failed; }
 #define FROM_AVCODEC(name) RESOLVE(avcodec, name)
 #define FROM_AVUTIL(name) RESOLVE(avutil, name)
 #define FROM_SWSCALE(name) RESOLVE(swscale, name)
@@ -76,12 +78,21 @@ static int load_ffmpeg(void) {
         (ff.swscale_version() >> 16) != LIBSWSCALE_VERSION_MAJOR) {
         LOGW("FFmpeg ABI mismatch: avcodec %u avutil %u swscale %u",
              ff.avcodec_version() >> 16, ff.avutil_version() >> 16, ff.swscale_version() >> 16);
-        return 0;
+        goto failed;
     }
     void *android = dlopen("libandroid.so", RTLD_NOW);
     if (android) ff.set_data_space = (SetDataSpace) dlsym(android, "ANativeWindow_setBuffersDataSpace");
     ff.loaded = 1;
-    return 1;
+    return;
+
+failed:
+    if (avcodec) dlclose(avcodec);
+    if (swscale) dlclose(swscale);
+    if (avutil) dlclose(avutil);
+}
+
+static int load_ffmpeg(void) {
+    return pthread_once(&ffmpeg_once, initialize_ffmpeg) == 0 && ff.loaded;
 }
 
 typedef struct {
@@ -95,7 +106,7 @@ typedef struct {
     int window_width;
     int window_height;
     int32_t window_data_space;
-    volatile int32_t frame_data_space;
+    _Atomic int32_t frame_data_space;
 } Decoder;
 
 static int colorspace_of(const AVFrame *frame) {
@@ -162,14 +173,16 @@ JNIEXPORT jboolean JNICALL METHOD(nativeHasDecoder)(JNIEnv *env, jclass clazz, j
 
 JNIEXPORT jlong JNICALL METHOD(nativeCreate)(JNIEnv *env, jclass clazz, jstring codec_name,
                                               jbyteArray extra_data, jint threads) {
-    if (!load_ffmpeg()) return 0;
+    if (!codec_name || !load_ffmpeg()) return 0;
     const char *name = (*env)->GetStringUTFChars(env, codec_name, NULL);
+    if (!name) return 0;
     const AVCodec *codec = ff.avcodec_find_decoder_by_name(name);
     (*env)->ReleaseStringUTFChars(env, codec_name, name);
     if (!codec) return 0;
 
     Decoder *d = calloc(1, sizeof(Decoder));
     if (!d) return 0;
+    atomic_init(&d->frame_data_space, 0);
     d->codec = ff.avcodec_alloc_context3(codec);
     d->packet = ff.av_packet_alloc();
     d->frame = ff.av_frame_alloc();
@@ -179,12 +192,16 @@ JNIEXPORT jlong JNICALL METHOD(nativeCreate)(JNIEnv *env, jclass clazz, jstring 
     }
     if (extra_data) {
         jsize size = (*env)->GetArrayLength(env, extra_data);
-        d->codec->extradata = ff.av_mallocz(size + AV_INPUT_BUFFER_PADDING_SIZE);
+        d->codec->extradata = ff.av_mallocz((size_t) size + AV_INPUT_BUFFER_PADDING_SIZE);
         if (!d->codec->extradata) {
             destroy(d);
             return 0;
         }
         (*env)->GetByteArrayRegion(env, extra_data, 0, size, (jbyte *) d->codec->extradata);
+        if ((*env)->ExceptionCheck(env)) {
+            destroy(d);
+            return 0;
+        }
         d->codec->extradata_size = size;
     }
     d->codec->thread_count = threads;

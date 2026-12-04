@@ -23,6 +23,7 @@ actual object PlayerSettingsStorage {
     private const val pendingExternalPlaybackKey = "pending_external_playback"
     private const val playbackBrightnessKey = "playback_brightness"
     private const val useLegacyPlayerLayoutKey = "use_legacy_player_layout"
+    private const val cinemaSettingsKey = "cinema_studio_settings"
     private const val toolbarLayoutKey = "toolbar_layout"
     private const val showPlayerTitleLogoKey = "show_player_title_logo"
     private const val showLoadingOverlayKey = "show_loading_overlay"
@@ -317,6 +318,13 @@ actual object PlayerSettingsStorage {
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(pauseOverlayEnabledKey), enabled)
             ?.apply()
+    }
+
+    actual fun loadCinemaSettings(): String? =
+        preferences?.getString(ProfileScopedKey.of(cinemaSettingsKey), null)
+
+    actual fun saveCinemaSettings(settings: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of(cinemaSettingsKey), settings)?.apply()
     }
 
     actual fun loadToolbarLayout(): String? =

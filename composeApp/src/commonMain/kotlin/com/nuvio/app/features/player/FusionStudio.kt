@@ -10,11 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
+@Serializable
 data class FusionPicture(
     val brightness: Int = 0, val contrast: Int = 8, val saturation: Int = 18,
     val shadows: Int = 0, val highlights: Int = 0, val temperature: Int = 0,
-    val gamma: Int = 0, val neural: Boolean = false, val sdrCorrection: Boolean = false, val splitComparison: Boolean = false,
+    val gamma: Int = 0, val neural: Boolean = false, val sdrCorrection: Boolean = false, @kotlinx.serialization.Transient val splitComparison: Boolean = false,
 ) {
     companion object {
         val Natural = FusionPicture(contrast = 4, saturation = 4)
@@ -28,9 +31,25 @@ data class FusionPicture(
         val Night = FusionPicture(brightness = 3, contrast = 3, saturation = 8, gamma = 9)
     }
 }
+@Serializable
 enum class FusionSound(val title: String) {
     Original("Original"), Cinema("Cinema EQ"), Dialogue("Dialogue"), Headphones("Headphone crossfeed")
 }
+@Serializable
+internal data class CinemaStudioPreferences(
+    val picture: FusionPicture = FusionPicture.Cinema,
+    val sound: FusionSound = FusionSound.Original,
+    val bypass: Boolean = false,
+) {
+    fun save() = PlayerSettingsStorage.saveCinemaSettings(Json.encodeToString(serializer(), this))
+
+    companion object {
+        fun load(): CinemaStudioPreferences = PlayerSettingsStorage.loadCinemaSettings()?.let {
+            runCatching { Json.decodeFromString(serializer(), it) }.getOrNull()
+        } ?: CinemaStudioPreferences()
+    }
+}
+
 data class FusionDiagnostics(
     val engine: String = "Unknown", val renderer: String = "Unavailable",
     val hardwareDecoder: String = "Unavailable", val decodedSize: String = "Unavailable",
@@ -43,8 +62,8 @@ data class FusionDiagnostics(
 @Composable
 internal fun FusionStudio(
     controller: PlayerEngineController?, snapshot: PlayerPlaybackSnapshot,
-    picture: FusionPicture, sound: FusionSound, comparisonEnabled: Boolean,
-    onPicture: (FusionPicture) -> Unit, onCompare: (Boolean) -> Unit, onSound: (FusionSound) -> Unit,
+    picture: FusionPicture, sound: FusionSound, comparisonEnabled: Boolean, bypass: Boolean,
+    onBypass: (Boolean) -> Unit, onPicture: (FusionPicture) -> Unit, onCompare: (Boolean) -> Unit, onSound: (FusionSound) -> Unit,
     pictureStatus: String, soundStatus: String,
     onCinemaEngine: () -> Unit, onAnime: (() -> Unit)?, onDismiss: () -> Unit,
 ) {
@@ -75,6 +94,10 @@ internal fun FusionStudio(
                         Text("This engine is not running the Cinema renderer. Switch to libmpv to adjust the live picture and sound.")
                         Button(onClick = onCinemaEngine, modifier = Modifier.fillMaxWidth()) { Text("Activate Cinema engine") }
                     } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Bypass Cinema grade")
+                            Switch(checked = bypass, onCheckedChange = onBypass)
+                        }
                         Text("Live picture", style = MaterialTheme.typography.titleMedium)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf("Original" to FusionPicture.Original, "Cinema" to FusionPicture.Cinema,

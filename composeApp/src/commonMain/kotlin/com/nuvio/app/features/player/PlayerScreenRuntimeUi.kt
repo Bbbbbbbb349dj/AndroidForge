@@ -470,7 +470,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
         // Keep existing controls, but expose the new studio for ordinary Android movies too.
         val fusionController = playerController
-        val currentPicture = fusionPicture.copy(splitComparison = fusionCompare)
+        val preferences = cinemaPreferences
+        val currentPicture = if (preferences.bypass) FusionPicture.Original
+            else preferences.picture.copy(splitComparison = fusionCompare)
         var pictureStatus = androidx.compose.runtime.remember(fusionController) { mutableStateOf("Waiting for renderer") }
         var soundStatus = androidx.compose.runtime.remember(fusionController) { mutableStateOf("Original audio") }
         val studioReady = playerControllerSourceUrl == playerSurfaceSourceUrl && playerSurfaceSourceUrl != null && !playbackSnapshot.isOpening && playbackSnapshot.videoWidth > 0 && playbackSnapshot.videoHeight > 0
@@ -482,9 +484,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 catch (_: Exception) { "Renderer no longer available" }
             }
         }
-        LaunchedEffect(fusionController, activeSourceUrl, studioReady, fusionSound) {
+        LaunchedEffect(fusionController, activeSourceUrl, studioReady, preferences.sound) {
             if (studioReady && fusionController?.supportsFusionStudio == true)
-                soundStatus.value = try { fusionController.applyFusionSound(fusionSound) }
+                soundStatus.value = try { fusionController.applyFusionSound(preferences.sound) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { "Audio pipeline no longer available" }
         }
@@ -492,10 +494,26 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         if (showFusionStudio && !isInPip && !isIos) {
             FusionStudio(
                 controller = fusionController, snapshot = playbackSnapshot,
-                picture = fusionPicture, sound = fusionSound, comparisonEnabled = fusionCompare,
-                onPicture = { fusionCompare = false; fusionPicture = it },
-                onCompare = { fusionCompare = it },
-                onSound = { if (it != FusionSound.Original) setNightMode(NightMode.OFF); fusionSound = it },
+                picture = preferences.picture, sound = preferences.sound, comparisonEnabled = fusionCompare,
+                bypass = preferences.bypass,
+                onBypass = {
+                    fusionCompare = false
+                    cinemaPreferences = cinemaPreferences.copy(bypass = it).also { updated -> updated.save() }
+                },
+                onPicture = {
+                    fusionCompare = false
+                    cinemaPreferences = cinemaPreferences.copy(picture = it, bypass = false).also { updated -> updated.save() }
+                },
+                onCompare = {
+                    fusionCompare = it
+                    if (it && cinemaPreferences.bypass) {
+                        cinemaPreferences = cinemaPreferences.copy(bypass = false).also { updated -> updated.save() }
+                    }
+                },
+                onSound = {
+                    if (it != FusionSound.Original) setNightMode(NightMode.OFF)
+                    cinemaPreferences = cinemaPreferences.copy(sound = it).also { updated -> updated.save() }
+                },
                 pictureStatus = pictureStatus.value, soundStatus = soundStatus.value,
                 onCinemaEngine = {
                     PlayerSettingsRepository.setAndroidLibmpvVideoOutput(AndroidLibmpvVideoOutput.Cinema)
