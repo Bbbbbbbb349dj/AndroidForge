@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nuvio.fusion.fixture">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36" />
+    <application android:label="Fusion smoke test fixture">
+        <activity android:name=".FixtureActivity" android:exported="true" />
+        <provider android:name=".FixtureActivity$VideoProvider" android:exported="false"
+            android:authorities="com.nuvio.fusion.fixture.video" android:grantUriPermissions="true" />
+    </application>
+</manifest>
