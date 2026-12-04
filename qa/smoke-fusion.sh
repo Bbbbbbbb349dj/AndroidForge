@@ -21,6 +21,8 @@ fixture="$(mktemp -d)"
 mkdir -p "$fixture/assets" "$fixture/classes" "$fixture/dex"
 ffmpeg -y -v error -f lavfi -i testsrc2=size=320x180:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 \
     -t 12 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart "$fixture/assets/fixture.mp4"
+ffmpeg -y -v error -f lavfi -i testsrc2=size=320x180:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 \
+    -t 12 -c:v libx264 -profile:v high10 -pix_fmt yuv420p10le -c:a aac -movflags +faststart "$fixture/assets/high10.mp4"
 javac --release 8 -cp "$android_jar" -d "$fixture/classes" qa/FixtureActivity.java
 find "$fixture/classes" -name '*.class' -print0 | xargs -0 "$tools/d8" --min-api 23 --lib "$android_jar" --output "$fixture/dex"
 "$tools/aapt2" link --manifest qa/fixture-manifest.xml -I "$android_jar" -A "$fixture/assets" -o "$fixture/fixture-unsigned.apk"
@@ -49,16 +51,25 @@ adb install "$fixture/$FUSION_APK" | tee "$out/install-result.txt"
 adb shell am start -W -n com.nuvio.enhanced/com.nuvio.app.MainActivity | tee "$out/launch.txt"
 sleep 5
 adb shell pidof com.nuvio.enhanced
-adb logcat -c
-adb shell am start -W -n com.nuvio.fusion.fixture/.FixtureActivity
-for (( attempt=0; attempt<40; attempt++ )); do
-    adb logcat -d -v brief -s NuvioPlayerDiag:I '*:S' > "$out/first-frame.txt"
-    if grep -q 'firstFrame attempt=' "$out/first-frame.txt"; then
-        adb shell pidof com.nuvio.enhanced
-        adb exec-out screencap -p > "$out/local-playback.png"
-        exit 0
-    fi
-    sleep 1
-done
-echo 'No Media3 first-frame callback observed for the granted content-provider URI.' >&2
-exit 1
+smoke_first_frame() {
+    local name=$1
+    local high10=$2
+    adb shell am force-stop com.nuvio.enhanced
+    adb logcat -c
+    adb shell am start -W -n com.nuvio.fusion.fixture/.FixtureActivity --ez high10 "$high10"
+    for (( attempt=0; attempt<40; attempt++ )); do
+        adb logcat -d -v brief -s NuvioPlayerDiag:I '*:S' > "$out/$name-first-frame.txt"
+        if grep -q 'firstFrame attempt=' "$out/$name-first-frame.txt"; then
+            adb shell pidof com.nuvio.enhanced
+            adb exec-out screencap -p > "$out/$name-local-playback.png"
+            echo "$name first frame observed" | tee -a "$out/playback-result.txt"
+            return 0
+        fi
+        sleep 1
+    done
+    echo "$name first frame unavailable" | tee -a "$out/playback-result.txt"
+    adb logcat -d -v threadtime > "$out/$name-logcat.txt"
+    return 1
+}
+smoke_first_frame h264-baseline false
+smoke_first_frame h264-high10 true

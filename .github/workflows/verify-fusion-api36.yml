@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     env:
-      FUSION_BUILD_RUN: '47283725009'
+      FUSION_BUILD_RUN: '47285293543'
       FUSION_APK: Nuvio-Fusion-v1.35-arm64-candidate.apk
       GH_TOKEN: ${{ github.token }}
     steps:
