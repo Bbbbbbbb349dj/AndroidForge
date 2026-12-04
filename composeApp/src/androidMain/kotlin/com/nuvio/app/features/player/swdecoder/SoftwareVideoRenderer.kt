@@ -31,7 +31,7 @@ internal class SoftwareVideoRenderer(
         if (format.cryptoType != C.CRYPTO_TYPE_NONE) {
             return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_DRM)
         }
-        if (!SoftwareVideoDecoder.isAvailable) {
+        if (!SoftwareVideoDecoder.hasNativeDecoder(format.sampleMimeType)) {
             return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
         }
         val formatSupport = if (SoftwareVideoDecoder.needsSoftwareDecoding(format)) {

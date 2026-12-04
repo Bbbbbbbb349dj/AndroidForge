@@ -17,6 +17,12 @@ internal actual object DownloadsStorage {
         preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     }
 
+    actual fun loadBatchJournal(profileId: Int): String? =
+        preferences?.getString(ProfileScopedKey.of("fusion_batch_journal", profileId), null)
+
+    actual fun saveBatchJournal(profileId: Int, payload: String): Boolean =
+        preferences?.edit()?.putString(ProfileScopedKey.of("fusion_batch_journal", profileId), payload)?.commit() == true
+
     actual fun loadPayload(): String? =
         preferences?.getString(ProfileScopedKey.of(payloadKey), null)
 
@@ -24,7 +30,7 @@ internal actual object DownloadsStorage {
         preferences
             ?.edit()
             ?.putString(ProfileScopedKey.of(payloadKey), payload)
-            ?.apply()
+            ?.commit()
     }
 
     actual fun loadOfflineMetadataPayload(): String? =
@@ -53,6 +59,7 @@ internal actual object DownloadsStorage {
     actual fun clearUnfinishedDownloads() {
         val prefs = preferences ?: return
         (1..MAX_PROFILES).forEach { profileId ->
+            prefs.edit().remove(ProfileScopedKey.of("fusion_batch_journal", profileId)).commit()
             val key = ProfileScopedKey.of(payloadKey, profileId)
             val payload = prefs.getString(key, null) ?: return@forEach
             val items = DownloadsCodec.decodePayload(payload).items

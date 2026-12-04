@@ -46,6 +46,7 @@ object DownloadsRepository {
         if (hasLoaded) return
         loadFromDisk()
         observeInputs()
+        BatchDownloadQueuer.restorePending()
     }
 
     /** Restarts queued downloads when limits or network transport allow them again. */
@@ -88,6 +89,7 @@ object DownloadsRepository {
 
     fun onProfileChanged() {
         loadFromDisk()
+        BatchDownloadQueuer.restorePending()
     }
 
     fun markCompletedSeen() {
@@ -232,10 +234,8 @@ object DownloadsRepository {
         // were never read here, so downloads ran on mobile data regardless.
         // Checked before any mutation, so a blocked enqueue never replaces
         // or deletes an existing download, and never records offline metadata.
-        if (!isDownloadNetworkAllowed()) {
-            return DownloadEnqueueResult.RequiresWifi
-        }
-
+        // Accept a durable queue entry even when Wi-Fi is unavailable.
+        // advanceDownloadQueue enforces the selected network rule before any bytes transfer.
         updateOfflineMetadata(
             meta = showMeta,
             parentMetaId = parentMetaId,

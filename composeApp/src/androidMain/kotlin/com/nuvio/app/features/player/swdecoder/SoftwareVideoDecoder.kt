@@ -169,10 +169,19 @@ internal class SoftwareVideoDecoder(
                 MimeTypes.VIDEO_VC1 -> listOf("vc1")
                 MimeTypes.VIDEO_VP9 -> listOf("vp9")
                 MimeTypes.VIDEO_AV1 -> listOf("dav1d", "av1")
+                "video/vvc", "video/h266" -> listOf("vvc", "libvvdec")
+                "video/mpeg2" -> listOf("mpeg2video")
+                "video/mp4v-es" -> listOf("mpeg4")
+                "video/x-vnd.on2.vp8" -> listOf("vp8")
+                "video/x-ms-wmv" -> listOf("wmv3", "wmv2")
                 else -> emptyList()
             }
 
         fun codecNameFor(mimeType: String?): String? = codecNamesFor(mimeType).firstOrNull()
+
+        /** Do not advertise a decoder merely because its name is known to Kotlin. */
+        fun hasNativeDecoder(mimeType: String?): Boolean = isAvailable &&
+            codecNamesFor(mimeType).any { name -> runCatching { nativeHasDecoder(name) }.getOrDefault(false) }
 
         fun needsSoftwareDecoding(format: Format): Boolean =
             when (format.sampleMimeType) {
@@ -226,6 +235,9 @@ internal class SoftwareVideoDecoder(
 
         @JvmStatic
         private external fun nativeLoad(): Boolean
+
+        @JvmStatic
+        private external fun nativeHasDecoder(codecName: String): Boolean
 
         @JvmStatic
         private external fun nativeCreate(codecName: String, extraData: ByteArray?, threads: Int): Long

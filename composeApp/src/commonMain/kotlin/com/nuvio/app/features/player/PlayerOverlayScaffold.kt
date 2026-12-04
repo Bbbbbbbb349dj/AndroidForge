@@ -68,24 +68,7 @@ internal fun OriginalPlayerOverlayScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .drawWithCache {
-                        val horizontalGradient = Brush.horizontalGradient(
-                            listOf(Color.Black.copy(alpha = 0.88f), Color.Transparent),
-                        )
-                        val verticalGradient = Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0f to Color.Black.copy(alpha = 0.6f),
-                                0.3f to Color.Black.copy(alpha = 0.4f),
-                                0.6f to Color.Black.copy(alpha = 0.2f),
-                                1f to Color.Transparent,
-                            ),
-                        )
-                        onDrawBehind {
-                            drawRect(horizontalGradient)
-                            if (overlayTint.alpha > 0f) drawRect(overlayTint)
-                            drawRect(verticalGradient)
-                        }
-                    }
+                    .background(Color(0xFF18181C))
                     .padding(contentPadding),
                 content = content,
             )
@@ -108,7 +91,7 @@ private fun ModernPlayerOverlayScaffold(
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(140)), modifier = modifier) {
         ModernPlayerChrome {
             val outside = remember { MutableInteractionSource() }
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .72f))
+            Box(Modifier.fillMaxSize()
                 .clickable(interactionSource = outside, indication = null, onClick = onDismiss)) {
                 Box(Modifier.fillMaxSize().padding(12.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))

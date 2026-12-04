@@ -9,6 +9,14 @@ internal actual object DownloadsStorage {
     private const val offlineMetadataKey = "downloads_offline_metadata"
     private const val downloadLocationUriKey = "download_location_uri"
 
+    actual fun loadBatchJournal(profileId: Int): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of("fusion_batch_journal", profileId))
+
+    actual fun saveBatchJournal(profileId: Int, payload: String): Boolean {
+        NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of("fusion_batch_journal", profileId))
+        return true
+    }
+
     actual fun loadPayload(): String? =
         NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(payloadKey))
 
@@ -37,6 +45,7 @@ internal actual object DownloadsStorage {
     actual fun clearUnfinishedDownloads() {
         val defaults = NSUserDefaults.standardUserDefaults
         (1..MAX_PROFILES).forEach { profileId ->
+            defaults.removeObjectForKey(ProfileScopedKey.of("fusion_batch_journal", profileId))
             val key = ProfileScopedKey.of(payloadKey, profileId)
             val payload = defaults.stringForKey(key) ?: return@forEach
             val items = DownloadsCodec.decodePayload(payload).items

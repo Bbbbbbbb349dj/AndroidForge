@@ -2840,9 +2840,9 @@
     <string name="stream_info_player_engine">Player Engine</string>
     <string name="stream_info_server">Server</string>
 
-    <!-- Nuvio Enhanced Settings Strings -->
+    <!-- Nuvio Fusion Settings Strings -->
     <string name="compose_about_nuvio_version_format">Based on Nuvio %1$s</string>
-    <string name="compose_auth_brand_name">Nuvio Enhanced</string>
+    <string name="compose_auth_brand_name">Nuvio Fusion</string>
     <string name="compose_player_outline_thickness">Outline Thickness</string>
     <string name="compose_player_retry">Try again</string>
     <string name="compose_player_copy_diagnostics">Copy diagnostics</string>
@@ -2869,8 +2869,8 @@
     <string name="settings_simkl_manual_client_id_description">This debug build was compiled without a Simkl Client ID. Paste one here to enable Simkl sign in without rebuilding the APK.</string>
     <string name="settings_simkl_manual_client_id_label">Client ID</string>
     <string name="settings_simkl_manual_client_id_saved">Saved</string>
-    <string name="settings_appearance_theme_supporter">Nuvio Enhanced Supporter</string>
-    <string name="nuvio_enhanced_supporter">Nuvio Enhanced Supporter</string>
+    <string name="settings_appearance_theme_supporter">Nuvio Fusion Supporter</string>
+    <string name="nuvio_enhanced_supporter">Nuvio Fusion Supporter</string>
     <string name="profile_choose_background_description">Choose a Premium background. Automatic uses the default Nuvio background; selecting a preset or URL keeps it independent.</string>
     <string name="details_premium_story_label">Story</string>
     <string name="nuvio_enhanced_nuvio_read_title">Nuvio Read</string>
@@ -2879,7 +2879,7 @@
     <string name="details_where_to_watch_attribution">Availability by JustWatch</string>
     <string name="details_where_to_watch_tmdb_required">Enable TMDB to see streaming availability</string>
     <string name="support_buymeacoffee_title">Buy Me a Coffee</string>
-    <string name="support_buymeacoffee_message">Enjoying Nuvio Enhanced? Buy the developer a coffee to help keep independent releases polished, fast, and ad-free.</string>
+    <string name="support_buymeacoffee_message">Enjoying Nuvio Fusion? Buy the developer a coffee to help keep independent releases polished, fast, and ad-free.</string>
     <string name="support_buymeacoffee_button">Buy Me a Coffee</string>
     <string name="compose_player_next_ep">Next Ep</string>
     <string name="player_next_episode_ready_via">Ready via %1$s</string>
@@ -3164,8 +3164,8 @@
     <string name="search_tmdb_fallback_title">Built-in TMDB search</string>
     <string name="search_tmdb_fallback_subtitle">Results from TMDB when addons cannot answer</string>
     <string name="settings_nuvio_enhanced_category">Enhanced</string>
-    <string name="settings_nuvio_enhanced_section">Nuvio Enhanced</string>
-    <string name="settings_nuvio_enhanced_title">Nuvio Enhanced</string>
+    <string name="settings_nuvio_enhanced_section">Nuvio Fusion</string>
+    <string name="settings_nuvio_enhanced_title">Nuvio Fusion</string>
     <string name="settings_nuvio_enhanced_description">Fork-only premium controls, homepage intelligence, backup and import.</string>
     <string name="settings_new_feature_badge">New</string>
     <string name="home_smart_resume_signal_continue_now">Continue now</string>
@@ -3287,7 +3287,7 @@
     <string name="nuvio_enhanced_filter_movies">Movies</string>
     <string name="nuvio_enhanced_highlight_title">Highlight new Enhanced settings</string>
     <string name="nuvio_enhanced_highlight_desc">New fork-specific options receive a subtle outline until you use or mark them as seen.</string>
-    <string name="nuvio_enhanced_footer_title">Nuvio Enhanced</string>
+    <string name="nuvio_enhanced_footer_title">Nuvio Fusion</string>
     <string name="nuvio_enhanced_footer_desc">Follow releases on GitHub for updates and new feature releases.</string>
     <string name="nuvio_enhanced_footer_github">GitHub</string>
     <string name="nuvio_enhanced_footer_releases">Releases</string>
@@ -3311,9 +3311,9 @@
     <string name="nuvio_enhanced_copy_last_crash_empty_desc">No local crash report has been saved on this device yet.</string>
     <string name="nuvio_enhanced_copy_diagnostics_title">Copy current diagnostics</string>
     <string name="nuvio_enhanced_copy_diagnostics_desc">Copies a privacy-safe technical snapshot for reporting loading, streams, network, or other issues without a crash.</string>
-    <string name="nuvio_enhanced_feedback_title">Nuvio Enhanced feedback</string>
-    <string name="nuvio_enhanced_feedback_desc">Send bugs, ideas or user feedback directly to the Nuvio Enhanced maintainer.</string>
-    <string name="nuvio_enhanced_intro_title">Nuvio Enhanced</string>
+    <string name="nuvio_enhanced_feedback_title">Nuvio Fusion feedback</string>
+    <string name="nuvio_enhanced_feedback_desc">Send bugs, ideas or user feedback directly to the Nuvio Fusion maintainer.</string>
+    <string name="nuvio_enhanced_intro_title">Nuvio Fusion</string>
     <string name="nuvio_enhanced_intro_desc">Fork-only features live here so users can clearly separate official settings from Nuvio additions.</string>
     <string name="nuvio_enhanced_mark_all_seen">Mark all Enhanced features as seen</string>
     <string name="nuvio_enhanced_backup_ready_title">Backup ready</string>
@@ -3488,8 +3488,8 @@
     <string name="settings_content_discovery_metadata_description">Optional TMDB enrichment. CloudStream providers work independently when this is off.</string>
     <string name="settings_content_discovery_providers_title">CloudStream providers</string>
     <string name="settings_content_discovery_providers_description">Add external CloudStream repositories and enable providers that can work independently of TMDB.</string>
-    <string name="nuvio_enhanced_volume_boost_title">Volume Boost (Up to 200%)</string>
-    <string name="nuvio_enhanced_volume_boost_desc">Boost audio loudness up to 200% via swipe gestures and hardware loudness enhancer for quiet dialogues.</string>
+    <string name="nuvio_enhanced_volume_boost_title">Volume Boost (Up to 300%)</string>
+    <string name="nuvio_enhanced_volume_boost_desc">Raise software volume up to 300% on supported engines. Start low to protect your hearing and avoid distortion.</string>
     <string name="player_cast">Cast</string>
     <string name="player_cast_casting_to">Casting to %1$s</string>
     <string name="player_cast_stream_unsupported">This stream can't be cast, so it keeps playing on this device.</string>

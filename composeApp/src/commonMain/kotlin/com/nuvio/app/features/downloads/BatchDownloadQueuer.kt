@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.downloads_preparing_batch
 import nuvio.composeapp.generated.resources.downloads_batch_ready
@@ -40,83 +42,93 @@ internal object BatchDownloadQueuer {
     /** Parent of every running queue job; replaced when queued work must stop. */
     private var queueJob = SupervisorJob()
 
+    private val journalJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val _pending = kotlinx.coroutines.flow.MutableStateFlow<List<FusionBatchIntent>>(emptyList())
+    val pending: kotlinx.coroutines.flow.StateFlow<List<FusionBatchIntent>> = _pending
+    private var loadedProfile: Int? = null
+    private var drainJob: kotlinx.coroutines.Job? = null
+
+    fun restorePending() {
+        val profile = ProfileRepository.activeProfileId
+        if (loadedProfile == profile) return
+        clearLocalState()
+        loadedProfile = profile
+        val stored = DownloadsStorage.loadBatchJournal(profile)
+        _pending.value = if (stored.isNullOrBlank()) emptyList() else try {
+            journalJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(FusionBatchIntent.serializer()), stored)
+        } catch (error: Exception) {
+            InAppLogger.warn("Downloads/Batch", "Pending batch journal could not be read")
+            return
+        }
+        drain()
+    }
+
+    private fun persist(next: List<FusionBatchIntent>): Boolean {
+        val profile = loadedProfile ?: return false
+        if (profile != ProfileRepository.activeProfileId) return false
+        val payload = journalJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(FusionBatchIntent.serializer()), next)
+        if (!DownloadsStorage.saveBatchJournal(profile, payload)) {
+            NuvioToastController.show("Could not save the download queue. Free storage and retry.")
+            return false
+        }
+        _pending.value = next
+        return true
+    }
+
     fun queue(meta: MetaDetails, items: List<BatchQueueItem>) {
         if (items.isEmpty()) return
-        val startingProfileId = ProfileRepository.activeProfileId
-        scope.launch(queueJob + Dispatchers.Default) {
-            var failedCount = 0
-            var readyCount = 0
-            withContext(Dispatchers.Main) {
-                NuvioToastController.show(getString(Res.string.downloads_preparing_batch, items.size))
-            }
-            var lastFailure: String? = null
-            for (item in items) {
-                if (ProfileRepository.activeProfileId != startingProfileId) break
-                val target = meta.batchTargetFor(item.episode, item.season)
-                val resolution = try {
-                    resolveDownloadableStream(item.stream, target)
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    failedCount++
-                    lastFailure = error.message ?: "Source resolution failed"
-                    continue
-                }
-                val streamToEnqueue = when (val resolved = resolution) {
-                    is StreamCandidateResolution.Success -> resolved.stream
-                    StreamCandidateResolution.MissingApiKey -> {
-                        lastFailure = "A debrid API key is required for this source"
-                        // Only debrid sources need the key; other episodes may use direct links.
-                        InAppLogger.warn("Downloads/Batch", "Missing debrid API key, skipping S${target.season}E${target.episode}")
-                        failedCount++
-                        continue
-                    }
-                    is StreamCandidateResolution.Failed -> {
-                        lastFailure = resolved.reason
-                        InAppLogger.warn("Downloads/Batch", "Skipping S${target.season}E${target.episode}: ${resolved.reason}")
-                        failedCount++
-                        continue
-                    }
-                }
+        restorePending()
+        val intents = items.map { FusionBatchIntent.create(meta, it) }
+        if (persist((_pending.value + intents).distinctBy { it.key })) drain()
+    }
 
-                val didEnqueue = withContext(Dispatchers.Main) {
-                    if (ProfileRepository.activeProfileId != startingProfileId) return@withContext false
-                    val result = enqueue(meta, item.episode, target, streamToEnqueue)
-                    if (!result.isSuccess) {
-                        failedCount++
-                        lastFailure = result.toastMessage()
-                    } else {
-                        readyCount++
+    fun retryPending() { restorePending(); drain() }
+    fun discardPending() {
+        drainJob?.cancel()
+        drainJob = null
+        persist(emptyList())
+    }
+
+    private fun drain() {
+        val profile = loadedProfile ?: return
+        if (drainJob?.isActive == true) return
+        drainJob = scope.launch(queueJob) {
+            val attempted = mutableSetOf<String>()
+            // A maximum of three resolution attempts per entry per run; failed
+            // entries stay visible and can be retried, never disappear silently.
+            while (ProfileRepository.activeProfileId == profile) {
+                val next = _pending.value.firstOrNull { it.key !in attempted } ?: break
+                attempted.add(next.key)
+                val result = withContext(Dispatchers.Default) {
+                    try { resolveWithRetry(next.stream(), next.target()) }
+                    catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (_: Exception) { StreamCandidateResolution.Failed("Source resolution failed") }
+                }
+                if (ProfileRepository.activeProfileId != profile) break
+                val error = when (result) {
+                    is StreamCandidateResolution.Success -> {
+                        val queued = enqueue(next.meta(), next.video(), next.target(), result.stream)
+                        if (queued.isSuccess) null else queued.toastMessage()
                     }
-                    true
+                    StreamCandidateResolution.MissingApiKey -> "Resolver API key required"
+                    is StreamCandidateResolution.Failed -> result.reason
                 }
-                if (!didEnqueue) break
+                if (!persist(_pending.value.mapNotNull {
+                        if (it.key != next.key) it else error?.let { reason -> it.copy(error = reason) }
+                    })) break
             }
-            if (failedCount == 0 && readyCount > 0 && ProfileRepository.activeProfileId == startingProfileId) {
-                withContext(Dispatchers.Main) {
-                    NuvioToastController.show(getString(Res.string.downloads_batch_ready, readyCount))
-                }
-            }
-            if (failedCount > 0 && ProfileRepository.activeProfileId == startingProfileId) {
-                val message = if (failedCount == 1) {
-                    Res.string.batch_download_failed_single
-                } else {
-                    Res.string.batch_download_failed_multiple
-                }
-                withContext(Dispatchers.Main) {
-                    NuvioToastController.show(
-                        if (meta.type.equals("movie", true)) "Could not queue ${meta.name}: ${lastFailure ?: "source unavailable"}"
-                        else "${getString(message, failedCount)} ${lastFailure.orEmpty()}",
-                    )
-                }
-            }
+            if (_pending.value.isNotEmpty() && ProfileRepository.activeProfileId == profile)
+                NuvioToastController.show("Some sources could not be queued. Retry them in Downloads.")
         }
     }
 
-    /** Stops queue work that hasn't finished, e.g. when the profile changes. */
     fun clearLocalState() {
+        drainJob?.cancel()
+        drainJob = null
         queueJob.cancel()
         queueJob = SupervisorJob()
+        loadedProfile = null
+        _pending.value = emptyList()
     }
 
     private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem): DownloadEnqueueResult {
@@ -146,6 +158,23 @@ internal object BatchDownloadQueuer {
         data class Success(val stream: StreamItem) : StreamCandidateResolution
         data object MissingApiKey : StreamCandidateResolution
         data class Failed(val reason: String) : StreamCandidateResolution
+    }
+
+    private suspend fun resolveWithRetry(candidate: StreamItem, target: BatchEpisodeTarget): StreamCandidateResolution {
+        var result: StreamCandidateResolution = StreamCandidateResolution.Failed("Source resolution timed out")
+        repeat(3) { attempt ->
+            result = try {
+                withTimeoutOrNull(30_000L) { resolveDownloadableStream(candidate, target) }
+                    ?: StreamCandidateResolution.Failed("Source resolution timed out")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                StreamCandidateResolution.Failed(error.message ?: "Source resolution failed")
+            }
+            if (result !is StreamCandidateResolution.Failed) return result
+            if (attempt < 2) delay(750L * (attempt + 1))
+        }
+        return result
     }
 
     /** Turns a planned source into a direct, downloadable link, resolving debrid links if needed. */

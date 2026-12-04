@@ -354,8 +354,11 @@ internal fun FoldControls(
 
         val settings by PlayerSettingsRepository.uiState.collectAsState()
         val layout = settings.toolbarLayout
-        PlayerBottomActionRow(layout.visibleButtons.mapNotNull(actions::get),
-            layout.hiddenButtons.mapNotNull(actions::get), onInteraction, extraActions)
+        val cinema = PlayerToolbarButton.VIDEO_SETTINGS
+        val promoteCinema = !com.nuvio.app.isIos && cinema !in layout.hiddenButtons && actions.containsKey(cinema)
+        val primary = if (promoteCinema) listOf(cinema) + layout.visibleButtons.filterNot { it == cinema } else layout.visibleButtons
+        PlayerBottomActionRow(primary.mapNotNull(actions::get),
+            layout.overflowButtons.filterNot { promoteCinema && it == cinema }.mapNotNull(actions::get), onInteraction, extraActions)
 
     }
 }

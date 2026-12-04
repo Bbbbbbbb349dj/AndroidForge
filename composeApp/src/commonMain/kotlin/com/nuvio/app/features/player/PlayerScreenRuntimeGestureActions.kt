@@ -73,6 +73,8 @@ internal fun PlayerScreenRuntime.lockPlayerControls() {
     showAudioModal = false
     showSubtitleModal = false
     showVideoSettingsModal = false
+    showFusionStudio = false
+    fusionCompare = false
     showToolbarCustomizer = false
     showStreamInfoModal = false
     showUserRatingSheet = false

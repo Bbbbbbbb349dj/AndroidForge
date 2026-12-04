@@ -328,7 +328,7 @@ internal fun LazyListScope.settingsRootContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Nuvio Enhanced",
+                text = "Nuvio Fusion",
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,

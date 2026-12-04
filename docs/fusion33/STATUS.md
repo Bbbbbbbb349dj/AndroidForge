@@ -1,0 +1,7 @@
+# Fusion 1.33
+- Player-wide black fades removed from regular, locked, and pause overlays and overlay scaffold. Control backgrounds, deliberate letterboxes, and artwork are retained.
+- Volume gesture/player ceiling increased to 300% on supported MPV and Media3 pipelines; gain bounded to +15 dB. MPV digital brightness slider extends to a nominal 300% (not screen luminance). System brightness gestures still use the hardware limit.
+- Media3 progressive parallel reads use a small first chunk and two ahead-of-read workers, restricted to valid byte ranges with strong ETag identity. Unvalidated hosts remain sequential. HLS/DASH, live, and MPV paths do not use this wrapper.
+- Persistent profile-scoped pending batch journal, retry/cancel UI, persistent Android WorkManager fallback for OS job quota, retained existing file integrity and checkpoints. Existing architecture reused, not an exhaustive replacement. Source resolution is resumed when the app opens; no promise to resolve sources while the app is killed.
+- Android on-device FFmpeg HLS conversion for a compatible readable file URI with an early playback error. Actual encoder benchmark, bounded storage, no unsupported encrypted/HDR/multi-track conversion, automatic offline fallback. No remote transcoding. No universal real-time guarantee, no remote-stream input conversion, no arbitrary unconverted seek.
+- Compilation and signature verification do not establish physical-device performance or universal Dolby Vision/Atmos/DTS:X support.

@@ -1,8 +1,7 @@
 name: Nuvio Fusion 1.35 output grade ARM64
 on:
   push:
-    branches: [nuvio-fusion]
-    paths: ['nuvio-fusion-ci/ready-v135.txt']
+    branches: [nuvio-fusion-playback-overhaul]
   workflow_dispatch:
 permissions:
   contents: write
@@ -21,66 +20,10 @@ jobs:
         with:
           distribution: zulu
           java-version: '21'
-      - name: Reconstruct and verify source delta
+      - name: Validate materialized source
         run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import base64, gzip, hashlib, json
-          root = Path('nuvio-fusion-ci')
-          manifest = json.loads((root/'manifest.json').read_text())
-          parts = sorted(root.glob('part-*.b64'))
-          if len(parts) != manifest['parts']:
-              raise SystemExit('Incomplete patch transfer')
-          raw = base64.b64decode(''.join(p.read_text().strip() for p in parts), validate=True)
-          patch = gzip.decompress(raw)
-          if hashlib.sha256(patch).hexdigest() != manifest['patch_sha256']:
-              raise SystemExit('Patch checksum mismatch')
-          for path, digest in manifest['before'].items():
-              if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
-                  raise SystemExit('Original source mismatch: '+path)
-          (root/'fusion.patch').write_bytes(patch)
-          PY
-          git apply --check --unidiff-zero nuvio-fusion-ci/fusion.patch
-          git apply --unidiff-zero nuvio-fusion-ci/fusion.patch
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib, json
-          m=json.loads(Path('nuvio-fusion-ci/manifest.json').read_text())
-          for p,d in m['after'].items():
-              if hashlib.sha256(Path(p).read_bytes()).hexdigest()!=d:
-                  raise SystemExit('Patched source mismatch: '+p)
-          PY
-          chmod +x gradlew scripts/build-fusion-ffmpeg.sh
-      - name: Apply verified Cinema Studio overlay
-        run: |
-          set -euo pipefail
-          python3 -m py_compile nuvio-fusion-ci/apply-v132.py
-          python3 nuvio-fusion-ci/apply-v132.py
-          git diff --check
-      - name: Apply Fusion 1.33 transport, persistent queue and real-time conversion
-        run: |
-          set -euo pipefail
-          python3 -m py_compile nuvio-fusion-ci/apply-v133.py nuvio-fusion-ci/apply-realtime-v133.py
-          python3 nuvio-fusion-ci/apply-v133.py
-          python3 nuvio-fusion-ci/apply-realtime-v133.py
-          python3 -m py_compile nuvio-fusion-ci/apply-mpv-parallel-v133.py
-          python3 nuvio-fusion-ci/apply-mpv-parallel-v133.py
-          git add -N composeApp docs
-          git diff --check
-      - name: Apply Fusion 1.34 stability and Cinema toolbar fixes
-        run: |
-          set -euo pipefail
-          python3 -m py_compile nuvio-fusion-ci/apply-v134.py
-          python3 nuvio-fusion-ci/apply-v134.py
-          git diff --check
-      - name: Apply Fusion 1.35 menu and output shader fixes
-        run: |
-          set -euo pipefail
-          python3 -m py_compile nuvio-fusion-ci/apply-v135.py
-          python3 nuvio-fusion-ci/apply-v135.py
-          git add -N composeApp docs
-          git diff --check
+          git diff HEAD --check
+          python3 -m unittest discover -s tests -p 'test_fusion*.py'
       - name: Acquire versioned FSRCNNX neural shader and corresponding source
         run: |
           set -euo pipefail
@@ -105,11 +48,10 @@ jobs:
           from pathlib import Path
           import zipfile, subprocess, json
           paths=set(subprocess.check_output(['git','ls-files','-z']).decode().split('\x00'))
-          paths.update(json.loads(Path('nuvio-fusion-ci/manifest.json').read_text())['after'])
           with zipfile.ZipFile('fusion-output/Nuvio-Fusion-v1.35-source.zip','w',zipfile.ZIP_DEFLATED) as z:
               for name in sorted(paths):
                   p=Path(name)
-                  if not p.is_file() or name.startswith(('.github/','nuvio-fusion-ci/','input/','output/','keystore/')) or p.suffix in {'.jks','.keystore'} or name in {'keystore.properties','local.properties'}: continue
+                  if not p.is_file() or name.startswith(('nuvio-fusion-ci/','input/','output/','keystore/')) or p.suffix in {'.jks','.keystore'} or name in {'keystore.properties','local.properties'}: continue
                   z.write(p,name)
           PY
       - name: Publish source candidate release

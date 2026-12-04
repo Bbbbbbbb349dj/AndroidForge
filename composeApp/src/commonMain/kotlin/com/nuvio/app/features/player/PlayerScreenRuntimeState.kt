@@ -130,6 +130,7 @@ internal class PlayerScreenRuntime(
             sourceAudioUrl == null &&
             sourceUrl.contains(".m3u8", ignoreCase = true)
 
+    val localRemuxAttempts = mutableSetOf<String>()
     var activeSourceUrl by mutableStateOf(sourceUrl)
     var selectedPlayerQualityId by mutableStateOf<String?>(null)
     var activeSourceAudioUrl by mutableStateOf(sourceAudioUrl)
@@ -290,6 +291,10 @@ internal class PlayerScreenRuntime(
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
     var showVideoSettingsModal by mutableStateOf(false)
+    var showFusionStudio by mutableStateOf(false)
+    var fusionPicture by mutableStateOf(FusionPicture.Cinema)
+    var fusionSound by mutableStateOf(FusionSound.Original)
+    var fusionCompare by mutableStateOf(false)
     var showToolbarCustomizer by mutableStateOf(false)
     var showStreamInfoModal by mutableStateOf(false)
     var showUserRatingSheet by mutableStateOf(false)
@@ -308,6 +313,7 @@ internal class PlayerScreenRuntime(
     var engineFailoverTriggered by mutableStateOf(false)
     var engineFailoverDisarmed by mutableStateOf(false)
     var engineFailoverSourceIdentity: String? = null
+    val attemptedRecoveryEngines = mutableSetOf<AndroidPlaybackEngine>()
     var pendingEngineSwitchTrackPreference by mutableStateOf<PendingEngineSwitchTrackPreference?>(null)
     var audioTracks by mutableStateOf<List<AudioTrack>>(emptyList())
     var serverAudioTracks by mutableStateOf<List<AudioTrack>>(emptyList())
@@ -347,7 +353,7 @@ internal class PlayerScreenRuntime(
     val isAnyOverlayVisible: Boolean
         get() = showManualRecommendations || showAudioModal ||
             showSubtitleModal ||
-            showVideoSettingsModal ||
+            showVideoSettingsModal || showFusionStudio ||
             showDiscTitlesPanel ||
             showToolbarCustomizer ||
             showStreamInfoModal ||

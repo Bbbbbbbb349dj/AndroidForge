@@ -156,6 +156,7 @@ internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
         engineFailoverTriggered = false
         engineFailoverDisarmed = false
         engineFailoverSourceIdentity = null
+        attemptedRecoveryEngines.clear()
         playbackEngineOverride = null
         autoFetchedAddonSubtitlesForKey = null
     }
@@ -553,6 +554,10 @@ internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
 
 internal fun PlayerScreenRuntime.switchPlaybackEngine() {
     val target = playerController?.playbackEngine?.switchTarget ?: return
+    switchPlaybackEngineTo(target)
+}
+internal fun PlayerScreenRuntime.switchPlaybackEngineTo(target: AndroidPlaybackEngine) {
+    if (playerController?.playbackEngine == target) return
     flushWatchProgress()
     if (initialSeekApplied) {
         activeInitialPositionMs = playbackSnapshot.itemPositionMs.coerceAtLeast(0L)
@@ -575,7 +580,7 @@ internal fun PlayerScreenRuntime.switchPlaybackEngine() {
 /**
  * Switches to the opposite playback engine after a playback error, when the
  * "auto-switch engine on playback error" setting is enabled. Applies whichever engine is
- * selected; fires at most once per source, after the engine's own retries, and never after a
+ * selected; tries each built-in engine at most once per source, after the engine's own retries, and never after a
  * manual engine switch.
  *
  * @return true when the failover was started and the caller should swallow the error.
@@ -587,7 +592,9 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
     if (!playerSettingsUiState.autoSwitchPlaybackEngineOnError) return false
     if (engineFailoverDisarmed) return false
     val sourceIdentity = activePlaybackIdentity
-    if (engineFailoverSourceIdentity == sourceIdentity) return false
+    if (engineFailoverSourceIdentity != sourceIdentity) attemptedRecoveryEngines.clear()
+    // Keep legacy callers without a classified error to one switch.
+    if (message == null && engineFailoverSourceIdentity == sourceIdentity) return false
     // v1.20 Player Core v2: only codec/decoder-class failures may switch engines — and that
     // INCLUDES local files (a local MKV failing in libgav1 is fixed by Libmpv/ffmpeg, so a
     // blanket file:// block would strand the user on an unplayable local file). Link/HTTP
@@ -609,11 +616,9 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
         ?: playbackEngineOverride
         ?: resolvedAutoEngine
         ?: playerSettingsUiState.androidPlaybackEngine
-    val target = if (current == AndroidPlaybackEngine.Libmpv) {
-        AndroidPlaybackEngine.ExoPlayer
-    } else {
-        AndroidPlaybackEngine.Libmpv
-    }
+    attemptedRecoveryEngines.add(current)
+    val target = nextLocalRecoveryEngine(current, attemptedRecoveryEngines) ?: return false
+    attemptedRecoveryEngines.add(target)
 
     engineFailoverTriggered = true
     engineFailoverSourceIdentity = sourceIdentity

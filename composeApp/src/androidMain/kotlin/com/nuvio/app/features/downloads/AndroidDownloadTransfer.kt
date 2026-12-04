@@ -23,7 +23,7 @@ import okhttp3.Request
 
 // Budget memory, not episodes: Unlimited transfers remain independently active. A permit
 // includes fetch/decrypt/write so queued segment byte arrays cannot accumulate per episode.
-private val hlsBufferPermits = Semaphore(4)
+private val hlsBufferPermits = Semaphore(2)
 
 internal val downloadHttpClient = OkHttpClient.Builder()
     .dns(com.nuvio.app.core.network.NuvioDns)
@@ -406,33 +406,38 @@ private suspend fun transferHlsPlaylistDownload(
         }
 
         val totalCount = segments.size
-        segments.withIndex().drop(startSegmentIndex).forEach { indexed ->
+        segments.withIndex().drop(startSegmentIndex).chunked(2).forEach { batch ->
             hlsBufferPermits.withPermit {
-                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                val rawBytes = fetchBytesWithRetry(indexed.value.url, indexed.value.byteRange)
-                val clearBytes = decryptIfNeeded(rawBytes, indexed.value)
-                output.write(clearBytes)
-                downloadedBytes += clearBytes.size
-                val completed = indexed.index + 1
-                // Replay is validation, not lost work. Do not publish lower byte counts or
-                // replace a good checkpoint until the entire retained prefix is verified.
-                if (downloadedBytes >= retainedBytes) {
-                    val estimatedTotal = if (completed >= totalCount) downloadedBytes else {
-                        ((downloadedBytes.toDouble() * totalCount) / completed).toLong()
-                            .coerceAtLeast(downloadedBytes + 1L)
-                    }
-                    onHeaders(estimatedTotal, null)
-                    onProgress(downloadedBytes, estimatedTotal)
-                    output.sync()
-                    checkpointFile?.let { checkpoint ->
-                        val temporary = File(checkpoint.path + ".tmp")
-                        try {
-                            temporary.outputStream().use { stream ->
-                                stream.write("$playlistIdentity\n$completed\n$downloadedBytes".toByteArray())
-                                stream.fd.sync()
-                            }
-                            check(temporary.renameTo(checkpoint)) { "Could not commit HLS checkpoint" }
-                        } finally { temporary.delete() }
+                val fetched = coroutineScope {
+                    batch.map { indexed -> async { fetchBytesWithRetry(indexed.value.url, indexed.value.byteRange) } }
+                        .map { it.await() }
+                }
+                batch.zip(fetched).forEach { (indexed, rawBytes) ->
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    val clearBytes = decryptIfNeeded(rawBytes, indexed.value)
+                    output.write(clearBytes)
+                    downloadedBytes += clearBytes.size
+                    val completed = indexed.index + 1
+                    // Replay is validation, not lost work. Do not publish lower byte counts or
+                    // replace a good checkpoint until the entire retained prefix is verified.
+                    if (downloadedBytes >= retainedBytes) {
+                        val estimatedTotal = if (completed >= totalCount) downloadedBytes else {
+                            ((downloadedBytes.toDouble() * totalCount) / completed).toLong()
+                                .coerceAtLeast(downloadedBytes + 1L)
+                        }
+                        onHeaders(estimatedTotal, null)
+                        onProgress(downloadedBytes, estimatedTotal)
+                        output.sync()
+                        checkpointFile?.let { checkpoint ->
+                            val temporary = File(checkpoint.path + ".tmp")
+                            try {
+                                temporary.outputStream().use { stream ->
+                                    stream.write("$playlistIdentity\n$completed\n$downloadedBytes".toByteArray())
+                                    stream.fd.sync()
+                                }
+                                check(temporary.renameTo(checkpoint)) { "Could not commit HLS checkpoint" }
+                            } finally { temporary.delete() }
+                        }
                     }
                 }
             }

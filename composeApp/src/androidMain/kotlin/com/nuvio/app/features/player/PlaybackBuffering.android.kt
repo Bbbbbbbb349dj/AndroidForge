@@ -50,7 +50,7 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
             .setBufferDurationsMs(
                 LOCAL_FILE_MIN_BUFFER_MS,
                 LOCAL_FILE_MAX_BUFFER_MS,
-                PlaybackStartupPolicy.startBufferMs,
+                PlaybackStartupPolicy.localStartBufferMs,
                 PlaybackStartupPolicy.localRebufferMs,
             )
             .setTargetBufferBytes(minOf(LOCAL_FILE_TARGET_BUFFER_MB * MB, heapLimitBytes).toInt())
@@ -89,13 +89,15 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
             )
             .setTargetBufferBytes(heapLimitBytes.toInt())
         else -> builder
-            .setBackBuffer(10_000, true)
+            .setBackBuffer(5_000, true)
             .setBufferDurationsMs(
-                DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                50_000,
+                25_000,
+                75_000,
                 PlaybackStartupPolicy.startBufferMs,
                 PlaybackStartupPolicy.networkRebufferMs,
             )
+            .setTargetBufferBytes(minOf(96 * MB, heapLimitBytes).toInt())
+            .setPrioritizeTimeOverSizeThresholds(false)
     }
     return builder.build()
 }
@@ -112,8 +114,9 @@ internal fun DataSource.Factory.withPlaybackBuffering(
     settings: PlayerSettingsUiState,
     bufferedUrls: Set<String>,
 ): DataSource.Factory {
-    if (bufferedUrls.isEmpty() || (!settings.vodDiskCacheEnabled && !settings.exoNativeMemoryEnabled)) return this
-    val plainFactory = this
+    if (bufferedUrls.isEmpty()) return this
+    val plainFactory = withFusionParallelRanges(bufferedUrls)
+    if (!settings.vodDiskCacheEnabled && !settings.exoNativeMemoryEnabled) return plainFactory
     val cacheDirectory = context.cacheDir
     var bufferedFactory: DataSource.Factory = plainFactory
     if (settings.vodDiskCacheEnabled) {

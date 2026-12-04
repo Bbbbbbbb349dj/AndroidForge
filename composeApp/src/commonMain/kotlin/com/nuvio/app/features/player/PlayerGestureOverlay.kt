@@ -108,13 +108,13 @@ private fun PlayerGestureFeedback(
                     val description = stringResource(
                         if (isBrightness) Res.string.compose_player_brightness else Res.string.compose_player_volume,
                     )
-                    val maxLevel = if (isBrightness) 1f else 2f
+                    val maxLevel = if (isBrightness) 1f else PlayerMaxVolumeBoost
                     val rawLevel = feedback.level?.coerceIn(0f, maxLevel) ?: 0f
                     val isBoosted = !isBrightness && rawLevel > 1.001f
                     val percent = (rawLevel * 100f).roundToInt()
                     val trackHeight = minOf(maxHeight / 4, 104.dp)
                     val baseLevel = rawLevel.coerceIn(0f, 1f)
-                    val boostLevel = (rawLevel - 1f).coerceIn(0f, 1f)
+                    val boostLevel = ((rawLevel - 1f) / (maxLevel - 1f).coerceAtLeast(.001f)).coerceIn(0f, 1f)
                     val animatedBaseLevel by animateFloatAsState(baseLevel, tween(80), label = "playerGestureBaseLevel")
                     val animatedBoostLevel by animateFloatAsState(boostLevel, tween(80), label = "playerGestureBoostLevel")
                     // Fork: gestures can supply their own reading (e.g. a custom label) via messageArgs.

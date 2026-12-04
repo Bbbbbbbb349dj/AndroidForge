@@ -208,27 +208,6 @@ internal fun PlayerControlsShell(
     val glassActive = isAmbientLiquidGlassActive()
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (useLegacyLayout) 220.dp else 260.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(
-                                alpha = when {
-                                    useLegacyLayout && glassActive -> 0.35f
-                                    useLegacyLayout -> 0.7f
-                                    glassActive -> 0.55f
-                                    else -> 0.8f
-                                },
-                            ),
-                        ),
-                    ),
-                ),
-        )
 
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -251,7 +230,7 @@ internal fun PlayerControlsShell(
                     showParentalGuide = showParentalGuide,
                     onParentalGuideAnimationComplete = onParentalGuideAnimationComplete,
                     onLockToggle = onLockToggle,
-                    onVideoSettingsClick = onVideoSettingsClick,
+                    onVideoSettingsClick = if (com.nuvio.app.isIos) onVideoSettingsClick else null,
                     onCastClick = onCastClick,
                     isCasting = isCasting,
                     onPictureInPictureClick = onPictureInPictureClick,
@@ -1249,20 +1228,6 @@ internal fun LockedPlayerOverlay(
     )
 
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.72f),
-                        ),
-                    ),
-                ),
-        )
 
         Column(
             modifier = Modifier

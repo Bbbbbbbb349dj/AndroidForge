@@ -162,6 +162,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
 
+    DisposableEffect(activeSourceUrl) {
+        val ownedUrl = activeSourceUrl
+        onDispose { releaseRealtimeLocalRecovery(ownedUrl) }
+    }
     LaunchedEffect(activeSourceUrl, activeSourceAudioUrl, activeSourceHeaders, activeTorrentInfoHash) {
         val resolvingSourceUrl = activeSourceUrl
         val resolvingAudioUrl = activeSourceAudioUrl
@@ -354,7 +358,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
                     initialPositionRequestKey = initialPositionRequestKey,
                     resizeMode = resizeMode,
-                    playbackEngine = playbackEngineOverride ?: resolvedAutoEngine,
+                    playbackEngine = playbackEngineOverride ?: if (!isIos && activeSourceUrl.startsWith("content:", ignoreCase = true)) {
+                        AndroidPlaybackEngine.ExoPlayer
+                    } else resolvedAutoEngine,
                     animeContent = isAnimePlayback,
                     discPlaybackEnabled = !isLiveTvPlayback,
                     liveStream = isLiveTvPlayback,
@@ -393,6 +399,43 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         if (message != null && tryFallbackToNextSourceAfterError(message)) {
                             return@PlatformPlayerSurface
                         }
+                        if (message != null && playerSettingsUiState.autoSwitchPlaybackEngineOnError && activeSourceAudioUrl.isNullOrBlank() &&
+                            isLocalCompatibilityFailure(activeSourceUrl, message) &&
+                            localRemuxAttempts.add(activeSourceUrl)) {
+                            val failedSource = activeSourceUrl
+                            val resumePosition = playbackSnapshot.itemPositionMs.coerceAtLeast(0L)
+                            errorMessage = message
+                            scope.launch {
+                                val remuxed = if (isLocalContainerFailure(failedSource, message)) remuxLocalContainerForRecovery(failedSource) else null
+                                if (activeSourceUrl != failedSource || !active.value) return@launch
+                                if (remuxed == null) errorMessage = "Attempting local compatibility conversion. This may take time; Go Back cancels playback recovery."
+                                val realtime = if (remuxed == null) {
+                                    errorMessage = "Measuring on-device transcoding performance…"
+                                    startRealtimeLocalRecovery(failedSource, resumePosition)
+                                } else null
+                                if (activeSourceUrl != failedSource || !active.value) {
+                                    realtime?.let(::releaseRealtimeLocalRecovery)
+                                    return@launch
+                                }
+                                if (realtime == null && remuxed == null) errorMessage = "Real-time conversion unavailable; trying offline compatibility recovery."
+                                val replacement = remuxed ?: realtime ?: convertLocalMediaForRecovery(failedSource)
+                                if (replacement == null && activeSourceUrl == failedSource && active.value) errorMessage = message
+                                if (replacement != null && activeSourceUrl == failedSource && active.value) {
+                                    if (realtime != null) {
+                                        activeStreamType = "hls"
+                                        activeSourceHeaders = emptyMap()
+                                        activeSourceResponseHeaders = emptyMap()
+                                    }
+                                    localRemuxAttempts.add(replacement)
+                                    activeInitialPositionMs = if (realtime != null) 0L else resumePosition
+                                    activeInitialProgressFraction = null
+                                    activeSourceUrl = replacement
+                                    errorMessage = null
+                                    shouldPlay = true
+                                }
+                            }
+                            return@PlatformPlayerSurface
+                        }
                         errorMessage = message
                         if (message != null) {
                             scrubbingPositionMs = null
@@ -425,7 +468,43 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         }
 
+        // Keep existing controls, but expose the new studio for ordinary Android movies too.
+        val fusionController = playerController
+        val currentPicture = fusionPicture.copy(splitComparison = fusionCompare)
+        var pictureStatus = androidx.compose.runtime.remember(fusionController) { mutableStateOf("Waiting for renderer") }
+        var soundStatus = androidx.compose.runtime.remember(fusionController) { mutableStateOf("Original audio") }
+        val studioReady = playerControllerSourceUrl == playerSurfaceSourceUrl && playerSurfaceSourceUrl != null && !playbackSnapshot.isOpening && playbackSnapshot.videoWidth > 0 && playbackSnapshot.videoHeight > 0
+        LaunchedEffect(fusionController, activeSourceUrl, studioReady, currentPicture) {
+            if (studioReady && fusionController?.supportsFusionStudio == true) {
+                kotlinx.coroutines.delay(180)
+                pictureStatus.value = try { fusionController.applyFusionPicture(currentPicture) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { "Renderer no longer available" }
+            }
+        }
+        LaunchedEffect(fusionController, activeSourceUrl, studioReady, fusionSound) {
+            if (studioReady && fusionController?.supportsFusionStudio == true)
+                soundStatus.value = try { fusionController.applyFusionSound(fusionSound) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { "Audio pipeline no longer available" }
+        }
         RenderPlayerControls(isEpisode = isEpisode)
+        if (showFusionStudio && !isInPip && !isIos) {
+            FusionStudio(
+                controller = fusionController, snapshot = playbackSnapshot,
+                picture = fusionPicture, sound = fusionSound, comparisonEnabled = fusionCompare,
+                onPicture = { fusionCompare = false; fusionPicture = it },
+                onCompare = { fusionCompare = it },
+                onSound = { if (it != FusionSound.Original) setNightMode(NightMode.OFF); fusionSound = it },
+                pictureStatus = pictureStatus.value, soundStatus = soundStatus.value,
+                onCinemaEngine = {
+                    PlayerSettingsRepository.setAndroidLibmpvVideoOutput(AndroidLibmpvVideoOutput.Cinema)
+                    switchPlaybackEngineTo(AndroidPlaybackEngine.Libmpv)
+                },
+                onAnime = if (isAnimePlayback) { { showFusionStudio = false; showVideoSettingsModal = true } } else null,
+                onDismiss = { showFusionStudio = false },
+            )
+        }
         RenderPlaybackOverlays(
             runtime = runtime,
             currentGestureFeedback = currentGestureFeedback,
@@ -488,7 +567,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
         url = activePlaybackSourceUrl?.takeIf {
             playerSettingsUiState.seekPreviewEnabled &&
                 !isLiveTvPlayback &&
-                activeTorrentInfoHash == null
+                activeTorrentInfoHash == null &&
+                !activeSourceUrl.startsWith("file:", ignoreCase = true) &&
+                !activeSourceUrl.startsWith("content:", ignoreCase = true)
         },
         headers = activeSourceHeaders,
     )
@@ -532,7 +613,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
             onDismiss = { showManualRecommendations = false },
         )
     AnimatedVisibility(
-        visible = (controlsVisible || showParentalGuide) && !playerControlsLocked && !isInPip,
+        visible = (controlsVisible || showParentalGuide) && !playerControlsLocked && !isInPip && (!isAnyOverlayVisible || showParentalGuide),
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
@@ -682,13 +763,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                 { showUserRatingSheet = true }
             } else null,
             userRating = userRating,
-            onVideoSettingsClick = if (isIos || isAnimePlayback) {
-                {
-                    showVideoSettingsModal = true
-                    controlsVisible = true
-                }
-            } else {
-                null
+            onVideoSettingsClick = {
+                if (isIos) showVideoSettingsModal = true else showFusionStudio = true
+                controlsVisible = true
             },
             onSourcesClick = if (!isLiveTvPlayback && activeVideoId != null) {
                 {

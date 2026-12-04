@@ -24,6 +24,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -45,7 +46,13 @@ internal class AndroidDownloadScheduler(val context: Context) {
     // quota (about 5 jobs on many devices) refuses to schedule another transfer, so total
     // download concurrency follows the user-selected policy, including Unlimited.
     private val foregroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val foregroundRuns = ConcurrentHashMap<String, Job>()
+    private data class ForegroundRun(val generation: String, val job: Job)
+    private val foregroundRuns = ConcurrentHashMap<String, ForegroundRun>()
+
+    private fun hasForegroundRun(transfer: AndroidDownloadTransfer): Boolean =
+        foregroundRuns[transfer.item.fileName]?.let {
+            it.generation == transfer.generation && !it.job.isCompleted && !it.job.isCancelled
+        } == true
 
     init {
         AndroidDownloadExport.initialize(context)
@@ -63,7 +70,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
             ?.let { stale -> cleanupScope.launch { AndroidDownloadExport.delete(stale) } }
         val existing = previous?.generation == transfer.generation
         if (existing && Build.VERSION.SDK_INT >= 34 &&
-            (jobScheduler().getPendingJob(transfer.jobId) != null || foregroundRuns[item.fileName]?.isActive == true)
+            (jobScheduler().getPendingJob(transfer.jobId) != null || hasForegroundRun(transfer))
         ) return transfer
         try {
             if (Build.VERSION.SDK_INT >= 34) {
@@ -91,8 +98,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } catch (error: Exception) {
             if (Build.VERSION.SDK_INT >= 34) {
                 // Nuvio Enhanced: bypass the user-initiated job quota with the foreground pool.
-                Log.w(TAG, "JobScheduler refused the download job; running in the foreground pool", error)
-                launchInForegroundPool(transfer)
+                Log.w(TAG, "JobScheduler refused the download job; enqueuing persistent WorkManager fallback", error)
+                enqueuePersistentFallback(transfer)
             } else {
                 fail(transfer, error)
             }
@@ -100,26 +107,44 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return store.get(item.fileName) ?: transfer
     }
 
+    private fun enqueuePersistentFallback(transfer: AndroidDownloadTransfer) {
+        if (!isActive(transfer)) return
+        val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
+            .setInputData(workDataOf(FILE_NAME to transfer.item.fileName, GENERATION to transfer.generation))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(
+                if (mobileDataAllowed()) NetworkType.CONNECTED else NetworkType.UNMETERED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        val operation = WorkManager.getInstance(context).enqueueUniqueWork(workName(transfer), ExistingWorkPolicy.KEEP, work)
+        operation.result.addListener({
+            try { operation.result.get() }
+            catch (error: Exception) { fail(transfer, error); notifyCurrent(transfer.item.fileName) }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
     private fun launchInForegroundPool(transfer: AndroidDownloadTransfer) {
         val fileName = transfer.item.fileName
-        foregroundRuns[fileName]?.takeIf { it.isActive }?.let { return }
-        val run = foregroundScope.launch {
-            var current = transfer
-            while (isActive(current)) {
-                DownloadsLiveStatusPlatform.initialize(context)
-                val retry = execute(current, onProgress = { updated ->
-                    DownloadsLiveStatusPlatform.notifyTransfer(updated.item)
-                })
-                notifyCurrent(fileName)
-                if (!retry) break
-                // Retry this owner only after execute closed its sink. Rescheduling here
-                // used to find this same active run and silently drop the retry.
-                kotlinx.coroutines.delay(2_000L * (current.retryCount + 1))
-                current = store.get(fileName)?.takeIf { it.generation == transfer.generation } ?: break
+        synchronized(foregroundRuns) {
+            if (!isActive(transfer) || hasForegroundRun(transfer)) return
+            foregroundRuns.remove(fileName)?.job?.cancel()
+            val run = foregroundScope.launch(start = CoroutineStart.LAZY) {
+                var current = transfer
+                while (isActive(current)) {
+                    DownloadsLiveStatusPlatform.initialize(context)
+                    val retry = execute(current, onProgress = { updated ->
+                        DownloadsLiveStatusPlatform.notifyTransfer(updated.item)
+                    })
+                    notifyCurrent(fileName)
+                    if (!retry) break
+                    kotlinx.coroutines.delay(2_000L * (current.retryCount + 1))
+                    current = store.get(fileName)?.takeIf { it.generation == transfer.generation } ?: break
+                }
             }
+            val owner = ForegroundRun(transfer.generation, run)
+            foregroundRuns[fileName] = owner
+            run.invokeOnCompletion { foregroundRuns.remove(fileName, owner) }
+            run.start()
         }
-        foregroundRuns[fileName] = run
-        run.invokeOnCompletion { foregroundRuns.remove(fileName, run) }
     }
 
     @RequiresApi(34)
@@ -152,7 +177,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 item.copy(status = DownloadStatus.Paused, errorMessage = null)
             } else item
         if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
-            jobScheduler().getPendingJob(transfer.jobId) == null && foregroundRuns[item.fileName]?.isActive != true) {
+            jobScheduler().getPendingJob(transfer.jobId) == null && !hasForegroundRun(transfer)) {
             reschedule(item.fileName)
             transfer = store.get(item.fileName) ?: transfer
         }
@@ -161,7 +186,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
 
     fun reschedule(fileName: String) {
         val transfer = store.get(fileName) ?: return
-        if (transfer.item.status != DownloadStatus.Downloading) return
+        if (transfer.item.status != DownloadStatus.Downloading || hasForegroundRun(transfer)) return
         val scheduled = if (Build.VERSION.SDK_INT >= 34) {
             try {
                 jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS
@@ -170,7 +195,16 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 false
             }
         } else false
-        if (!scheduled) pause(fileName)
+        if (!scheduled) {
+            enqueuePersistentFallback(transfer)
+        }
+    }
+
+    fun markUserStopped(transfer: AndroidDownloadTransfer) {
+        val paused = updateActive(transfer) {
+            it.copy(item = it.item.copy(status = DownloadStatus.Paused, errorMessage = null))
+        }
+        paused?.let { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
     }
 
     fun pause(fileName: String) {
@@ -207,8 +241,14 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 
     private fun cancelScheduled(transfer: AndroidDownloadTransfer) {
+        synchronized(foregroundRuns) {
+            val owner = foregroundRuns[transfer.item.fileName]
+            if (owner != null && owner.generation == transfer.generation && foregroundRuns.remove(transfer.item.fileName, owner)) {
+                owner.job.cancel()
+            }
+        }
         if (Build.VERSION.SDK_INT >= 34) jobScheduler().cancel(transfer.jobId)
-        else WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
+        WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
     }
 
     suspend fun execute(

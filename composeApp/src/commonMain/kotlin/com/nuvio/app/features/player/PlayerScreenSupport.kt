@@ -11,7 +11,7 @@ internal const val PlayerLeftGestureBoundary = 0.4f
 internal const val PlayerRightGestureBoundary = 0.6f
 internal const val PlayerVerticalGestureSensitivity = 0.65f
 internal const val PlayerNormalVolumeCeiling = 1f
-internal const val PlayerMaxVolumeBoost = 2f
+internal const val PlayerMaxVolumeBoost = 3f
 internal const val PlayerVerticalGestureTouchSlopMultiplier = 3f
 internal const val PlayerVerticalGestureMinHeightFraction = 0.06f
 internal const val PlayerVerticalGestureDominanceRatio = 1.2f
@@ -113,7 +113,10 @@ internal fun setCombinedVolumeLevel(
     systemController: PlayerGestureController?,
     engineController: PlayerEngineController?,
 ): PlayerAudioLevel? {
-    val normalized = target.coerceIn(0f, PlayerMaxVolumeBoost)
+    if (!target.isFinite()) return null
+    val boost = com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.value
+    val limit = if (boost.volumeBoostEnabled) (boost.maxVolumeBoostPercent / 100f).coerceIn(1f, PlayerMaxVolumeBoost) else 1f
+    val normalized = target.coerceIn(0f, limit)
     return if (normalized <= PlayerNormalVolumeCeiling) {
         // Normal range: change device/media volume and keep software gain neutral.
         engineController?.setPlayerVolume(PlayerNormalVolumeCeiling)
@@ -126,9 +129,6 @@ internal fun setCombinedVolumeLevel(
         // Boost range: keep device/media volume at maximum and apply software gain above 100%.
         val systemLevel = systemController?.setVolume(PlayerNormalVolumeCeiling)
         val boostedLevel = engineController?.setPlayerVolume(normalized)
-        boostedLevel?.copy(
-            fraction = normalized,
-            isMuted = false,
-        ) ?: systemLevel
+        boostedLevel ?: systemLevel
     }
 }

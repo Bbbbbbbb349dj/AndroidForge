@@ -26,7 +26,7 @@ internal object PlayerAudioBoostBridge {
 
     fun getMaxBoostFraction(): Float {
         val maxPercent = NuvioEnhancedSettingsRepository.uiState.value.maxVolumeBoostPercent
-        return ((maxPercent - 100).coerceIn(0, 100) / 100f)
+        return ((maxPercent - 100).coerceIn(0, 200) / 100f)
     }
 
     fun getBoostFraction(): Float = boostFraction
@@ -75,7 +75,7 @@ internal object PlayerAudioBoostBridge {
                 }
                 val enhancer = loudnessEnhancer ?: return@runCatching
                 // 100% boost (200% volume total) maps to +12 dB (1200 mB)
-                val targetGainMb = (fraction * 1200f).toInt().coerceIn(0, 1500)
+                val targetGainMb = ((if (fraction <= 1f) fraction * 12f else 12f + (fraction - 1f) * 3f) * 100f).toInt().coerceIn(0, 1500)
                 enhancer.setTargetGain(targetGainMb)
                 enhancer.enabled = true
             }
@@ -104,7 +104,7 @@ internal object PlayerAudioBoostBridge {
 
     private fun applyMpvVolume() {
         val setter = mpvVolumeSetter ?: return
-        val targetMpvVolume = (1.0 + boostFraction.toDouble()) * 100.0
+        val targetMpvVolume = 100.0 * Math.pow(playerBoostLinearGain(1f + boostFraction).toDouble(), 1.0 / 3.0)
         setter(targetMpvVolume)
     }
 

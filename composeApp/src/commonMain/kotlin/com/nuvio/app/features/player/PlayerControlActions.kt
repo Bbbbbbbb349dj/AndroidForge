@@ -311,8 +311,8 @@ internal fun playerToolbarActionMap(
         },
         onVideoSettingsClick?.takeIf { !enhancedSettings.hidePlayerVideoSettings }?.let {
             PlayerToolbarButton.VIDEO_SETTINGS to PlayerControlAction(
-                stringResource(Res.string.player_action_video_settings), it,
-                icon = Icons.Rounded.Build,
+                if (com.nuvio.app.isIos) stringResource(Res.string.player_action_video_settings) else "Cinema",
+                it, icon = Icons.Rounded.Build,
             )
         },
         onSubmitIntroClick?.takeIf { !enhancedSettings.hidePlayerSubmitIntro }?.let {
@@ -406,8 +406,12 @@ internal fun PlayerControlActions(
         PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val layout = playerSettings.toolbarLayout
-    val primaryActions = layout.visibleButtons.mapNotNull { availableActions[it] }
-    val overflowActions = layout.overflowButtons.mapNotNull { availableActions[it] } + additionalOverflowActions
+    val cinema = PlayerToolbarButton.VIDEO_SETTINGS
+    val promoteCinema = !com.nuvio.app.isIos && cinema !in layout.hiddenButtons && availableActions.containsKey(cinema)
+    val primaryButtons = if (promoteCinema) listOf(cinema) + layout.visibleButtons.filterNot { it == cinema } else layout.visibleButtons
+    val primaryActions = primaryButtons.mapNotNull { availableActions[it] }
+    val overflowActions = layout.overflowButtons.filterNot { promoteCinema && it == cinema }
+        .mapNotNull { availableActions[it] } + additionalOverflowActions
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
             PlayerBottomActionRow(primaryActions, overflowActions, onInteraction, extraActions, layout.alignment)

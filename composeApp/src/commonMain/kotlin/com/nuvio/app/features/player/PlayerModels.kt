@@ -157,7 +157,7 @@ enum class PlayerResizeMode {
 enum class AndroidPlaybackEngine(
     val label: String,
 ) {
-    Auto("Auto"),
+    Auto("Fusion Auto"),
     ExoPlayer("Nuvio (ExoPlayer)"),
     CloudStream("CloudStream (built-in)"),
     Libmpv("libmpv"),
@@ -173,6 +173,11 @@ enum class AndroidLibmpvVideoOutput(
         mpvValue = "gpu-next",
         label = "GPU next",
         description = "Modern libmpv renderer with higher quality processing.",
+    ),
+    Cinema(
+        mpvValue = "gpu-next",
+        label = "Cinema Vision Pro (GPU next)",
+        description = "Adaptive scaling, debanding, HDR peak analysis and color enhancement; reduces processing under sustained load.",
     ),
     Gpu(
         mpvValue = "gpu",

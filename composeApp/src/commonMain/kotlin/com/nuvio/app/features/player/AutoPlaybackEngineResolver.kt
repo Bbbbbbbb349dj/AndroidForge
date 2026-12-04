@@ -30,10 +30,14 @@ internal fun resolveAutoPlaybackEngine(
         return AndroidPlaybackEngine.ExoPlayer
     }
 
+    // Metadata is a hint, not proof of decoder support. Native HDR remains preferred.
+    if (requiresBroadCodecSupport(streamMetadataText)) return AndroidPlaybackEngine.Libmpv
+
     if (isAnimeContent(videoId, genres, country)) {
         return if (animeEnhancementEnabled) AndroidPlaybackEngine.ExoPlayer else AndroidPlaybackEngine.Libmpv
     }
 
+    // Native compatibility first; Cinema Studio can explicitly activate libmpv.
     return AndroidPlaybackEngine.ExoPlayer
 }
 
@@ -61,3 +65,24 @@ private fun isJapan(country: String?): Boolean =
         val value = token.trim()
         value.equals("japan", ignoreCase = true) || value.equals("jp", ignoreCase = true)
     } == true
+
+/** Prefer the broad demuxer/decoder stack for explicitly advertised uncommon formats. */
+internal fun requiresBroadCodecSupport(metadata: String): Boolean =
+    BROAD_CODEC_REGEX.containsMatchIn(metadata)
+
+private val BROAD_CODEC_REGEX = Regex(
+    """(?i)\b(vvc|h[. _-]?266|vc[. _-]?1|xvid|divx|true[. _-]?hd|dts[. _-]?hd|dts[. :_-]?x|remux|m2ts|wmv|avi)\b""",
+)
+
+/** Never revisit an engine that failed for the same source. Keep plugin players out of auto recovery. */
+internal fun nextLocalRecoveryEngine(
+    current: AndroidPlaybackEngine,
+    attempted: Set<AndroidPlaybackEngine>,
+): AndroidPlaybackEngine? {
+    val order = when (current) {
+        AndroidPlaybackEngine.Libmpv -> listOf(AndroidPlaybackEngine.ExoPlayer, AndroidPlaybackEngine.Vlc)
+        AndroidPlaybackEngine.Vlc -> listOf(AndroidPlaybackEngine.Libmpv, AndroidPlaybackEngine.ExoPlayer)
+        else -> listOf(AndroidPlaybackEngine.Libmpv, AndroidPlaybackEngine.Vlc, AndroidPlaybackEngine.ExoPlayer)
+    }
+    return order.firstOrNull { it != current && it !in attempted }
+}

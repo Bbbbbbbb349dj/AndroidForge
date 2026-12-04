@@ -150,6 +150,16 @@ JNIEXPORT jboolean JNICALL METHOD(nativeLoad)(JNIEnv *env, jclass clazz) {
     return load_ffmpeg() ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT jboolean JNICALL METHOD(nativeHasDecoder)(JNIEnv *env, jclass clazz, jstring codec_name) {
+    (void)clazz;
+    if (!codec_name || !load_ffmpeg()) return JNI_FALSE;
+    const char *name = (*env)->GetStringUTFChars(env, codec_name, NULL);
+    if (!name) return JNI_FALSE;
+    const AVCodec *codec = ff.avcodec_find_decoder_by_name(name);
+    (*env)->ReleaseStringUTFChars(env, codec_name, name);
+    return codec ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jlong JNICALL METHOD(nativeCreate)(JNIEnv *env, jclass clazz, jstring codec_name,
                                               jbyteArray extra_data, jint threads) {
     if (!load_ffmpeg()) return 0;

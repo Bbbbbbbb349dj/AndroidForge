@@ -58,7 +58,8 @@ class DownloadsTransferJobService : JobService() {
         runs.remove(generation)?.cancel()
         val transfer = scheduler.store.get(fileName)?.takeIf { it.generation == generation } ?: return false
         if (params.stopReason == JobParameters.STOP_REASON_USER) {
-            scheduler.reschedule(fileName)
+            // A system/user stop is not permission to restart a transfer.
+            scheduler.markUserStopped(transfer)
             return false
         }
         return scheduler.isActive(transfer)

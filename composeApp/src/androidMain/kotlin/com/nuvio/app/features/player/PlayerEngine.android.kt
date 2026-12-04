@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.text.SpannableString
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.util.TypedValue
 import android.graphics.RectF
@@ -288,6 +289,10 @@ actual fun PlatformPlayerSurface(
             }
             LibmpvPlayerSurface(
                 sourceUrl = sourceUrl,
+                progressiveRangeEligible = !liveStream && !useYoutubeChunkedPlayback &&
+                    sourceAudioUrl.isNullOrBlank() && sourceResponseHeaders.isEmpty() &&
+                    externalSubtitles.isEmpty() && PlaybackDrmRegistry.forUrl(sourceUrl) == null &&
+                    isProgressivePlaybackSource(sourceUrl, sourceResponseHeaders, streamType),
                 animeContent = animeContent,
                 sourceAudioUrl = sourceAudioUrl,
                 sourceHeaders = sourceHeaders,
@@ -1021,6 +1026,7 @@ private fun ExoPlayerSurface(
     }
 
     DisposableEffect(exoPlayer) {
+        val firstVideoFrameGuard = FirstVideoFrameGuard()
         PlayerPictureInPictureManager.registerPausePlaybackCallback {
             exoPlayer.pause()
         }
@@ -1067,7 +1073,8 @@ private fun ExoPlayerSurface(
                 "Playback error code=${error.errorCodeName} message=${error.localizedMessage ?: error.message ?: "unknown"} " +
                     "cause=${error.cause?.let(InAppLogger::throwableSummary) ?: "none"}",
             )
-            latestOnError.value(error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) })
+            val detail = error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) }
+            latestOnError.value(if (decoderClassFailure) "${error.errorCodeName}: $detail" else detail)
         }
 
         fun handleSourceError(error: PlaybackException, isSourceError: Boolean) {
@@ -1205,6 +1212,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onRenderedFirstFrame() {
+                firstVideoFrameGuard.onRendered(playbackDiagnostics.attempt)
                 UsenetPlayback.onFirstFrame(sourceUrl)
                 InAppLogger.info(
                     "ExoPlayer/Android",
@@ -1353,7 +1361,26 @@ private fun ExoPlayerSurface(
 
         exoPlayer.addListener(listener)
         exoPlayer.addAnalyticsListener(analyticsListener)
+        val firstFrameWatchdog = coroutineScope.launch {
+            while (true) {
+                delay(1_000L)
+                val visibleVideoSurface = playerViewRef?.let { view ->
+                    view.player === exoPlayer && view.isAttachedToWindow && view.isShown &&
+                        view.videoSurfaceView?.isShown == true
+                } == true
+                val videoSelected = exoPlayer.currentTracks.groups.any { group ->
+                    group.type == C.TRACK_TYPE_VIDEO && group.isSelected
+                }
+                val eligible = visibleVideoSurface && videoSelected && exoPlayer.isPlaying &&
+                    exoPlayer.playbackState == Player.STATE_READY && exoPlayer.playerError == null
+                if (firstVideoFrameGuard.sample(playbackDiagnostics.attempt, exoPlayer.currentPosition, eligible)) {
+                    InAppLogger.warn("ExoPlayer/Android", "Video renderer has not produced a frame despite advancing playback")
+                    latestOnError.value("Video renderer first-frame timeout: try a compatible playback engine")
+                }
+            }
+        }
         onDispose {
+            firstFrameWatchdog.cancel()
             PlayerPictureInPictureManager.registerPausePlaybackCallback(null)
             exoPlayer.removeListener(listener)
             exoPlayer.removeAnalyticsListener(analyticsListener)
@@ -1524,7 +1551,7 @@ private fun ExoPlayerSurface(
                 }
 
                 override fun currentPlayerVolume(): PlayerAudioLevel {
-                    val current = volumeBoostAudioProcessor.level.coerceIn(0f, 2f)
+                    val current = volumeBoostAudioProcessor.level.coerceIn(0f, PlayerMaxVolumeBoost)
                     return PlayerAudioLevel(
                         fraction = current,
                         isMuted = current <= 0.001f,
@@ -1532,7 +1559,7 @@ private fun ExoPlayerSurface(
                 }
 
                 override fun setPlayerVolume(level: Float): PlayerAudioLevel {
-                    val target = level.coerceIn(0f, 2f)
+                    val target = level.coerceIn(0f, PlayerMaxVolumeBoost)
                     if (target != lastAppliedVolume) {
                         lastAppliedVolume = target
                         exoPlayer.volume = 1f
@@ -1900,6 +1927,7 @@ private fun ExoPlayerSurface(
 @Composable
 private fun LibmpvPlayerSurface(
     sourceUrl: String,
+    progressiveRangeEligible: Boolean,
     animeContent: Boolean,
     sourceAudioUrl: String?,
     sourceHeaders: Map<String, String>,
@@ -2165,13 +2193,25 @@ private fun LibmpvPlayerSurface(
         val snapshot = PlayerPlaybackSnapshot()
         latestOnSnapshot.value(snapshot)
         nowPlayingController?.syncPlayback(snapshot)
-        view.loadSource(
-            sourceUrl = sourceUrl,
-            sourceAudioUrl = sourceAudioUrl,
-            requestHeaders = sanitizedSourceHeaders,
-            externalSubtitles = externalSubtitles,
-            playWhenReady = latestPlayWhenReady.value,
-        )
+        var proxy: FusionMpvRangeProxy? = null
+        try {
+            if (progressiveRangeEligible) proxy = FusionMpvRangeProxy.tryStart(sourceUrl, sanitizedSourceHeaders)
+            view.loadSource(
+                sourceUrl = proxy?.playbackUrl ?: sourceUrl,
+                sourceAudioUrl = sourceAudioUrl,
+                requestHeaders = if (proxy == null) sanitizedSourceHeaders else emptyMap(),
+                externalSubtitles = externalSubtitles,
+                playWhenReady = latestPlayWhenReady.value,
+            )
+            if (proxy != null) kotlinx.coroutines.awaitCancellation()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "MPV source preparation failed", error)
+            latestOnError.value("Unable to open source in libmpv: ${error.message.orEmpty()}")
+        } finally {
+            proxy?.close()
+        }
     }
 
     LaunchedEffect(playerViewRef, playWhenReady) {
@@ -2307,14 +2347,54 @@ private class NuvioLibmpvView(
     private val mpvScope = CoroutineScope(SupervisorJob() + mpvDispatcher)
     private val surfaceReady = CompletableDeferred<Unit>()
     private val released = AtomicBoolean(false)
+    private var documentSource: ParcelFileDescriptor? = null
+    private var documentSourceUrl: String? = null
     @Volatile private var fileLoaded = false
     @Volatile private var activeAnimeShaderPaths: List<String> = emptyList()
+    private var fusionNeuralRequested = false
+    private var fusionShaderFile: String? = null
+    private var fusionShaderStatus = "Off"
+    private var fusionAudioApplied = false
+    private var fusionLastShaderRequest: String? = null
+    private var fusionLastColorCorrection: Boolean? = false
+    private var fusionGradePath: String? = null
+    private var fusionGradeRequested = false
+    private var fusionSplitGrade = false
+    private var fusionLastGradeOptions: String? = null
+
+    private fun updateFusionShadersNow() {
+        val neural = fusionNeuralRequested && appliedCinemaTier >= 2
+        val path = if (neural) runCatching {
+            fusionShaderFile ?: File(context.filesDir, "fusion-shaders/FSRCNNX.glsl").let { file ->
+                file.parentFile?.mkdirs()
+                context.assets.open("fusion/FSRCNNX.glsl").use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+                file.absolutePath.also { fusionShaderFile = it }
+            }
+        }.getOrNull() else null
+        val grade = if (fusionGradeRequested) fusionGradePath else null
+        val selected = (if (fusionSplitGrade) emptyList() else if (path != null) listOf(path) else activeAnimeShaderPaths) + listOfNotNull(grade)
+        val request = selected.joinToString(":")
+        if (fusionLastShaderRequest != request) {
+            mpv.setPropertyString("glsl-shaders", request)
+            fusionLastShaderRequest = request
+        }
+        val activeShaders = mpv.getPropertyString("glsl-shaders").orEmpty()
+        fusionShaderStatus = when {
+            path != null && !activeShaders.contains(path) -> "Shader request not confirmed"
+            !fusionNeuralRequested -> "Off"
+            !neural -> "Suspended by governor"
+            path == null -> "Shader asset unavailable"
+            else -> "FSRCNNX loaded; shader decides when scaling is useful"
+        }
+    }
     fun onFileStarted() { fileLoaded = false }
     fun onFileLoaded() { fileLoaded = true }
     fun setAnimeShaderPaths(paths: List<String>) {
         if (paths == activeAnimeShaderPaths) return
         activeAnimeShaderPaths = paths
-        executeMpv { mpv.setPropertyString("glsl-shaders", paths.joinToString(":")) }
+        executeMpv { updateFusionShadersNow() }
     }
 
     private var currentSourceUrl: String? = null
@@ -2380,6 +2460,15 @@ private class NuvioLibmpvView(
         )
         setVo(videoOutput.mpvValue)
         mpv.setOptionString("profile", "fast")
+        if (videoOutput == AndroidLibmpvVideoOutput.Cinema) {
+            // Opt-in preset. Keep normal GPU next and compatibility GPU unchanged.
+            for ((option, value) in mapOf(
+                "scale" to "spline36", "cscale" to "bilinear", "deband" to "yes",
+                "deband-iterations" to "1", "tone-mapping" to "auto",
+                "saturation" to "0", "contrast" to "0",
+                "hdr-compute-peak" to "yes",
+            )) mpv.setOptionString(option, value).logIfMpvError(option)
+        }
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
         if (yuv420pEnabled) {
             mpv.setOptionString("vf", "format=yuv420p")
@@ -2392,13 +2481,17 @@ private class NuvioLibmpvView(
         // Let MPV build a bounded initial cache instead of repeatedly starving the decoder.
         mpv.setOptionString("cache-pause-initial", "yes").logIfMpvError("cache-pause-initial")
         mpv.setOptionString("cache-pause-wait", "1").logIfMpvError("cache-pause-wait")
-        mpv.setOptionString("demuxer-max-bytes", "${libmpvCacheBytes()}").logIfMpvError("demuxer-max-bytes")
-        mpv.setOptionString("demuxer-max-back-bytes", "${libmpvCacheBytes()}").logIfMpvError("demuxer-max-back-bytes")
+        mpv.setOptionString("demuxer-readahead-secs", "45").logIfMpvError("demuxer-readahead-secs")
+        mpv.setOptionString("cache-secs", "45").logIfMpvError("cache-secs")
+        val memoryMb = PlaybackMemoryInfo.deviceMemoryMb()
+        mpv.setOptionString("demuxer-max-bytes", "${PlaybackStartupPolicy.mpvForwardCacheMb(memoryMb) * 1024 * 1024}").logIfMpvError("demuxer-max-bytes")
+        mpv.setOptionString("demuxer-max-back-bytes", "${PlaybackStartupPolicy.mpvBackCacheMb(memoryMb) * 1024 * 1024}").logIfMpvError("demuxer-max-back-bytes")
         mpv.setOptionString("vd-lavc-film-grain", "cpu")
         mpv.setPropertyBoolean("keep-open", true)
         mpv.setPropertyBoolean("input-default-bindings", true)
-        mpv.setPropertyBoolean("audio-fallback-to-null", true)
-        mpv.setOptionString("volume-max", "200")
+        // Surface audio-output failures instead of silently continuing without sound.
+        mpv.setOptionString("audio-fallback-to-null", "no").logIfMpvError("audio-fallback-to-null")
+        mpv.setOptionString("volume-max", "$LIBMPV_VOLUME_MAX")
     }
 
     override fun postInitOptions() = Unit
@@ -2477,7 +2570,30 @@ private class NuvioLibmpvView(
         setPausedNow(!playWhenReady)
         mpv.setPropertyString("aid", "auto")
         fileLoaded = false
-        mpv.command("loadfile", sourceUrl.toMpvSource(), "replace")
+        fusionLastGradeOptions = null
+        fusionLastShaderRequest = null
+        fusionGradeRequested = false
+        fusionLastColorCorrection = null
+        cinemaPolicy.reset()
+        appliedCinemaTier = -1
+        appliedCacheWait = -1
+        lastAdaptiveSampleMs = 0L
+        val input = if (sourceUrl.startsWith("content:", ignoreCase = true)) {
+            if (documentSourceUrl != sourceUrl) {
+                val descriptor = context.contentResolver.openFileDescriptor(Uri.parse(sourceUrl), "r")
+                    ?: throw IOException("Document provider returned no file descriptor")
+                if (documentSource != null) {
+                    descriptor.close()
+                    throw IOException("Document changed during playback initialization")
+                }
+                documentSource = descriptor
+                documentSourceUrl = sourceUrl
+            }
+            "fd://${checkNotNull(documentSource).fd}"
+        } else {
+            sourceUrl.toMpvSource()
+        }
+        mpv.command("loadfile", input, "replace")
         currentSourceAudioUrl?.takeIf { it.isNotBlank() }?.let { sourceAudioUrl ->
             mpv.command("audio-add", sourceAudioUrl.toMpvSource(), "auto")
         }
@@ -2560,6 +2676,35 @@ private class NuvioLibmpvView(
 
     @Volatile
     private var cacheSpeedBytesPerSecond: Long? = null
+    private val cinemaPolicy = CinemaAdaptivePolicy()
+    private var lastAdaptiveSampleMs = 0L
+    private var appliedCinemaTier = -1
+    private var appliedCacheWait = -1
+
+    private fun adaptCinemaNow(playing: Boolean, buffering: Boolean) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastAdaptiveSampleMs < 2_000L) return
+        lastAdaptiveSampleMs = now
+        val thermal = if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val power = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            (power?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+        } else false
+        val renderDrops = mpv.getPropertyInt("frame-drop-count")
+        val decoderDrops = mpv.getPropertyInt("decoder-frame-drop-count")
+        val totalDrops = if (renderDrops == null && decoderDrops == null) null else (renderDrops ?: 0).toLong() + (decoderDrops ?: 0)
+        val decision = cinemaPolicy.sample(totalDrops, playing, buffering, thermal)
+        if ((videoOutput == AndroidLibmpvVideoOutput.Cinema || fusionNeuralRequested && videoOutput == AndroidLibmpvVideoOutput.GpuNext) && appliedCinemaTier != decision.tier) {
+            CinemaAdaptivePolicy.rendererOptions(decision.tier).forEach { (option, value) ->
+                mpv.setPropertyString(option, value)
+            }
+            appliedCinemaTier = decision.tier
+            updateFusionShadersNow()
+        }
+        if (appliedCacheWait != decision.waitSeconds) {
+            mpv.setPropertyString("cache-pause-wait", decision.waitSeconds.toString())
+            appliedCacheWait = decision.waitSeconds
+        }
+    }
 
     private var cachedChapters: List<PlayerChapter> = emptyList()
     private var cachedChaptersKey: String? = null
@@ -2589,6 +2734,7 @@ private class NuvioLibmpvView(
         val videoHeight = mpv.getPropertyInt("video-params/dh")
             ?: mpv.getPropertyInt("video-params/h")
             ?: 0
+        if (fileLoaded && !seeking && !ended) adaptCinemaNow(!paused && !isLoading && !idle, pausedForCache && !paused)
         return PlayerPlaybackSnapshot(
             isLoading = isLoading,
             isOpening = !fileLoaded,
@@ -2860,6 +3006,138 @@ private class NuvioLibmpvView(
             override suspend fun getChapters(): List<PlayerChapter> = this@NuvioLibmpvView.readChapters()
 
             override suspend fun getMediaInfo(): PlayerMediaInfo = mediaInfo()
+            override val supportsFusionStudio = true
+
+            override suspend fun applyFusionPicture(picture: FusionPicture): String = withContext(mpvDispatcher) {
+                if (released.get() || !fileLoaded || !holder.surface.isValid) return@withContext "Renderer not ready"
+                val failed = mutableListOf<String>()
+                val outputOptions = if (picture.sdrCorrection) mapOf(
+                    "target-prim" to "bt.709", "target-trc" to "srgb",
+                    "target-peak" to "100", "tone-mapping" to "bt.2390"
+                ) else mapOf("target-prim" to "auto", "target-trc" to "auto",
+                    "target-peak" to "auto", "tone-mapping" to "auto")
+                if (fusionLastColorCorrection != picture.sdrCorrection) {
+                    for ((key, value) in outputOptions) {
+                        // Native property readback is not a guarantee of downstream display output.
+                        runCatching {
+                            mpv.setPropertyString(key, value)
+                            if (mpv.getPropertyString(key) != value) failed.add(key)
+                        }.onFailure { failed.add(key) }
+                    }
+                    if (failed.isEmpty()) fusionLastColorCorrection = picture.sdrCorrection
+                }
+                // Avoid applying the same grade in the native equalizer and custom shader.
+                // Only gpu-next supports runtime custom shader parameters.
+                val vo = mpv.getPropertyString("current-vo") ?: videoOutput.mpvValue
+                val transfer = mpv.getPropertyString("video-params/gamma").orEmpty().lowercase()
+                val sdrInput = transfer in setOf("bt.1886", "bt1886", "bt.709", "bt709", "srgb", "gamma1.8", "gamma2.0", "gamma2.2", "gamma2.4", "gamma2.6", "gamma2.8", "bt.470m", "bt.470bg")
+                val mayGrade = vo == "gpu-next" && (sdrInput || picture.sdrCorrection && fusionLastColorCorrection == true)
+                val advancedGrade = picture.shadows != 0 || picture.highlights != 0 || picture.temperature != 0
+                val nonNeutral = advancedGrade || picture.brightness != 0 || picture.contrast != 0 || picture.saturation != 0 || picture.gamma != 0 || picture.splitComparison
+                fusionGradeRequested = mayGrade && nonNeutral
+                if (fusionGradeRequested && fusionGradePath == null) {
+                    fusionGradePath = runCatching {
+                        File(context.filesDir, "fusion-shaders/FusionGrade.glsl").let { f ->
+                            f.parentFile?.mkdirs()
+                            context.assets.open("fusion/FusionGrade.glsl").use { input ->
+                                f.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            f.absolutePath
+                        }
+                    }.getOrNull()
+                }
+                if (fusionGradePath == null) fusionGradeRequested = false
+                if (fusionGradeRequested) {
+                    val opts = listOf(
+                        "fusion_brightness" to picture.brightness.coerceIn(-50, 100),
+                        "fusion_contrast" to picture.contrast.coerceIn(-30, 40),
+                        "fusion_saturation" to picture.saturation.coerceIn(-30, 40),
+                        "fusion_gamma" to picture.gamma.coerceIn(-30, 40),
+                        "fusion_shadows" to picture.shadows.coerceIn(-30, 40),
+                        "fusion_highlights" to picture.highlights.coerceIn(-30, 40),
+                        "fusion_temperature" to picture.temperature.coerceIn(-30, 40),
+                        "fusion_split" to if (picture.splitComparison) 1 else 0
+                    ).joinToString(",") { (name, value) -> "FusionGrade/$name=$value" }
+                    if (opts != fusionLastGradeOptions) {
+                        mpv.setPropertyString("glsl-shader-opts", opts)
+                        val current = mpv.getPropertyString("glsl-shader-opts").orEmpty()
+                        // The option may be normalized by MPV; do not claim pixel execution.
+                        if (!current.contains("fusion_contrast")) {
+                            failed.add("shader parameters not confirmed")
+                            fusionGradeRequested = false
+                        } else fusionLastGradeOptions = opts
+                    }
+                }
+                for ((key, value) in mapOf("brightness" to picture.brightness, "contrast" to picture.contrast,
+                    "saturation" to picture.saturation, "gamma" to picture.gamma)) {
+                    val target = if (fusionGradeRequested || !sdrInput && !picture.sdrCorrection) 0
+                        else if (key == "brightness") value.coerceIn(-50, 100) else value.coerceIn(-30, 40)
+                    mpv.setPropertyString(key, target.toString())
+                    if (mpv.getPropertyInt(key) != target) failed.add(key)
+                }
+                fusionSplitGrade = picture.splitComparison && fusionGradeRequested
+                fusionNeuralRequested = picture.neural && !fusionSplitGrade
+                updateFusionShadersNow()
+                val gradeRequested = fusionGradeRequested &&
+                    fusionGradePath?.let { mpv.getPropertyString("glsl-shaders").orEmpty().contains(it) } == true
+                when {
+                    failed.isNotEmpty() -> "Renderer rejected: " + failed.joinToString(", ")
+                    gradeRequested && picture.splitComparison -> "Output shader requested. A white center divider and two different halves confirm visible execution."
+                    gradeRequested -> "Output shader requested. Use split preview to confirm visible execution."
+                    nonNeutral && !sdrInput && !picture.sdrCorrection -> "Input transfer unknown or HDR; enable SDR correction before grading. Native color preserved."
+                    advancedGrade || picture.splitComparison -> "GPU grade unavailable. Basic sliders use the native equalizer."
+                    nonNeutral -> "Native equalizer fallback. Output-stage shader unavailable."
+                    else -> "Neutral grade (native color conversion retained)."
+                }
+            }
+
+            override suspend fun applyFusionSound(sound: FusionSound): String = withContext(mpvDispatcher) {
+                if (released.get() || !fileLoaded || !holder.surface.isValid) return@withContext "Audio pipeline not ready"
+                if (fusionAudioApplied) {
+                    mpv.command("af", "remove", "@fusion_sound")
+                    fusionAudioApplied = false
+                }
+                val chain = when (sound) {
+                    FusionSound.Original -> null
+                    FusionSound.Cinema -> "bass=g=3:f=100,treble=g=2:f=6000,alimiter=limit=0.92:level=0"
+                    FusionSound.Dialogue -> "equalizer=f=1800:t=q:w=1:g=3,acompressor=threshold=0.1:ratio=3:attack=15:release=250,alimiter=limit=0.92:level=0"
+                    FusionSound.Headphones -> "aformat=channel_layouts=stereo,crossfeed=strength=0.25:range=0.4,alimiter=limit=0.92:level=0"
+                }
+                if (chain == null) return@withContext "Original audio"
+                runCatching {
+                    mpv.command("af", "add", "@fusion_sound:lavfi=[$chain]")
+                    fusionAudioApplied = true
+                    val filters = mpv.getPropertyString("af").orEmpty()
+                    if (filters.contains("fusion_sound")) "Filter installed: " + sound.title
+                    else "Filter requested; native acceptance could not be confirmed"
+                }.getOrElse { "Audio filter unavailable: " + (it.message ?: "native error") }
+            }
+
+            override suspend fun fusionDiagnostics(): FusionDiagnostics = withContext(mpvDispatcher) {
+                if (released.get()) return@withContext FusionDiagnostics(engine = "libmpv (released)")
+                runCatching {
+                    val w = mpv.getPropertyInt("video-params/w")
+                    val h = mpv.getPropertyInt("video-params/h")
+                    val bytes = mpv.getPropertyInt("cache-speed")
+                    FusionDiagnostics(
+                        engine = "libmpv", renderer = mpv.getPropertyString("current-vo") ?: videoOutput.mpvValue,
+                        hardwareDecoder = mpv.getPropertyString("hwdec-current") ?: "Software / unknown",
+                        decodedSize = if (w != null && h != null) "$w × $h" else "Unavailable",
+                        sourceFps = mpv.getPropertyString("container-fps") ?: "Unavailable",
+                        dropped = mpv.getPropertyInt("frame-drop-count")?.toString() ?: "Unavailable",
+                        cacheSeconds = mpv.getPropertyDouble("demuxer-cache-duration")?.let { "%.1f s".format(it) } ?: "Unavailable",
+                        bandwidth = bytes?.let { "%.1f Mbps".format(it * 8.0 / 1000000) } ?: "Unavailable",
+                        processingTier = when (appliedCinemaTier) { 2 -> "High"; 1 -> "Balanced"; 0 -> "Performance"; else -> "Not sampled" },
+                        neuralState = fusionShaderStatus,
+                        sourceColor = listOf("primaries", "gamma", "colorlevels").joinToString(" / ") {
+                            mpv.getPropertyString("video-params/$it") ?: "Unknown"
+                        },
+                        outputColor = listOf("target-prim", "target-trc", "target-peak").joinToString(" / ") {
+                            mpv.getPropertyString(it) ?: "Unknown"
+                        },
+                    )
+                }.getOrDefault(FusionDiagnostics(engine = "libmpv"))
+            }
 
             override fun setPlaybackSpeed(speed: Float) {
                 val target = speed.coerceIn(0.25f, 4f)
@@ -2895,7 +3173,7 @@ private class NuvioLibmpvView(
             )
 
             override fun setPlayerVolume(level: Float): PlayerAudioLevel {
-                val target = level.coerceIn(0f, 2f)
+                val target = level.coerceIn(0f, PlayerMaxVolumeBoost)
                 libmpvVolumeLevel = target
                 if (target != lastAppliedVolume) {
                     lastAppliedVolume = target
@@ -3236,6 +3514,8 @@ private class NuvioLibmpvView(
         holder.removeCallback(this)
         mpvScope.launch {
             runCatching { mpv.close() }
+            runCatching { documentSource?.close() }
+            documentSource = null
             mpvDispatcher.close()
         }
     }
@@ -3435,9 +3715,6 @@ private fun MPVNode.toMpvNodeSummary(): String =
     runCatching { toString() }
         .getOrElse { "<unavailable>" }
         .let { if (it.length <= 240) it else it.take(240) + "…" }
-
-private fun libmpvCacheBytes(): Int =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) 64 * 1024 * 1024 else 32 * 1024 * 1024
 
 private fun Int.logIfMpvError(option: String) {
     if (this < 0) {
@@ -4285,13 +4562,15 @@ private fun ExoPlayer.logCurrentTracks(context: String) {
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun playerBoostLinearGain(level: Float): Float {
-    val clamped = level.coerceIn(0f, 2f)
+    val clamped = level.coerceIn(0f, PlayerMaxVolumeBoost)
     if (clamped <= 1f) return clamped
-    return 10f.pow((clamped - 1f) * PLAYER_MAX_BOOST_DB / 20f)
+    val db = if (clamped <= 2f) (clamped - 1f) * PLAYER_MAX_BOOST_DB
+        else PLAYER_MAX_BOOST_DB + (clamped - 2f) * 3f
+    return 10f.pow(db / 20f)
 }
 
 private const val PLAYER_MAX_BOOST_DB = 12f
-private const val LIBMPV_VOLUME_MAX = 200
+private const val LIBMPV_VOLUME_MAX = 300
 
 private class PlayerOutputAudioProcessor(
     private val stereoDownmixEnabled: Boolean,
@@ -4299,7 +4578,7 @@ private class PlayerOutputAudioProcessor(
     @Volatile
     var level: Float = 1f
         set(value) {
-            field = value.coerceIn(0f, 2f)
+            field = value.coerceIn(0f, PlayerMaxVolumeBoost)
         }
 
     private var downmix = false

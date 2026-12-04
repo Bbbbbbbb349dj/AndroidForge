@@ -107,6 +107,7 @@ fun DownloadsScreen(
         DownloadsRepository.ensureLoaded()
         DownloadsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val pendingBatch by BatchDownloadQueuer.pending.collectAsStateWithLifecycle()
     val watchProgressState by remember {
         WatchProgressRepository.ensureLoaded()
         WatchProgressRepository.uiState
@@ -246,6 +247,21 @@ fun DownloadsScreen(
                     Text("Your offline collection", style = MaterialTheme.typography.titleLarge)
                     Text("${uiState.completedItems.size} ready to watch · ${uiState.items.size} in manager",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.nuvio.colors.textMuted)
+                }
+            }
+        }
+        if (selectedShowId == null && activeLocalSeries == null && pendingBatch.isNotEmpty()) {
+            item(key = "fusion-pending-batch") {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Pending source resolution · ${pendingBatch.size}", style = MaterialTheme.typography.titleMedium)
+                    pendingBatch.take(10).forEach { entry ->
+                        Text(entry.title + " · " + (entry.episodeTitle.ifBlank { "Movie" }) +
+                            " · " + (entry.error ?: "Resolving"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.Button(onClick = { BatchDownloadQueuer.retryPending() }) { Text("Retry pending") }
+                        androidx.compose.material3.TextButton(onClick = { BatchDownloadQueuer.discardPending() }) { Text("Cancel pending") }
+                    }
                 }
             }
         }

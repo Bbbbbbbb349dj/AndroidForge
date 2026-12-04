@@ -84,6 +84,10 @@ interface PlayerEngineController {
     fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {}
     fun clearNowPlayingInfo() {}
     suspend fun getMediaInfo(): PlayerMediaInfo = PlayerMediaInfo()
+    val supportsFusionStudio: Boolean get() = false
+    suspend fun applyFusionPicture(picture: FusionPicture): String = "This renderer does not support Cinema Studio."
+    suspend fun applyFusionSound(sound: FusionSound): String = "This audio pipeline does not support Cinema Sound."
+    suspend fun fusionDiagnostics(): FusionDiagnostics = FusionDiagnostics(engine = playbackEngine?.label ?: "Unknown")
     /** The loaded file's chapters, unsorted; empty when the engine cannot read them. */
     suspend fun getChapters(): List<PlayerChapter> = emptyList()
     fun selectDiscTitle(index: Int) {}

@@ -55,7 +55,7 @@ internal data class NuvioEnhancedSettingsUiState(
     val cloudStreamHomeLayout: CloudStreamHomeLayout = CloudStreamHomeLayout.ROWS,
     val catppuccinAccent: CatppuccinAccent = CatppuccinAccent.MAUVE,
     val volumeBoostEnabled: Boolean = true,
-    val maxVolumeBoostPercent: Int = 200,
+    val maxVolumeBoostPercent: Int = 300,
     val showContinueWatchingReadyBadge: Boolean = true,
     val releaseRadarLibraryOnly: Boolean = true,
     val releaseRadarWindowDays: Int = 30,
@@ -220,7 +220,7 @@ private data class StoredNuvioEnhancedSettings(
     val cloudStreamHomeLayout: CloudStreamHomeLayout = CloudStreamHomeLayout.ROWS,
     val catppuccinAccent: CatppuccinAccent = CatppuccinAccent.MAUVE,
     val volumeBoostEnabled: Boolean = true,
-    val maxVolumeBoostPercent: Int = 200,
+    val maxVolumeBoostPercent: Int = 300,
     val showContinueWatchingReadyBadge: Boolean = true,
     val releaseRadarLibraryOnly: Boolean = true,
     val releaseRadarWindowDays: Int = 30,
@@ -483,7 +483,7 @@ internal object NuvioEnhancedSettingsRepository {
     }
 
     fun setMaxVolumeBoostPercent(percent: Int) = update {
-        copy(maxVolumeBoostPercent = percent.coerceIn(100, 200))
+        copy(maxVolumeBoostPercent = percent.coerceIn(100, 300))
     }
 
     fun setStatusBarVisible(visible: Boolean) = update {
@@ -620,7 +620,7 @@ internal object NuvioEnhancedSettingsRepository {
             cloudStreamHomeLayout = stored.cloudStreamHomeLayout,
             catppuccinAccent = stored.catppuccinAccent,
             volumeBoostEnabled = stored.volumeBoostEnabled,
-            maxVolumeBoostPercent = stored.maxVolumeBoostPercent,
+            maxVolumeBoostPercent = (if (stored.maxVolumeBoostPercent == 200) 300 else stored.maxVolumeBoostPercent).coerceIn(100, 300),
             showContinueWatchingReadyBadge = stored.showContinueWatchingReadyBadge,
             releaseRadarLibraryOnly = stored.releaseRadarLibraryOnly,
             releaseRadarWindowDays = stored.releaseRadarWindowDays.coerceIn(7, 45),

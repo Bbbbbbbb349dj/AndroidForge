@@ -1,0 +1,5 @@
+# Nuvio Fusion 1.31 — source candidate
+
+Renamed Android launcher labels and primary UI branding, retained applicationId com.nuvio.enhanced; version 1.31/310. Fusion 1/2 changes preserved. Added a standalone ARM64 FFmpeg 8.1.3/x264 build recipe and offline local compatibility conversion using separate packaged executables, not a replacement for libmpv's shared FFmpeg. Conversion uses bounded source staging, ffprobe inspection, H.264/AAC output, cancellation, duration verification and original preservation; invoked after local codec/container error when auto engine recovery is enabled. Limited to 2 GiB, 30 minutes, one video/at most one audio stream, SDR; not real-time or universal. Source build and Android execution unverified. Native binary not built in this container. No remote transcoding. No full UI redesign.
+
+Remaining: full native libmpv/FFmpeg rebuild; actual live VVC decode verification; Dolby Vision profiles, licensed spatial audio; AI SR; calibrated renderer; player range fetching; persistent batch download redesign. No claims of zero buffering or universal playback.
