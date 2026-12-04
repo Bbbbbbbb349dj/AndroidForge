@@ -36,7 +36,7 @@
 #define AVCODEC(X) \
     X(avcodec_version) X(avcodec_find_decoder_by_name) X(avcodec_alloc_context3) X(avcodec_open2) \
     X(avcodec_free_context) X(avcodec_send_packet) X(avcodec_receive_frame) X(avcodec_flush_buffers) \
-    X(av_packet_alloc) X(av_packet_free)
+    X(av_packet_alloc) X(av_packet_free) X(av_new_packet) X(av_packet_unref)
 #define AVUTIL(X) X(avutil_version) X(av_frame_alloc) X(av_frame_free) X(av_frame_unref) X(av_mallocz)
 #define SWSCALE(X) X(swscale_version) X(sws_getCachedContext) X(sws_scale) X(sws_freeContext)
 
@@ -73,11 +73,13 @@ static void initialize_ffmpeg(void) {
 #undef FROM_AVUTIL
 #undef FROM_AVCODEC
 #undef RESOLVE
-    if ((ff.avcodec_version() >> 16) != LIBAVCODEC_VERSION_MAJOR ||
-        (ff.avutil_version() >> 16) != LIBAVUTIL_VERSION_MAJOR ||
-        (ff.swscale_version() >> 16) != LIBSWSCALE_VERSION_MAJOR) {
-        LOGW("FFmpeg ABI mismatch: avcodec %u avutil %u swscale %u",
-             ff.avcodec_version() >> 16, ff.avutil_version() >> 16, ff.swscale_version() >> 16);
+    // The bundled mpv libraries include an FFmpeg development snapshot. Match the
+    // complete version before accessing its public structures across this ABI boundary.
+    if (ff.avcodec_version() != LIBAVCODEC_VERSION_INT ||
+        ff.avutil_version() != LIBAVUTIL_VERSION_INT ||
+        ff.swscale_version() != LIBSWSCALE_VERSION_INT) {
+        LOGW("FFmpeg build mismatch: avcodec %#x avutil %#x swscale %#x",
+             ff.avcodec_version(), ff.avutil_version(), ff.swscale_version());
         goto failed;
     }
     void *android = dlopen("libandroid.so", RTLD_NOW);
@@ -234,21 +236,21 @@ JNIEXPORT jint JNICALL METHOD(nativeSendPacket)(JNIEnv *env, jclass clazz, jlong
                                                  jobject data, jint size, jlong time_us) {
     Decoder *d = (Decoder *) (intptr_t) handle;
     uint8_t *bytes = (*env)->GetDirectBufferAddress(env, data);
-    if (!bytes) return RESULT_ERROR;
+    if (!bytes || size <= 0 || (*env)->GetDirectBufferCapacity(env, data) < size) return RESULT_ERROR;
     if (d->has_frame) {
         ff.av_frame_unref(d->frame);
         d->has_frame = 0;
     }
-    d->packet->data = bytes;
-    d->packet->size = size;
+    // FFmpeg bit readers may read past the logical packet end into zero padding.
+    if (ff.av_new_packet(d->packet, size) < 0) return RESULT_ERROR;
+    memcpy(d->packet->data, bytes, size);
     d->packet->pts = time_us;
     int result = ff.avcodec_send_packet(d->codec, d->packet);
     if (result == AVERROR(EAGAIN)) {
         if (ff.avcodec_receive_frame(d->codec, d->frame) == 0) d->has_frame = 1;
         result = ff.avcodec_send_packet(d->codec, d->packet);
     }
-    d->packet->data = NULL;
-    d->packet->size = 0;
+    ff.av_packet_unref(d->packet);
     if (result == 0) return RESULT_OK;
     if (result == AVERROR_INVALIDDATA || result == AVERROR(EAGAIN)) return RESULT_SKIP;
     LOGW("avcodec_send_packet failed: %d", result);

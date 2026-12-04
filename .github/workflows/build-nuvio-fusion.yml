@@ -58,7 +58,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "nuvio-fusion-candidate-${GITHUB_RUN_ID}" fusion-output/Nuvio-Fusion-v1.35-source.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nuvio Fusion 1.35 candidate" --prerelease --notes "Cinema Studio source candidate; APK requires successful native and Android compilation and signature verification. Device playback and full codec support are not certified."
+          tag="nuvio-fusion-candidate-${GITHUB_RUN_ID}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" fusion-output/Nuvio-Fusion-v1.35-source.zip --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" fusion-output/Nuvio-Fusion-v1.35-source.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nuvio Fusion 1.35 candidate" --prerelease --notes "Cinema Studio source candidate; APK requires successful native and Android compilation and signature verification. Device playback and full codec support are not certified."
+          fi
       - name: Set up Android licenses, CMake, Rust
         run: |
           set -euo pipefail
@@ -130,7 +135,21 @@ jobs:
       - name: Compile ARM64 application
         run: |
           set -euo pipefail
-          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/fusion-build.log"
+          log="$RUNNER_TEMP/fusion-build.log"
+          attempt_log="$RUNNER_TEMP/fusion-gradle-attempt.log"
+          for attempt in 1 2 3; do
+            flags=()
+            if (( attempt > 1 )); then flags+=(--refresh-dependencies); fi
+            if ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --stacktrace --max-workers=2 "${flags[@]}" 2>&1 | tee "$attempt_log"; then
+              cat "$attempt_log" >> "$log"
+              exit 0
+            fi
+            cat "$attempt_log" >> "$log"
+            if (( attempt == 3 )) || ! grep -Eq 'could not resolve plugin artifact|Could not resolve all (files|artifacts)|Could not (GET|HEAD)' "$attempt_log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 20))"
+          done
       - name: Verify APK and package results
         run: |
           set -euo pipefail

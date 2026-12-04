@@ -6,7 +6,7 @@ add_library(aiostreams_ass SHARED ass_surface.c)
 target_compile_options(aiostreams_ass PRIVATE -O3 -Wall)
 target_link_libraries(aiostreams_ass PRIVATE android dl log)
 
-# ffmpeg/ holds FFmpeg 8.0's public headers, as libmpv carries it; the libraries are loaded from libmpv's.
+# Public headers pinned to the FFmpeg f8bb61c build in the mpv Android dependency.
 add_library(nuvio_swvideo SHARED sw_video.c)
 target_include_directories(nuvio_swvideo PRIVATE ffmpeg)
 target_compile_options(nuvio_swvideo PRIVATE -O3 -Wall)
