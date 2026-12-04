@@ -110,18 +110,35 @@ private class FusionParallelDataSource(
         return length
     }
 
-    private fun openSequential(spec: DataSpec): Long {
+    private fun openSequential(spec: DataSpec, requireExactRange: Boolean = false): Long {
         val source = factory.createDataSource()
-        sequential = source
         val tag = validators[spec.uri.toString()]
         val request = if (tag == null) spec else spec.buildUpon().setHttpRequestHeaders(
-            spec.httpRequestHeaders.filterKeys { !it.equals("If-Range", true) } + mapOf("If-Range" to tag)
+            spec.httpRequestHeaders.filterKeys {
+                !it.equals("If-Range", true) && !it.equals("Range", true) && !it.equals("Accept-Encoding", true)
+            } + mapOf("If-Range" to tag, "Accept-Encoding" to "identity")
         ).build()
-        return source.open(request).also {
-            headers = source.responseHeaders
-            if (tag != null && headers.firstHeader("ETag") != tag)
+        try {
+            val length = source.open(request)
+            val response = source.responseHeaders
+            if (tag != null && response.firstHeader("ETag") != tag) {
                 throw IOException("Source changed; a fresh playback session is required")
+            }
+            if (requireExactRange) {
+                val expected = "bytes ${spec.position}-${end - 1}/$total"
+                if (!expected.equals(response.firstHeader("Content-Range"), ignoreCase = true) ||
+                    response.firstHeader("Content-Encoding")?.equals("identity", true) == false ||
+                    length != spec.length || source.uri != resolvedUri) {
+                    throw IOException("Sequential recovery did not return the remaining byte range")
+                }
+            }
+            headers = response
             resolvedUri = source.uri
+            sequential = source
+            return length
+        } catch (failure: Exception) {
+            runCatching { source.close() }
+            throw failure
         }
     }
 
@@ -152,14 +169,25 @@ private class FusionParallelDataSource(
             current = try {
                 val result = pending.remove(position)?.get(50, TimeUnit.SECONDS)
                     ?: fetch(spec, position - spec.position, minOf(CHUNK, end - position), validator)
-                if (result.start != position || result.total != total || result.etag != validator) throw IOException("Range changed")
+                if (result.start != position || result.total != total || result.etag != validator ||
+                    result.uri != resolvedUri) throw IOException("Range representation changed")
                 result
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw java.io.InterruptedIOException("Playback range read interrupted").apply { initCause(interrupted) }
             } catch (e: Exception) {
-                // Never concatenate bytes from a different representation.
                 pending.values.forEach { it.cancel(true) }
                 pending.clear()
                 disabled.add(spec.uri.toString())
-                throw IOException("Parallel range failed; reopen the stream sequentially", e)
+                val remainder = spec.subrange(position - spec.position, end - position)
+                try {
+                    openSequential(remainder, requireExactRange = true)
+                } catch (failure: IOException) {
+                    failure.addSuppressed(e)
+                    throw failure
+                }
+                part = null
+                return read(buffer, offset, length)
             }
             part = current
             next = maxOf(next, position + current.data.size)

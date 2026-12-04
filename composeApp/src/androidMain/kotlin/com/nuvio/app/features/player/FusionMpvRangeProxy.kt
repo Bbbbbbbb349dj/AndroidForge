@@ -143,33 +143,44 @@ internal class FusionMpvRangeProxy private constructor(
             .connectTimeout(4, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false).build()
 
-        suspend fun tryStart(url: String, headers: Map<String, String>): FusionMpvRangeProxy? = withContext(Dispatchers.IO) {
+        suspend fun tryStart(url: String, headers: Map<String, String>): FusionMpvRangeProxy? {
+            var prepared: FusionMpvRangeProxy? = null
+            return try {
+                withContext(Dispatchers.IO) { prepare(url, headers).also { prepared = it } }
+                    ?.also { it.thread.start() }
+            } catch (cancelled: CancellationException) {
+                prepared?.close()
+                throw cancelled
+            }
+        }
+
+        private fun prepare(url: String, headers: Map<String, String>): FusionMpvRangeProxy? {
             val uri = Uri.parse(url)
-            if (uri.scheme !in setOf("http", "https") || uri.host in setOf("localhost", "127.0.0.1", "::1")) return@withContext null
+            if (uri.scheme !in setOf("http", "https") || uri.host in setOf("localhost", "127.0.0.1", "::1")) return null
             val path = uri.path.orEmpty().lowercase()
-            if (listOf(".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".m2ts").none { path.endsWith(it) }) return@withContext null
+            if (listOf(".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".m2ts").none { path.endsWith(it) }) return null
             val filtered = headers.filterKeys { k ->
                 listOf("Range", "If-Range", "Accept-Encoding", "Host", "Connection", "Content-Length", "Transfer-Encoding").none { it.equals(k, true) }
             }
-            try {
+            return try {
                 val builder = Request.Builder().url(url).header("Accept-Encoding", "identity").header("Range", "bytes=0-0")
                 filtered.forEach { (name, value) -> builder.header(name, value) }
                 client.newCall(builder.build()).execute().use { response ->
-                    if (response.code != 206) return@withContext null
-                    val tag = response.header("ETag")?.takeIf { it.startsWith('"') && it.endsWith('"') && !it.startsWith("W/") } ?: return@withContext null
-                    if (tag.any { it.code < 32 || it.code == 127 }) return@withContext null
-                    if (response.header("Content-Encoding")?.equals("identity", true) == false) return@withContext null
+                    if (response.code != 206) return null
+                    val tag = response.header("ETag")?.takeIf { it.startsWith('"') && it.endsWith('"') && !it.startsWith("W/") } ?: return null
+                    if (tag.any { it.code < 32 || it.code == 127 }) return null
+                    if (response.header("Content-Encoding")?.equals("identity", true) == false) return null
                     val match = Regex("bytes 0-0/([0-9]+)", RegexOption.IGNORE_CASE).matchEntire(response.header("Content-Range").orEmpty())
-                        ?: return@withContext null
-                    val total = match.groupValues[1].toLongOrNull()?.takeIf { it >= 2 * 1024 * 1024 } ?: return@withContext null
+                        ?: return null
+                    val total = match.groupValues[1].toLongOrNull()?.takeIf { it >= 2 * 1024 * 1024 } ?: return null
                     val type = response.header("Content-Type")?.substringBefore(';')?.trim()?.takeIf {
                         it.startsWith("video/") || it == "application/octet-stream"
-                    } ?: return@withContext null
-                    if (type.any { it.code < 32 || it.code == 127 }) return@withContext null
-                    if (response.body?.byteStream()?.read() == null) return@withContext null
+                    } ?: return null
+                    if (type.any { it.code < 32 || it.code == 127 }) return null
+                    if ((response.body?.byteStream()?.read() ?: -1) < 0) return null
                     val base = OkHttpDataSource.Factory(client).setDefaultRequestProperties(filtered)
                     val factory = base.withFusionParallelRanges(setOf(url), mapOf(url to tag))
-                    FusionMpvRangeProxy(url, total, tag, type, factory).also { it.thread.start() }
+                    FusionMpvRangeProxy(url, total, tag, type, factory)
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { null }
