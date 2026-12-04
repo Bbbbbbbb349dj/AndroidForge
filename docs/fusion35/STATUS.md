@@ -32,6 +32,8 @@ The baseline is AndroidForge's `nuvio-fusion` branch at `c394e3bd98aa9f4f2c628c4
 
 ## Build and delivery
 
+The baseline APK carried 31 ARM64 ELFs. Its Conscrypt 2.5.2 JNI library was the only entry with 4 KiB load alignment. The full distribution now uses Conscrypt 2.10.0, whose published ARM64 ELF has 16 KiB-aligned load segments. AndroidForge checks every packaged ELF and verifies the APK ZIP alignment. This is an Android 16 packaging check. Device installation and TLS compatibility remain separate tests.
+
 Use the AndroidForge workflow `.github/workflows/build-nuvio-fusion.yml` on the dedicated branch. It stages the pinned upstream FSRCNNX 1.1 files and corresponding source, builds the independently pinned FFmpeg/x264 tools, and assembles the full ARM64 Android candidate with Java 21, Android SDK/NDK, CMake and Rust. Its Gradle command is:
 
 ```sh
