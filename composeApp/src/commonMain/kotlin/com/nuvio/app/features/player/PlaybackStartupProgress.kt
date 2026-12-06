@@ -26,16 +26,10 @@ data class PlaybackStartupSnapshot(
 ) {
     val terminal: Boolean get() = stage in setOf(PlaybackStartupStage.COMPLETED, PlaybackStartupStage.FAILED, PlaybackStartupStage.CANCELLED)
 
-    fun startupDeadline(nowMs: Long, hardCapMs: Long = 90_000L): PlaybackStartupDeadline? {
+    fun startupDeadline(nowMs: Long, hardCapMs: Long = 90_000L, settings: PlaybackDeadlineSettings = PlaybackDeadlineSettings()): PlaybackStartupDeadline? {
         if (terminal || playbackEstablished || stage == PlaybackStartupStage.IDLE) return null
         if (nowMs - startedAtMs >= hardCapMs) return PlaybackStartupDeadline(stage, hardCap = true)
-        val idleLimit = when (stage) {
-            PlaybackStartupStage.CONNECTING -> 25_000L
-            PlaybackStartupStage.VALIDATING_RESPONSE, PlaybackStartupStage.READING_MEDIA_HEADER -> 20_000L
-            PlaybackStartupStage.LOADING_INDEX -> 25_000L
-            PlaybackStartupStage.INITIALIZING_DECODER, PlaybackStartupStage.WAITING_FOR_FIRST_FRAME -> 15_000L
-            else -> 30_000L
-        }
+        val idleLimit = settings.idleLimitMs(stage)
         return if (nowMs - lastProgressAtMs >= idleLimit) PlaybackStartupDeadline(stage, hardCap = false) else null
     }
 }
@@ -97,7 +91,10 @@ internal class PlaybackStartupProgress(sessionId: Long, private val clock: () ->
             stageStartedAtMs = now, lastProgressAtMs = now, playbackEstablished = true) }
     }
 
-    fun deadline(): PlaybackStartupDeadline? = snapshot().startupDeadline(clock())
+    fun deadline(): PlaybackStartupDeadline? {
+        val settings = PlayerSettingsRepository.uiState.value.startupDeadlines.normalized()
+        return snapshot().startupDeadline(clock(), settings.hardCapSeconds * 1000L, settings)
+    }
 
     fun retry() {
         val now = clock()

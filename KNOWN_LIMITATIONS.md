@@ -13,9 +13,11 @@
 - libmpv playback-restart callbacks establish playback, not a video presentation
   timestamp. Unknown first-frame/physical-link-capacity metrics remain unknown.
 - Converter is offline and on-device. Remux copies compressed A/V; AAC/video
-  conversions use primary A/V. Prepared output does not yet preserve embedded
-  subtitle tracks or chapters; originals and external subtitles are retained.
-- Stage deadline settings and comprehensive frozen-video/AV-divergence recovery
-  are not fully connected. These are implementation gaps, not deferred tests.
+  conversions use primary A/V. In-app prepared playback merges original local
+  embedded subtitles and reads original chapters; the MP4 copy alone does not
+  contain those original tracks. Original local media is retained for the session.
+- Stage deadline controls, bounded renderer-liveness recovery and libmpv AV-sync
+  recovery are now connected but untested. Some platform engines do not expose
+  independent A/V presentation clocks; unknown timing metrics are not inferred.
 - Historical test failures/results are not current validation. The source and
   fixture tools exist but cannot substitute for actual playback testing.

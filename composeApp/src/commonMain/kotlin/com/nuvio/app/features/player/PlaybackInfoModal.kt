@@ -150,7 +150,7 @@ internal fun PlaybackInfoModal(
 
                         HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
                         if (onPrepareCompatibilityCopy != null) {
-                            Text("Offline preparation on this device, not real-time. Original kept. Remux copies A/V tracks; conversion exports primary A/V. Embedded subtitles/chapters remain in the original; external subtitles remain available.",
+                            Text("Offline preparation on this device, not real-time. Original kept. Remux copies A/V tracks; conversion exports primary A/V. In-app playback retains the original embedded subtitles and chapters through the original local media. External subtitles remain available.",
                                 color = Color.White.copy(alpha = .7f), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 CompatibilityPreparationMode.entries.forEach { mode ->

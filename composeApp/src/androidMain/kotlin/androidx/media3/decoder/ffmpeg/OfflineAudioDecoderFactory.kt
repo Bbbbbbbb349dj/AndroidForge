@@ -19,7 +19,8 @@ import java.nio.ByteBuffer
 internal class OfflineAudioDecoderFactory(context: Context) : Codec.DecoderFactory {
     private val platform = DefaultDecoderFactory.Builder(context).setEnableDecoderFallback(true).build()
     override fun createForAudioDecoding(format: Format, logSessionId: LogSessionId?): Codec {
-        return if (format.drmInitData == null && format.sampleMimeType != null && FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(format.sampleMimeType)) {
+        val mime = format.sampleMimeType
+        return if (format.drmInitData == null && mime != null && FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(mime)) {
             try { OfflineFfmpegAudioCodec(format) }
             catch (error: Exception) {
                 throw ExportException.createForCodec(error, ExportException.ERROR_CODE_DECODER_INIT_FAILED,

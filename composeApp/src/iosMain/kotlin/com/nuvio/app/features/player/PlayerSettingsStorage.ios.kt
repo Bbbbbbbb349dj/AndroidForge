@@ -18,6 +18,10 @@ import kotlinx.serialization.json.put
 import platform.Foundation.NSUserDefaults
 
 actual object PlayerSettingsStorage {
+    actual fun loadStartupDeadlines(): String? = NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of("startup_deadlines_v1"))
+    actual fun saveStartupDeadlines(value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = ProfileScopedKey.of("startup_deadlines_v1"))
+    }
     private const val pendingExternalPlaybackKey = "pending_external_playback"
     private const val playbackBrightnessKey = "playback_brightness"
     private const val useLegacyPlayerLayoutKey = "use_legacy_player_layout"

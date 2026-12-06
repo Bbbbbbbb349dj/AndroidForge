@@ -34,7 +34,7 @@ internal class NativePlaybackHttpBridge(
     private val activeScopes = ConcurrentHashMap.newKeySet<PlaybackCallScope>()
     @Volatile private var bufferedMs = 0L
     @Volatile private var master = androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist.EMPTY
-    private val resources = java.util.LinkedHashMap<String, String>(32, .75f, true)
+    private val routeKey = javax.crypto.spec.SecretKeySpec(ByteArray(32).also(java.security.SecureRandom()::nextBytes), "AES")
     private val executor = java.util.concurrent.ThreadPoolExecutor(0, 4, 10, java.util.concurrent.TimeUnit.SECONDS,
         java.util.concurrent.SynchronousQueue(), { task -> Thread(task, "native-media-bridge").apply { isDaemon = true } },
         java.util.concurrent.ThreadPoolExecutor.AbortPolicy())
@@ -44,18 +44,26 @@ internal class NativePlaybackHttpBridge(
         val parsed = Uri.parse(remote)
         require(parsed.scheme in setOf("http", "https")) { "Native HTTP adapter refuses non-HTTP child URLs" }
         val extension = parsed.lastPathSegment?.substringAfterLast('.', "media")?.takeIf { it.matches(Regex("[a-zA-Z0-9]{1,8}")) } ?: "media"
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(remote.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
-        val route = "$token-$digest.$extension"
-        synchronized(resources) {
-            resources[route] = remote
-            // A three-hour 2s VOD fits comfortably; live playlists replace old graph entries.
-            while (resources.size > 32_768) {
-                val removable = resources.entries.firstOrNull { it.value != sourceUrl } ?: break
-                resources.remove(removable.key)
+        val bytes = remote.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= 8192) { "HLS child URI exceeds adapter safety limit" }
+        // Per-bridge key plus content-derived nonce gives stable authenticated opaque routes.
+        val nonce = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).copyOf(12)
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, routeKey, javax.crypto.spec.GCMParameterSpec(128, nonce))
+        val sealed = android.util.Base64.encodeToString(nonce + cipher.doFinal(bytes), android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
+        return "http://127.0.0.1:${server.localPort}/$token-$sealed.$extension"
+    }
+    private fun remote(route: String?): String? = try {
+        if (route == null || !route.startsWith("$token-") || route.length > 12_000) null else {
+            val encoded = route.substringAfter("$token-").substringBeforeLast('.')
+            val bytes = android.util.Base64.decode(encoded, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
+            if (bytes.size < 28) null else {
+                val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, routeKey, javax.crypto.spec.GCMParameterSpec(128, bytes.copyOf(12)))
+                cipher.doFinal(bytes, 12, bytes.size - 12).toString(Charsets.UTF_8).takeIf { Uri.parse(it).scheme in setOf("http", "https") }
             }
         }
-        return "http://127.0.0.1:${server.localPort}/$route"
-    }
+    } catch (_: Exception) { null }
     init {
         Thread({
             while (!closed.get()) {
@@ -101,8 +109,16 @@ internal class NativePlaybackHttpBridge(
                 }
             }
             val request = line().split(' ')
-            val route = request.getOrNull(1)?.removePrefix("/")
-            val remote = synchronized(resources) { resources[route] }
+            val requestTarget = request.getOrNull(1).orEmpty()
+            val route = requestTarget.substringBefore('?').removePrefix("/")
+            val remote = remote(route)?.let { original ->
+                val query = Uri.parse(requestTarget)
+                val builder = original.toHttpUrlOrNull()?.newBuilder() ?: return@let null
+                listOf("_HLS_msn", "_HLS_part", "_HLS_skip").forEach { name ->
+                    query.getQueryParameter(name)?.takeIf { it.length <= 64 }?.let { builder.setQueryParameter(name, it) }
+                }
+                builder.build().toString()
+            }
             if (request.size != 3 || remote == null || request[0] !in setOf("GET", "HEAD")) {
                 socket.getOutputStream().write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
             }
@@ -158,8 +174,9 @@ internal class NativePlaybackHttpBridge(
                         else if (Uri.parse(resolved).scheme in setOf("data", "skd")) value
                         else throw IOException("HLS child uses an unsafe protocol")
                 }
-                val rewritten = text.lineSequence().joinToString("\n") { value ->
-                    when {
+                val rewritten = buildString {
+                text.lineSequence().forEach { value ->
+                    val line = when {
                         value.isBlank() -> value
                         value.trimStart().startsWith("#EXT-X-DEFINE:") -> {
                             val attributes = Regex("([A-Z0-9-]+)=\"([^\"]*)\"").findAll(value).associate { it.groupValues[1] to it.groupValues[2] }
@@ -170,6 +187,9 @@ internal class NativePlaybackHttpBridge(
                         value.trimStart().startsWith('#') -> uriAttribute.replace(value) { "URI=\"${rewrite(it.groupValues[1])}\"" }
                         else -> rewrite(value.trim())
                     }
+                    if (length + line.length + 1 > 8 * 1024 * 1024) throw IOException("Expanded native HLS playlist exceeds graph safety limit")
+                    append(line).append('\n')
+                }
                 }.toByteArray()
                 output.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: ${rewritten.size}\r\n\r\n".toByteArray())
                 sentHeaders = true

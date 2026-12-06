@@ -18,3 +18,11 @@ may be `IMPLEMENTED_UNVERIFIED`; compilation does not establish playback quality
   chapter preservation for prepared conversion copies. Original media stays intact.
 - Final all36 statuses and source/APK links are not yet ready. See the manifest for
   implementation paths. No latency, device compatibility or reliability result is claimed.
+
+Latest production stage: persisted stage/hard-cap controls; bounded renderer freeze
+and libmpv AV-sync recovery; original local embedded text/chapter merge alongside
+prepared primary A/V; network-change cancellation; stateless authenticated HLS
+routes. Version1.32/code320. Build47706999605 found one FFmpeg MIME smart-cast
+compiler error, fixed. Prior packaging failure identified as unaligned
+Conscrypt2.5.2; dependency upgraded to published2.10.0 (upstream Android16KB flags).
+Latest source still needs release compilation. No tests or benchmarks run.

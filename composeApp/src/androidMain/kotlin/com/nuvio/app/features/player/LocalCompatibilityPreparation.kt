@@ -49,6 +49,7 @@ internal object LocalCompatibilityPreparation {
         val input = File.createTempFile("input-", ".media", directory)
         val output = File.createTempFile("output-", ".mp4", directory).apply { delete() }
         var successful = false
+        var retainedInput = false
         try {
             val source = if (Uri.parse(url).scheme in setOf("file", "content")) Uri.parse(url) else {
                 withContext(Dispatchers.IO) {
@@ -163,10 +164,13 @@ internal object LocalCompatibilityPreparation {
                 } finally { progress.cancel(); transformer.cancel() }
             }
             withContext(Dispatchers.IO) { validate(context, output, mode) }
+            val preparedUri = Uri.fromFile(output).toString()
+            retainedInput = source == Uri.fromFile(input)
+            PreparedPlaybackSources.register(preparedUri, source.toString(), input.takeIf { retainedInput })
             successful = true
-            report("Offline preparation complete; playing local MP4")
+            report("Offline preparation complete; local A/V with original embedded subtitles and chapters")
             Uri.fromFile(output)
-        } finally { input.delete(); if (!successful) output.delete() }
+        } finally { if (!retainedInput || !successful) input.delete(); if (!successful) output.delete() }
     }
     /** MediaMuxer copies compressed A/V samples and timestamps; no decoder/encoder can run here. */
     private suspend fun remux(context: Context, source: Uri, output: File, report: (String) -> Unit) {
@@ -228,7 +232,12 @@ internal object LocalCompatibilityPreparation {
         val parsed = Uri.parse(uri)
         if (parsed.scheme != "file") return
         val file = File(parsed.path ?: return)
-        if (file.parentFile?.canonicalFile == File(context.cacheDir, "compatible-media").canonicalFile && file.name.startsWith("output-")) file.delete()
+        if (file.parentFile?.canonicalFile == File(context.cacheDir, "compatible-media").canonicalFile && file.name.startsWith("output-")) {
+            PreparedPlaybackSources.remove(uri)?.ownedInput?.let { input ->
+                if (input.parentFile?.canonicalFile == file.parentFile?.canonicalFile && input.name.startsWith("input-")) input.delete()
+            }
+            file.delete()
+        }
     }
     private fun validate(context: Context, output: File, mode: CompatibilityPreparationMode) {
         if (!output.isFile || output.length() <= 0) throw IOException("Conversion produced no output")

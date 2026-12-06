@@ -63,6 +63,9 @@ internal fun AndroidNativePlayerSurface(
         var buffering by remember { mutableStateOf(true) }
         var bufferedPercent by remember { mutableIntStateOf(0) }
         var seekable by remember { mutableStateOf(true) }
+        val lastTextureFrame = remember { java.util.concurrent.atomic.AtomicLong() }
+        val textureFrames = remember { java.util.concurrent.atomic.AtomicInteger() }
+        var nominalVideoRate by remember { mutableFloatStateOf(0f) }
         var text by remember { mutableStateOf<String?>(null) }
         var subtitleDelay by remember { mutableIntStateOf(0) }
         var volume by remember { mutableFloatStateOf(1f) }
@@ -126,6 +129,9 @@ internal fun AndroidNativePlayerSurface(
                 if (!disposed.get()) {
                     prepared = true
                     progress.tracks()
+                    nominalVideoRate = player.trackInfo.firstOrNull { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO }?.let {
+                        runCatching { it.format?.getFloat(android.media.MediaFormat.KEY_FRAME_RATE) }.getOrNull()
+                    } ?: 0f
                     val complexText = player.trackInfo.any { track ->
                         val mime = runCatching { track.format?.getString(android.media.MediaFormat.KEY_MIME) }.getOrNull().orEmpty()
                         mime.contains("ssa", true) || mime.contains("ass", true) || mime.contains("pgs", true) || mime.contains("vobsub", true)
@@ -324,6 +330,14 @@ internal fun AndroidNativePlayerSurface(
                     mediaInfoJson = PlaybackTransferStats.append(info.toString(), progress.snapshot()))
                 data.buffer((snapshot.bufferedPositionMs - at).coerceAtLeast(0))
                 if (playing) focus.request()
+                val frameAt = lastTextureFrame.get()
+                if (playing && !buffering && textureFrames.get() > 50 && nominalVideoRate >= 5f && frameAt > 0 && SystemClock.elapsedRealtime() - frameAt > 15_000 &&
+                    texture?.isAttachedToWindow == true && player.videoWidth > 0) {
+                    errorSink(null)
+                    fallback(at, null)
+                    break
+                }
+                if (!playing || buffering) lastTextureFrame.set(SystemClock.elapsedRealtime())
                 texture?.keepScreenOn = playing || buffering
                 nowPlaying.syncPlayback(snapshot)
                 if (!disposed.get()) snapshotSink(snapshot)
@@ -348,6 +362,8 @@ internal fun AndroidNativePlayerSurface(
                             return true
                         }
                         override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) {
+                            lastTextureFrame.set(SystemClock.elapsedRealtime())
+                            textureFrames.incrementAndGet()
                             if (prepared && progress.snapshot().firstFrameAtMs == null) { progress.firstFrame(); data.playing() }
                         }
                     }

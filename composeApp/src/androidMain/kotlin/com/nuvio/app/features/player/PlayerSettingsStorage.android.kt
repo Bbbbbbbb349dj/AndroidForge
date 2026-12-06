@@ -19,6 +19,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 actual object PlayerSettingsStorage {
+    actual fun loadStartupDeadlines(): String? = preferences?.getString(ProfileScopedKey.of("startup_deadlines_v1"), null)
+    actual fun saveStartupDeadlines(value: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of("startup_deadlines_v1"), value)?.apply()
+    }
     private const val preferencesName = "nuvio_player_settings"
     private const val pendingExternalPlaybackKey = "pending_external_playback"
     private const val playbackBrightnessKey = "playback_brightness"

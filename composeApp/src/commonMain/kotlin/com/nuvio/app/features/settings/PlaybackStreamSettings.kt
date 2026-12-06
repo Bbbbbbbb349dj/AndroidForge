@@ -74,6 +74,7 @@ internal fun PlaybackStreamSettings(
     }
     val hapticFeedback = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
+        PlaybackStartupDeadlineSettings(isTablet, settings)
         SettingsSection(
             title = stringResource(Res.string.settings_playback_section_stream_selection),
             isTablet = isTablet,

@@ -4,19 +4,6 @@ name: Build Nuvio Enhanced APK
 # Use build_repaired_apk=true for the repaired v1.28 APK; it never reconstructs old source.
 
 on:
-  push:
-    branches:
-      - "arena/3ce57ebf-androidforge"
-    paths:
-      - "scripts/nuvio_*"
-      - "scripts/verify_apk_signer.py"
-      - "tests/test_verify_apk_signer.py"
-      - "composeApp/**"
-      - "androidApp/**"
-      - "gradle.properties"
-      - "iosApp/Configuration/Version.xcconfig"
-      - "docs/releases/1.25.md"
-      - ".github/workflows/build-nuvio-enhanced.yml"
   workflow_dispatch:
     inputs:
       audit_interface_only:
@@ -35,7 +22,7 @@ on:
         type: string
         default: ""
       build_interface_apk:
-        description: "Build signed Enhanced integration v1.31 APK only; no tests or device verification"
+        description: "Build signed Enhanced v1.32 ARM64 APK only; no tests or device verification"
         required: false
         type: boolean
         default: false
@@ -1494,7 +1481,7 @@ jobs:
 
 
   build-interface-apk:
-    name: Build Enhanced integration v1.31 APK (build only)
+    name: Build Enhanced integration v1.32 APK (build only)
     if: ${{ inputs.audit_interface_only != true && inputs.build_interface_apk == true && inputs.publish_interface_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -1607,7 +1594,7 @@ jobs:
         PROPS
         # Refuse accidental use of the old release tree.
         test -f composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerBottomActionRow.kt
-        grep -q 'CURRENT_PROJECT_VERSION=310' iosApp/Configuration/Version.xcconfig
+        grep -q 'CURRENT_PROJECT_VERSION=320' iosApp/Configuration/Version.xcconfig
     - name: Accept Android SDK licenses & ensure CMake 3.22.1
       run: |
         set -euo pipefail
@@ -1675,11 +1662,11 @@ jobs:
         APK=$(find androidApp/build/outputs/apk/full/release -name '*arm64-v8a*.apk' -print -quit)
         test -n "$APK"
         python3 scripts/verify_vlc_native.py "$APK" --forbid-retired-engines
-        cp "$APK" output/Nuvio-Enhanced-v1.31-full-arm64-v8a-release.apk
+        cp "$APK" output/Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk
         sha256sum output/*.apk > output/SHA256SUMS.txt
         cp docs/upstream/INTEGRATION_STATUS.md output/INTEGRATION_STATUS.md
-        git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.31-source.zip
-        printf 'Source: %s\nVersion: 1.31 (310)\nPackage: com.nuvio.enhanced\nTests: not run in APK packaging job; see separate Repository QA results\nDevice verification: not run\n' "$GITHUB_SHA" > output/BUILD.txt
+        git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.32-source.zip
+        printf 'Source: %s\nVersion: 1.32 (320)\nPackage: com.nuvio.enhanced\nTests: not run per user instruction\nDevice verification: not run\n' "$GITHUB_SHA" > output/BUILD.txt
     - name: Publish packaging diagnostics
       if: failure()
       uses: actions/github-script@v7
@@ -1695,21 +1682,21 @@ jobs:
     - name: Prepare optional 20 MiB transport parts
       run: |
         mkdir -p apk-parts
-        split -b 20M -d -a 2 output/Nuvio-Enhanced-v1.31-full-arm64-v8a-release.apk apk-parts/Nuvio-Enhanced-v1.31-full-arm64-v8a-release.apk.part-
+        split -b 20M -d -a 2 output/Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk apk-parts/Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk.part-
         cp output/SHA256SUMS.txt apk-parts/
-        printf 'These are binary transport parts, not individually installable APKs.\nLinux/macOS: cat Nuvio-Enhanced-v1.31-full-arm64-v8a-release.apk.part-* > Nuvio-Enhanced-v1.31-full-arm64-v8a-release.apk\nWindows cmd: copy /b Nuvio-Enhanced-v1.31-full-arm64-v8a-release.apk.part-* Nuvio-Enhanced-v1.31-full-arm64-v8a-release.apk\nInstall the rejoined APK, not a part.\n' > apk-parts/REASSEMBLE.txt
+        printf 'These are binary transport parts, not individually installable APKs.\nLinux/macOS: cat Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk.part-* > Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk\nWindows cmd: copy /b Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk.part-* Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk\nInstall the rejoined APK, not a part.\n' > apk-parts/REASSEMBLE.txt
     - name: Upload signed APK
       id: interface_apk_upload
       uses: actions/upload-artifact@v4
       with:
-        name: Nuvio-Enhanced-v1.31-full-arm64-v8a-release
+        name: Nuvio-Enhanced-v1.32-full-arm64-v8a-release
         path: output/
         compression-level: 0
         retention-days: 30
     - name: Upload optional transport parts
       uses: actions/upload-artifact@v4
       with:
-        name: Nuvio-Enhanced-v1.31-20MiB-parts
+        name: Nuvio-Enhanced-v1.32-20MiB-parts
         path: apk-parts/
         compression-level: 0
         retention-days: 30
@@ -1721,13 +1708,13 @@ jobs:
         script: |
           const fs = require('fs');
           const crypto = require('crypto');
-          const filename = 'Nuvio-Enhanced-v1.31-full-arm64-v8a-release.apk';
+          const filename = 'Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk';
           const bytes = fs.readFileSync('output/' + filename);
-          const metadata = {filename, source_sha: context.sha, version: '1.31', version_code: 310,
+          const metadata = {filename, source_sha: context.sha, version: '1.32', version_code: 320,
             package: 'com.nuvio.enhanced', architecture: 'arm64-v8a', size_bytes: bytes.length,
             sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
-            artifact_url: process.env.APK_ARTIFACT_URL, optional_parts_artifact: 'Nuvio-Enhanced-v1.31-20MiB-parts',
-            tests: 'not run in APK packaging job; see separate Repository QA checks', device_verification: 'not run',
+            artifact_url: process.env.APK_ARTIFACT_URL, optional_parts_artifact: 'Nuvio-Enhanced-v1.32-20MiB-parts',
+            tests: 'not run per user instruction', device_verification: 'not run',
             upstream_commit: '56822a42f03e3af34abea3e647403d8d5b0473cd',
             feature_parity: 'source integration candidate; runtime parity not established'};
           await github.rest.checks.create({...context.repo, head_sha: context.sha,
@@ -1838,14 +1825,14 @@ jobs:
       - name: Download signed APK and corresponding source
         uses: actions/download-artifact@v4
         with:
-          name: Nuvio-Enhanced-v1.31-full-arm64-v8a-release
+          name: Nuvio-Enhanced-v1.32-full-arm64-v8a-release
           path: output
           github-token: ${{ github.token }}
           run-id: ${{ inputs.publish_interface_run }}
       - name: Download optional 20 MiB transport parts
         uses: actions/download-artifact@v4
         with:
-          name: Nuvio-Enhanced-v1.31-20MiB-parts
+          name: Nuvio-Enhanced-v1.32-20MiB-parts
           path: apk-parts
           github-token: ${{ github.token }}
           run-id: ${{ inputs.publish_interface_run }}
@@ -1859,7 +1846,7 @@ jobs:
           ls -l output/ apk-parts/
           grep -Fx "Source: $APK_SOURCE_SHA" output/BUILD.txt
           cat > release-notes.md <<EOF
-          Signed ARM64 integration build: Nuvio Enhanced 1.31 (310).
+          Signed ARM64 integration build: Nuvio Enhanced 1.32 (320).
 
           Source: $APK_SOURCE_SHA
           Build: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN
@@ -1869,20 +1856,20 @@ jobs:
           transport chunks, not installable individually; see REASSEMBLE.txt.
           The source ZIP corresponds to the APK commit.
 
-          This is a QA repair candidate, not a fully verified stable release.
-          Tests run separately in Repository QA; inspect those checks and
-          docs/audit/REPOSITORY_QA.md for failures and coverage. Device verification
-          has not been performed. Compilation and packaging succeeded;
-          full upstream feature parity and runtime behavior are
-          not established. OnePlayer remains deferred; existing playback engines,
-          fork providers and Original UI customizations are retained.
+          Functionally integrated but untested playback-overhaul candidate.
+          Tests, benchmarks and device verification were not run, as requested.
+          Compilation/packaging do not prove playback reliability or performance.
+          See IMPLEMENTATION_MANIFEST.json and KNOWN_LIMITATIONS.md for per-item
+          status and genuine implementation boundaries. Original UI, providers,
+          CloudStream extensions/discovery and subtitle workflows are retained.
+          VLC and the standalone CloudStream player are removed.
           EOF
-          tag=nuvio-enhanced-v1.31-apk
+          tag=nuvio-enhanced-v1.32-apk
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt --clobber
           else
             gh release create "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt \
-              --target "$APK_SOURCE_SHA" --title "Nuvio Enhanced v1.31 APK" --notes-file release-notes.md
+              --target "$APK_SOURCE_SHA" --title "Nuvio Enhanced v1.32 APK" --notes-file release-notes.md
           fi
       - name: Report release publication result
         if: always()

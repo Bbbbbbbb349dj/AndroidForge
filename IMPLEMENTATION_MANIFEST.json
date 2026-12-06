@@ -215,7 +215,8 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/QualityPlaylistLoader.android.kt"
       ],
       "integration": [
-        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed.",
+        "Native HLS routes are authenticated/stateless and expanded playlists memory-bounded; LL-HLS query parameters forwarded."
       ],
       "test_coverage": [
         "ExoNativeVideoQualityTest",
@@ -331,7 +332,7 @@
     {
       "id": 18,
       "description": "Progress-aware configurable stage deadlines and hard startup cap; distinguish\n    network/connect/body/media/index/decoder/frame/state inconsistency. Do not abort\n    real progress only for elapsed time; bounded cause-specific recovery, no loops.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStartupProgress.kt",
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeSourceFallback.kt",
@@ -340,10 +341,12 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackNetworkEvents.kt",
         "composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/player/PlaybackCallScopeTest.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
-        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/AndroidNativePlayerSurface.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/AndroidNativePlayerSurface.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackDeadlineSettings.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackStartupDeadlineSettings.kt"
       ],
       "integration": [
-        "Existing watchdog consumes engine deadlines; Exo/native/libmpv share actual stage progress and bounded retry. Per-stage deadline UI configuration remains open."
+        "Profile-persisted stage/hard-cap settings drive the same progress-aware watcher for Exo/native/libmpv."
       ],
       "test_coverage": [
         "PlaybackStartupProgressTest",
@@ -352,8 +355,7 @@
       "verification_command": "Full Android host suite; standalone common protocol workflow",
       "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Functionality not playback-tested; no performance/reliability claim.",
-        "Existing watchdog consumes engine deadlines; Exo/native/libmpv share actual stage progress and bounded retry. Per-stage deadline UI configuration remains open."
+        "No execution evidence; hidden engine operations cannot expose finer-grained stage callbacks."
       ]
     },
     {
@@ -364,10 +366,12 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackLoadErrorPolicy.kt",
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStallResume.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/MediaServerBackoffInterceptor.kt",
-        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/MediaRequestScheduler.kt"
       ],
       "integration": [
-        "Bounded Exo load retries, common source refresh/failover, native terminal errors, server Retry-After/circuit-breaker and watchdog connected. Comprehensive frozen-video and AV-divergence recovery still needs integration."
+        "Bounded Exo load retries, common source refresh/failover, native terminal errors, server Retry-After/circuit-breaker and watchdog connected. Comprehensive frozen-video and AV-divergence recovery still needs integration.",
+        "Frame-processing/TextureView liveness recovery and measured libmpv AV-sync recovery are bounded; old-network calls cancel on network changes."
       ],
       "test_coverage": [
         "PlaybackLoadErrorPolicyTest.kt",
@@ -376,8 +380,7 @@
       "verification_command": null,
       "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Functionality not playback-tested; no performance/reliability claim.",
-        "Bounded Exo load retries, common source refresh/failover, native terminal errors, server Retry-After/circuit-breaker and watchdog connected. Comprehensive frozen-video and AV-divergence recovery still needs integration."
+        "Untested; platform engines do not expose independent audio/video presentation clocks on every Android version. Unknown metrics are not guessed."
       ]
     },
     {
@@ -429,17 +432,18 @@
       "status": "IN_PROGRESS",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/LocalCompatibilityPreparation.kt",
-        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PreparedPlaybackSources.kt",
+        "composeApp/src/androidMain/kotlin/androidx/media3/decoder/ffmpeg/OfflineAudioDecoderFactory.kt"
       ],
       "integration": [
-        "MediaExtractor/MediaMuxer container-only copying plus Transformer AAC/video export, existing bundled FFmpeg audio decoder adapter, progress/cancel/storage/sample checks and position restoration. Exported embedded subtitles/chapters remain in original; conversions use primary A/V."
+        "Strict container-only muxer copy; real AAC/video Transformer export with bundled FFmpeg audio decoding. Prepared playback merges original local embedded text and reads original chapters; originals and temporary ownership are cleaned at exit."
       ],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Functionality not playback-tested; no performance/reliability claim.",
-        "MediaExtractor/MediaMuxer container-only copying plus Transformer AAC/video export, existing bundled FFmpeg audio decoder adapter, progress/cancel/storage/sample checks and position restoration. Exported embedded subtitles/chapters remain in original; conversions use primary A/V."
+        "Untested. Converted output uses primary A/V; original embedded subtitle/chapter bytes remain in the retained original rather than being muxed into MP4. Unsupported/protected input fails explicitly."
       ]
     },
     {
@@ -668,11 +672,11 @@
     }
   ],
   "current_build": {
-    "source_sha": "bd6532c1cfdd60f21bfed03dfc5dbdf72f8926e0",
-    "run": 47705678262,
-    "compilation": "assembleFullRelease succeeded",
-    "packaging": "failed during APK collection; cause not yet recovered",
-    "tests": "not run",
-    "latest_worktree": "additional integration changes not yet compiled"
+    "source_sha": "e8044c99ebcc26348ba7cbf11d3655a8f957efaf",
+    "run": 47706999605,
+    "compilation": "failed: FFmpeg adapter nullable MIME smart cast; corrected in worktree",
+    "packaging": "previous run bd6532c assembled but rejected unaligned Conscrypt2.5.2; updated to published2.10.0 with 16KB flags",
+    "tests": "not run per user instruction",
+    "latest_worktree": "v1.32 follow-up requires release compilation"
   }
 }

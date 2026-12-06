@@ -73,6 +73,7 @@ data class PlayerSettingsUiState(
     val streamAutoPlayFallbackOnFailure: Boolean = false,
     val streamAutoPlayFallbackMaxSources: Int = DEFAULT_SOURCE_FALLBACK_MAX_SOURCES,
     val streamAutoPlayFallbackStartupTimeoutSeconds: Int = DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS,
+    val startupDeadlines: PlaybackDeadlineSettings = PlaybackDeadlineSettings(),
     val androidLibmpvVideoOutput: AndroidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext,
     val androidLibmpvHardwareDecodingEnabled: Boolean = true,
     val androidLibmpvYuv420pEnabled: Boolean = false,
@@ -262,6 +263,7 @@ object PlayerSettingsRepository {
     private var libassRenderMode = "OVERLAY"
     private var streamAutoPlayFallbackOnFailure = false
     private var streamAutoPlayFallbackMaxSources = DEFAULT_SOURCE_FALLBACK_MAX_SOURCES
+    private var startupDeadlines = PlaybackDeadlineSettings()
     private var streamAutoPlayFallbackStartupTimeoutSeconds = DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS
     private var androidExoChaptersEnabled = false
     private var chapterTitleEnabled = true
@@ -390,6 +392,7 @@ object PlayerSettingsRepository {
         libassRenderMode = "OVERLAY"
         streamAutoPlayFallbackOnFailure = false
         streamAutoPlayFallbackMaxSources = DEFAULT_SOURCE_FALLBACK_MAX_SOURCES
+        startupDeadlines = PlaybackDeadlineSettings()
         streamAutoPlayFallbackStartupTimeoutSeconds = DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS
         androidExoChaptersEnabled = false
         chapterTitleEnabled = true
@@ -582,6 +585,7 @@ object PlayerSettingsRepository {
         streamAutoPlayFallbackMaxSources = PlayerSettingsStorage.loadStreamAutoPlayFallbackMaxSources()
             ?.coerceIn(SOURCE_FALLBACK_MAX_SOURCES_RANGE)
             ?: DEFAULT_SOURCE_FALLBACK_MAX_SOURCES
+        startupDeadlines = PlaybackDeadlineSettings.decode(PlayerSettingsStorage.loadStartupDeadlines())
         streamAutoPlayFallbackStartupTimeoutSeconds = PlayerSettingsStorage.loadStreamAutoPlayFallbackStartupTimeoutSeconds()
             ?.coerceIn(SOURCE_STARTUP_TIMEOUT_SECONDS_RANGE)
             ?: DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS
@@ -1071,6 +1075,13 @@ object PlayerSettingsRepository {
         streamAutoPlayFallbackMaxSources = normalized
         publish()
         PlayerSettingsStorage.saveStreamAutoPlayFallbackMaxSources(normalized)
+    }
+
+    fun setStartupDeadlines(value: PlaybackDeadlineSettings) {
+        ensureLoaded()
+        startupDeadlines = value.normalized()
+        publish()
+        PlayerSettingsStorage.saveStartupDeadlines(startupDeadlines.encode())
     }
 
     fun setStreamAutoPlayFallbackStartupTimeoutSeconds(seconds: Int) {
@@ -1712,6 +1723,7 @@ object PlayerSettingsRepository {
             streamAutoPlayFallbackOnFailure = streamAutoPlayFallbackOnFailure,
             streamAutoPlayFallbackMaxSources = streamAutoPlayFallbackMaxSources,
             streamAutoPlayFallbackStartupTimeoutSeconds = streamAutoPlayFallbackStartupTimeoutSeconds,
+            startupDeadlines = startupDeadlines,
             androidLibmpvVideoOutput = androidLibmpvVideoOutput,
             androidLibmpvHardwareDecodingEnabled = androidLibmpvHardwareDecodingEnabled,
             androidLibmpvYuv420pEnabled = androidLibmpvYuv420pEnabled,

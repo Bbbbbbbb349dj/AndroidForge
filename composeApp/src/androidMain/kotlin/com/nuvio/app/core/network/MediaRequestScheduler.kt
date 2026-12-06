@@ -21,6 +21,7 @@ internal object MediaRequestScheduler {
     private val serial = AtomicLong()
     private val pending = mutableListOf<Ticket>()
     private val active = mutableMapOf<Long, MediaPriority>()
+    private val trackedCalls = mutableMapOf<Long, Call>()
     private val starting = mutableSetOf<Long>()
     private val demanded = mutableSetOf<Long>()
     fun demand(owner: Long) = synchronized(monitor) { demanded.add(owner); monitor.notifyAll() }
@@ -32,7 +33,11 @@ internal object MediaRequestScheduler {
     fun playing(owner: Long) = synchronized(monitor) { starting.remove(owner); monitor.notifyAll() }
     fun buffer(owner: Long, millis: Long) = synchronized(monitor) { buffers[owner] = millis; monitor.notifyAll() }
     fun finished(owner: Long) = synchronized(monitor) { starting.remove(owner); demanded.remove(owner); buffers.remove(owner); monitor.notifyAll() }
-    fun networkChanged() = synchronized(monitor) { networkGeneration++; monitor.notifyAll() }
+    fun networkChanged() {
+        val obsolete = synchronized(monitor) { networkGeneration++; monitor.notifyAll(); trackedCalls.values.toList() }
+        // Interrupt old-network DNS/connect/body work. Owners remain usable for bounded retries.
+        obsolete.forEach(Call::cancel)
+    }
     fun canPrefetch(owner: Long): Boolean = synchronized(monitor) {
         starting.isEmpty() && (buffers[owner] ?: 0L) >= 5_000L && active.size < 4
     }
@@ -46,6 +51,7 @@ internal object MediaRequestScheduler {
         synchronized(monitor) {
             if (pending.size >= 1024 || (pending.size >= 512 && priority.ordinal >= 3)) throw java.io.IOException("Media request queue capacity exceeded")
             pending.add(ticket)
+            trackedCalls[ticket.id] = call
             try {
                 while (true) {
                     if (call.isCanceled() || Thread.currentThread().isInterrupted) throw InterruptedIOException("Network request cancelled while queued")
@@ -63,16 +69,16 @@ internal object MediaRequestScheduler {
                 }
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-                pending.remove(ticket)
+                pending.remove(ticket); trackedCalls.remove(ticket.id)
                 throw InterruptedIOException("Network scheduling interrupted").apply { initCause(e) }
             } catch (e: Exception) {
-                pending.remove(ticket)
+                pending.remove(ticket); trackedCalls.remove(ticket.id)
                 throw e
             }
         }
         val released = AtomicBoolean()
         return AutoCloseable {
-            if (released.compareAndSet(false, true)) synchronized(monitor) { active.remove(ticket.id); monitor.notifyAll() }
+            if (released.compareAndSet(false, true)) synchronized(monitor) { active.remove(ticket.id); trackedCalls.remove(ticket.id); monitor.notifyAll() }
         }
     }
     private fun allowed(priority: MediaPriority): Boolean {
