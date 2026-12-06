@@ -54,3 +54,15 @@ stable1.13.0; switched Compose/Material3 to that published stable patch line wit
 UI changes. Diagnostics-only recovery performed no current APK assembly/tests;
 the historical job's default trigger is now explicitly excluded for diagnostics.
 Release compilation still required; no successful APK yet.
+
+DELIVERED: full release build47711022923 at8158b8ab613b706de90d0a84fedef30c00dc6407
+succeeded. Publication47713195276 succeeded without APK rebuild. Verified APK
+v2/v3 signature, prior certificate2889c9fb…ecc328, com.nuvio.enhanced, ARM64-only,
+code320, SHA256 and16KiB ELF alignment. Actual versionName1.29 comes from the
+existing Gradle override; release is honestly named build320. APK103465855bytes;
+SHA256c5da525ba060efc534761c53d81b22c9ead56ec9510e7f362219760c1efcd114.
+Exact compiled source ZIP, optional20MiB parts and packaging metadata published:
+https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-enhanced-build320-apk
+All production statuses remain IMPLEMENTED_UNVERIFIED. Requirements3,28–30,34
+are BLOCKED by the explicit no-testing/benchmarks/repeated-audits instruction.
+No runtime, device compatibility, latency, reliability or performance claim.
