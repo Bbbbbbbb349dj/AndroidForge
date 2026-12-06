@@ -120,3 +120,9 @@ until explicit retry resumes it; disposal can never be resumed.
   native verifier5/5PASS;Original-UI guards3/3PASS;runtime-wiring1/1PASS.
 - Added-code placeholder scan since9c95b7a: no TODO/FIXME/unimplemented throw/
   Placeholder/Dummy. Mock tokens occur only in real MockWebServer HTTP fixtures.
+
+
+Follow-up:run47694623914 finished **FAILURE**, Android lint **PASS**. Latest
+complete host+lint rerun **47696141876 atf920fe4 is IN_PROGRESS** (includes all
+new test changes). Recovery **47696144450** is retrieving7d5bb61 per-case XML;
+results not yet read. Do not conflate the successful recovery job with passing QA.

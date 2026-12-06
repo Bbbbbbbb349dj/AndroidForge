@@ -8,7 +8,7 @@
   },
   "evidence": "repository-host-diagnostics check output; exact XML recovery pending artifact upload",
   "compile": "Android main and host test compilation completed before suite execution",
-  "lint": "pending at report checkpoint",
+  "lint": "PASS",
   "failure_identities": [
     "AndroidDownloadLifecycleTest > missingSystemJobIsPausedInsteadOfSilentlyRescheduling",
     "AndroidDownloadLifecycleTest > missingSystemJobIsPausedInsteadOfSilentlyRescheduling[34]",
@@ -72,5 +72,6 @@
     "WhatsNewSnapshotBuilderTest > lastCheckedTreatsEndOfMonthAsARealCalendarMonth"
   ],
   "newly_failing_vs_f3e0a74": [],
-  "no_longer_failing_vs_f3e0a74": []
+  "no_longer_failing_vs_f3e0a74": [],
+  "run_conclusion": "FAILURE (60 host failures; lint passed)"
 }
