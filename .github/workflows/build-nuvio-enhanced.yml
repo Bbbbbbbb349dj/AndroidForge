@@ -1837,6 +1837,20 @@ jobs:
           path: apk-parts
           github-token: ${{ github.token }}
           run-id: ${{ inputs.publish_interface_run }}
+      - name: Verify existing APK signature and install metadata (no rebuild)
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=output/Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$SIGNER"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee output/SIGNATURE.txt
+          # The existing v1.31 signing identity must remain upgrade-compatible.
+          grep -qi 'Signer #1 certificate SHA-256 digest: 2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328' output/SIGNATURE.txt
+          "$(dirname "$SIGNER")/aapt" dump badging "$APK" > output/INSTALL_METADATA.txt
+          grep -Eq "package: name='com.nuvio.enhanced' versionCode='320' versionName='1.32'" output/INSTALL_METADATA.txt
+          grep -Fx "native-code: 'arm64-v8a'" output/INSTALL_METADATA.txt
+          sha256sum --check output/SHA256SUMS.txt
       - name: Publish APK, source and transport parts
         shell: bash
         run: |
