@@ -53,16 +53,18 @@ internal object LiveLoadErrorPolicy : DefaultLoadErrorHandlingPolicy(
 ) {
     private const val HTTP_RETRIES = 3
     private const val HTTP_RETRY_STEP_MS = 700L
+    private val boundedPolicy = PlaybackLoadErrorPolicy()
 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
-        if (loadErrorInfo.exception.httpResponseCode() != null) {
+        // Retain short account/zap-denial recovery, but never ignore 429/503 Retry-After.
+        if (loadErrorInfo.exception.httpResponseCode() in setOf(400, 401, 403, 404, 410)) {
             return if (loadErrorInfo.errorCount <= HTTP_RETRIES) {
                 HTTP_RETRY_STEP_MS * loadErrorInfo.errorCount
             } else {
                 C.TIME_UNSET
             }
         }
-        return super.getRetryDelayMsFor(loadErrorInfo)
+        return boundedPolicy.getRetryDelayMsFor(loadErrorInfo)
     }
 
     private fun Throwable.httpResponseCode(): Int? =

@@ -504,6 +504,7 @@ private fun ExoPlayerSurface(
         }.withPlaybackBuffering(
             context = context,
             settings = playerSettings,
+            defaultRequestHeaders = sanitizedSourceHeaders,
             bufferedUrls = if (liveStream || useYoutubeChunkedPlayback || isLoopbackPlaybackSource(sourceUrl)) {
                 emptySet()
             } else {
@@ -553,6 +554,7 @@ private fun ExoPlayerSurface(
             else setMediaSource(delayed)
         } else if (!sourceAudioUrl.isNullOrBlank()) {
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).apply {
+                setLoadErrorHandlingPolicy(PlaybackLoadErrorPolicy())
                 drmSessionManagerProvider?.let(::setDrmSessionManagerProvider)
             }
             aiostreamsAss?.let { mediaSourceFactory.setSubtitleParserFactory(it.scripts()) }
@@ -572,6 +574,7 @@ private fun ExoPlayerSurface(
             setMediaSource(source)
         } else if (drmSessionManagerProvider != null) {
             val factory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+                .setLoadErrorHandlingPolicy(PlaybackLoadErrorPolicy())
                 .setDrmSessionManagerProvider(drmSessionManagerProvider)
             val source = AudioDelayMediaSource(factory.createMediaSource(videoMediaItem), audioDelayUs::get)
             if (startPositionMs != null) setMediaSource(source, startPositionMs.coerceAtLeast(0L))
@@ -763,7 +766,7 @@ private fun ExoPlayerSurface(
             val mediaSourceFactory = DefaultMediaSourceFactory(
                 dataSourceFactory,
                 extractorsFactory,
-            )
+            ).setLoadErrorHandlingPolicy(PlaybackLoadErrorPolicy())
             aiostreamsAss?.let { mediaSourceFactory.setSubtitleParserFactory(it.scripts()) }
 
             playerBuilder

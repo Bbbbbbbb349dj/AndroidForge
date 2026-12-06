@@ -6,6 +6,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaybackStallResumeTest {
+    @Test fun readyCallbacksCannotReplenishAnInfiniteReopenLoop() {
+        val session = PlaybackReopenSession(null)
+        repeat(2) {
+            session.onReady()
+            assertTrue(session.onFailure(PlaybackSourceFailure.ClosedStream, 1000L, 10_000L))
+        }
+        session.onReady()
+        assertFalse(session.onFailure(PlaybackSourceFailure.ClosedStream, 1000L, 10_000L))
+    }
 
     @Test
     fun closedStreamAfterPlaybackKeepsTheStalledPositionForTheNextPrepare() {

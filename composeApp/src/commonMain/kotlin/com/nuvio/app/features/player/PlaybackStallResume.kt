@@ -20,6 +20,7 @@ internal class PlaybackReopenSession(
     var resumeGeneration: Int = 0
         private set
     private var resumeAlreadyAttempted: Boolean = false
+    private var totalReopens: Int = 0
 
     fun onReady() {
         fallbackStartPositionMs = null
@@ -33,6 +34,7 @@ internal class PlaybackReopenSession(
         decoderFallbackMs != null || fallbackStartPositionMs != null
 
     fun onFailure(failure: PlaybackSourceFailure, positionMs: Long, durationMs: Long): Boolean {
+        if (totalReopens >= MAX_SESSION_REOPENS) return false
         val reopenAtMs = stalledReopenPositionMs(
             failure = failure,
             positionMs = positionMs,
@@ -40,11 +42,14 @@ internal class PlaybackReopenSession(
             resumeAlreadyAttempted = resumeAlreadyAttempted,
         ) ?: return false
         resumeAlreadyAttempted = true
+        totalReopens += 1
         probeAttempted = true
         fallbackStartPositionMs = reopenAtMs
         resumeGeneration += 1
         return true
     }
+
+    private companion object { const val MAX_SESSION_REOPENS = 2 }
 
     fun markMimeProbe() {
         probeAttempted = true
