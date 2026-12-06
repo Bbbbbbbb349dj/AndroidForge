@@ -61,3 +61,10 @@ This is a focused repair pass, not evidence that every line of the entire reposi
 has been semantically audited. Provider/decoder/device-specific errors cannot be
 certified absent without runtime evidence. Tests and device checks are not run.
 Build/publication outcome is recorded after the build, not assumed here.
+
+## Permission update
+
+The user has now authorised tests, audits and verification. Earlier statements
+above describe the earlier build-only phase, not a current prohibition. The wider
+QA worklog, known failing checks and current limitations are in
+`docs/audit/REPOSITORY_QA.md`.

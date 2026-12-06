@@ -1,0 +1,67 @@
+name: Repository QA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: repository-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-and-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: repository-qa-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            nuvio-enhanced-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+      - name: Configure SDK and bounded Gradle memory
+        run: |
+          chmod +x gradlew
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;3.22.1'
+      - name: Audit tracked file inventory
+        run: python3 qa/repository_audit.py --output repository-audit.json
+      - name: Current source regression guards
+        run: python3 -m unittest discover -s qa -p 'test_*.py' -v
+      - name: Run complete Android host suite without historical include filters
+        run: |
+          set -o pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+            :composeApp:testAndroidHostTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log
+      - name: Android lint
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+            :androidApp:lintFullDebug --no-daemon --stacktrace --max-workers=2 2>&1 | tee lint.log
+      - name: Upload audit evidence including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repository-qa-evidence
+          retention-days: 14
+          path: |
+            repository-audit.json
+            host-tests.log
+            lint.log
+            composeApp/build/reports/tests/
+            composeApp/build/test-results/
+            androidApp/build/reports/lint-results*

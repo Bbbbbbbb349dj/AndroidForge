@@ -1127,9 +1127,11 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
                 forceRefresh = true,
             )
 
+            if (activeSourceUrl != failedUrl || activeVideoId != currentVideoId) return@launch
             var refreshedStream: StreamItem? = null
             var pollCount = 0
             while (pollCount < CREDENTIAL_REFRESH_POLL_COUNT && refreshedStream == null) {
+                if (activeSourceUrl != failedUrl || activeVideoId != currentVideoId) return@launch
                 val state = PlayerStreamsRepository.sourceState.value
                 refreshedStream = findCredentialRefreshCandidate(
                     streams = state.groups.flatMap { it.streams },
@@ -1169,11 +1171,14 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
             ) {
                 is DirectDebridPlayableResult.Success -> resolved.stream
                 else -> {
-                    showErrorUnlessSourceFallback(message)
+                    if (activeSourceUrl == failedUrl && activeVideoId == currentVideoId) {
+                        showErrorUnlessSourceFallback(message)
+                    }
                     return@launch
                 }
             }
 
+            if (activeSourceUrl != failedUrl || activeVideoId != currentVideoId) return@launch
             val refreshedUrl = stream.playableDirectUrl
             if (refreshedUrl.isNullOrBlank() || refreshedUrl == failedUrl) {
                 showErrorUnlessSourceFallback(message)
@@ -1205,10 +1210,14 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            // Never fail silently: surface through the same fallback gate as other failures.
-            showErrorUnlessSourceFallback(message)
+            // A stale refresh must not put an error over a manually selected source.
+            if (activeSourceUrl == failedUrl && activeVideoId == currentVideoId) {
+                showErrorUnlessSourceFallback(message)
+            }
         } finally {
-            PlayerStreamsRepository.stopSourcesLoading()
+            if (activeSourceUrl == failedUrl && activeVideoId == currentVideoId) {
+                PlayerStreamsRepository.stopSourcesLoading()
+            }
         }
     }
     return true
@@ -1220,9 +1229,17 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     if (credentialRefreshAttemptedSourceUrl == failedUrl) return false
     credentialRefreshAttemptedSourceUrl = failedUrl
     val savedPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val failedVideoId = activeVideoId
     errorMessage = null
     credentialRefreshJob = scope.launch {
-        val playback = ServerPlayback.fallback(failedUrl)
+        val playback = try {
+            ServerPlayback.fallback(failedUrl)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        if (activeSourceUrl != failedUrl || activeVideoId != failedVideoId) return@launch
         if (playback == null) {
             showErrorUnlessSourceFallback(message)
             return@launch

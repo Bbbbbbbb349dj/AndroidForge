@@ -111,7 +111,8 @@ object PlayerLaunchStore {
     }
 
     fun clear() {
-        nextLaunchId = 1L
+        // IDs must stay unique for the process lifetime. A disposed screen can still
+        // deliver remove/update/markExited for an old launch after profile switching.
         launches.clear()
     }
 
