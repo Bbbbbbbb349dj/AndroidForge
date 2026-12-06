@@ -62,6 +62,35 @@ jobs:
             python3 -m unittest discover -s tests -p "$test" -v
           done
           python3 -m unittest discover -s tests -p test_latest_player_batch_fixes.py -k runtime_wiring -v
+      - uses: actions/cache/restore@v4
+        id: robolectric-sdk
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-android14-10818077-i7-verified-v1
+      - name: Prefetch and verify the actual Robolectric Android 14 runtime
+        id: prepare-robolectric
+        run: |
+          set -euo pipefail
+          VERSION=14-robolectric-10818077-i7
+          DIR="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$VERSION"
+          mkdir -p "$DIR"
+          BASE="https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/$VERSION/android-all-instrumented-$VERSION"
+          for EXT in pom jar; do
+            FILE="$DIR/android-all-instrumented-$VERSION.$EXT"
+            if [[ -f "$FILE" && -f "$FILE.sha512" ]] && (cd "$DIR" && printf '%s  %s\n' "$(cat "$FILE.sha512")" "$(basename "$FILE")" | sha512sum --check); then
+              continue
+            fi
+            rm -f "$FILE"
+            curl --fail --location --retry 4 --retry-all-errors --retry-max-time 600 --connect-timeout 20 --max-time 180 "$BASE.$EXT.sha512" -o "$FILE.sha512"
+            curl --fail --location --retry 4 --retry-all-errors --retry-max-time 600 --connect-timeout 20 --max-time 180 "$BASE.$EXT" -o "$FILE.part"
+            printf '%s  %s\n' "$(cat "$FILE.sha512")" "$FILE.part" | sha512sum --check
+            mv "$FILE.part" "$FILE"
+          done
+      - uses: actions/cache/save@v4
+        if: ${{ always() && steps.prepare-robolectric.outcome == 'success' && steps.robolectric-sdk.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-android14-10818077-i7-verified-v1
       - name: Install fixture generator runtime (synthetic media only)
         run: python3 -m pip install imageio-ffmpeg==0.8.2
       - name: Run complete Android host suite without historical include filters
@@ -152,6 +181,13 @@ jobs:
             if (!fs.existsSync('recovered-host-results.json')) return;
             const run = JSON.parse(fs.readFileSync('prior-run.json', 'utf8'));
             const report = JSON.parse(fs.readFileSync('recovered-host-results.json', 'utf8'));
+            const wanted = /\.(DeferredMatroskaCuesTest|PlaybackCallScopeTest|PlaybackLoadErrorPolicyTest|MediaResponseValidationIntegrationTest|PlaybackCacheIdentityTest|MatroskaStartupPlanTest)$/;
+            await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
+              name: 'repository-playback-functional-evidence', head_sha: run.head_sha,
+              status: 'completed', conclusion: 'neutral',
+              output: {title: 'Actual XML evidence; not whole-contract acceptance', summary:
+                '```json\n' + JSON.stringify({suites: report.suites.filter(s => wanted.test(s.name)),
+                  observations: report.verification_observations || []}, null, 2) + '\n```'}});
             const chunks = []; let chunk = '';
             for (const failure of report.failures) {
               const text = JSON.stringify(failure, null, 2) + '\n';
