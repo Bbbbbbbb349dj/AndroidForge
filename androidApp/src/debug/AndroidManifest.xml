@@ -3,6 +3,8 @@
     <application>
         <activity
             android:name="com.nuvio.android.PlayerScreenTestActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:supportsPictureInPicture="true"
             android:exported="false"
             android:theme="@style/Theme.Nuvio" />
         <activity

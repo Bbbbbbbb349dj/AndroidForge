@@ -37,6 +37,7 @@ class PlayerScreenStartupTest {
                 assertEquals("$engine startup attempt $attempt", Lifecycle.State.RESUMED, scenario.state)
                 scenario.onActivity { activity ->
                     check(!activity.isFinishing && !activity.isDestroyed)
+                    check(activity.playerScreenMounted) { "The complete player, not Home or a splash screen, must remain mounted" }
                 }
                 instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
                     File(evidence, "${engine.name}-$attempt.png").outputStream().use {
