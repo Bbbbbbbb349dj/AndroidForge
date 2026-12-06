@@ -71,6 +71,17 @@ class MediaFixtureServerTest(unittest.TestCase):
         self.assertGreaterEqual(time.monotonic() - started, 0.05)
         self.assertEqual(self.tail, response.read()); connection.close()
 
+    def test_staged_body_delays_media_bytes_not_headers_or_prefix(self):
+        connection, response = self.request('/media/sample.mp4?pause_at_byte=1024&pause_ms=80&omit_etag=1')
+        try:
+            self.assertIsNone(response.getheader('ETag'))
+            self.assertEqual((bytes(range(256)) * 4), response.read(1024))
+            started = time.monotonic()
+            self.assertEqual(3072, len(response.read()))
+            self.assertGreaterEqual(time.monotonic() - started, 0.05)
+        finally:
+            connection.close()
+
     def test_truncation_is_observable_not_a_successful_complete_body(self):
         connection, response = self.request('/media/sample.mp4?truncate=1')
         self.assertEqual('4096', response.getheader('Content-Length'))

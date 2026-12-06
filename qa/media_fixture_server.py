@@ -124,7 +124,8 @@ class FixtureHandler(BaseHTTPRequestHandler):
         content_type = {'mkv': 'video/x-matroska', 'mp4': 'video/mp4', 'm3u8': 'application/vnd.apple.mpegurl', 'ts': 'video/mp2t'}.get(candidate.suffix[1:], 'application/octet-stream')
         self.send_header('Content-Type', 'text/plain' if number('wrong_mime') else content_type)
         self.send_header('Accept-Ranges', 'bytes')
-        self.send_header('ETag', etag)
+        if not number('omit_etag'):
+            self.send_header('ETag', etag)
         self.send_header('Content-Length', str(end - start + 1))
         if status == 206:
             reported_start = start + 1 if number('wrong_range') else start
@@ -142,11 +143,21 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 self.close_connection = True
             rate = number('bytes_per_second', 64 * 1024 * 1024)
             body_started = time.monotonic()
+            pause_at = number('pause_at_byte', (1 << 63) - 1)
+            pause_ms = number('pause_ms')
+            paused = not (pause_ms and start <= pause_at <= end)
             try:
                 with candidate.open('rb') as media:
                     media.seek(start)
                     while remaining:
-                        block = media.read(min(64 * 1024, remaining))
+                        absolute = start + sent
+                        if not paused and absolute == pause_at:
+                            time.sleep(pause_ms / 1000)
+                            paused = True
+                        block_size = min(64 * 1024, remaining)
+                        if not paused:
+                            block_size = min(block_size, pause_at - absolute)
+                        block = media.read(block_size)
                         if not block:
                             break
                         self.wfile.write(block)

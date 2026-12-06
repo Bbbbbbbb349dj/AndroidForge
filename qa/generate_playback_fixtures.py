@@ -134,6 +134,30 @@ def frame_hash(ffmpeg, path):
     return result.stdout.strip()
 
 
+def staged_media_offsets(mp4, mkv):
+    data = mp4.read_bytes()
+    position = 0
+    mp4_pause = None
+    while position + 8 <= len(data):
+        size = int.from_bytes(data[position:position + 4], 'big')
+        header = 8
+        if size == 1:
+            size = int.from_bytes(data[position + 8:position + 16], 'big')
+            header = 16
+        if data[position + 4:position + 8] == b'mdat':
+            mp4_pause = position + header + 16
+            break
+        if size < header:
+            break
+        position += size
+    data = mkv.read_bytes()
+    segment = next(x for x in children(data, 0, len(data)) if x[0] == SEGMENT)
+    cluster = next(x for x in children(data, segment[2], segment[3]) if x[0] == 0x1F43B675)
+    if mp4_pause is None:
+        raise ValueError('No MP4 media atom for staged fixture')
+    return {'mp4_pause_at_byte': mp4_pause, 'mkv_pause_at_byte': cluster[2] + 8}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ffmpeg', default=shutil.which('ffmpeg'))
@@ -167,7 +191,7 @@ def main():
         raise SystemExit(f'Fixture seek integrity failed: {hashes}')
     manifest = {'generator': 'synthetic FFmpeg testsrc2 + sine; no third-party media',
                 'ffmpeg_version': subprocess.run([args.ffmpeg, '-version'], check=True, capture_output=True, text=True).stdout.splitlines()[0],
-                'large_mkv': large_info, 'frame_at_1_second_hashes': hashes,
+                'large_mkv': large_info, 'staged_media': staged_media_offsets(fast, mkv), 'frame_at_1_second_hashes': hashes,
                 'files': {p.name: {'size_bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()}
                           for p in args.output.iterdir() if p.is_file() and p != large and p.suffix != '.json'}}
     (args.output / 'fixtures.json').write_text(json.dumps(manifest, indent=2) + '\n')
