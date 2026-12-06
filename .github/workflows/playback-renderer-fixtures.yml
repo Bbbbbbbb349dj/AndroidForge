@@ -1,6 +1,12 @@
 name: Controlled Android playback renderer fixtures
 on:
   workflow_dispatch:
+    inputs:
+      screen_only:
+        description: Run the complete all-engine PlayerScreen lifecycle regression without repeating the separate renderer timing benchmark
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
   checks: write
@@ -63,6 +69,7 @@ jobs:
       - name: Measure actual rendered frames on the disposable API36 emulator
         env:
           GH_TOKEN: ${{ github.token }}
+          SCREEN_ONLY: ${{ inputs.screen_only }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -73,7 +80,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash scripts/run_playback_renderer_fixtures.sh
       - name: Summarize measured median, p95 and maximum without filling missing cases
-        if: always()
+        if: ${{ always() && !inputs.screen_only }}
         run: |
           mkdir -p playback-renderer-evidence
           python3 qa/summarize_rendered_startup.py playback-renderer-evidence/measurements.jsonl \

@@ -54,6 +54,10 @@ payload = dict(name='player-screen-startup-evidence', head_sha=os.environ['GITHU
 PY_CHECK
   gh api "repos/$GITHUB_REPOSITORY/check-runs" --input playback-renderer-evidence/early-screen-result.json >/dev/null || true
 fi
+if [[ "${SCREEN_ONLY:-false}" == "true" ]]; then
+  [[ "$screen_failed" -eq 0 ]]
+  exit
+fi
 adb shell am instrument -w -r \
   -e class com.nuvio.android.PlaybackStartupFixtureTest \
   -e fixture_url http://127.0.0.1:8088 \
