@@ -1319,7 +1319,7 @@ private fun ExoPlayerSurface(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
-                startupProgress.decoder()
+                startupProgress.decoder(video = true, initializedAtMs = initializedTimestampMs)
                 initializedVideoDecoderName = decoderName
                 InAppLogger.info(
                     "ExoPlayer/Android",
@@ -1334,7 +1334,7 @@ private fun ExoPlayerSurface(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
-                startupProgress.decoder()
+                startupProgress.decoder(video = false, initializedAtMs = initializedTimestampMs)
                 initializedAudioDecoderName = decoderName
                 InAppLogger.info(
                     "ExoPlayer/Android",
@@ -3612,6 +3612,7 @@ private fun ExoPlayer.snapshot(
 ): PlayerPlaybackSnapshot {
     val (videoWidth, videoHeight) = videoDimensions()
     return PlayerPlaybackSnapshot(
+        seekable = isCurrentMediaItemSeekable,
         isLoading = playbackState == Player.STATE_IDLE || playbackState == Player.STATE_BUFFERING,
         isPlaying = isPlaying,
         isEnded = playbackState == Player.STATE_ENDED,

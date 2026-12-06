@@ -19,6 +19,8 @@ data class PlaybackStartupSnapshot(
     val bytesRead: Long = 0L,
     val firstFrameAtMs: Long? = null,
     val decoderInitialized: Boolean = false,
+    val videoDecoderInitializedAtMs: Long? = null,
+    val audioDecoderInitializedAtMs: Long? = null,
     val tracksKnown: Boolean = false,
     val playbackEstablished: Boolean = false,
 ) {
@@ -76,9 +78,11 @@ internal class PlaybackStartupProgress(sessionId: Long, private val clock: () ->
         state.update { if (it.terminal) it else it.copy(tracksKnown = true) }
     }
 
-    fun decoder() {
+    fun decoder(video: Boolean? = null, initializedAtMs: Long = clock()) {
         stage(PlaybackStartupStage.INITIALIZING_DECODER)
-        state.update { if (it.terminal) it else it.copy(decoderInitialized = true) }
+        state.update { if (it.terminal) it else it.copy(decoderInitialized = true,
+            videoDecoderInitializedAtMs = if (video == true) it.videoDecoderInitializedAtMs ?: initializedAtMs else it.videoDecoderInitializedAtMs,
+            audioDecoderInitializedAtMs = if (video == false) it.audioDecoderInitializedAtMs ?: initializedAtMs else it.audioDecoderInitializedAtMs) }
     }
 
     fun firstFrame() {

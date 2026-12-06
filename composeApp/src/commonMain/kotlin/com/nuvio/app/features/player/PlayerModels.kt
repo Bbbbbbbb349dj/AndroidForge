@@ -298,6 +298,8 @@ internal data class PlaybackKey(
 
 data class PlayerPlaybackSnapshot(
     val startupProgress: PlaybackStartupSnapshot? = null,
+    /** Null means the engine has not supplied an observed seeking capability. */
+    val seekable: Boolean? = null,
     val isLoading: Boolean = true,
     /** The engine is still opening the source and has not read its tracks yet. */
     val isOpening: Boolean = isLoading,

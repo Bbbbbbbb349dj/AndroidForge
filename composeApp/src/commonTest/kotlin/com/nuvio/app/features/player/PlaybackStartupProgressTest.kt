@@ -36,6 +36,21 @@ class PlaybackStartupProgressTest {
         assertEquals(PlaybackStartupStage.INITIALIZING_DECODER, p.snapshot().stage)
     }
 
+    @Test fun audioAndVideoInitializationHaveIndependentObservedTimestamps() {
+        val p = progress()
+        now = 45
+        p.decoder(video = true)
+        now = 59
+        p.decoder(video = false)
+        assertEquals(45L, p.snapshot().videoDecoderInitializedAtMs)
+        assertEquals(59L, p.snapshot().audioDecoderInitializedAtMs)
+        assertNull(p.snapshot().firstFrameAtMs)
+        p.stage(PlaybackStartupStage.CANCELLED)
+        now = 1_000
+        p.decoder(video = true)
+        assertEquals(45L, p.snapshot().videoDecoderInitializedAtMs)
+    }
+
     @Test fun firstFrameIsNotInferredFromDecoderOrReady() {
         val p = progress()
         p.tracks(); p.decoder(); p.stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME)
