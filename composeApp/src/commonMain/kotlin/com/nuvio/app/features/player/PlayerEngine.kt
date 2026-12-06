@@ -14,6 +14,8 @@ interface PlayerEngineController {
         onResult(null)
     }
     fun retry()
+    /** Stop startup work rather than merely pausing its renderer. */
+    fun abortStartup() { pause() }
     fun startupProgress(): PlaybackStartupSnapshot? = null
     fun startupDeadline(): PlaybackStartupDeadline? = null
     fun isPictureInPictureSupported(): Boolean = false

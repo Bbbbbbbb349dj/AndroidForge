@@ -86,3 +86,11 @@ secondary-language subtitles. No production UI rollback or test disabling.
 Protocol run47694623843 on7d5bb61: **18/18 PASS**, including the new full open-ended
 range check and lifetime reopen budget. Current Android main compile and full
 host suite on7d5bb61 are running; later test-contract fixes are not covered yet.
+
+Startup cancellation changes add PlaybackCallScopeTest: real20s delayed-header
+request must unblock within5s after cancellation; independent session must still
+read its response; closed scopes reject late calls; completion deregisters calls.
+These Android/Robolectric tests are written, not yet executed. Local source/server
+QA rerun23/23PASS and native verifier5/5PASS. No new production placeholder,
+unimplemented throw, or fake-success path found in the added-code scan; matches
+for MockWebServer/MockResponse are explicitly controlled real HTTP test fixtures.

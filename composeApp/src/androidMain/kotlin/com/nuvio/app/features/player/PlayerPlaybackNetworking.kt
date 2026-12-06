@@ -72,13 +72,15 @@ internal object PlayerPlaybackNetworking {
         defaultHeaders: Map<String, String> = emptyMap(),
         useLongReadTimeout: Boolean = false,
         startupProgress: PlaybackStartupProgress? = null,
+        callScope: PlaybackCallScope? = null,
     ): DataSource.Factory {
         val requestHeaders = sanitizeHeaders(defaultHeaders)
         val transport = if (useLongReadTimeout) loopbackPlaybackHttpClient else playbackHttpClient
-        val baseClient = if (startupProgress != null) transport.newBuilder()
+        val baseClient = if (startupProgress != null || callScope != null) transport.newBuilder()
+            .eventListenerFactory { PlaybackNetworkEvents { call -> callScope?.finished(call) } }
             .addNetworkInterceptor { chain ->
                 val response = chain.proceed(chain.request())
-                startupProgress.stage(PlaybackStartupStage.VALIDATING_RESPONSE)
+                startupProgress?.stage(PlaybackStartupStage.VALIDATING_RESPONSE)
                 response
             }.build() else transport
         val client = requestHeaders.headerValue("Authorization")?.let { authorization ->
@@ -102,7 +104,7 @@ internal object PlayerPlaybackNetworking {
                 .build()
         } ?: baseClient
 
-        return OkHttpDataSource.Factory(client).apply {
+        return OkHttpDataSource.Factory(callScope?.factory(client) ?: client).apply {
             setDefaultRequestProperties(requestHeaders)
             if (requestHeaders.headerValue("User-Agent") == null) {
                 setUserAgent(DEFAULT_USER_AGENT)

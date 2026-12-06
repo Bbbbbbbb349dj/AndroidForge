@@ -308,7 +308,7 @@ internal fun PlayerScreenRuntime.BindSourceFallbackStallWatchdog() {
                     retriedSameSource = true
                     playerController?.retry()
                 } else {
-                    playerController?.pause()
+                    playerController?.abortStartup()
                     showErrorUnlessSourceFallback(deadline.message)
                 }
                 lastProgressAt = timeSource.markNow()

@@ -26,3 +26,9 @@ real Android local remux/audio/video conversion; metadata/subtitle/preview prior
 integration; full diagnostics export/audit; all regression repairs and repeated
 Android/device before/after tests; independent36-item acceptance and signed APK/
 source ZIP delivery. The new fixtures/tools are not substitutes for those changes.
+
+Deadline handling now stops Media3 loading and cancels its session-owned pooled
+OkHttp calls rather than merely pausing. Real delayed-header cancellation test is
+added but not yet run; legacy URLConnection/YouTube/libmpv/resolver/side channels
+are still outside that scope. A stopped source can be retried explicitly; cancellation
+of a disposed session remains terminal. No all-engine cancellation claim.

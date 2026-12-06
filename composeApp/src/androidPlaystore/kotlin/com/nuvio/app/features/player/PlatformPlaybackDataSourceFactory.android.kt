@@ -13,11 +13,13 @@ internal object PlatformPlaybackDataSourceFactory {
         useLongReadTimeout: Boolean = false,
         externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList(),
         startupProgress: PlaybackStartupProgress? = null,
+        callScope: PlaybackCallScope? = null,
     ): DataSource.Factory {
         val httpFactory = PlayerPlaybackNetworking.createHttpDataSourceFactory(
             defaultRequestHeaders,
             useLongReadTimeout,
             startupProgress,
+            callScope,
         )
         val subtitleHeaderFactory = SubtitleRequestHeaderDataSourceFactory(
             upstreamFactory = httpFactory,

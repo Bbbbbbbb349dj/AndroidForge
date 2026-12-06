@@ -15,6 +15,7 @@ internal object PlatformPlaybackDataSourceFactory {
         useLongReadTimeout: Boolean = false,
         externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList(),
         startupProgress: PlaybackStartupProgress? = null,
+        callScope: PlaybackCallScope? = null,
     ): DataSource.Factory {
         InAppLogger.info(
             "Player/Network",
@@ -31,6 +32,7 @@ internal object PlatformPlaybackDataSourceFactory {
                 defaultRequestHeaders,
                 useLongReadTimeout,
                 startupProgress,
+                callScope,
             )
         }
         val subtitleHeaderFactory = SubtitleRequestHeaderDataSourceFactory(

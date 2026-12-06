@@ -91,3 +91,14 @@ permanent VOD HTTP failures are not retried. Lifetime source reopens are capped
 at2 even if READY callbacks repeat. New policy/cache tests await Android execution.
 Host circuit breakers, complete cause-specific/session recovery, priority scheduler
 and conversion remain unfinished.
+
+### Startup deadline cancellation checkpoint (after b76f241)
+The terminal startup watchdog now calls `abortStartup`, not `pause`: ExoPlayer
+stops its loaders and cancels only the current session's registered OkHttp calls.
+Session disposal/exit permanently closes the scope, including calls registered
+late; completed calls deregister via real callEnd/callFailed events. Shared pools
+and unrelated sessions are not cancelled. Added real delayed-header transport and
+scope lifecycle tests; Android execution is pending. Full/Playstore ordinary HTTP
+factories are wired. Legacy URLConnection, YouTube chunks, libmpv, resolver and
+subtitle/preview side channels remain outside this cancellation scope and require
+further integration; this is not complete cross-engine cancellation acceptance.

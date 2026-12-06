@@ -14,7 +14,7 @@ import java.net.Proxy
 import java.util.concurrent.atomic.AtomicLong
 
 /** Per-call timings from actual OkHttp callbacks, not inferred from an aggregate bandwidth meter. */
-internal class PlaybackNetworkEvents : EventListener() {
+internal class PlaybackNetworkEvents(private val onFinished: (Call) -> Unit = {}) : EventListener() {
     private val id = nextId.incrementAndGet()
     private var started = 0L
     private var dnsStarted = 0L
@@ -55,8 +55,9 @@ internal class PlaybackNetworkEvents : EventListener() {
         bytes += byteCount
         bodyMs += now() - bodyStarted
     }
-    override fun callEnd(call: Call) { report("complete") }
+    override fun callEnd(call: Call) { onFinished(call); report("complete") }
     override fun callFailed(call: Call, ioe: IOException) {
+        onFinished(call)
         // No exception message: transport exceptions can contain signed URLs or credentials.
         report("failed:${ioe.javaClass.simpleName}")
     }

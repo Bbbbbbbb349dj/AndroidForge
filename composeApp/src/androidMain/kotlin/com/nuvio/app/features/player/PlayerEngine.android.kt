@@ -477,12 +477,18 @@ private fun ExoPlayerSurface(
     val startupProgress = remember(playerSourceKey) {
         PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime)
     }
+    val playbackCallScope = remember(startupProgress) { PlaybackCallScope() }
     DisposableEffect(startupProgress) {
-        onDispose { startupProgress.stage(PlaybackStartupStage.CANCELLED) }
+        onDispose {
+            startupProgress.stage(PlaybackStartupStage.CANCELLED)
+            playbackCallScope.close()
+        }
     }
     val networkBytesRead = remember(playerSourceKey) { AtomicLong(0L) }
     val networkSpeedSampler = remember(playerSourceKey) { ByteRateSampler() }
     val dataSourceFactory = remember(
+        startupProgress,
+        playbackCallScope,
         context,
         sourceUrl,
         sanitizedSourceHeaders,
@@ -499,6 +505,7 @@ private fun ExoPlayerSurface(
             useLongReadTimeout = isLoopbackPlaybackSource(sourceUrl),
             externalSubtitles = externalSubtitles,
             startupProgress = startupProgress,
+            callScope = playbackCallScope,
         ).let { factory ->
             if (resolvedMediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8) HlsParameterSetInitDataSource.Factory(factory) else factory
         }.withPlaybackBuffering(
@@ -1011,6 +1018,7 @@ private fun ExoPlayerSurface(
         }
 
         fun reportPlayerError(error: PlaybackException) {
+            if (startupProgress.snapshot().terminal) return
             // Nuvio Enhanced Player Core v2: finite decoder ladder for LOCAL/offline files
             // (streams switch source first at the runtime layer instead). Every decoder-class
             // failure re-creates ExoPlayer with the next decoder configuration, position
@@ -1060,6 +1068,7 @@ private fun ExoPlayerSurface(
         }
 
         fun handleSourceError(error: PlaybackException, isSourceError: Boolean) {
+                if (startupProgress.snapshot().terminal) return
                 if (isSourceError && !probeAttempted) {
                     probeAttempted = true
                     coroutineScope.launch {
@@ -1450,6 +1459,8 @@ private fun ExoPlayerSurface(
                 override val supportsAssStyleCustomization: Boolean get() = useLibass || useLibmpvAss
                 override val rendersAssNatively: Boolean get() = useLibass || useLibmpvAss
                 override fun releaseForExit() {
+                    startupProgress.stage(PlaybackStartupStage.CANCELLED)
+                    playbackCallScope.close()
                     sidecarController.stopSidecarAddonSubtitle(clearView = true)
                     exoPlayer.stop()
                     exoPlayer.clearMediaItems()
@@ -1506,9 +1517,20 @@ private fun ExoPlayerSurface(
                     }
                 }
 
+                override fun abortStartup() {
+                    // stop() cancels Media3 loaders; cancel the scoped calls as well so a blocked
+                    // synchronous HTTP read does not wait for the socket read timeout.
+                    startupProgress.stage(PlaybackStartupStage.FAILED)
+                    seekPreviewJob?.cancel()
+                    exoPlayer.stop()
+                    playbackCallScope.cancelActive()
+                    dispatchExoPlayerSnapshot()
+                }
+
                 override fun startupProgress(): PlaybackStartupSnapshot = startupProgress.snapshot()
                 override fun startupDeadline(): PlaybackStartupDeadline? = startupProgress.deadline()
                 override fun retry() {
+                    if (startupProgress.snapshot().stage == PlaybackStartupStage.CANCELLED) return
                     startupProgress.retry()
                     InAppLogger.info("ExoPlayer/Android", "control retry positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)}")
                     val resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
