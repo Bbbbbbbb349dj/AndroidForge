@@ -10,6 +10,7 @@ import com.nuvio.app.core.ui.DialogSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,10 @@ internal fun PlaybackPlayerSettings(
     isTablet: Boolean,
     settings: PlayerSettingsUiState,
 ) {
+    val enhanced by remember {
+        NuvioEnhancedSettingsRepository.ensureLoaded()
+        NuvioEnhancedSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
     var showExternalPlayerDialog by remember { mutableStateOf(false) }
     var showExternalPlayerAppDialog by remember { mutableStateOf(false) }
     var showPlaybackEngineDialog by remember { mutableStateOf(false) }
@@ -43,6 +48,30 @@ internal fun PlaybackPlayerSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Back arrow on the right",
+                    description = if (enhanced.playerBackButtonOnRight) "Player back arrow: top-right" else "Player back arrow: top-left",
+                    checked = enhanced.playerBackButtonOnRight,
+                    isTablet = isTablet,
+                    onCheckedChange = NuvioEnhancedSettingsRepository::setPlayerBackButtonOnRight,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Picture in Picture",
+                    description = "Allow floating playback when leaving the player. Android's separate PiP permission must also be allowed.",
+                    checked = enhanced.pictureInPictureEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = NuvioEnhancedSettingsRepository::setPictureInPictureEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Show Chapters Button",
+                    description = "Show chapter navigation when chapters are available. Chapter metadata is retained when hidden.",
+                    checked = enhanced.showChaptersButton,
+                    isTablet = isTablet,
+                    onCheckedChange = NuvioEnhancedSettingsRepository::setShowChaptersButton,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_player_preference),
                     description = if (settings.externalPlayerEnabled) {
@@ -102,21 +131,12 @@ internal fun PlaybackPlayerSettings(
                         onClick = { showPlaybackEngineDialog = true },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
-                    // Excludes falling back to the next source: both react to the same failure. Only the
-                    // switch that is off is locked, so both stay reachable if both ended up on.
-                    val blockedBySourceFallback = settings.streamAutoPlayFallbackActive &&
-                        !settings.autoSwitchPlaybackEngineOnError
+                    // Decoder recovery precedes source fallback; these options can coexist.
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_auto_switch_engine_on_error),
-                        description = stringResource(
-                            if (blockedBySourceFallback) {
-                                Res.string.settings_playback_auto_switch_engine_blocked_by_fallback
-                            } else {
-                                Res.string.settings_playback_auto_switch_engine_on_error_description
-                            },
-                        ),
+                        description = stringResource(Res.string.settings_playback_auto_switch_engine_on_error_description),
                         checked = settings.autoSwitchPlaybackEngineOnError,
-                        enabled = !settings.externalPlayerEnabled && !blockedBySourceFallback,
+                        enabled = !settings.externalPlayerEnabled,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAutoSwitchPlaybackEngineOnError,
                     )
@@ -253,15 +273,12 @@ private fun PlaybackEngineDialog(
     onEngineSelected: (AndroidPlaybackEngine) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val engineOrder = listOf(
-        AndroidPlaybackEngine.ExoPlayer,
-        AndroidPlaybackEngine.Libmpv,
-        AndroidPlaybackEngine.Auto,
-    )
+    val engineOrder = availablePlaybackEngines(com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled)
     val descriptions = mapOf(
         AndroidPlaybackEngine.Auto to Res.string.settings_playback_engine_auto_description,
         AndroidPlaybackEngine.ExoPlayer to Res.string.settings_playback_engine_exoplayer_description,
         AndroidPlaybackEngine.Libmpv to Res.string.settings_playback_engine_libmpv_description,
+        AndroidPlaybackEngine.Vlc to Res.string.v123_vlc_description,
     )
 
     DialogSurface(
@@ -276,7 +293,9 @@ private fun PlaybackEngineDialog(
                 val isSelected = engine == selectedEngine
                 DialogOption(
                     text = engine.label,
-                    description = stringResource(descriptions.getValue(engine)),
+                    description = if (engine == AndroidPlaybackEngine.CloudStream) {
+                        "Built-in CloudStream CS3IPlayer. Uses Nuvio controls; no separate app required."
+                    } else stringResource(descriptions.getValue(engine)),
                     selected = isSelected,
                     onClick = { onEngineSelected(engine) },
                 )

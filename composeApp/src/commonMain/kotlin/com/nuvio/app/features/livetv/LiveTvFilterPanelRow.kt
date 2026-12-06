@@ -1,6 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.livetv
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -42,7 +47,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -107,6 +111,17 @@ internal fun LiveTvFilterPanelRow(
 
 @Composable
 internal fun LiveTvPanelFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    count: Int? = null,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvPanelFilterChip(label = label, selected = selected, onClick = onClick, count = count)
+    else OriginalLiveTvPanelFilterChip(label = label, selected = selected, onClick = onClick, count = count)
+}
+
+@Composable
+internal fun OriginalLiveTvPanelFilterChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -412,6 +427,17 @@ private fun LiveTvFilterSheetRow(
     onClick: () -> Unit,
     icon: ImageVector? = null,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvFilterSheetRow(title = title, selected = selected, onClick = onClick, icon = icon)
+    else OriginalLiveTvFilterSheetRow(title = title, selected = selected, onClick = onClick, icon = icon)
+}
+
+@Composable
+private fun OriginalLiveTvFilterSheetRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+) {
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
@@ -451,4 +477,31 @@ private fun LiveTvFilterSheetRow(
 @Composable
 private fun LiveTvFilterSheetDivider() {
     HorizontalDivider(color = MaterialTheme.nuvio.colors.borderSubtle.copy(alpha = 0.7f))
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLiveTvPanelFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    count: Int? = null,
+) {
+    com.nuvio.app.core.ui.ModernTag(if (count == null) label else "$label · $count", selected, onClick)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLiveTvFilterSheetRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+) {
+    com.nuvio.app.core.ui.ModernChoiceRow(title, selected = selected, onClick = onClick,
+        leading = { icon?.let { Icon(it, null) } }, trailing = {
+            if (selected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+        })
 }

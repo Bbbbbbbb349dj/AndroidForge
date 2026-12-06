@@ -1,5 +1,6 @@
 package com.nuvio.app.navigation
 
+import com.nuvio.app.navigationSavedStateConfiguration
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlin.test.Test

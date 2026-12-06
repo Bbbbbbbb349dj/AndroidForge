@@ -1,6 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.livetv
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -388,6 +392,16 @@ private fun LiveTvVodPosterCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvVodPosterCell(item = item, onClick = onClick, modifier = modifier)
+    else OriginalLiveTvVodPosterCell(item = item, onClick = onClick, modifier = modifier)
+}
+
+@Composable
+private fun OriginalLiveTvVodPosterCell(
+    item: LiveTvVodItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val tokens = MaterialTheme.nuvio
     Column(
         modifier = modifier
@@ -609,6 +623,15 @@ private fun LiveTvEpisodeRow(
     episode: LiveTvVodEpisode,
     onClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvEpisodeRow(episode = episode, onClick = onClick)
+    else OriginalLiveTvEpisodeRow(episode = episode, onClick = onClick)
+}
+
+@Composable
+private fun OriginalLiveTvEpisodeRow(
+    episode: LiveTvVodEpisode,
+    onClick: () -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = Modifier
@@ -617,6 +640,165 @@ private fun LiveTvEpisodeRow(
         onClick = onClick,
         color = tokens.colors.surface,
         shape = tokens.shapes.compactCard,
+    ) {
+        Row(
+            modifier = Modifier.padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(112.dp)
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(tokens.colors.surfaceCard),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!episode.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = episode.imageUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .padding(4.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.live_tv_on_demand_episode, episode.episodeNumber, episode.title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tokens.colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                episode.durationText?.let {
+                    Text(text = it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+                }
+                episode.plot?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLiveTvVodPosterCell(
+    item: LiveTvVodItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(20.dp))
+                .background(tokens.colors.surfaceCard),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Movie,
+                contentDescription = null,
+                tint = tokens.colors.textMuted,
+                modifier = Modifier.size(28.dp),
+            )
+            if (!item.posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = item.posterUrl,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            item.rating?.let { rating ->
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = tokens.colors.warning,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = formatVodRating(rating),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                    )
+                }
+            }
+        }
+        Text(
+            text = item.name,
+            style = MaterialTheme.typography.labelLarge,
+            color = tokens.colors.textPrimary,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        item.year?.let { year ->
+            Text(
+                text = year,
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textMuted,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLiveTvEpisodeRow(
+    episode: LiveTvVodEpisode,
+    onClick: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        onClick = onClick,
+        color = tokens.colors.surface,
+        shape = RoundedCornerShape(20.dp),
     ) {
         Row(
             modifier = Modifier.padding(8.dp),

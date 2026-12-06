@@ -29,14 +29,24 @@ fun envOrLocalProperty(key: String): String? =
     providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotBlank() }
         ?: localProps.getProperty(key)?.trim()?.takeIf { it.isNotBlank() }
 
+val keystoreProps = Properties().apply {
+    val ksFile = rootProject.file("keystore.properties")
+    if (ksFile.exists()) ksFile.inputStream().use { load(it) }
+}
+fun signingProperty(envKey: String, propKey: String): String? =
+    envOrLocalProperty(envKey)
+        ?: keystoreProps.getProperty(propKey)?.trim()?.takeIf { it.isNotBlank() }
+
 val defaultKeystore = rootProject.file("keystore/nuvio-enhanced.jks")
 val hasDefaultKeystore = defaultKeystore.exists()
 
-val releaseStoreFile = envOrLocalProperty("NUVIO_RELEASE_STORE_FILE")
-val releaseStorePassword = envOrLocalProperty("NUVIO_RELEASE_STORE_PASSWORD")
-val releaseKeyAlias = envOrLocalProperty("NUVIO_RELEASE_KEY_ALIAS")
-val releaseKeyPassword = envOrLocalProperty("NUVIO_RELEASE_KEY_PASSWORD")
-val releaseKeystore = releaseStoreFile?.let(rootProject::file)
+val releaseStoreFile = signingProperty("NUVIO_RELEASE_STORE_FILE", "storeFile")
+val releaseStorePassword = signingProperty("NUVIO_RELEASE_STORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingProperty("NUVIO_RELEASE_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingProperty("NUVIO_RELEASE_KEY_PASSWORD", "keyPassword") ?: releaseStorePassword
+val releaseKeystore = releaseStoreFile
+    ?.let { path -> File(path).let { if (it.isAbsolute) it else rootProject.file(path) } }
+    ?.takeIf { it.isFile }
     ?: if (hasDefaultKeystore) defaultKeystore else null
 
 val sentryAuthToken = envOrLocalProperty("SENTRY_AUTH_TOKEN")
@@ -67,6 +77,9 @@ android {
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -96,12 +109,26 @@ android {
         jniLibs.directories.add("../composeApp/src/full/jniLibs")
     }
 
+    if (providers.gradleProperty("nuvio.playerSmokeTest").orNull == "true") {
+        sourceSets.getByName("androidTest") {
+            java.setSrcDirs(listOf("src/v123AndroidTest/kotlin"))
+            assets.srcDir("../testFixtures")
+        }
+    }
+
+    sourceSets.getByName("main") {
+        jniLibs.directories.add("build/generated/usenet/jniLibs")
+        assets.directories.add("../native/usenet/licenses")
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
         jniLibs {
             useLegacyPackaging = true
+            keepDebugSymbols += "**/libnuvio_usenet.so"
+            excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
             pickFirsts += listOf(
                 "lib/*/libc++_shared.so",
                 "lib/*/libavcodec.so",
@@ -222,7 +249,10 @@ val rust = tasks.register<CargoNdkBuild>("buildRust") {
     workspace = native
     sources.from(fileTree(native) { exclude("target/**", "**/*.md") })
     crate = "aiostreams-native-android"
-    abis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+    abis = providers.gradleProperty("nuvio.apk.abis").orNull
+        ?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
+        ?.also { requested -> require(requested.all { it in setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }) }
+        ?: listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
     minSdk = libs.versions.android.minSdk.get().toInt()
     ndkVersion = androidComponents.sdkComponents.ndkDirectory.map { it.asFile.name }
     ndk = androidComponents.sdkComponents.ndkDirectory
@@ -263,6 +293,7 @@ sentry {
 dependencies {
     implementation(project(":composeApp"))
     implementation(libs.androidx.appcompat)
+    implementation("com.google.android.material:material:1.12.0")
     implementation(libs.compose.runtime)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     debugImplementation(libs.compose.uiTooling)
@@ -273,3 +304,7 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
     debugImplementation("androidx.compose.ui:ui-test-manifest:${libs.versions.composeMultiplatform.get()}")
 }
+
+extra["usenetSdkDirectory"] = androidComponents.sdkComponents.sdkDirectory.get().asFile.absolutePath
+extra["usenetNdkVersion"] = android.ndkVersion
+apply(from = rootProject.file("native/usenet/android.gradle.kts"))

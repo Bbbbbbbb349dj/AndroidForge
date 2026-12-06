@@ -1,6 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.livetv
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -494,6 +498,17 @@ private fun LiveTvSportsEventCard(
     nowMillis: Long,
     onChannelClick: (LiveTvChannel) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvSportsEventCard(event = event, channels = channels, nowMillis = nowMillis, onChannelClick = onChannelClick)
+    else OriginalLiveTvSportsEventCard(event = event, channels = channels, nowMillis = nowMillis, onChannelClick = onChannelClick)
+}
+
+@Composable
+private fun OriginalLiveTvSportsEventCard(
+    event: LiveTvSportsEvent,
+    channels: List<LiveTvChannel>,
+    nowMillis: Long,
+    onChannelClick: (LiveTvChannel) -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -719,5 +734,85 @@ private fun LiveTvSportsChannelChip(
             fontWeight = FontWeight.Medium,
             maxLines = 1,
         )
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLiveTvSportsEventCard(
+    event: LiveTvSportsEvent,
+    channels: List<LiveTvChannel>,
+    nowMillis: Long,
+    onChannelClick: (LiveTvChannel) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { channels.firstOrNull()?.let(onChannelClick) },
+        enabled = channels.isNotEmpty(),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = event.league.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.colors.textMuted,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                LiveTvSportsStatus(event = event, nowMillis = nowMillis)
+            }
+            if (event.competitors.size >= 2) {
+                event.competitors.forEach { competitor ->
+                    LiveTvSportsCompetitorRow(
+                        competitor = competitor,
+                        showScore = event.state != LiveTvSportsState.Upcoming,
+                        dimmed = event.state == LiveTvSportsState.Finished &&
+                            event.competitors.any { it.isWinner } && !competitor.isWinner,
+                    )
+                }
+            } else {
+                Text(
+                    text = event.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = tokens.colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (event.broadcasts.isNotEmpty()) {
+                Text(
+                    text = stringResource(Res.string.live_tv_sports_broadcast, event.broadcasts.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (channels.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+                ) {
+                    channels.forEach { channel ->
+                        LiveTvSportsChannelChip(channel = channel, onClick = { onChannelClick(channel) })
+                    }
+                }
+            } else if (event.state != LiveTvSportsState.Finished) {
+                Text(
+                    text = stringResource(Res.string.live_tv_sports_no_channels),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted.copy(alpha = 0.7f),
+                )
+            }
+        }
     }
 }

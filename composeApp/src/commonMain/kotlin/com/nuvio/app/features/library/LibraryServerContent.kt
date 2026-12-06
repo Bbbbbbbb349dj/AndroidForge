@@ -69,7 +69,7 @@ internal fun LazyListScope.serverLibraryContent(
             val section = shelf.section
             if (section != null && section.items.isNotEmpty()) {
                 item(key = "server-shelf:${section.key}") {
-                    HomeCatalogRowSection(
+                    ServerLibraryShelf(
                         section = section,
                         watchedKeys = watchedKeys,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -94,3 +94,30 @@ internal fun LazyListScope.serverLibraryContent(
 }
 
 private const val SERVER_SHELF_LIMIT = 18
+
+
+/** Server identity and shelf actions share the same callbacks in both interface modes. */
+@androidx.compose.runtime.Composable
+private fun ServerLibraryShelf(
+    section: HomeCatalogSection,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    onViewAllClick: (() -> Unit)?,
+    onPosterClick: ((MetaPreview) -> Unit)?,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernPanel(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            androidx.compose.material3.Text(section.addonName,
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+            HomeCatalogRowSection(section = section, watchedKeys = watchedKeys,
+                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys, onViewAllClick = onViewAllClick,
+                onPosterClick = onPosterClick, onPosterLongClick = onPosterLongClick)
+        }
+    } else {
+        HomeCatalogRowSection(section = section, watchedKeys = watchedKeys,
+            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys, onViewAllClick = onViewAllClick,
+            onPosterClick = onPosterClick, onPosterLongClick = onPosterLongClick)
+    }
+}

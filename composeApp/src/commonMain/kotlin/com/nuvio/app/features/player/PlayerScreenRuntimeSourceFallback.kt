@@ -10,10 +10,19 @@ import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.isIos
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 
 private const val SOURCE_FALLBACK_POLL_COUNT = 30
 private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
@@ -35,6 +44,8 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     }
     flushWatchProgress()
     stopActiveP2pStream()
+    // A newer engine session has already replaced it; otherwise the source it played is left.
+    UsenetPlayback.release(activeSourceUrl)
     externalSubtitles = stream.externalSubtitles
     activeSourceUrl = url
     activeSourceAudioUrl = null
@@ -59,9 +70,50 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
 
 /** Shows [message] as the playback error unless the next matching source is tried instead. */
 internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?) {
+    if (tryNextUsenetReleaseAfterError(message)) return
     if (tryFallbackToNextSourceAfterError(message)) return
     errorMessage = message
     controlsVisible = !playerControlsLocked
+}
+
+/**
+ * When the engine gave up on the Usenet release playing now, plays the next release of its
+ * automatic Usenet fallback, from the current position. It applies to releases the user picked
+ * too, and only while Automatic Usenet fallback is on.
+ *
+ * Returns `true` when a fallback was started and the error must not be shown yet.
+ */
+internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?): Boolean {
+    if (usenetFallbackJob?.isActive == true) return true
+    val failedUrl = activeSourceUrl
+    if (!UsenetPlayback.failedForGood(failedUrl)) return false
+    val session = usenetFallbackSession?.takeIf { it.ownsPlayback(failedUrl) }
+        ?: UsenetPlayback.takeFallback(failedUrl)?.also { usenetFallbackSession = it }
+        ?: return false
+    if (!session.canFallbackFrom(failedUrl)) return false
+    val videoId = activeVideoId ?: return false
+    val season = activeSeasonNumber
+    val episode = activeEpisodeNumber
+    session.playbackFailed()
+    errorMessage = null
+
+    usenetFallbackJob = scope.launch {
+        val next = session.resolveNext { candidate, attempt ->
+            NuvioToastController.show(UsenetPlayback.nextReleaseMessage(attempt, session.lastFailureReason))
+            UsenetPlayback.prepare(candidate, season, episode)
+        }
+        // The user switched source or left meanwhile; that choice wins.
+        if (activeSourceUrl != failedUrl || usenetFallbackSession !== session) return@launch
+        val url = next?.playableDirectUrl
+        if (next == null || url.isNullOrBlank()) {
+            errorMessage = UsenetPlayback.exhaustedMessage(session, otherwise = message)
+            controlsVisible = !playerControlsLocked
+            return@launch
+        }
+        log.i { "Usenet release failed, falling back to the next release from ${next.addonName}" }
+        playReplacementSource(next, url, videoId)
+    }
+    return true
 }
 
 /**
@@ -74,11 +126,12 @@ internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?)
 internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
-    if (!settings.streamAutoPlayFallbackActive) return false
-    if (!isIos && settings.autoSwitchPlaybackEngineOnError) return false
-    if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
-    if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
+    if (!sourceFallbackAllowed(
+            settings.streamAutoPlayFallbackOnFailure, settings.externalPlayerEnabled,
+            autoSelectedSourceUrl == failedUrl, failedUrl,
+        )) return false
+    if (failedUrl.isBlank()) return false
     if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
     val videoId = activeVideoId ?: return false
 
@@ -88,18 +141,24 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
     errorMessage = null
+    sourceFallbackStatus = "Switching to backup stream…"
 
     sourceFallbackJob = scope.launch {
         try {
             // Joins the shared source search, so results the stream screen already found are reused.
             PlayerStreamsRepository.loadSources(
                 type = contentType ?: parentMetaType,
+                parentMetaId = parentMetaId,
                 videoId = videoId,
+                parentMetaType = parentMetaType,
                 season = season,
                 episode = episode,
+                searchTitle = playerMeta?.name ?: title,
             )
             var polls = 0
             while (sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources) {
+                // A manual source/episode change wins, including while no candidate exists.
+                if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
                 val state = PlayerStreamsRepository.sourceState.value
                 val next = nextSourceFallbackCandidate(
                     streams = state.groups.flatMap { it.streams },
@@ -110,7 +169,11 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     isEpisode = season != null,
                 )
                 if (next == null) {
-                    val searchDone = state.emptyStateReason != null || (!state.isAnyLoading && state.groups.isNotEmpty())
+                    // Bail quickly when the shared search finished or produced nothing (~3s),
+                    // so errors surface promptly instead of hiding behind 15s of polling.
+                    val searchDone = state.emptyStateReason != null ||
+                        (!state.isAnyLoading && state.groups.isNotEmpty()) ||
+                        (!state.isAnyLoading && state.groups.isEmpty() && polls >= 6)
                     if (searchDone || polls >= SOURCE_FALLBACK_POLL_COUNT) break
                     delay(SOURCE_FALLBACK_POLL_INTERVAL_MS)
                     polls++
@@ -119,12 +182,22 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
                 sourceFallbackAttempts++
 
-                val playable = when (
-                    val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(next, season, episode)
-                ) {
-                    is DirectDebridPlayableResult.Success -> resolved.stream
-                    else -> null
+                val playable = if (next.needsUsenetPreparation) {
+                    try {
+                        UsenetPlayback.prepare(next, season, episode)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // The engine remembered a release that cannot play; the next one is tried.
+                        null
+                    }
+                } else {
+                    when (val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(next, season, episode)) {
+                        is DirectDebridPlayableResult.Success -> resolved.stream
+                        else -> null
+                    }
                 }
+                if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
                 val url = playable?.playableDirectUrl
                 if (playable == null || url.isNullOrBlank() || url == failedUrl) {
                     log.d { "Fallback source from ${next.addonName} has no playable link, trying the next one" }
@@ -134,9 +207,18 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 playReplacementSource(playable, url, videoId)
                 return@launch
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            log.w { "Source fallback recovery failed: ${e.message}" }
+            // Fall through to the error display below instead of dying silently.
         } finally {
-            PlayerStreamsRepository.stopSourcesLoading()
+            if (currentCoroutineContext().isActive) {
+                PlayerStreamsRepository.stopSourcesLoading()
+                sourceFallbackStatus = null
+            }
         }
+        if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
         errorMessage = message
@@ -155,7 +237,8 @@ internal fun nextSourceFallbackCandidate(
     triedKeys: Set<String>,
     failedAddonId: String?,
     failedInfoHash: String?,
-    installedAddonNames: Set<String> = AddonRepository.uiState.value.addons.enabledAddons().map { it.displayTitle }.toSet(),
+    installedAddonNames: Set<String> = AddonRepository.uiState.value.addons.enabledAddons().map { it.displayTitle }.toSet() +
+        UsenetPlayback.autoPlayAddonNames(),
     debridEnabled: Boolean = DebridSettingsRepository.snapshot().canResolvePlayableLinks,
     activeResolverProviderId: String? = DebridSettingsRepository.snapshot().activeResolverProviderId,
     isEpisode: Boolean = false,
@@ -176,7 +259,7 @@ internal fun nextSourceFallbackCandidate(
             isEpisode = isEpisode,
         ).ranked.firstOrNull()?.stream
     }
-    return StreamAutoPlaySelector.evaluateAutoPlayStream(
+    StreamAutoPlaySelector.evaluateAutoPlayStream(
         streams = untried,
         mode = settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
@@ -186,5 +269,68 @@ internal fun nextSourceFallbackCandidate(
         selectedPlugins = settings.streamAutoPlaySelectedPlugins,
         debridEnabled = debridEnabled,
         activeResolverProviderId = activeResolverProviderId,
-    ).readyStreams.firstOrNull()
+    ).readyStreams.firstOrNull()?.let { return it }
+    // v1.20: MANUAL mode yields no auto-selection candidates; still pick the best-ranked
+    // backup (quality/language/device aware) so error fallback works on default installs.
+    return SmartStreamRanking.rankForAutoPlay(
+        streams = untried,
+        settings = smartSettings,
+        device = currentSmartDeviceProfile(),
+        debridEnabled = debridEnabled,
+        isEpisode = isEpisode,
+    ).ranked.firstOrNull()?.stream
 }
+
+/**
+ * Nuvio Enhanced (v1.20): sustained-stall watchdog. When playback should be running but the
+ * position makes no progress for the configured grace period, quietly fall back to the next source.
+ */
+@Composable
+internal fun PlayerScreenRuntime.BindSourceFallbackStallWatchdog() {
+    LaunchedEffect(activeSourceUrl, activePlaybackKey) {
+        val timeSource = TimeSource.Monotonic
+        var lastPositionMs = playbackSnapshot.positionMs
+        var lastBufferedMs = playbackSnapshot.bufferedPositionMs
+        var lastProgressAt = timeSource.markNow()
+        var retriedSameSource = false
+        while (true) {
+            delay(STALL_POLL_INTERVAL)
+            val snapshot = playbackSnapshot
+            // Buffering progress (e.g. slow CloudStream HLS start) is NOT a stall — only a
+            // frozen position with a frozen buffer counts, so working streams are never swapped.
+            val bufferAdvanced = snapshot.bufferedPositionMs > lastBufferedMs
+            lastBufferedMs = snapshot.bufferedPositionMs
+            if (snapshot.positionMs != lastPositionMs || bufferAdvanced) {
+                lastPositionMs = snapshot.positionMs
+                lastProgressAt = timeSource.markNow()
+                continue
+            }
+            val shouldCurrentlyPlay = shouldPlay &&
+                (snapshot.isPlaying || snapshot.isLoading || snapshot.isOpening) &&
+                playerController != null && !isScrubbingTimeline && pendingSeekTarget == null &&
+                !snapshot.isEnded
+            if (!shouldCurrentlyPlay || errorMessage != null || sourceFallbackStatus != null) {
+                lastProgressAt = timeSource.markNow()
+                continue
+            }
+            if (lastProgressAt.elapsedNow() >= maxOf(60, playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds).seconds) {
+                // Try this exact URL once first. Never loop through backups during normal buffering.
+                if (!retriedSameSource) {
+                    retriedSameSource = true
+                    playerController?.retry()
+                } else {
+                    showErrorUnlessSourceFallback("No playback or buffer progress for 60 seconds. The source may be too slow or unavailable; choose another source or player.")
+                }
+                lastProgressAt = timeSource.markNow()
+                lastPositionMs = playbackSnapshot.positionMs
+            }
+        }
+    }
+}
+
+private val STALL_POLL_INTERVAL = 2_000L
+
+/** Never override a manual selection, an explicit opt-out, or an offline source. */
+internal fun sourceFallbackAllowed(enabled: Boolean, external: Boolean, autoSelected: Boolean, url: String): Boolean =
+    enabled && !external && autoSelected &&
+        (url.startsWith("https://", true) || url.startsWith("http://", true))

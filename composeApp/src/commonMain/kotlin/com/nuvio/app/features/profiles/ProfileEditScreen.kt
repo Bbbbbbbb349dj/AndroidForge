@@ -1,6 +1,11 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.profiles
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +26,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.nuvio.app.core.ui.NuvioToastController
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.ThemeColors
@@ -89,6 +94,7 @@ fun ProfileEditScreen(
     var selectedBackgroundUrl by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl) }
     var customBackgroundUrlInput by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl.orEmpty()) }
     var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
+    var usesPrimaryPlugins by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryPlugins ?: false) }
     var isSaving by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPinSetup by remember { mutableStateOf(false) }
@@ -126,7 +132,8 @@ fun ProfileEditScreen(
     val backgroundCatalog by ProfileBackgroundRepository.catalog.collectAsStateWithLifecycle()
     val canChooseBackground = true
 
-    val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+    val remoteAvatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+    val avatars = remember(remoteAvatars) { builtInAvatarCatalog() + remoteAvatars }
     LaunchedEffect(Unit) {
         AvatarRepository.refreshAvatars()
     }
@@ -168,6 +175,7 @@ fun ProfileEditScreen(
                         profileBackgroundId = selectedBackgroundId,
                         profileBackgroundUrl = selectedBackgroundUrl,
                         usesPrimaryAddons = usesPrimaryAddons,
+                        usesPrimaryPlugins = usesPrimaryPlugins,
                     )
                 } else {
                     ProfileRepository.updateProfile(
@@ -179,6 +187,7 @@ fun ProfileEditScreen(
                         profileBackgroundId = selectedBackgroundId,
                         profileBackgroundUrl = selectedBackgroundUrl,
                         usesPrimaryAddons = usesPrimaryAddons,
+                        usesPrimaryPlugins = usesPrimaryPlugins,
                     )
                 }
                 onSaved()
@@ -187,6 +196,22 @@ fun ProfileEditScreen(
             }
         }
     }
+
+    val pickAvatarImage = rememberProfileImagePicker(
+        onPicked = { uri ->
+            avatarUrl = uri
+            selectedAvatarId = null
+        },
+        onError = { message -> NuvioToastController.show(message) },
+    )
+    val pickBackgroundImage = rememberProfileImagePicker(
+        onPicked = { uri ->
+            selectedBackgroundId = null
+            selectedBackgroundUrl = uri
+            customBackgroundUrlInput = uri
+        },
+        onError = { message -> NuvioToastController.show(message) },
+    )
 
     Box(modifier = modifier.fillMaxSize()) {
     NuvioScreen {
@@ -209,6 +234,8 @@ fun ProfileEditScreen(
                 usesPrimaryAddons = usesPrimaryAddons,
                 onNameChange = { name = it },
                 onUsesPrimaryAddonsChange = { usesPrimaryAddons = it },
+                usesPrimaryPlugins = usesPrimaryPlugins,
+                onUsesPrimaryPluginsChange = { usesPrimaryPlugins = it },
                 selectedAvatar = visibleAvatarItem,
                 customAvatarUrl = customAvatarUrl,
                 selectedBackgroundId = selectedBackgroundId,
@@ -248,6 +275,9 @@ fun ProfileEditScreen(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
+                    Button(onClick = pickAvatarImage) {
+                        Text(text = stringResource(Res.string.profile_choose_from_gallery))
+                    }
                 }
             }
         }
@@ -276,27 +306,6 @@ fun ProfileEditScreen(
                                     customBackgroundUrlInput = ""
                                 }
                             },
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(Res.string.profile_background_custom),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        NuvioInputField(
-                            value = customBackgroundUrlInput,
-                            onValueChange = { value ->
-                                customBackgroundUrlInput = value
-                                if (value.isNotBlank()) {
-                                    selectedBackgroundId = null
-                                    selectedBackgroundUrl = value
-                                } else {
-                                    if (selectedBackgroundUrl != null && selectedBackgroundId == null) {
-                                        selectedBackgroundUrl = null
-                                    }
-                                }
-                            },
-                            placeholder = "https://example.com/background.jpg",
                         )
                     }
                 }
@@ -338,6 +347,9 @@ fun ProfileEditScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
+                        }
+                        Button(onClick = pickBackgroundImage) {
+                            Text(text = stringResource(Res.string.profile_choose_from_gallery))
                         }
                     }
                 }
@@ -388,7 +400,7 @@ fun ProfileEditScreen(
                     } catch (_: Exception) {
                         false
                     }
-                    currentProfile?.profileIndex == 1 && (platformAvailable || biometricConfigured)
+                    platformAvailable || biometricConfigured
                 }
 
                 NuvioSurfaceCard {
@@ -673,8 +685,31 @@ private fun ProfileIdentityCard(
     isNew: Boolean,
     profileIndex: Int?,
     usesPrimaryAddons: Boolean,
+    usesPrimaryPlugins: Boolean,
     onNameChange: (String) -> Unit,
     onUsesPrimaryAddonsChange: (Boolean) -> Unit,
+    onUsesPrimaryPluginsChange: (Boolean) -> Unit,
+    selectedAvatar: AvatarCatalogItem?,
+    customAvatarUrl: String?,
+    selectedBackgroundId: String? = null,
+    selectedBackgroundUrl: String? = null,
+    accentColor: Color,
+    hasAvatarChoices: Boolean,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernProfileIdentityCard(name = name, isNew = isNew, profileIndex = profileIndex, usesPrimaryAddons = usesPrimaryAddons, usesPrimaryPlugins = usesPrimaryPlugins, onNameChange = onNameChange, onUsesPrimaryAddonsChange = onUsesPrimaryAddonsChange, onUsesPrimaryPluginsChange = onUsesPrimaryPluginsChange, selectedAvatar = selectedAvatar, customAvatarUrl = customAvatarUrl, selectedBackgroundId = selectedBackgroundId, selectedBackgroundUrl = selectedBackgroundUrl, accentColor = accentColor, hasAvatarChoices = hasAvatarChoices)
+    else OriginalProfileIdentityCard(name = name, isNew = isNew, profileIndex = profileIndex, usesPrimaryAddons = usesPrimaryAddons, usesPrimaryPlugins = usesPrimaryPlugins, onNameChange = onNameChange, onUsesPrimaryAddonsChange = onUsesPrimaryAddonsChange, onUsesPrimaryPluginsChange = onUsesPrimaryPluginsChange, selectedAvatar = selectedAvatar, customAvatarUrl = customAvatarUrl, selectedBackgroundId = selectedBackgroundId, selectedBackgroundUrl = selectedBackgroundUrl, accentColor = accentColor, hasAvatarChoices = hasAvatarChoices)
+}
+
+@Composable
+private fun OriginalProfileIdentityCard(
+    name: String,
+    isNew: Boolean,
+    profileIndex: Int?,
+    usesPrimaryAddons: Boolean,
+    usesPrimaryPlugins: Boolean,
+    onNameChange: (String) -> Unit,
+    onUsesPrimaryAddonsChange: (Boolean) -> Unit,
+    onUsesPrimaryPluginsChange: (Boolean) -> Unit,
     selectedAvatar: AvatarCatalogItem?,
     customAvatarUrl: String?,
     selectedBackgroundId: String? = null,
@@ -859,6 +894,12 @@ private fun ProfileIdentityCard(
                 checked = usesPrimaryAddons,
                 onCheckedChange = onUsesPrimaryAddonsChange,
             )
+            ProfileOptionRow(
+                title = stringResource(Res.string.profile_use_primary_plugins),
+                description = stringResource(Res.string.profile_use_primary_plugins_description),
+                checked = usesPrimaryPlugins,
+                onCheckedChange = onUsesPrimaryPluginsChange,
+            )
         }
     }
 }
@@ -871,6 +912,12 @@ private fun ProfileOptionRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernChoiceRow(title, description, enabled = true, onClick = { onCheckedChange(!checked) },
+            trailing = { Switch(checked, onCheckedChange, enabled = true) })
+        return
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -914,6 +961,12 @@ private fun ProfileOptionRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernChoiceRow(title, description, enabled = enabled, onClick = { onCheckedChange(!checked) },
+            trailing = { Switch(checked, onCheckedChange, enabled = enabled) })
+        return
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -994,5 +1047,213 @@ fun PinSetupDialog(
             },
             onDismiss = onDismiss,
         )
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernProfileIdentityCard(
+    name: String,
+    isNew: Boolean,
+    profileIndex: Int?,
+    usesPrimaryAddons: Boolean,
+    usesPrimaryPlugins: Boolean,
+    onNameChange: (String) -> Unit,
+    onUsesPrimaryAddonsChange: (Boolean) -> Unit,
+    onUsesPrimaryPluginsChange: (Boolean) -> Unit,
+    selectedAvatar: AvatarCatalogItem?,
+    customAvatarUrl: String?,
+    selectedBackgroundId: String? = null,
+    selectedBackgroundUrl: String? = null,
+    accentColor: Color,
+    hasAvatarChoices: Boolean,
+) {
+    val presetPalette = when (selectedBackgroundId) {
+        "preset:gold" -> ThemeColors.Gold
+        "preset:jade" -> ThemeColors.Jade
+        "preset:rose_gold" -> ThemeColors.RoseGold
+        "preset:arctic_blue" -> ThemeColors.ArcticBlue
+        "preset:graphite" -> ThemeColors.Graphite
+        "preset:messenger" -> ThemeColors.Messenger
+        "preset:amethyst" -> ThemeColors.Amethyst
+        "preset:blossom" -> ThemeColors.Blossom
+        "preset:lagoon" -> ThemeColors.Lagoon
+        "preset:sunset" -> ThemeColors.Sunset
+        else -> null
+    }
+
+    com.nuvio.app.core.ui.ModernPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Text(name.ifBlank { stringResource(Res.string.compose_profile_add_profile) },
+                style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(86.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .then(
+                        if (selectedBackgroundUrl != null) {
+                            Modifier
+                        } else if (presetPalette != null) {
+                            Modifier.background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        presetPalette.secondary,
+                                        presetPalette.secondaryVariant,
+                                        presetPalette.background,
+                                    ),
+                                ),
+                            )
+                        } else {
+                            Modifier.background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        accentColor.copy(alpha = 0.4f),
+                                        accentColor.copy(alpha = 0.2f),
+                                        Color.Black.copy(alpha = 0.35f),
+                                    ),
+                                ),
+                            )
+                        }
+                    ),
+            ) {
+                if (selectedBackgroundUrl != null) {
+                    NuvioAsyncImage(
+                        imageUrl = selectedBackgroundUrl,
+                        contentDescription = "",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(88.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selectedAvatar != null || customAvatarUrl != null) {
+                                accentColor
+                            } else {
+                                accentColor.copy(alpha = 0.18f)
+                            },
+                        )
+                        .border(
+                            width = 2.dp,
+                            color = if (selectedAvatar == null && customAvatarUrl == null) {
+                                accentColor.copy(alpha = 0.35f)
+                            } else {
+                                Color.Transparent
+                            },
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (customAvatarUrl != null) {
+                        NuvioAsyncImage(
+                            imageUrl = customAvatarUrl,
+                            contentDescription = name,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                            animateIfPossible = true,
+                        )
+                    } else if (selectedAvatar != null) {
+                        val selectedAvatarImageUrl = avatarImageUrl(selectedAvatar)
+                        if (selectedAvatarImageUrl != null) {
+                            NuvioAsyncImage(
+                                imageUrl = selectedAvatarImageUrl,
+                                contentDescription = selectedAvatar.displayName,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                                animateIfPossible = true,
+                            )
+                        }
+                    } else if (name.isNotBlank()) {
+                        Text(
+                            text = name.take(1).uppercase(),
+                            style = MaterialTheme.typography.displayLarge,
+                            color = accentColor,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(40.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = name.ifBlank {
+                            if (isNew) stringResource(Res.string.profile_new)
+                            else stringResource(Res.string.profile_unnamed)
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = listOf(
+                            if (isNew) {
+                                stringResource(Res.string.profile_new)
+                            } else {
+                                profileIndex?.let { stringResource(Res.string.profile_label_number, it) }
+                                    ?: stringResource(Res.string.profile_unnamed)
+                            },
+                            if (usesPrimaryAddons) {
+                                stringResource(Res.string.profile_primary_addons_on)
+                            } else {
+                                stringResource(Res.string.profile_primary_addons_off)
+                            },
+                        ).joinToString("  |  "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = when {
+                            customAvatarUrl != null -> stringResource(Res.string.profile_custom_avatar_selected)
+                            selectedAvatar != null -> stringResource(
+                                Res.string.profile_avatar_selected,
+                                selectedAvatar.displayName,
+                            )
+                            hasAvatarChoices -> stringResource(Res.string.profile_choose_avatar_below)
+                            else -> stringResource(Res.string.profile_avatar_options_pending)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            NuvioInputField(
+                value = name,
+                onValueChange = onNameChange,
+                placeholder = stringResource(Res.string.profile_name_placeholder),
+            )
+
+            ProfileOptionRow(
+                title = stringResource(Res.string.profile_use_primary_addons),
+                description = stringResource(Res.string.profile_use_primary_addons_description),
+                checked = usesPrimaryAddons,
+                onCheckedChange = onUsesPrimaryAddonsChange,
+            )
+            ProfileOptionRow(
+                title = stringResource(Res.string.profile_use_primary_plugins),
+                description = stringResource(Res.string.profile_use_primary_plugins_description),
+                checked = usesPrimaryPlugins,
+                onCheckedChange = onUsesPrimaryPluginsChange,
+            )
+        }
     }
 }

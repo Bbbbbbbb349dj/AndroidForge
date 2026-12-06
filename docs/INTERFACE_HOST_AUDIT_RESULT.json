@@ -1,0 +1,518 @@
+{
+  "run_id": 46905859881,
+  "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46905859881",
+  "source_sha": "30ea539",
+  "scope": "source guards, shared Android compilation, selected JVM/Robolectric regressions; no APK assembly and no rendered-device audit",
+  "status": "failure",
+  "reported_counts": {
+    "tests": 300,
+    "failures": 11,
+    "errors": 0,
+    "skipped": 0
+  },
+  "suite_count": 63,
+  "shared_android_compilation": "passed",
+  "source_preservation_checks": "10 passed",
+  "suites": [
+    {
+      "name": "com.nuvio.app.NuvioV119VerificationTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.core.auth.DeviceSessionRegistrationTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.core.deeplink.AppUrlBridgeTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.addons.AddonEventsTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.addons.AddonModelsTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.cloudstream.CloudStreamBrowserV122Test",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.cloudstream.CloudStreamNuvioAdapterTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.cloudstream.CloudStreamPackageInspectorTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.cloudstream.CloudStreamPlaybackRepairTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.cloudstream.CloudStreamRepositoryParserTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.AndroidDownloadLifecycleTest",
+      "tests": "1",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.AndroidDownloadTransferTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchTargetsV125Test",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadCompletionRepairTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadSubtitlesTest",
+      "tests": "5",
+      "failures": "2",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadUxRepairTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadsTransferWorkerTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.EpisodeDownloadIndexTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.HlsSegmentFetchV121Test",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.OfflineSubtitleCacheV121Test",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.ProviderSelectionRepairTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.TransferIntegrityV125Test",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.home.HomeCatalogDefinitionTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.home.HomeCatalogParserTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.home.HomeCatalogSectionTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.library.LibraryDeltaStateTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.library.LibraryDisplaySettingsTest",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.library.LibrarySyncReconcilerTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.AnimePerformanceRepairTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.CloudStreamPlaybackRepairTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.CloudStreamSubtitleRepairTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.EnglishSubtitlePolicyTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.LensPersistenceV125Test",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.PipPolicyV125Test",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlaybackMimeRepairTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlaybackStartupV122Test",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlayerPresentationRepairTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlayerReliabilityRepairTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlayerStabilityV123Test",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlayerStartupSubtitlesTest",
+      "tests": "3",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "tests": "8",
+      "failures": "6",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.SeekControlsRepairTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.SubtitleAppearanceStorageTest",
+      "tests": "3",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.SubtitleAppearanceTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.SubtitleCacheRepairTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.SubtitleDevicePreferencesTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.SubtitleSelectionModelTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.SubtitleTrackKindV121Test",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.ToolbarCustomizationRepairTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.player.anime.MpvUserShaderTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.plugins.PluginContentIdsTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.plugins.PluginPersistenceTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.profiles.ProfileSelectionRoutingTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.search.SearchAllTypesV121Test",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.search.SearchHistoryRepositoryTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.settings.InterfacePersistenceRepairTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.settings.InterfaceStyleRepairTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.settings.PlayerPreferencesV125Test",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.settings.SettingsNavigationTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.settings.ThemeSettingsRepositoryTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.settings.ThemeSettingsStorageTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.nuvio.app.features.whatsnew.BundledReleaseNotesV121Test",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "failures": [
+    {
+      "suite": "com.nuvio.app.features.downloads.AndroidDownloadLifecycleTest",
+      "test": "classMethod",
+      "message": "java.lang.UnsupportedOperationException: Failed to create a Robolectric sandbox: Android SDK 36 requires Java 21 (have Java 17)"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.DownloadSubtitlesTest",
+      "test": "backgroundDownloadSavesAddonAndStreamSubtitlesBeforeVideo",
+      "message": "java.lang.AssertionError: expected:<[en, fr]> but was:<[en]>"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.DownloadSubtitlesTest",
+      "test": "externalPlayersReceiveReadableLocalSubtitlesWithoutAddonRequests",
+      "message": "java.io.FileNotFoundException: /tmp/robolectric-DownloadSubtitlesTest_externalPlayersReceiveReadableLocalSubtitlesWithoutAddonRequests5805094591154839606/com.nuvio.app.test-dataDir/cache/subtitles/en_English.srt (No such file or directory)"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerStartupSubtitlesTest",
+      "test": "remoteStreamSidecarsJoinTheAddonPoolWithoutReplacingFetchedAddons",
+      "message": "java.lang.AssertionError: expected:<[https://stream.example/en.srt, https://addon.example/en.srt]> but was:<[https://stream.example/en.srt, file:///storage/Movie.en.srt, https://addon.example/en.srt]>"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "savedLanguageTakesPrecedenceOverGlobalLanguageAndTrackOrder",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-2.srt]> but was:<[]>"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "nextEpisodeReplacesManuallySelectedAddonSubtitle",
+      "message": "java.lang.AssertionError: expected:<https://example.com/episode-2.srt> but was:<null>"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "missingSavedProviderFallsBackToCurrentEpisodeWithSameLanguage",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-2.srt]> but was:<[]>"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "nextEpisodeSelectsCurrentSubtitleWithoutStoredManualSelection",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-2.srt]> but was:<[]>"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "sameEpisodeRestoresItsStoredManualSelectionWhileOtherAddonsLoad",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-1.srt]> but was:<[]>"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "restoreSelectsTheSavedProviderAsSoonAsItsSubtitlesArrive",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-2.srt]> but was:<[]>"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.SubtitleAppearanceStorageTest",
+      "test": "appearanceSurvivesRestartAndIsExcludedFromSharedProfileSync",
+      "message": "java.lang.AssertionError: actual value is not null expected null, but was:<#FFFFFFFF>"
+    }
+  ],
+  "runtime_device_audit": "not_run",
+  "release_gate": "blocked"
+}

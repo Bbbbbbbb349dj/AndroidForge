@@ -41,8 +41,11 @@ internal fun PlaybackVideoSettings(
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         if (!isIos) {
             val decoderEnabled = !settings.externalPlayerEnabled
-            val exoOptionsEnabled = decoderEnabled && settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
-            val libmpvOptionsVisible = settings.androidPlaybackEngine != AndroidPlaybackEngine.ExoPlayer
+            val exoOptionsEnabled = decoderEnabled && settings.androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer)
+            val libmpvOptionsVisible = settings.androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.Libmpv)
+            val animeOptionsEnabled = decoderEnabled && settings.androidPlaybackEngine in setOf(
+                AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer, AndroidPlaybackEngine.CloudStream,
+            )
             val libmpvOptionsEnabled = decoderEnabled && libmpvOptionsVisible
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_section_decoder),
@@ -122,7 +125,7 @@ internal fun PlaybackVideoSettings(
                         title = stringResource(Res.string.settings_playback_anime_upscale),
                         description = stringResource(Res.string.settings_playback_anime_upscale_description),
                         checked = settings.androidAnimeUpscaleEnabled,
-                        enabled = decoderEnabled,
+                        enabled = animeOptionsEnabled,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAndroidAnimeUpscaleEnabled,
                     )
@@ -131,7 +134,7 @@ internal fun PlaybackVideoSettings(
                         title = stringResource(Res.string.settings_playback_anime_line_sharpen),
                         description = stringResource(Res.string.settings_playback_anime_line_sharpen_description),
                         checked = settings.androidAnimeLineSharpenEnabled,
-                        enabled = decoderEnabled,
+                        enabled = animeOptionsEnabled,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                     )

@@ -185,7 +185,7 @@ private fun PlayerScreenRuntime.applyCarriedOverSubtitleSelection(
                     useCustomSubtitles = true
                     preferredSubtitleSelectionApplied = true
                     isUserExplicitSubtitleSelection = true
-                    controller.setSubtitleUri(subtitle.url)
+                    attachRuntimeAddonSubtitle(subtitle, AddonSubtitleAttachment.Restored)
                     SubtitleCarryOverOutcome.Applied
                 }
                 isLoadingAddonSubtitles -> SubtitleCarryOverOutcome.Pending

@@ -44,8 +44,9 @@ internal fun rememberAutoSyncCoordinator(
             getSubtitleHeaders = { subtitleUrl ->
                 latestExternalSubtitles.value
                     .firstOrNull { it.url == subtitleUrl }
-                    ?.headers
-                    .orEmpty()
+                    ?.headers?.takeIf { it.isNotEmpty() }
+                    ?: com.nuvio.app.features.player.SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == subtitleUrl }?.headers
+                    ?: emptyMap()
             },
             getUseLibass = { latestUseLibass.value },
             getPreferredLanguage = { latestPreferredLanguage.value },
@@ -67,6 +68,9 @@ internal class AutoSyncPlayerEngineController(
     private val base: PlayerEngineController,
     private val coordinator: AutoSyncPlayerCoordinator,
 ) : PlayerEngineController by base, AutoSyncPlayerController {
+
+    override fun setAutoSyncContent(contentType: String?, videoId: String?) =
+        coordinator.setContent(contentType, videoId)
 
     override fun setAutoSyncSubtitleCandidates(candidates: List<AutoSyncSubtitleCandidate>) =
         coordinator.setCandidates(candidates)

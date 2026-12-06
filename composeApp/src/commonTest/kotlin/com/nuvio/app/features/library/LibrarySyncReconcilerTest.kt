@@ -104,6 +104,47 @@ class LibrarySyncReconcilerTest {
         assertFalse(result.changed)
     }
 
+    @Test
+    fun `overlapping delta cannot delete or resurrect already acknowledged items`() {
+        val kept = libraryItem("kept", 20L)
+        val removed = libraryItem("removed", 1L)
+        val items = mapOf(libraryItemKey(kept.id, kept.type) to kept)
+        val result = reconcileLibraryDelta(
+            events = listOf(
+                LibraryDeltaEvent(eventId = 19L, operation = "delete", item = kept),
+                LibraryDeltaEvent(eventId = 20L, operation = "upsert", item = removed),
+            ),
+            currentItemsByKey = items,
+            pendingUpsertKeysByKey = emptyMap(),
+            pendingDeleteKeysByKey = emptyMap(),
+            currentCursorEventId = 20L,
+        )
+        assertEquals(items, result.itemsByKey)
+        assertFalse(result.changed)
+        assertEquals(20L, result.cursorEventId)
+    }
+
+    @Test
+    fun `overlapping delta still applies newer events`() {
+        val old = libraryItem("item", 1L)
+        val newer = libraryItem("item", 30L).copy(name = "Updated title")
+        val result = reconcileLibraryDelta(
+            events = listOf(
+                LibraryDeltaEvent(eventId = 22L, operation = "upsert", item = newer),
+                LibraryDeltaEvent(eventId = 19L, operation = "delete", item = old),
+            ),
+            currentItemsByKey = mapOf(libraryItemKey(old.id, old.type) to old),
+            pendingUpsertKeysByKey = emptyMap(),
+            pendingDeleteKeysByKey = emptyMap(),
+            currentCursorEventId = 20L,
+        )
+        assertEquals("Updated title", result.itemsByKey.values.single().name)
+        // Server metadata updates deliberately keep the original local added date.
+        assertEquals(1L, result.itemsByKey.values.single().savedAtEpochMs)
+        assertTrue(result.changed)
+        assertEquals(22L, result.cursorEventId)
+    }
+
     private fun libraryItem(
         id: String,
         savedAtEpochMs: Long,

@@ -1,0 +1,476 @@
+{
+  "source_sha": "27e357d9cbee0604e9fafb061e156691af59cf3c",
+  "run_id": 47612511462,
+  "test_results": {
+    "tests": 2522,
+    "passed": 2456,
+    "failures": 66,
+    "errors": 0,
+    "skipped": 0
+  },
+  "acceptance": "FAILED; not device or whole-app acceptance",
+  "failures": [
+    {
+      "suite": "com.nuvio.app.RootTabHostTest",
+      "test": "switchingAllTabsRetainsVisitedContentWithoutMountingUnvisitedTabs",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<{Home=1, Search=1, Library=1, LiveTv=1, Settings=1}> but was:<{Home=1, Search=1, Library=1, Settings=1}>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.RootTabHostTest",
+      "test": "activityEffectsFollowSelectionWithoutRecomposingTheirParentContent",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<{Home=1, Search=1, Library=1, LiveTv=1, Settings=1}> but was:<{Home=1, Search=1, Library=1, Settings=1}>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.StreamOrientationTest",
+      "test": "disablingBingeGroupReuseKeepsEpisodeSourcesInPortrait",
+      "type": "androidx.compose.ui.test.ComposeTimeoutException",
+      "message": "androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.StreamOrientationTest",
+      "test": "openingAndRefreshingEpisodeWithUnmatchedSavedBingeGroupDoesNotRequestLandscape",
+      "type": "androidx.compose.ui.test.ComposeTimeoutException",
+      "message": "androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.core.network.BackendRateLimitTest",
+      "test": "retry delay uses bounded fallback and adds jitter",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<60250> but was:<30250>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.core.ui.MixedDirectionTextTest",
+      "test": "searchContentAndEditing",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Failed to perform text input.\nReason: Expected exactly '1' node but could not find any node that satisfies: (SetText is defined)\n",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.details.RatingsVisibilityTest",
+      "test": "overallVisibilityRespectsMdbListProvidersWithoutStandardRatingFallback",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '7.8' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.details.RatingsVisibilityTest",
+      "test": "allEpisodeLayoutsRespectVisibilityForFetchedAndAddonRatings",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '8.4' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.AndroidDownloadLifecycleTest",
+      "test": "missingSystemJobIsPausedInsteadOfSilentlyRescheduling[34]",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Paused> but was:<Downloading>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.AndroidDownloadLifecycleTest",
+      "test": "missingSystemJobIsPausedInsteadOfSilentlyRescheduling",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Paused> but was:<Downloading>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.DownloadSubtitlesTest",
+      "test": "backgroundDownloadSavesAddonAndStreamSubtitlesBeforeVideo",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[en, fr]> but was:<[en]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.DownloadSubtitlesTest",
+      "test": "externalPlayersReceiveReadableLocalSubtitlesWithoutAddonRequests",
+      "type": "java.io.FileNotFoundException",
+      "message": "java.io.FileNotFoundException: /tmp/robolectric-DownloadSubtitlesTest_externalPlayersReceiveReadableLocalSubtitlesWithoutAddonRequests42918457354805019/com.nuvio.app.test-dataDir/cache/subtitles/en_English.srt (No such file or directory)",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.HomeHeroMetaRepositoryTest",
+      "test": "full meta logo replaces a missing catalog logo",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<https://image.tmdb.org/t/p/w500/logo.png> but was:<null>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.HomeHeroPagerTest",
+      "test": "automaticCyclingFromLastToFirstDoesNotShowOtherTitles",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Failed to assert count of nodes.\nReason: Did not expect any node but found '1' node that satisfies: ((((((Text + InputText + EditableText contains 'Hero 1' (ignoreCase: false)) || (Text + InputText + EditableText contains 'Hero 2' (ignoreCase: false))) || (Text + InputText + EditableText contains 'Hero 3' (ignoreCase: false))) || (Text + InputText + EditableText contains 'Hero 4' (ignoreCase: false))) || (Text + InputText + EditableText contains 'Hero 5' (ignoreCase: false))) || (Text + InputText + EditableText contains 'Hero 6' (ignoreCase: false)))\nNode found:\nNode #975 at (l=120.12, t=451.0, r=462.12, b=495.0)px\nText = '[Hero 1]'\n[Disabled]\nActions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, SetTextSubstitution, ShowTextSubstitution]\nMergeDescendants = 'true'\nHas 1 sibling\n",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.HomeHeroPagerTest",
+      "test": "swipingAcrossEitherEndOnlyShowsTheFirstAndLastTitles",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Failed to assert count of nodes.\nReason: Did not expect any node but found '1' node that satisfies: ((((((Text + InputText + EditableText contains 'Hero 1' (ignoreCase: false)) || (Text + InputText + EditableText contains 'Hero 2' (ignoreCase: false))) || (Text + InputText + EditableText contains 'Hero 3' (ignoreCase: false))) || (Text + InputText + EditableText contains 'Hero 4' (ignoreCase: false))) || (Text + InputText + EditableText contains 'Hero 5' (ignoreCase: false))) || (Text + InputText + EditableText contains 'Hero 6' (ignoreCase: false)))\nNode found:\nNode #1026 at (l=120.12, t=451.0, r=462.12, b=495.0)px\nText = '[Hero 1]'\n[Disabled]\nActions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, SetTextSubstitution, ShowTextSubstitution]\nMergeDescendants = 'true'\nHas 1 sibling\n",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.components.HomeHeroSectionTest",
+      "test": "mobile hero height stays compact without continue watching",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected <452.4> with absolute tolerance <0.001>, actual <585.0>.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.components.HomeHeroSectionTest",
+      "test": "mobile hero height leaves room for continue watching card section",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected <24.0> with absolute tolerance <0.001>, actual <74.966095>.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.components.HomeHeroSectionTest",
+      "test": "mobile hero can shrink below default minimum to fit short viewport",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected <268.0> with absolute tolerance <0.001>, actual <585.0>.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.MatroskaChapterParserTest",
+      "test": "chaptersOfTheOnlyEditionWithTitlesAndTimes",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[Opening, Part A, null]> but was:<[Opening, Part A, ]>",
+      "triage": "chapter_title_schema_drift; null_vs_empty_string"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "releasingSeeksToThePreviewedTargetAndHidesThePreview",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '+5s' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "speedAndBrightnessFeedbackAreUnchanged",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '40' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "longTitlesShowHoursAndSeekFurtherPerSwipe",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '1:00:10' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "swipingBackPastTheStartStopsAtZero",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '00:00' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "legacyLayoutStillShowsTheSeekTarget",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '01:05' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "swipingRightShowsTheSeekTargetWhileTheFingerIsDown",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '01:05' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "thePreviewFollowsTheFingerAcrossTheStartingPoint",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '01:15' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "swipingLeftShowsABackwardTarget",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Assert failed: The component with Text + InputText + EditableText contains '00:50' (ignoreCase: false) is not displayed!",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerScreenRuntimeStateTest",
+      "test": "bufferingEndReleasesThePreviewEvenWhenThePlayerLandsOnAnotherKeyframe",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: actual value is not null expected null, but was:<80000>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerScreenRuntimeStateTest",
+      "test": "activePlaybackKeepsItsExistingScrubReleaseBehavior",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: actual value is not null expected null, but was:<80000>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSourceFallbackTest",
+      "test": "failureAfterPlaybackStartedNeverFallsBack",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected value to be false.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSourceFallbackTest",
+      "test": "manualSourceSelectionModeNeverFallsBack",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected value to be false.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSourceFallbackTest",
+      "test": "engineSwitchOnErrorExcludesTheFallback",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected value to be false.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerStartupSubtitlesTest",
+      "test": "remoteStreamSidecarsJoinTheAddonPoolWithoutReplacingFetchedAddons",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[https://stream.example/en.srt, https://addon.example/en.srt]> but was:<[https://stream.example/en.srt, file:///storage/Movie.en.srt, https://addon.example/en.srt]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "savedLanguageTakesPrecedenceOverGlobalLanguageAndTrackOrder",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-2.srt]> but was:<[]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "nextEpisodeReplacesManuallySelectedAddonSubtitle",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<https://example.com/episode-2.srt> but was:<null>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "missingSavedProviderFallsBackToCurrentEpisodeWithSameLanguage",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-2.srt]> but was:<[]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "nextEpisodeSelectsCurrentSubtitleWithoutStoredManualSelection",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-2.srt]> but was:<[]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "sameEpisodeRestoresItsStoredManualSelectionWhileOtherAddonsLoad",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-1.srt]> but was:<[]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "restoreSelectsTheSavedProviderAsSoonAsItsSubtitlesArrive",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[https://example.com/episode-2.srt]> but was:<[]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerTrackSelectionTest",
+      "test": "forcedToggleDoesNotReintroduceNonEnglishSecondaryLanguage",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[english]> but was:<[french, english]>",
+      "triage": "check_against_user_multilingual_subtitle_requirement"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.SubtitleAppearanceStorageTest",
+      "test": "appearanceSurvivesRestartAndIsExcludedFromSharedProfileSync",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: actual value is not null expected null, but was:<#FFFFFFFF>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.plugins.PluginSyncTest",
+      "test": "emptyRemoteRemovesCachedAddonsWithoutUploadingAndStaysEmptyAfterReload",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected value to be true.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.profiles.AvatarPickerTest",
+      "test": "rowsFillTheWidthAcrossDensitiesAndLayoutDirections",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Failed: assertExists.\nReason: Expected exactly '1' node but could not find any node that satisfies: (ContentDescription = 'Avatar 0' (ignoreCase: false))\n",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.search.SearchRequestStateTest",
+      "test": "pending addon settles to catalog capability empty states",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected value to be false.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfacePersistenceRepairTest",
+      "test": "repeatedRoundTripsChangeOnlyTheDeviceInterfaceKey",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfacePersistenceRepairTest",
+      "test": "persistedChoiceDecodesAfterStorageReinitializationInBothModes",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfacePersistenceRepairTest",
+      "test": "cloudThemeReplacementDoesNotSelectAnInterface",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfaceStyleRepairTest",
+      "test": "bothPersistedChoicesDecodeExactly",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfaceStyleRepairTest",
+      "test": "unsetChoiceUsesModern",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "tabletRootContainsIntegrationsTrackingAndGeneralPages",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Action performScrollTo() failed.\nReason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains 'Appearance' (ignoreCase: false))\n",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "searchOpensTheMovedControlsAndFiltersUnsupportedBufferOptions",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Page(page=PlaybackInterface)> but was:<Page(page=Playback)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "playbackNavigationKeepsMobileControlsAndSavesTheirChanges",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Action performScrollTo() failed.\nReason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains 'Back' (ignoreCase: false))\n",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "phoneRootRoutesAppearanceAndPlayback",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Action performScrollTo() failed.\nReason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains 'Appearance' (ignoreCase: false))\n",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "layoutKeepsItsChildPagesAndMobileNavigationControls",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Action performScrollTo() failed.\nReason: Expected exactly '1' node but could not find any node that satisfies: ((Text + InputText + EditableText contains 'Navigation Bar' (ignoreCase: false)) && (OnClick is defined))\n",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.streams.CloudStreamMatchTest",
+      "test": "rejectsUnverifiedMovieYearWhenRequestedYearIsKnown",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: Expected value to be false.",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.streams.StreamBackgroundSettingsTest",
+      "test": "olderSettingsRestoreTheDefaultWithoutChangingOtherProfiles",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Normal> but was:<Cinematic>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.AppUpdaterControllerTest",
+      "test": "channelChangeChecksNewChannelAndIgnoresLateResults",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[STABLE, BETA]> but was:<[BETA]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.AppUpdaterControllerTest",
+      "test": "channelChangeDiscardsPendingUpdate",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<AppUpdaterUiState(updateChannel=BETA, isChecking=false, update=null, isUpdateAvailable=false, isDownloading=false, downloadProgress=null, downloadedApkPath=null, showDialog=false, showUnknownSourcesDialog=false, errorMessage=null, isDebugTest=false)> but was:<AppUpdaterUiState(updateChannel=BETA, isChecking=false, update=AppUpdate(tag=999.0.0, title=999.0.0, notes=, releaseUrl=null, assetName=app.apk, assetUrl=https://example.com/app.apk, assetSizeBytes=null), isUpdateAvailable=true, isDownloading=false, downloadProgress=null, downloadedApkPath=null, showDialog=true, showUnknownSourcesDialog=false, errorMessage=null, isDebugTest=false)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.AppUpdaterControllerTest",
+      "test": "channelChangeCancelsDebugDownloadAndClearsItsState",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<AppUpdaterUiState(updateChannel=BETA, isChecking=false, update=null, isUpdateAvailable=false, isDownloading=false, downloadProgress=null, downloadedApkPath=null, showDialog=false, showUnknownSourcesDialog=false, errorMessage=null, isDebugTest=false)> but was:<AppUpdaterUiState(updateChannel=BETA, isChecking=false, update=AppUpdate(tag=9.9.9, title=Nuvio 9.9.9, notes=A local preview of the new update experience.\n\n- The banner pushes the app content down.\n- Download progress fills the banner with the primary accent.\n- Release notes live behind the info button., releaseUrl=null, assetName=Nuvio-debug-preview.apk, assetUrl=debug://update-preview, assetSizeBytes=193986560), isUpdateAvailable=true, isDownloading=true, downloadProgress=0.0, downloadedApkPath=null, showDialog=true, showUnknownSourcesDialog=false, errorMessage=null, isDebugTest=true)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.AppUpdaterRepositoryTest",
+      "test": "stableRejectsLegacyBetaNamesEvenIfGithubMarksThemStable",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: actual value is not null expected null, but was:<AppUpdate(tag=1.1.0, title=Beta 1.1.0 Hotfix, notes=, releaseUrl=null, assetName=app.apk, assetUrl=https://example.com/app.apk, assetSizeBytes=null)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.UpdatePreferencesTest",
+      "test": "initializationAndReselectingChannelPreserveIgnoredRelease",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<1.2.0> but was:<null>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.UpdatePreferencesTest",
+      "test": "changingChannelClearsIgnoredRelease",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: actual value is not null expected null, but was:<1.2.0>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.UpdatePreferencesTest",
+      "test": "stableChoiceSurvivesInstallingABetaBuild",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<STABLE> but was:<BETA>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.whatsnew.WhatsNewSnapshotBuilderTest",
+      "test": "cleanReleaseNotesPreservesAllItemsFromTheThirteenChangeRelease",
+      "type": "org.junit.ComparisonFailure",
+      "message": "org.junit.ComparisonFailure: expected:<...avoid per-season IMD[B] splits (#1952)> but was:<...avoid per-season IMD[b] splits (#1952)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.whatsnew.WhatsNewSnapshotBuilderTest",
+      "test": "lastCheckedTreatsEndOfMonthAsARealCalendarMonth",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<LastCheckedAge(amount=1, unit=MONTH)> but was:<LastCheckedAge(amount=4, unit=WEEK)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.whatsnew.WhatsNewSnapshotBuilderTest",
+      "test": "formatReleaseNoteForDisplayNormalizesSentenceStartWithoutRewritingMidSentenceAdd",
+      "type": "org.junit.ComparisonFailure",
+      "message": "org.junit.ComparisonFailure: expected:<...avoid per-season IMD[B] splits (#1952)> but was:<...avoid per-season IMD[b] splits (#1952)>",
+      "triage": "requires_contextual_review"
+    }
+  ]
+}

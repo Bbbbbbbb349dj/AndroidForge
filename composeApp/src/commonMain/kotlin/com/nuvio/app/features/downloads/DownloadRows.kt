@@ -188,6 +188,11 @@ private fun DownloadRow(
     footer: @Composable ColumnScope.() -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernMediaRow(title, subtitle, onClick, onLongClick,
+            artwork = artwork, footer = footer, trailing = trailing)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier

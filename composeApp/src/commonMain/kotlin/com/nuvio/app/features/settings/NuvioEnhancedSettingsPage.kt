@@ -1,9 +1,14 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 @file:Suppress("DEPRECATION") // LocalClipboardManager is the clipboard API exposed by this Compose dependency.
 
 package com.nuvio.app.features.settings
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -157,15 +162,8 @@ private fun NuvioEnhancedSettingsPageContent(
         settings.isNew(NuvioEnhancedFeature.PersistentEpisodeShuffle) ||
         settings.isNew(NuvioEnhancedFeature.LiveTvControls) ||
         settings.isNew(NuvioEnhancedFeature.VolumeBoost)
-    var selectedCategory by rememberSaveable {
-        mutableStateOf(
-            if (hasNewFeatures) {
-                EnhancedSettingsCategory.New
-            } else {
-                EnhancedSettingsCategory.Core
-            },
-        )
-    }
+    // Opening settings must show settings, not a transient "New" subset.
+    var selectedCategory by rememberSaveable { mutableStateOf(EnhancedSettingsCategory.All) }
     val backupImportedMessage = stringResource(Res.string.nuvio_enhanced_toast_backup_imported)
     val invalidBackupPayloadMessage = stringResource(Res.string.nuvio_enhanced_toast_invalid_backup)
     val backupFileReadyMessage = stringResource(Res.string.nuvio_enhanced_toast_backup_ready)
@@ -306,6 +304,18 @@ private fun NuvioEnhancedSettingsPageContent(
                     onCheckedChange = {
                         markSeen(NuvioEnhancedFeature.HomeExperienceControls)
                         NuvioEnhancedSettingsRepository.setProfileStatsEnabled(it)
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "CloudStream Columns Grid Layout",
+                    description = "Display CloudStream extension discovery catalogs in a multi-column poster grid instead of horizontal rows",
+                    checked = settings.cloudStreamHomeLayout == CloudStreamHomeLayout.COLUMNS,
+                    isTablet = isTablet,
+                    onCheckedChange = { useColumns ->
+                        NuvioEnhancedSettingsRepository.setCloudStreamHomeLayout(
+                            if (useColumns) CloudStreamHomeLayout.COLUMNS else CloudStreamHomeLayout.ROWS,
+                        )
                     },
                 )
             }
@@ -961,19 +971,6 @@ private fun NuvioEnhancedSettingsPageContent(
                         },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.nuvio_enhanced_live_tv_title),
-                        description = stringResource(Res.string.nuvio_enhanced_live_tv_desc),
-                        checked = liveTvUiState.showInNavigation,
-                        isTablet = isTablet,
-                        highlighted = isNew(NuvioEnhancedFeature.LiveTvControls),
-                        onCheckedChange = {
-                            markSeen(NuvioEnhancedFeature.LiveTvControls)
-                            LiveTvRepository.setNavigationEnabled(it)
-                            NuvioEnhancedSettingsRepository.setLiveTvEnabled(it)
-                        },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_appearance_app_icon),
                         description = stringResource(appIconState.selected.labelResource),
@@ -1348,8 +1345,19 @@ private fun EnhancedNewBadge() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EnhancedSettingsCategoryBar(
+    selected: EnhancedSettingsCategory,
+    hasNewFeatures: Boolean,
+    onSelected: (EnhancedSettingsCategory) -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEnhancedSettingsCategoryBar(selected = selected, hasNewFeatures = hasNewFeatures, onSelected = onSelected)
+    else OriginalEnhancedSettingsCategoryBar(selected = selected, hasNewFeatures = hasNewFeatures, onSelected = onSelected)
+}
+
+@Composable
+private fun OriginalEnhancedSettingsCategoryBar(
     selected: EnhancedSettingsCategory,
     hasNewFeatures: Boolean,
     onSelected: (EnhancedSettingsCategory) -> Unit,
@@ -1372,12 +1380,10 @@ private fun EnhancedSettingsCategoryBar(
         shape = tokens.shapes.compactCard,
         border = BorderStroke(tokens.borders.hairline, tokens.colors.borderSubtle),
     ) {
-        Row(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(10.dp),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             categories.forEach { (category, label) ->
                 val isSelected = selected == category
@@ -1410,6 +1416,16 @@ private fun EnhancedSettingsCategoryBar(
 
 @Composable
 private fun EnhancedIntroCard(
+    isTablet: Boolean,
+    hasNewFeatures: Boolean,
+    onMarkAllSeen: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEnhancedIntroCard(isTablet = isTablet, hasNewFeatures = hasNewFeatures, onMarkAllSeen = onMarkAllSeen)
+    else OriginalEnhancedIntroCard(isTablet = isTablet, hasNewFeatures = hasNewFeatures, onMarkAllSeen = onMarkAllSeen)
+}
+
+@Composable
+private fun OriginalEnhancedIntroCard(
     isTablet: Boolean,
     hasNewFeatures: Boolean,
     onMarkAllSeen: () -> Unit,
@@ -1550,4 +1566,50 @@ private fun ImportBackupDialog(
             }
         },
     )
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEnhancedSettingsCategoryBar(
+    selected: EnhancedSettingsCategory,
+    hasNewFeatures: Boolean,
+    onSelected: (EnhancedSettingsCategory) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val categories = buildList {
+        if (hasNewFeatures) {
+            add(EnhancedSettingsCategory.New to stringResource(Res.string.nuvio_enhanced_category_new))
+        }
+        add(EnhancedSettingsCategory.All to stringResource(Res.string.nuvio_enhanced_category_all))
+        add(EnhancedSettingsCategory.Core to stringResource(Res.string.nuvio_enhanced_category_core))
+        add(EnhancedSettingsCategory.Home to stringResource(Res.string.nuvio_enhanced_category_home))
+        add(EnhancedSettingsCategory.Player to stringResource(Res.string.nuvio_enhanced_category_player))
+        add(EnhancedSettingsCategory.System to stringResource(Res.string.nuvio_enhanced_category_system))
+    }
+
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        categories.forEach { (category, label) ->
+            com.nuvio.app.core.ui.ModernTag(label, selected == category, { onSelected(category) })
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEnhancedIntroCard(
+    isTablet: Boolean,
+    hasNewFeatures: Boolean,
+    onMarkAllSeen: () -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernPanel {
+        Text(stringResource(Res.string.nuvio_enhanced_intro_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(Res.string.nuvio_enhanced_intro_desc), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (hasNewFeatures) OutlinedButton(onClick = onMarkAllSeen) {
+            Text(stringResource(Res.string.nuvio_enhanced_mark_all_seen))
+        }
+    }
 }

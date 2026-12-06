@@ -31,6 +31,9 @@ internal class FakeServerProvider(
     val userStates = mutableMapOf<String, List<ServerUserState>>()
     val failingPlayed = mutableSetOf<String>()
     val failingLibraries = mutableSetOf<String>()
+    var titleLookup: (suspend (ServerLibrary, ServerTitleQuery) -> List<ServerIndexEntry>?)? = null
+    val titleQueries = mutableListOf<ServerTitleQuery>()
+    var indexRequests = 0
     private val lock = SynchronizedObject()
 
     override suspend fun libraries(session: ServerSession): List<ServerLibrary> = listOf(movies, shows)
@@ -141,10 +144,20 @@ internal class FakeServerProvider(
         start: Int,
         limit: Int,
     ): ServerPage<ServerIndexEntry> {
+        indexRequests++
         val entries = indexedIds.entries
             .filter { (itemId, _) -> (itemId == SHOW_ID) == (library.kind == ServerMediaKind.SERIES) }
             .map { ServerIndexEntry(it.key, it.value) }
         return ServerPage(entries.drop(start).take(limit), entries.size)
+    }
+
+    override suspend fun lookupTitle(
+        session: ServerSession,
+        library: ServerLibrary,
+        query: ServerTitleQuery,
+    ): List<ServerIndexEntry>? {
+        titleQueries += query
+        return titleLookup?.invoke(library, query)
     }
 
     override suspend fun findEpisode(session: ServerSession, seriesItemId: String, season: Int, episode: Int): ServerEpisode? =

@@ -18,6 +18,10 @@ fun HomeEmptyStateCard(
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        com.nuvio.app.core.ui.ModernEmptyState(title, message, modifier, actionLabel, onActionClick)
+        return
+    }
     NuvioSurfaceCard(modifier = modifier) {
         Text(
             text = title,

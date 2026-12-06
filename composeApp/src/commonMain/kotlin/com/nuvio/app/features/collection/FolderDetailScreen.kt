@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.collection
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
@@ -403,6 +406,12 @@ private fun LoadingIndicator() {
 
 @Composable
 private fun ErrorMessage(error: String) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernErrorMessage(error = error)
+    else OriginalErrorMessage(error = error)
+}
+
+@Composable
+private fun OriginalErrorMessage(error: String) {
     Box(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         contentAlignment = Alignment.Center,
@@ -418,6 +427,12 @@ private fun ErrorMessage(error: String) {
 
 @Composable
 private fun EmptyMessage() {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEmptyMessage()
+    else OriginalEmptyMessage()
+}
+
+@Composable
+private fun OriginalEmptyMessage() {
     Box(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         contentAlignment = Alignment.Center,
@@ -437,3 +452,21 @@ private fun PosterShape.toNuvioPosterShape(): NuvioPosterShape =
         PosterShape.Square -> NuvioPosterShape.Square
         PosterShape.Landscape -> NuvioPosterShape.Landscape
     }
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernErrorMessage(error: String) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        com.nuvio.app.core.ui.ModernEmptyState(error, null)
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEmptyMessage() {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        com.nuvio.app.core.ui.ModernEmptyState(stringResource(Res.string.collections_folder_empty_items), null)
+    }
+}

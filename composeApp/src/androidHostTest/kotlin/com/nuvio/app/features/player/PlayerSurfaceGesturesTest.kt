@@ -69,6 +69,8 @@ class PlayerSurfaceGesturesTest {
                     )
                     .playerSurfaceDragGestures(
                         gestureController = gestureController,
+                        playerController = null,
+                        swipeToSeekEnabledState = rememberUpdatedState(true),
                         layoutSize = IntSize(320, 180),
                         playbackGesturesEnabled = playbackReady.value,
                         sideGestureSystemEdgeExclusionPx = 0f,

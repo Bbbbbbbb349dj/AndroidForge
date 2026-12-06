@@ -1,7 +1,12 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.livetv
 
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -143,6 +147,20 @@ private fun LiveTvGuideRow(
     onChannelClick: () -> Unit,
     onProgramClick: (LiveTvEpgProgram) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvGuideRow(channel = channel, programs = programs, scrollState = scrollState, windowStart = windowStart, nowMillis = nowMillis, onChannelClick = onChannelClick, onProgramClick = onProgramClick)
+    else OriginalLiveTvGuideRow(channel = channel, programs = programs, scrollState = scrollState, windowStart = windowStart, nowMillis = nowMillis, onChannelClick = onChannelClick, onProgramClick = onProgramClick)
+}
+
+@Composable
+private fun OriginalLiveTvGuideRow(
+    channel: LiveTvChannel,
+    programs: List<LiveTvEpgProgram>,
+    scrollState: ScrollState,
+    windowStart: Long,
+    nowMillis: Long,
+    onChannelClick: () -> Unit,
+    onProgramClick: (LiveTvEpgProgram) -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     val windowEnd = windowStart + LIVE_TV_GUIDE_WINDOW_MILLIS
     Row(
@@ -220,6 +238,127 @@ private fun LiveTvGuideRow(
                             .width(width)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(10.dp))
+                            .background(if (airing) tokens.colors.overlaySelected else tokens.colors.surface)
+                            .clickable { onProgramClick(program) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = program.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = when {
+                                airing -> tokens.colors.accent
+                                past -> tokens.colors.textMuted
+                                else -> tokens.colors.textPrimary
+                            },
+                            fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = liveTvEpgTimeRange(program),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.colors.textMuted.copy(alpha = if (past) 0.6f else 1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                        )
+                    }
+                }
+                LiveTvGuideNowLine(windowStart = windowStart, nowMillis = nowMillis)
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLiveTvGuideRow(
+    channel: LiveTvChannel,
+    programs: List<LiveTvEpgProgram>,
+    scrollState: ScrollState,
+    windowStart: Long,
+    nowMillis: Long,
+    onChannelClick: () -> Unit,
+    onProgramClick: (LiveTvEpgProgram) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val windowEnd = windowStart + LIVE_TV_GUIDE_WINDOW_MILLIS
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(LiveTvGuideRowHeight + 12.dp)
+            .clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(vertical = 6.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(LiveTvGuideChannelColumnWidth)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(onClick = onChannelClick)
+                .padding(end = 6.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 56.dp, height = 36.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(tokens.colors.surfaceCard),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!channel.logoUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = channel.logoUrl,
+                        contentDescription = channel.name,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(3.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Tv,
+                        contentDescription = null,
+                        tint = tokens.colors.textMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text(
+                text = channel.name,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 3.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .horizontalScroll(scrollState),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(LiveTvGuideTimelineWidth)
+                    .fillMaxHeight(),
+            ) {
+                programs.forEach { program ->
+                    val start = maxOf(program.startMillis, windowStart)
+                    val end = minOf(program.endMillis, windowEnd)
+                    if (end <= start) return@forEach
+                    val width = minutesToDp(end - start) - LiveTvGuideBlockGap
+                    if (width <= 0.dp) return@forEach
+                    val airing = program.isAiringAt(nowMillis)
+                    val past = program.endMillis <= nowMillis
+                    Column(
+                        modifier = Modifier
+                            .offset(x = minutesToDp(start - windowStart))
+                            .width(width)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(18.dp))
                             .background(if (airing) tokens.colors.overlaySelected else tokens.colors.surface)
                             .clickable { onProgramClick(program) }
                             .padding(horizontal = 8.dp, vertical = 6.dp),

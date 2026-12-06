@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -7,6 +10,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
+import nuvio.composeapp.generated.resources.*
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_category_about
 import nuvio.composeapp.generated.resources.compose_settings_category_general
@@ -67,6 +71,15 @@ internal enum class SettingsCategory(
     Advanced(Res.string.compose_settings_page_advanced, Icons.Rounded.Tune),
 }
 
+/** Saved tablet categories can outlive a settings regrouping or app update. */
+internal fun settingsCategoryForName(name: String): SettingsCategory =
+    SettingsCategory.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        ?: when (name.trim().lowercase()) {
+            "you" -> SettingsCategory.Account
+            "system" -> SettingsCategory.Advanced
+            else -> SettingsCategory.General
+        }
+
 internal enum class SettingsPage(
     val titleRes: StringResource,
     val category: SettingsCategory,
@@ -77,6 +90,8 @@ internal enum class SettingsPage(
         category = SettingsCategory.General,
         parentPage = null,
     ),
+    About(Res.string.compose_settings_category_about, SettingsCategory.About, Root),
+    SupportersContributors(Res.string.compose_settings_page_supporters_contributors, SettingsCategory.About, About),
     Account(
         titleRes = Res.string.compose_settings_page_account,
         category = SettingsCategory.Account,
@@ -272,6 +287,26 @@ internal enum class SettingsPage(
         category = SettingsCategory.General,
         parentPage = Integrations,
     ),
+    Usenet(
+        titleRes = Res.string.compose_settings_page_usenet,
+        category = SettingsCategory.General,
+        parentPage = Integrations,
+    ),
+    UsenetSorting(
+        titleRes = Res.string.compose_settings_page_usenet_sorting,
+        category = SettingsCategory.General,
+        parentPage = Usenet,
+    ),
+    UsenetDiagnostics(
+        titleRes = Res.string.compose_settings_page_usenet_diagnostics,
+        category = SettingsCategory.General,
+        parentPage = Usenet,
+    ),
+    UsenetStats(
+        titleRes = Res.string.compose_settings_page_usenet_stats,
+        category = SettingsCategory.General,
+        parentPage = Usenet,
+    ),
     TraktAuthentication(
         // Keep the enum name for saved navigation-state compatibility.
         titleRes = Res.string.compose_settings_page_tracking,
@@ -284,3 +319,54 @@ internal val SettingsPage.opensInlineOnTablet: Boolean
     get() = parentPage != null
 
 internal fun SettingsPage.previousPage(): SettingsPage? = parentPage
+
+internal val SettingsPage.icon: ImageVector
+    get() = when (this) {
+        SettingsPage.NuvioEnhanced -> Icons.Default.Settings
+        SettingsPage.CloudStream -> Icons.Default.Extension
+        SettingsPage.Root -> Icons.Rounded.Settings
+        SettingsPage.Account -> Icons.Default.Person
+        SettingsPage.SupportersContributors -> Icons.Default.Favorite
+        SettingsPage.LicensesAttributions -> Icons.Default.Info
+        SettingsPage.Playback -> Icons.Rounded.PlayArrow
+        SettingsPage.Appearance -> Icons.Default.Palette
+        SettingsPage.About -> Icons.Default.Info
+        SettingsPage.Streams -> Icons.AutoMirrored.Filled.ViewList
+        SettingsPage.Advanced -> Icons.Default.Build
+        SettingsPage.Notifications -> Icons.Rounded.Notifications
+        SettingsPage.ContinueWatching -> Icons.Default.History
+        SettingsPage.PosterCustomization -> Icons.Default.RoundedCorner
+        SettingsPage.ContentDiscovery -> Icons.Default.Explore
+        SettingsPage.Addons -> Icons.Default.Extension
+        SettingsPage.Plugins -> Icons.Default.Power
+        SettingsPage.MediaServers -> Icons.Default.Dns
+        SettingsPage.MediaServer -> Icons.Default.Dns
+        SettingsPage.Usenet -> Icons.Default.Dns
+        SettingsPage.UsenetSorting -> Icons.Default.Dns
+        SettingsPage.UsenetDiagnostics -> Icons.Default.Dns
+        SettingsPage.UsenetStats -> Icons.Default.Dns
+        SettingsPage.Homescreen -> Icons.Default.Dashboard
+        SettingsPage.MetaScreen -> Icons.Default.Description
+        SettingsPage.Integrations -> Icons.Default.Link
+        SettingsPage.TmdbEnrichment -> Icons.Default.Link
+        SettingsPage.MdbListRatings -> Icons.Default.Link
+        SettingsPage.Debrid -> Icons.Default.Link
+        SettingsPage.TraktAuthentication -> Icons.Default.Sync
+        SettingsPage.PlaybackPlayer -> Icons.Default.SmartDisplay
+        SettingsPage.PlaybackStreamSelection -> Icons.AutoMirrored.Filled.PlaylistPlay
+        SettingsPage.PlaybackUpNext -> Icons.Default.QueuePlayNext
+        SettingsPage.PlaybackSkipSegments -> Icons.Default.FastForward
+        SettingsPage.PlaybackInterface -> Icons.Default.Layers
+        SettingsPage.PlaybackAudio -> Icons.AutoMirrored.Filled.VolumeUp
+        SettingsPage.PlaybackSubtitles -> Icons.Default.Subtitles
+        SettingsPage.PlaybackVideo -> Icons.Default.VideoSettings
+        SettingsPage.PlaybackBuffer -> Icons.Default.NetworkCheck
+        SettingsPage.PlaybackP2p -> Icons.Default.Hub
+        SettingsPage.Profile -> Icons.Default.Person
+        SettingsPage.WhatsNew -> Icons.Default.NewReleases
+        SettingsPage.DebugLogs -> Icons.Default.BugReport
+        SettingsPage.Downloads -> Icons.Default.Download
+        SettingsPage.Omdb -> Icons.Default.Link
+        SettingsPage.LiveTv -> Icons.Default.LiveTv
+        SettingsPage.DiscordRpc -> Icons.Default.Link
+    }

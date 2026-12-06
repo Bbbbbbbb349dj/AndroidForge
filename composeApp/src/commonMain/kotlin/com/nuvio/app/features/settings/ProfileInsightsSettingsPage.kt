@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
@@ -117,6 +119,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaLookupOutcome
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.downloads.DownloadNetworkGuard
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibraryUiState
@@ -150,7 +153,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -195,15 +205,10 @@ private fun ProfileInsightsBody(
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
-    val watchProgressState by remember {
+    remember {
         WatchProgressRepository.ensureLoaded()
-        WatchProgressRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val watchedState by remember {
         WatchedRepository.ensureLoaded()
-        WatchedRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
+    }
     val libraryState by remember {
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
@@ -242,10 +247,6 @@ private fun ProfileInsightsBody(
     val core by produceState(
         ProfileInsightsSnapshotCache.coreFor(activeProfileIndex),
         activeProfileIndex,
-        watchProgressState,
-        watchedState,
-        fullyWatchedSeriesKeys,
-        libraryState,
         todayIsoDate,
         continueTitle,
         watchedTitle,
@@ -255,37 +256,46 @@ private fun ProfileInsightsBody(
         upcomingTitle,
     ) {
         val profileIndex = activeProfileIndex
-        val progressSnapshot = watchProgressState
-        val watchedSnapshot = watchedState
-        val fullyWatchedSnapshot = fullyWatchedSeriesKeys
-        val librarySnapshot = libraryState
-        val computed = withContext(Dispatchers.Default) {
-            try {
-                buildProfileInsightsCore(
-                    profileIndex = profileIndex,
-                    watchProgressState = progressSnapshot,
-                    watchedState = watchedSnapshot,
-                    fullyWatchedSeriesKeys = fullyWatchedSnapshot,
-                    libraryState = librarySnapshot,
-                    todayIsoDate = todayIsoDate,
-                    continueTitle = continueTitle,
-                    watchedTitle = watchedTitle,
-                    completedTitle = completedTitle,
-                    ongoingTitle = ongoingTitle,
-                    libraryTitle = libraryTitle,
-                    upcomingTitle = upcomingTitle,
-                )
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                profileInsightsLog.e(error) { "Failed to build profile insights profile=$profileIndex" }
-                null
+        combine(
+            WatchProgressRepository.uiState.map { it.entries }.distinctUntilChanged { old, new -> old === new },
+            WatchedRepository.uiState.map { it.items }.distinctUntilChanged { old, new -> old === new },
+            WatchedRepository.fullyWatchedSeriesKeys.distinctUntilChanged { old, new -> old === new },
+            LibraryRepository.uiState.map { it.items }.distinctUntilChanged { old, new -> old === new },
+        ) { progressEntries, watchedItems, fullyWatchedKeys, libraryItems ->
+            ProfileInsightsCoreInputs(progressEntries, watchedItems, fullyWatchedKeys, libraryItems)
+        }
+            .debounce(ProfileInsightsCoreDebounceMs)
+            .mapLatest { inputs ->
+                withContext(Dispatchers.Default) {
+                    try {
+                        buildProfileInsightsCore(
+                            profileIndex = profileIndex,
+                            watchProgressState = WatchProgressUiState(entries = inputs.progressEntries),
+                            watchedState = WatchedUiState(items = inputs.watchedItems),
+                            fullyWatchedSeriesKeys = inputs.fullyWatchedSeriesKeys,
+                            libraryState = LibraryUiState(items = inputs.libraryItems),
+                            todayIsoDate = todayIsoDate,
+                            continueTitle = continueTitle,
+                            watchedTitle = watchedTitle,
+                            completedTitle = completedTitle,
+                            ongoingTitle = ongoingTitle,
+                            libraryTitle = libraryTitle,
+                            upcomingTitle = upcomingTitle,
+                        )
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Throwable) {
+                        profileInsightsLog.e(error) { "Failed to build profile insights profile=$profileIndex" }
+                        null
+                    }
+                }
             }
-        }
-        if (computed != null) {
-            ProfileInsightsSnapshotCache.rememberCore(computed)
-            value = computed
-        }
+            .collect { computed ->
+                if (computed != null) {
+                    ProfileInsightsSnapshotCache.rememberCore(computed)
+                    value = computed
+                }
+            }
     }
     val activeCore = core?.takeIf { snapshot -> snapshot.profileIndex == activeProfileIndex }
     val titleFacts by ProfileTitleFactsStore.facts.collectAsStateWithLifecycle()
@@ -372,10 +382,9 @@ private fun ProfileInsightsBody(
     }
     val onCollectionClick: (ProfileInsightCollectionKind) -> Unit = { kind ->
         selectedInsightCollection = insightCollections[kind]
-            ?.takeIf { collection -> collection.items.isNotEmpty() }
     }
     Column(modifier = Modifier.fillMaxWidth()) {
-        ProfileInsightsHero(
+        ProfileActivityDashboard(
             profile = activeProfile,
             avatarItem = avatarItem,
             profileName = profileName,
@@ -400,9 +409,8 @@ private fun ProfileInsightsBody(
                 isRefreshing = isRefreshing,
                 onRefresh = ProfileInsightsRefresher::refresh,
             )
-            ProfileWatchTimeRow(stats = stats)
             SettingsSection(
-                title = stringResource(Res.string.profile_insights_section_taste),
+                title = stringResource(Res.string.v121_profile_taste),
                 isTablet = isTablet,
             ) {
                 ProfileTasteCard(stats = stats, factsProgress = factsProgress)
@@ -419,6 +427,80 @@ private fun ProfileInsightsBody(
         )
     }
 
+}
+
+@Composable
+private fun ProfileActivityDashboard(
+    profile: NuvioProfile?,
+    avatarItem: AvatarCatalogItem?,
+    profileName: String,
+    isTablet: Boolean,
+    stats: ProfileInsightsStats,
+    isCollectionAvailable: (ProfileInsightCollectionKind) -> Boolean,
+    onCollectionClick: (ProfileInsightCollectionKind) -> Unit,
+    onEditProfile: (() -> Unit)?,
+    onSwitchProfile: (() -> Unit)?,
+    onBack: (() -> Unit)?,
+) {
+    val colors = MaterialTheme.nuvio.colors
+    val accent = colors.accent
+    val avatarUrl = remember(profile, avatarItem) { profile?.let { profileAvatarImageUrl(it, avatarItem) } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) ProfileHeaderIconButton(Icons.AutoMirrored.Rounded.ArrowBack,
+                stringResource(Res.string.action_back), onBack)
+            Text("Profile", Modifier.weight(1f).padding(horizontal = 8.dp),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+            if (onEditProfile != null) ProfileHeaderIconButton(Icons.Rounded.Edit,
+                stringResource(Res.string.profile_insights_edit_profile), onEditProfile)
+            if (onSwitchProfile != null) ProfileHeaderIconButton(Icons.Rounded.People,
+                stringResource(Res.string.profile_insights_switch_profile), onSwitchProfile)
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProfileHeroAvatar(profileName, avatarUrl, accent, avatarItem?.bgColor?.let(::parseHexColor) ?: accent, false)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(profileName, style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Your films. Your shows. Your story.", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+            }
+        }
+        ProfileWatchTimeRow(stats)
+        Text("Your collection", style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+        val entries = listOf(
+            Triple(ProfileInsightCollectionKind.Continue, stats.continueCount, Res.string.profile_insights_hero_continue),
+            Triple(ProfileInsightCollectionKind.Library, stats.libraryCount, Res.string.profile_insights_hero_library),
+            Triple(ProfileInsightCollectionKind.Completed, stats.completedCount, Res.string.profile_insights_stat_completed),
+            Triple(ProfileInsightCollectionKind.Upcoming, stats.upcomingCount, Res.string.profile_insights_hero_upcoming),
+            Triple(ProfileInsightCollectionKind.Watched, stats.watchedMovieCount, Res.string.profile_insights_hero_watched),
+            Triple(ProfileInsightCollectionKind.Ongoing, stats.ongoingSeriesCount, Res.string.profile_insights_stat_ongoing),
+        )
+        val icons = listOf(Icons.Rounded.PlayArrow, Icons.Rounded.CollectionsBookmark, Icons.Rounded.Favorite,
+            Icons.Rounded.CalendarMonth, Icons.Rounded.Movie, Icons.Rounded.Tv)
+        Surface(color = colors.surface, shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                entries.forEachIndexed { index, (kind, count, label) ->
+                    if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.textSecondary.copy(alpha = 0.08f)))
+                    Row(Modifier.fillMaxWidth().clickable { onCollectionClick(kind) }.padding(vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.09f)),
+                            contentAlignment = Alignment.Center) {
+                            Icon(icons[index], null, Modifier.size(18.dp), tint = accent)
+                        }
+                        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                        Text(count.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                            color = if (isCollectionAvailable(kind)) colors.textPrimary else colors.textSecondary)
+                        Text("›", color = colors.textSecondary, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
+        }
+        Text("${stats.episodesWatchedCount} episodes watched", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        if (stats.libraryCount == 0 && stats.recentActivityCount == 0 && stats.continueCount == 0) {
+            Text(stringResource(Res.string.v121_profile_empty), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+        }
+    }
 }
 
 @Composable
@@ -967,41 +1049,22 @@ private fun ProfileMetricPill(
 
 @Composable
 private fun ProfileWatchTimeRow(stats: ProfileInsightsStats) {
-    val tokens = MaterialTheme.nuvio
-    Surface(
-        modifier = Modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.card),
-        color = tokens.colors.surface,
-        shape = tokens.shapes.card,
-        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.profile_insights_stat_time),
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = profileInsightDurationLabel(stats.trackedDurationMs),
-                style = MaterialTheme.typography.displayMedium,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
-            Text(
-                text = stringResource(Res.string.profile_insights_stat_time_caption),
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.colors.textMuted,
-                textAlign = TextAlign.Center,
-            )
+    val colors = MaterialTheme.nuvio.colors
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surface) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(stringResource(Res.string.profile_insights_stat_time), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(profileInsightDurationLabel(stats.trackedDurationMs), style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            }
+            Box(Modifier.width(1.dp).height(40.dp).background(colors.textSecondary.copy(alpha = 0.14f)))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Last 7 days", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(stats.recentActivityCount.toString(), style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold, color = colors.accent)
+                Text("titles active", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            }
         }
     }
 }
@@ -1043,6 +1106,9 @@ private fun ProfileInsightCollectionSheet(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (collection.items.isEmpty()) {
+                Text(stringResource(Res.string.v121_profile_collection_empty), style = MaterialTheme.typography.bodyLarge)
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(if (isTablet) 132.dp else 104.dp),
@@ -1188,105 +1254,31 @@ private fun ProfileTasteCard(
     stats: ProfileInsightsStats,
     factsProgress: ProfileTitleFactsProgress? = null,
 ) {
-    val tokens = MaterialTheme.nuvio
-    val fallbackType = when (stats.topType) {
-        "movie" -> stringResource(Res.string.profile_insights_type_movie)
-        "series" -> stringResource(Res.string.profile_insights_type_series)
-        null -> null
-        else -> stats.topType.fallbackDisplayLabel()
-    }
-    val topSignal = stats.topGenre ?: fallbackType ?: stringResource(Res.string.profile_insights_taste_empty)
-
-    NuvioSurfaceCard {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .background(
-                            brush = MaterialTheme.themePalette.accentBrush(alpha = tokens.opacity.pressed),
-                            shape = RoundedCornerShape(18.dp),
-                        ),
-                    color = Color.Transparent,
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.gradientMask(MaterialTheme.themePalette.accentBrush()),
-                            tint = tokens.colors.accent,
-                        )
+    val colors = MaterialTheme.nuvio.colors
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = colors.surface) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(stats.topGenre ?: stats.typeBalanceLabel.localizedLabel(), style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+            Text(stringResource(Res.string.profile_insights_taste_subtitle),
+                style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            stats.tasteSegments.take(PROFILE_TASTE_DONUT_MAX_GENRES).forEach { segment ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(segment.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                        Text(segment.share.profilePercentLabel(), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    }
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(colors.accent.copy(alpha = 0.10f))) {
+                        Box(Modifier.fillMaxWidth(segment.share.coerceIn(0f, 1f)).height(4.dp).background(colors.accent))
                     }
                 }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.profile_insights_taste_dna_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tokens.colors.textMuted,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = topSignal,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = tokens.colors.textPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = stringResource(Res.string.profile_insights_taste_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.colors.textMuted,
-                    )
-                }
             }
-            if (stats.tasteSegments.isNotEmpty()) {
-                ProfileTasteGenreDonut(segments = stats.tasteSegments)
-                if (factsProgress != null && factsProgress.genresPending) {
-                    Text(
-                        text = stringResource(
-                            Res.string.profile_insights_genre_partial,
-                            factsProgress.genreResolved,
-                            factsProgress.genreTotal,
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.nuvio.colors.textMuted,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                }
+            if (factsProgress != null && factsProgress.genresPending) {
+                Text(stringResource(Res.string.profile_insights_genre_partial, factsProgress.genreResolved, factsProgress.genreTotal),
+                    style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
             }
-            ProfileTasteBalanceBar(stats = stats)
-            if (stats.dnaChips.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    stats.dnaChips.chunked(2).forEach { rowChips ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            rowChips.forEach { chip ->
-                                ProfileTasteDnaChip(
-                                    text = chip.localizedLabel(),
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            repeat(2 - rowChips.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
+            ProfileTasteBalanceBar(stats)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                stats.dnaChips.forEach { ProfileTasteDnaChip(it.localizedLabel()) }
             }
         }
     }
@@ -1692,12 +1684,13 @@ private class ProfileInsightsCore(
     private val watchedDurationRefs: List<ProfileWatchedDurationRef>,
     val hydrationRequest: ProfileTitleHydrationRequest,
 ) {
-    fun resolveStats(facts: Map<String, ProfileTitleFacts>): ProfileInsightsStats {
+    suspend fun resolveStats(facts: Map<String, ProfileTitleFacts>): ProfileInsightsStats {
         val watchTime = profileWatchTimeSplit(
             progressDurationByKey = progressDurationByKey,
             watchedDurationRefs = watchedDurationRefs,
             facts = facts,
         )
+        currentCoroutineContext().ensureActive()
         val segments = buildProfileWatchedTitleGenreSegments(
             titleKeys = typeBalance.titleKeys,
             libraryGenresByKey = libraryGenresByKey,
@@ -1740,7 +1733,16 @@ private object ProfileInsightsSnapshotCache {
     }
 }
 
-private fun buildProfileInsightsCore(
+private class ProfileInsightsCoreInputs(
+    val progressEntries: List<WatchProgressEntry>,
+    val watchedItems: List<WatchedItem>,
+    val fullyWatchedSeriesKeys: Set<String>,
+    val libraryItems: List<LibraryItem>,
+)
+
+private const val ProfileInsightsCoreDebounceMs = 300L
+
+private suspend fun buildProfileInsightsCore(
     profileIndex: Int,
     watchProgressState: WatchProgressUiState,
     watchedState: WatchedUiState,
@@ -1768,6 +1770,7 @@ private fun buildProfileInsightsCore(
                 entry.episodeNumber,
             ).joinToString("|")
         }
+    currentCoroutineContext().ensureActive()
     val continueEntries = progressEntries.profileInsightContinueWatchingEntries()
     val libraryItems = libraryState.items.filter(LibraryItem::isProfileInsightContent)
     val watchedItems = watchedState.items.filter(WatchedItem::isProfileInsightContent)
@@ -1777,6 +1780,7 @@ private fun buildProfileInsightsCore(
         libraryItems = libraryItems,
         progressEntries = progressEntries,
     )
+    currentCoroutineContext().ensureActive()
     val completedContentItems = watchedBuckets.completedItems
     val watchedMovieItems = watchedBuckets.watchedMovieItems
     val ongoingSeriesItems = watchedBuckets.ongoingSeriesItems
@@ -1788,6 +1792,7 @@ private fun buildProfileInsightsCore(
         progressEntries = progressEntries,
         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
     )
+    currentCoroutineContext().ensureActive()
     val movieSeriesTotal = typeBalance.titleTotal
     val movieShare = typeBalance.movieShare
     val libraryGenresByKey = profileLibraryGenresByKey(libraryItems)
@@ -1799,6 +1804,7 @@ private fun buildProfileInsightsCore(
         progressEntries = progressEntries,
         recentCutoff = recentCutoff,
     )
+    currentCoroutineContext().ensureActive()
     val upcomingLibraryCount = libraryItems.count { item ->
         item.profileReleaseIsoDate()?.let { releaseDate -> releaseDate >= todayIsoDate } == true
     }
@@ -2628,6 +2634,8 @@ private data class StoredProfileTitleFacts(
     @SerialName("f") val failures: Map<String, Long> = emptyMap(),
     @SerialName("u") val refreshedAtByProfile: Map<String, Long> = emptyMap(),
     @SerialName("s") val fullSnapshotAtByProfile: Map<String, Long> = emptyMap(),
+    @SerialName("b") val budgetWindowStartedAtEpochMs: Long = 0L,
+    @SerialName("n") val fetchesInWindow: Int = 0,
 )
 
 @Serializable
@@ -2685,7 +2693,8 @@ private object ProfileTitleFactsStore {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private const val FETCH_BUDGET_PER_WINDOW = 150
+    private const val FETCH_BUDGET_PER_WINDOW_WIFI = 500
+    private const val FETCH_BUDGET_PER_WINDOW_CELLULAR = 150
     private const val FETCH_BUDGET_WINDOW_MS = 60L * 60_000L
     private var budgetWindowStartedAtEpochMs = 0L
     private var fetchesInWindow = 0
@@ -2693,6 +2702,12 @@ private object ProfileTitleFactsStore {
     private var lastRequest: ProfileTitleHydrationRequest? = null
     private var resumeJob: Job? = null
     private val fullSnapshotAtByProfile = mutableMapOf<Int, Long>()
+
+    private val _resumeAtEpochMs = MutableStateFlow<Long?>(null)
+    val resumeAtEpochMs: StateFlow<Long?> = _resumeAtEpochMs.asStateFlow()
+
+    private fun fetchBudgetPerWindow(): Int =
+        if (DownloadNetworkGuard.isOnWifi()) FETCH_BUDGET_PER_WINDOW_WIFI else FETCH_BUDGET_PER_WINDOW_CELLULAR
 
     private val _facts = MutableStateFlow<Map<String, ProfileTitleFacts>>(emptyMap())
     val facts: StateFlow<Map<String, ProfileTitleFacts>> = _facts.asStateFlow()
@@ -2732,6 +2747,17 @@ private object ProfileTitleFactsStore {
             val index = profileId.toIntOrNull() ?: return@forEach
             if (index !in fullSnapshotAtByProfile) fullSnapshotAtByProfile[index] = snapshotAt
         }
+        if (stored.budgetWindowStartedAtEpochMs > budgetWindowStartedAtEpochMs) {
+            budgetWindowStartedAtEpochMs = stored.budgetWindowStartedAtEpochMs
+            fetchesInWindow = maxOf(fetchesInWindow, stored.fetchesInWindow)
+        }
+    }
+
+    fun onAppForegrounded() {
+        val resumeAt = _resumeAtEpochMs.value ?: return
+        resumeJob?.cancel()
+        resumeJob = null
+        scheduleResume(resumeAt)
     }
 
     fun fullSnapshotAt(profileId: Int): Long? = fullSnapshotAtByProfile[profileId]
@@ -2745,6 +2771,7 @@ private object ProfileTitleFactsStore {
         ensureLoaded()
         resumeJob?.cancel()
         resumeJob = null
+        _resumeAtEpochMs.value = null
         _facts.value = emptyMap()
         failures.clear()
         attemptedFetchKeys.clear()
@@ -2812,8 +2839,11 @@ private object ProfileTitleFactsStore {
                 _facts.value[key].needsFetch(now) &&
                 failures[key]?.let { failedAt -> now - failedAt < FAILURE_RETRY_AFTER_MS } != true
         }
-        if (candidates.isEmpty()) return
-        val remainingBudget = FETCH_BUDGET_PER_WINDOW - fetchesInWindow
+        if (candidates.isEmpty()) {
+            _resumeAtEpochMs.value = null
+            return
+        }
+        val remainingBudget = fetchBudgetPerWindow() - fetchesInWindow
         if (remainingBudget <= 0) {
             scheduleResume(budgetWindowStartedAtEpochMs + FETCH_BUDGET_WINDOW_MS)
             return
@@ -2863,17 +2893,21 @@ private object ProfileTitleFactsStore {
         } finally {
             publish(pending)
         }
+        scheduleSave()
         val afterRun = WatchedClock.nowEpochMs()
         when {
             pausedUntilEpochMs > afterRun -> scheduleResume(pausedUntilEpochMs)
             candidates.size > targets.size -> scheduleResume(budgetWindowStartedAtEpochMs + FETCH_BUDGET_WINDOW_MS)
+            else -> _resumeAtEpochMs.value = null
         }
     }
 
     private fun scheduleResume(atEpochMs: Long) {
         if (resumeJob?.isActive == true) return
+        _resumeAtEpochMs.value = atEpochMs
         resumeJob = mainScope.launch {
             delay((atEpochMs - WatchedClock.nowEpochMs()).coerceAtLeast(1_000L))
+            _resumeAtEpochMs.value = null
             lastRequest?.let { request -> hydrate(request) }
         }
     }
@@ -2897,10 +2931,12 @@ private object ProfileTitleFactsStore {
         val failuresSnapshot = failures.toMap()
         val refreshedSnapshot = _refreshedAtByProfile.value
         val fullSnapshotTimes = fullSnapshotAtByProfile.toMap()
+        val budgetStartedAt = budgetWindowStartedAtEpochMs
+        val budgetUsed = fetchesInWindow
         saveJob?.cancel()
         saveJob = ioScope.launch {
             delay(SAVE_DEBOUNCE_MS)
-            writeToDisk(factsSnapshot, failuresSnapshot, refreshedSnapshot, fullSnapshotTimes)
+            writeToDisk(factsSnapshot, failuresSnapshot, refreshedSnapshot, fullSnapshotTimes, budgetStartedAt, budgetUsed)
         }
     }
 
@@ -2920,6 +2956,8 @@ private object ProfileTitleFactsStore {
         failuresSnapshot: Map<String, Long>,
         refreshedSnapshot: Map<Int, Long>,
         fullSnapshotTimes: Map<Int, Long>,
+        budgetStartedAt: Long,
+        budgetUsed: Int,
     ) {
         val now = WatchedClock.nowEpochMs()
         val stored = StoredProfileTitleFacts(
@@ -2927,6 +2965,8 @@ private object ProfileTitleFactsStore {
             failures = failuresSnapshot.filterValues { failedAt -> now - failedAt < FAILURE_RETRY_AFTER_MS },
             refreshedAtByProfile = refreshedSnapshot.mapKeys { (profileId, _) -> profileId.toString() },
             fullSnapshotAtByProfile = fullSnapshotTimes.mapKeys { (profileId, _) -> profileId.toString() },
+            budgetWindowStartedAtEpochMs = budgetStartedAt,
+            fetchesInWindow = budgetUsed,
         )
         try {
             ProfileTitleFactsStorage.save(json.encodeToString(StoredProfileTitleFacts.serializer(), stored))
@@ -2968,6 +3008,10 @@ private fun profileTitleFactsProgress(
 
 internal suspend fun clearProfileInsightTitleFacts() {
     ProfileTitleFactsStore.clearAll()
+}
+
+internal fun resumeProfileInsightTitleFacts() {
+    ProfileTitleFactsStore.onAppForegrounded()
 }
 
 private class ProfileInsightsRefreshContext(
@@ -3083,6 +3127,7 @@ private fun ProfileInsightsRefreshStatusRow(
     onRefresh: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val resumeAtEpochMs by ProfileTitleFactsStore.resumeAtEpochMs.collectAsStateWithLifecycle()
     val now by produceState(WatchedClock.nowEpochMs()) {
         while (true) {
             delay(60_000L)
@@ -3119,12 +3164,24 @@ private fun ProfileInsightsRefreshStatusRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (factsProgress != null && factsProgress.detailsPending) {
+                val resumeInMinutes = resumeAtEpochMs
+                    ?.let { resumeAt -> ((resumeAt - now + ProfileInsightsMinuteMs - 1) / ProfileInsightsMinuteMs).toInt() }
+                    ?.takeIf { minutes -> minutes > 0 }
                 Text(
-                    text = stringResource(
-                        Res.string.profile_insights_details_progress,
-                        factsProgress.detailsResolved,
-                        factsProgress.detailsTotal,
-                    ),
+                    text = if (resumeInMinutes != null) {
+                        stringResource(
+                            Res.string.profile_insights_details_progress_paused,
+                            factsProgress.detailsResolved,
+                            factsProgress.detailsTotal,
+                            resumeInMinutes,
+                        )
+                    } else {
+                        stringResource(
+                            Res.string.profile_insights_details_progress,
+                            factsProgress.detailsResolved,
+                            factsProgress.detailsTotal,
+                        )
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.colors.textMuted,
                     maxLines = 1,

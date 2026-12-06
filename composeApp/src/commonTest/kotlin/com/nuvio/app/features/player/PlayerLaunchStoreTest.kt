@@ -33,6 +33,24 @@ class PlayerLaunchStoreTest {
         assertNull(PlayerLaunchStore.get(launchId))
     }
 
+    @Test
+    fun clearingDoesNotLetStaleCallbacksTargetANewLaunch() {
+        PlayerLaunchStore.clear()
+        val oldId = PlayerLaunchStore.put(testLaunch())
+        PlayerLaunchStore.clear()
+        val newLaunch = testLaunch().copy(title = "New profile")
+        val newId = PlayerLaunchStore.put(newLaunch)
+        kotlin.test.assertNotEquals(oldId, newId)
+
+        PlayerLaunchStore.update(oldId) { it.copy(title = "Stale update") }
+        PlayerLaunchStore.markExited(oldId)
+        PlayerLaunchStore.remove(oldId)
+
+        assertNull(PlayerLaunchStore.get(oldId))
+        assertEquals(newLaunch, PlayerLaunchStore.get(newId))
+        PlayerLaunchStore.clear()
+    }
+
     private fun testLaunch() = PlayerLaunch(
         profileId = 1,
         title = "Title",

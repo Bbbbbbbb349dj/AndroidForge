@@ -1,4 +1,10 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.details.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 
 import com.nuvio.app.features.details.seasonLabel
 import androidx.compose.animation.AnimatedContent
@@ -11,7 +17,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -29,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,7 +64,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -71,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.format.formatCompactReleaseDate
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.ui.NuvioAnimatedWatchedBadge
@@ -969,6 +975,26 @@ private fun EpisodeHorizontalCard(
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEpisodeHorizontalCard(video = video, userRating = userRating, fallbackImage = fallbackImage, progressEntry = progressEntry, tmdbRating = tmdbRating, imdbRating = imdbRating, isWatched = isWatched, downloadItem = downloadItem, episodeRatingsVisibility = episodeRatingsVisibility, blurUnwatchedEpisodes = blurUnwatchedEpisodes, metrics = metrics, onClick = onClick, onLongPress = onLongPress)
+    else OriginalEpisodeHorizontalCard(video = video, userRating = userRating, fallbackImage = fallbackImage, progressEntry = progressEntry, tmdbRating = tmdbRating, imdbRating = imdbRating, isWatched = isWatched, downloadItem = downloadItem, episodeRatingsVisibility = episodeRatingsVisibility, blurUnwatchedEpisodes = blurUnwatchedEpisodes, metrics = metrics, onClick = onClick, onLongPress = onLongPress)
+}
+
+@Composable
+private fun OriginalEpisodeHorizontalCard(
+    video: MetaVideo,
+    userRating: Int? = null,
+    fallbackImage: String?,
+    progressEntry: WatchProgressEntry?,
+    tmdbRating: Double?,
+    imdbRating: Double?,
+    isWatched: Boolean,
+    downloadItem: DownloadItem? = null,
+    episodeRatingsVisibility: EpisodeRatingsVisibility,
+    blurUnwatchedEpisodes: Boolean,
+    metrics: EpisodeHorizontalCardMetrics,
+    onClick: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+) {
     val cardShape = RoundedCornerShape(metrics.cornerRadius)
     val showsRating = episodeRatingsVisibility.showRating(isWatched)
     val tmdbRatingLabel = remember(tmdbRating, showsRating) {
@@ -978,7 +1004,7 @@ private fun EpisodeHorizontalCard(
         imdbRating?.takeIf { it > 0.0 && showsRating }?.let(::formatEpisodeRating)
     }
     val hasAnyRating = tmdbRatingLabel != null || imdbRatingLabel != null || userRating != null
-    val formattedDate = remember(video.released) { video.released?.let { formatReleaseDateForDisplay(it) } }
+    val formattedDate = remember(video.released) { video.released?.let { formatCompactReleaseDate(it) } }
     val runtimeLabel = remember(video.runtime) { video.runtime?.takeIf { it > 0 }?.let(::formatEpisodeRuntime) }
     val episodeImage = rememberEpisodeImageState(video.thumbnail, fallbackImage)
     val imageUrl = episodeImage.url
@@ -1098,16 +1124,37 @@ private fun EpisodeHorizontalCard(
             )
 
             if (!video.overview.isNullOrBlank()) {
-                Text(
-                    text = video.overview,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = metrics.bodyTextSize,
-                        lineHeight = metrics.bodyLineHeight,
-                    ),
-                    color = Color.White.copy(alpha = 0.86f),
-                    maxLines = metrics.overviewMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                var epExpanded by remember(video.id) { mutableStateOf(false) }
+                var epCanExpand by remember(video.id, video.overview) { mutableStateOf(false) }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = video.overview,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = metrics.bodyTextSize,
+                            lineHeight = metrics.bodyLineHeight,
+                        ),
+                        color = Color.White.copy(alpha = 0.86f),
+                        maxLines = if (epExpanded) Int.MAX_VALUE else metrics.overviewMaxLines,
+                        overflow = if (epExpanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+                        onTextLayout = { result ->
+                            if (!epExpanded && result.hasVisualOverflow) {
+                                epCanExpand = true
+                            }
+                        },
+                    )
+                    if (epCanExpand || epExpanded) {
+                        Text(
+                            text = if (epExpanded) "Show less" else "⋯ Show more",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { epExpanded = !epExpanded }
+                                .padding(vertical = 2.dp),
+                        )
+                    }
+                }
             }
 
             if (runtimeLabel != null || hasAnyRating || formattedDate != null) {
@@ -1529,6 +1576,28 @@ private fun EpisodeListCard(
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernEpisodeListCard(video = video, userRating = userRating, fallbackImage = fallbackImage, progressEntry = progressEntry, tmdbRating = tmdbRating, imdbRating = imdbRating, isWatched = isWatched, downloadItem = downloadItem, episodeRatingsVisibility = episodeRatingsVisibility, blurUnwatchedEpisodes = blurUnwatchedEpisodes, sizing = sizing, modifier = modifier, highlightQuery = highlightQuery, onClick = onClick, onLongPress = onLongPress)
+    else OriginalEpisodeListCard(video = video, userRating = userRating, fallbackImage = fallbackImage, progressEntry = progressEntry, tmdbRating = tmdbRating, imdbRating = imdbRating, isWatched = isWatched, downloadItem = downloadItem, episodeRatingsVisibility = episodeRatingsVisibility, blurUnwatchedEpisodes = blurUnwatchedEpisodes, sizing = sizing, modifier = modifier, highlightQuery = highlightQuery, onClick = onClick, onLongPress = onLongPress)
+}
+
+@Composable
+private fun OriginalEpisodeListCard(
+    video: MetaVideo,
+    userRating: Int? = null,
+    fallbackImage: String?,
+    progressEntry: WatchProgressEntry?,
+    tmdbRating: Double?,
+    imdbRating: Double?,
+    isWatched: Boolean,
+    downloadItem: DownloadItem? = null,
+    episodeRatingsVisibility: EpisodeRatingsVisibility,
+    blurUnwatchedEpisodes: Boolean,
+    sizing: SeriesContentSizing,
+    modifier: Modifier = Modifier,
+    highlightQuery: String? = null,
+    onClick: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+) {
     val matchStyle = episodeMatchStyle()
     // Localized title from upstream, with the fork's search-match highlighting on top.
     val displayTitle = localizedEpisodeTitle(video.title, video.episode) ?: video.title
@@ -1552,7 +1621,7 @@ private fun EpisodeListCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(sizing.cardHeight)
+            .heightIn(min = sizing.cardHeight)
             .clip(cardShape)
             .ambientLiquidGlass(
                 shape = cardShape,
@@ -1572,12 +1641,13 @@ private fun EpisodeListCard(
             ),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
         ) {
             Box(
                 modifier = Modifier
                     .width(sizing.imageWidth)
-                    .fillMaxHeight()
+                    .height(sizing.cardHeight)
                     .clip(RoundedCornerShape(topStart = cornerRadius, bottomStart = cornerRadius)),
             ) {
                 val episodeImage = rememberEpisodeImageState(video.thumbnail, fallbackImage)
@@ -1646,7 +1716,6 @@ private fun EpisodeListCard(
 
             Column(
                 modifier = Modifier
-                    .fillMaxHeight()
                     .weight(1f)
                     .padding(
                         start = sizing.contentHorizontalPadding,
@@ -1697,6 +1766,8 @@ private fun EpisodeListCard(
                 }
 
                 if (!video.overview.isNullOrBlank() && overviewText != null) {
+                    var overviewExpanded by remember(video.id) { mutableStateOf(false) }
+                    var overviewCanExpand by remember(video.id, overviewText) { mutableStateOf(false) }
                     Text(
                         text = overviewText,
                         style = MaterialTheme.typography.bodyMedium.copy(
@@ -1704,9 +1775,26 @@ private fun EpisodeListCard(
                             lineHeight = sizing.bodyLineHeight,
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = sizing.overviewMaxLines,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = if (overviewExpanded) Int.MAX_VALUE else sizing.overviewMaxLines,
+                        overflow = if (overviewExpanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+                        onTextLayout = { result ->
+                            if (!overviewExpanded && result.hasVisualOverflow) {
+                                overviewCanExpand = true
+                            }
+                        },
                     )
+                    if (overviewCanExpand || overviewExpanded) {
+                        Text(
+                            text = if (overviewExpanded) "Show less" else "⋯ Show more",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { overviewExpanded = !overviewExpanded }
+                                .padding(vertical = 2.dp),
+                        )
+                    }
                 }
             }
         }
@@ -1911,5 +1999,329 @@ private fun rememberEpisodeImageState(thumbnail: String?, fallbackImage: String?
     val url = if (primary != null && !primaryFailed) primary else fallback
     return EpisodeImageState(url) {
         if (primary != null && url == primary && fallback != null && fallback != primary) primaryFailed = true
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEpisodeListCard(
+    video: MetaVideo,
+    userRating: Int? = null,
+    fallbackImage: String?,
+    progressEntry: WatchProgressEntry?,
+    tmdbRating: Double?,
+    imdbRating: Double?,
+    isWatched: Boolean,
+    downloadItem: DownloadItem? = null,
+    episodeRatingsVisibility: EpisodeRatingsVisibility,
+    blurUnwatchedEpisodes: Boolean,
+    sizing: SeriesContentSizing,
+    modifier: Modifier = Modifier,
+    highlightQuery: String? = null,
+    onClick: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+) {
+    val matchStyle = episodeMatchStyle()
+    // Localized title from upstream, with the fork's search-match highlighting on top.
+    val displayTitle = localizedEpisodeTitle(video.title, video.episode) ?: video.title
+    val titleText = remember(displayTitle, highlightQuery, matchStyle) {
+        highlightEpisodeMatches(displayTitle, highlightQuery, matchStyle)
+    }
+    val overviewText = remember(video.overview, highlightQuery, matchStyle) {
+        video.overview?.let { highlightEpisodeMatches(it, highlightQuery, matchStyle) }
+    }
+    val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
+    val cardShape = RoundedCornerShape(maxOf(18.dp, cornerRadius))
+    val showsRating = episodeRatingsVisibility.showRating(isWatched)
+    val tmdbRatingLabel = remember(tmdbRating, showsRating) {
+        tmdbRating?.takeIf { it > 0.0 && showsRating }?.let(::formatEpisodeRating)
+    }
+    val imdbRatingLabel = remember(imdbRating, showsRating) {
+        imdbRating?.takeIf { it > 0.0 && showsRating }?.let(::formatEpisodeRating)
+    }
+    val hasAnyRating = tmdbRatingLabel != null || imdbRatingLabel != null || userRating != null
+    val formattedDate = remember(video.released) { video.released?.let { formatReleaseDateForDisplay(it) } }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = sizing.cardHeight)
+            .clip(cardShape)
+            .ambientLiquidGlass(
+                shape = cardShape,
+                tint = MaterialTheme.colorScheme.surfaceContainer,
+                fallback = MaterialTheme.colorScheme.surfaceContainer,
+                blurRadius = 18.dp,
+            )
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.1f),
+                shape = cardShape,
+            )
+            .combinedClickable(
+                enabled = onClick != null || onLongPress != null,
+                onClick = { onClick?.invoke() },
+                onLongClick = onLongPress,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(sizing.imageWidth)
+                    .height(sizing.cardHeight)
+                    .clip(RoundedCornerShape(topStart = cornerRadius, bottomStart = cornerRadius)),
+            ) {
+                val episodeImage = rememberEpisodeImageState(video.thumbnail, fallbackImage)
+                val imageUrl = episodeImage.url
+                val shouldBlurArtwork = blurUnwatchedEpisodes && !isWatched
+                if (imageUrl != null) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = video.title,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
+                        contentScale = ContentScale.Crop,
+                        onError = { episodeImage.onError() },
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 8.dp, top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EpisodeCodeBadge(
+                        text = video.episodeBadge(),
+                        textSize = sizing.badgeTextSize,
+                        radius = sizing.badgeRadius,
+                        horizontalPadding = sizing.badgeHorizontalPadding,
+                        verticalPadding = sizing.badgeVerticalPadding,
+                        backgroundAlpha = 0.85f,
+                    )
+                    if (downloadItem != null) {
+                        EpisodeDownloadBadge(downloadItem = downloadItem)
+                    }
+                }
+
+                NuvioAnimatedWatchedBadge(
+                    isVisible = isWatched,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
+                )
+
+                EpisodeAvailabilityBadge(
+                    video = video,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(
+                            start = 8.dp,
+                            end = 8.dp,
+                            bottom = if (progressEntry != null && progressEntry.durationMs > 0L && !progressEntry.isCompleted) {
+                                24.dp
+                            } else {
+                                8.dp
+                            },
+                        ),
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(
+                        start = sizing.contentHorizontalPadding,
+                        end = sizing.contentHorizontalPadding,
+                        top = sizing.contentVerticalPadding,
+                        bottom = sizing.contentVerticalPadding,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(sizing.contentSpacing),
+            ) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = sizing.titleTextSize,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = sizing.titleLineHeight,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = sizing.titleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                if (formattedDate != null || hasAnyRating) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        formattedDate?.let { date ->
+                            Text(
+                                text = date,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = sizing.metaTextSize,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        EpisodeRatingBadges(
+                            imdbRating = imdbRatingLabel,
+                            tmdbRating = tmdbRatingLabel,
+                            userRating = userRating,
+                            logoSize = 12.dp,
+                            textSize = sizing.metaTextSize,
+                        )
+                    }
+                }
+
+                if (!video.overview.isNullOrBlank() && overviewText != null) {
+                    var overviewExpanded by remember(video.id) { mutableStateOf(false) }
+                    var overviewCanExpand by remember(video.id, overviewText) { mutableStateOf(false) }
+                    Text(
+                        text = overviewText,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = sizing.bodyTextSize,
+                            lineHeight = sizing.bodyLineHeight,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (overviewExpanded) Int.MAX_VALUE else sizing.overviewMaxLines,
+                        overflow = if (overviewExpanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+                        onTextLayout = { result ->
+                            if (!overviewExpanded && result.hasVisualOverflow) {
+                                overviewCanExpand = true
+                            }
+                        },
+                    )
+                    if (overviewCanExpand || overviewExpanded) {
+                        Text(
+                            text = if (overviewExpanded) "Show less" else "⋯ Show more",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { overviewExpanded = !overviewExpanded }
+                                .padding(vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        progressEntry
+            ?.takeIf { it.progressFraction > 0f && !it.isEffectivelyCompleted }
+            ?.let { entry ->
+                NuvioProgressBar(
+                    progress = entry.progressFraction,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .width(sizing.imageWidth - 24.dp)
+                        .padding(start = 12.dp, bottom = 10.dp),
+                    height = 5.dp,
+                    trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
+                    fillColor = MaterialTheme.colorScheme.primary,
+                )
+            }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernEpisodeHorizontalCard(
+    video: MetaVideo,
+    userRating: Int? = null,
+    fallbackImage: String?,
+    progressEntry: WatchProgressEntry?,
+    tmdbRating: Double?,
+    imdbRating: Double?,
+    isWatched: Boolean,
+    downloadItem: DownloadItem? = null,
+    episodeRatingsVisibility: EpisodeRatingsVisibility,
+    blurUnwatchedEpisodes: Boolean,
+    metrics: EpisodeHorizontalCardMetrics,
+    onClick: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+) {
+    val cardShape = RoundedCornerShape(metrics.cornerRadius)
+    val showsRating = episodeRatingsVisibility.showRating(isWatched)
+    val tmdbRatingLabel = remember(tmdbRating, showsRating) {
+        tmdbRating?.takeIf { it > 0.0 && showsRating }?.let(::formatEpisodeRating)
+    }
+    val imdbRatingLabel = remember(imdbRating, showsRating) {
+        imdbRating?.takeIf { it > 0.0 && showsRating }?.let(::formatEpisodeRating)
+    }
+    val hasAnyRating = tmdbRatingLabel != null || imdbRatingLabel != null || userRating != null
+    val formattedDate = remember(video.released) { video.released?.let { formatReleaseDateForDisplay(it) } }
+    val runtimeLabel = remember(video.runtime) { video.runtime?.takeIf { it > 0 }?.let(::formatEpisodeRuntime) }
+    val episodeImage = rememberEpisodeImageState(video.thumbnail, fallbackImage)
+    val imageUrl = episodeImage.url
+    val visibleProgressEntry = progressEntry?.takeIf { it.progressFraction > 0f && !it.isEffectivelyCompleted }
+    val progressBarHeight = 3.dp
+    val progressBarContentSpacing = 6.dp
+    val progressBarBottomSpacing = 8.dp
+    val contentBottomPadding = if (visibleProgressEntry != null) {
+        progressBarContentSpacing + progressBarHeight + progressBarBottomSpacing
+    } else {
+        metrics.contentBottomPadding
+    }
+    Column(Modifier.width(metrics.cardWidth).clip(RoundedCornerShape(22.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .posterCardClickable(onClick = onClick, onLongClick = onLongPress, zoomImageUrl = imageUrl,
+            zoomCornerRadius = metrics.cornerRadius), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            if (imageUrl != null) AsyncImage(imageUrl, video.title, Modifier.fillMaxSize()
+                .then(if (blurUnwatchedEpisodes && !isWatched) Modifier.blur(18.dp) else Modifier),
+                contentScale = ContentScale.Crop, onError = { episodeImage.onError() })
+            NuvioAnimatedWatchedBadge(isVisible = isWatched, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
+            EpisodeAvailabilityBadge(video, Modifier.align(Alignment.TopStart).padding(10.dp))
+            if (visibleProgressEntry != null) NuvioProgressBar(visibleProgressEntry.progressFraction,
+                Modifier.align(Alignment.BottomStart).fillMaxWidth(), height = 4.dp)
+        }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(video.episodeBadge(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (downloadItem != null) EpisodeDownloadBadge(downloadItem)
+            }
+            Text(localizedEpisodeTitle(video.title, video.episode) ?: video.title,
+                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!video.overview.isNullOrBlank()) {
+                var expanded by remember(video.id) { mutableStateOf(false) }
+                var overflow by remember(video.id, video.overview) { mutableStateOf(false) }
+                Text(video.overview, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (expanded) Int.MAX_VALUE else metrics.overviewMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!expanded && it.hasVisualOverflow) overflow = true })
+                if (overflow || expanded) Text(if (expanded) "Show less" else "Show more",
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { expanded = !expanded }.padding(vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                runtimeLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                formattedDate?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            if (hasAnyRating) androidx.compose.material3.Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF192131)) {
+                Row(Modifier.padding(8.dp)) {
+                    EpisodeRatingBadges(imdbRating = imdbRatingLabel, tmdbRating = tmdbRatingLabel, userRating = userRating,
+                        logoSize = metrics.tmdbLogoSize, textSize = metrics.metaTextSize)
+                }
+            }
+        }
     }
 }

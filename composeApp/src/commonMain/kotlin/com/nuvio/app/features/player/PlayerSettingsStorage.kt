@@ -47,8 +47,12 @@ internal expect object PlayerSettingsStorage {
     fun saveSwipeToSeekEnabled(enabled: Boolean)
     fun loadPlayerControlGlassEnabled(): Boolean?
     fun savePlayerControlGlassEnabled(enabled: Boolean)
+    fun loadAvoidDisplayCutout(): Boolean?
+    fun saveAvoidDisplayCutout(enabled: Boolean)
     fun loadShowSkipButtons(): Boolean?
     fun saveShowSkipButtons(enabled: Boolean)
+    fun loadShowEndTime(): Boolean?
+    fun saveShowEndTime(enabled: Boolean)
     fun loadSeekPreviewEnabled(): Boolean?
     fun saveSeekPreviewEnabled(enabled: Boolean)
     fun loadMovieRecommendationsEnabled(): Boolean?
@@ -79,6 +83,8 @@ internal expect object PlayerSettingsStorage {
     fun saveSubtitleBackgroundColor(colorHex: String)
     fun loadSubtitleAppearance(): String?
     fun saveSubtitleAppearance(value: String)
+    fun loadAssSubtitleStyle(): String?
+    fun saveAssSubtitleStyle(value: String)
     fun loadSubtitleOutlineColor(): String?
     fun saveSubtitleOutlineColor(colorHex: String)
     fun loadSubtitleOutlineEnabled(): Boolean?
@@ -113,6 +119,8 @@ internal expect object PlayerSettingsStorage {
     fun saveAndroidAnimeUpscaleEnabled(enabled: Boolean)
     fun loadAndroidAnimeLineSharpenEnabled(): Boolean?
     fun saveAndroidAnimeLineSharpenEnabled(enabled: Boolean)
+    fun loadNightMode(): String?
+    fun saveNightMode(value: String)
     fun loadDecoderPriority(): Int?
     fun saveDecoderPriority(priority: Int)
     fun loadMapDV7ToHevc(): Boolean?

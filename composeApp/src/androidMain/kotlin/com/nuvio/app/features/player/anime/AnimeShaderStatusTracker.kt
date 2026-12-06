@@ -5,6 +5,12 @@ import com.nuvio.app.features.player.AnimeEnhancementStatus
 internal class AnimeShaderStatusTracker(
     private val onChanged: (AnimeEnhancementStatus?) -> Unit,
 ) {
+    @Volatile var bypassEffects: Boolean = false
+        private set
+    /** One-way for this playback session: avoid repeated effect reconfiguration/oscillation. */
+    fun onDroppedFrames(count: Int, elapsedMs: Long) {
+        if (count >= 5 && elapsedMs in 1..5_000 && count * 1000L >= elapsedMs * 2L) bypassEffects = true
+    }
     private var owner: Any? = null
     private var status: AnimeEnhancementStatus? = null
 

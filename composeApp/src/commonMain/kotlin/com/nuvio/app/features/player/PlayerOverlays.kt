@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -179,16 +178,7 @@ internal fun PauseMetadataOverlay(
     val logoUrl = logo?.takeIf { it.isNotBlank() }
 
     BoxWithConstraints(
-        modifier = modifier
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.85f),
-                        Color.Black.copy(alpha = 0.45f),
-                        Color.Transparent,
-                    ),
-                ),
-            ),
+        modifier = modifier,
     ) {
         val compactHeight = maxHeight < 420.dp
         val veryCompactHeight = maxHeight < 340.dp

@@ -1,0 +1,19 @@
+{
+  "status": "build_only_requested_runtime_unverified",
+  "apk_packaging_allowed": true,
+  "reason": "Latest user instruction: finish source implementation, then package without further verification or tests. No audit pass is claimed.",
+  "required_before_packaging": [
+    "Compile and sign the implementation checkout; do not execute optional tests or device verification."
+  ],
+  "runtime_audit": "not_run_latest_user_instruction_skips_further_audit",
+  "latest_completed_packaging_attempt": "46902994368_failed_compilation",
+  "subsequent_packaging_attempt": "46904326732_cancelled_before_completion",
+  "host_audit_run": 46905859881,
+  "host_audit_status": "failed_11_of_300_reported_entries_including_SDK_setup_failure",
+  "shared_android_compilation": "passed_on_30ea539_not_runtime_acceptance",
+  "implementation_status": "ready_for_build",
+  "implementation_packaging_run": 46911001312,
+  "implementation_packaging_status": "success",
+  "implementation_packaged_source": "4c65692babdda764279fc7535eaf8534302c1cf9",
+  "implementation_optional_tests": "not_run_as_requested"
+}

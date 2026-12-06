@@ -3,10 +3,16 @@ package com.nuvio.app.features.streams
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.features.usenet.UsenetStreamSource
+import com.nuvio.app.features.usenet.BuiltInUsenetOrder
+import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.fetchAddonResponseText
+import com.nuvio.app.features.cloudstream.CloudStreamRepository
+import com.nuvio.app.features.cloudstream.parseCloudStreamRouteId
+import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.debrid.DebridSettings
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DebridStreamPresentation
@@ -22,17 +28,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_failed_to_load_scraper
 import org.jetbrains.compose.resources.getString
 
 internal data class StreamSourceTargets(
+    val usenetSource: UsenetStreamSource? = null,
     val serverSources: List<ServerStreamSource>,
     val streamAddons: List<InstalledStreamAddonTarget>,
     val pluginProviderGroups: List<PluginProviderGroup>,
@@ -66,6 +70,7 @@ internal object StreamSourceLoader {
         season: Int?,
         episode: Int?,
         forceRefresh: Boolean = false,
+        parentMetaId: String? = null,
         pluginUiState: PluginsUiState = if (AppFeaturePolicy.pluginsEnabled) {
             PluginRepository.initialize()
             PluginRepository.uiState.value
@@ -98,10 +103,15 @@ internal object StreamSourceLoader {
             )
         }
 
-        val installedAddonOrder = streamAddons.map { it.addonName }
+        val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
+        val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
+            streamAddons.map { it.addonName }, streamAddons.map { it.manifest.transportUrl },
+            usenetSource?.addonName, UsenetRepository.sources().addonsAbove,
+        )
         val installedAddonIds = streamAddons.map { it.addonId }.toSet()
 
         return StreamSourceTargets(
+            usenetSource = usenetSource,
             serverSources = serverSources,
             streamAddons = streamAddons,
             pluginProviderGroups = pluginProviderGroups,
@@ -252,6 +262,12 @@ internal object StreamSourceLoader {
      * Loads every source's streams for one title and returns them in display order. Sources that
      * haven't answered within [timeoutMs] are left out.
      */
+    private data class SourceEmission(
+        val index: Int,
+        val group: AddonStreamGroup,
+        val isFinal: Boolean,
+    )
+
     suspend fun loadStreams(
         type: String,
         videoId: String,
@@ -259,34 +275,199 @@ internal object StreamSourceLoader {
         episode: Int?,
         embeddedStreams: List<StreamItem>,
         timeoutMs: Long,
+        meta: MetaDetails? = null,
+        parentMetaId: String? = meta?.id,
+        onProgress: ((List<StreamItem>) -> Unit)? = null,
+        includeAddon: (addonName: String) -> Boolean = { true },
+        includePlugin: (scraperName: String) -> Boolean = { true },
+        includeOtherSourcesWithEmbedded: Boolean = false,
     ): List<StreamItem> {
         val streamBadgeRules = StreamBadgeSettingsRepository.snapshot()
         val debridSettings = DebridSettingsRepository.snapshot()
         fun present(group: AddonStreamGroup) = presentStreamGroup(group, streamBadgeRules, debridSettings)
 
-        if (embeddedStreams.isNotEmpty()) {
+        if (embeddedStreams.isNotEmpty() && !includeOtherSourcesWithEmbedded) {
             val group = embeddedStreamGroup(embeddedStreams)
             return present(group).streams
         }
 
-        val targets = resolveTargets(type = type, videoId = videoId, season = season, episode = episode)
-        val sources =
-            targets.streamAddons.map { addon ->
-                StreamSource(addon.addonName, addon.addonId) {
-                    val group = fetchAddonGroup(addon, type, videoId, forceRefresh = false)
-                    checkDebridCache(group, targets.streamAddonIds)
-                }
-            } + targets.pluginProviderGroups.map { providerGroup ->
-                StreamSource(providerGroup.addonName, providerGroup.addonId) {
-                    loadPluginProviderGroup(providerGroup, type, videoId, season, episode)
-                }
-            } + targets.serverSources.map { source ->
-                StreamSource(source.addonName, source.addonId) { source.load() }
+        val targets = resolveTargets(type = type, videoId = videoId, season = season, episode = episode, parentMetaId = parentMetaId)
+        val directCloudRoute = parseCloudStreamRouteId(videoId)
+            ?: meta?.id?.takeIf { type.equals("movie", ignoreCase = true) }?.let(::parseCloudStreamRouteId)
+        val cloudStreamSearchRequest = if (AppFeaturePolicy.pluginsEnabled) {
+            val fallbackReq = buildCloudStreamSearchRequest(
+                type = type,
+                videoId = videoId,
+                parentMetaId = meta?.id,
+                parentMetaType = meta?.type ?: type,
+                season = season,
+                episode = episode,
+                searchTitle = meta?.name,
+            )
+            if (fallbackReq != null) {
+                fallbackReq.copy(
+                    year = fallbackReq.year ?: meta?.releaseInfo.cloudStreamReleaseYear(),
+                    genres = fallbackReq.genres.ifEmpty { meta?.genres.orEmpty() },
+                )
+            } else if (meta != null && meta.name.isNotBlank()) {
+                CloudStreamSearchRequest(
+                    title = meta.name,
+                    type = type,
+                    year = meta.releaseInfo.cloudStreamReleaseYear(),
+                    season = season,
+                    episode = episode,
+                    episodeTitle = meta.videos.firstOrNull {
+                        (season == null || it.season == season) && (episode == null || it.episode == episode)
+                    }?.title,
+                    externalId = sequenceOf(videoId, meta.id)
+                        .map(String::trim)
+                        .firstOrNull { it.matches(Regex("^tt\\d{5,12}$", RegexOption.IGNORE_CASE)) },
+                    genres = meta.genres,
+                )
+            } else {
+                null
             }
+        } else {
+            null
+        }
+        val cloudStreamGroups = if (AppFeaturePolicy.pluginsEnabled) {
+            cloudStreamProviderGroupsForRequest(type = type, request = cloudStreamSearchRequest)
+        } else {
+            emptyList()
+        }
+        val emissions = Channel<SourceEmission>(Channel.UNLIMITED)
+        var nextSourceIndex = 0
+
+        val directCloudSources = if (directCloudRoute != null && AppFeaturePolicy.pluginsEnabled) {
+            CloudStreamRepository.initialize()
+            val pluginItem = CloudStreamRepository.uiState.value.plugins
+                .firstOrNull { it.metadata.id.value == directCloudRoute.providerId }
+            val directName = pluginItem?.metadata?.name ?: "CloudStream"
+            val directAddonId = cloudStreamAddonId(directCloudRoute.providerId)
+            val myIndex = nextSourceIndex++
+            listOf(
+                StreamSource(directName, directAddonId) {
+                    val items = loadCloudStreamRouteProgressive(
+                        providerId = directCloudRoute.providerId,
+                        providerName = directName,
+                        linkData = directCloudRoute.data,
+                        onProgress = { partialItems ->
+                            if (partialItems.isNotEmpty()) {
+                                emissions.trySend(
+                                    SourceEmission(
+                                        index = myIndex,
+                                        group = present(
+                                            AddonStreamGroup(
+                                                addonName = directName,
+                                                addonId = directAddonId,
+                                                streams = partialItems.sortedForGroupedDisplay(),
+                                                isLoading = true,
+                                            ),
+                                        ),
+                                        isFinal = false,
+                                    ),
+                                )
+                            }
+                        },
+                    ).getOrThrow()
+                    AddonStreamGroup(
+                        addonName = directName,
+                        addonId = directAddonId,
+                        streams = items.sortedForGroupedDisplay(),
+                        isLoading = false,
+                    )
+                },
+            )
+        } else {
+            emptyList()
+        }
+        val addonSources = targets.streamAddons.filter { includeAddon(it.addonName) }.map { addon ->
+            nextSourceIndex++
+            StreamSource(addon.addonName, addon.addonId) {
+                val group = fetchAddonGroup(addon, type, videoId, forceRefresh = false)
+                checkDebridCache(group, targets.streamAddonIds)
+            }
+        }
+        val pluginSources = targets.pluginProviderGroups.flatMap { providerGroup ->
+            providerGroup.scrapers.filter { includePlugin(it.name) }.map { scraper ->
+                nextSourceIndex++
+                StreamSource(providerGroup.addonName, providerGroup.addonId) {
+                    val completion = executePluginScraper(scraper, providerGroup, type, videoId, season, episode)
+                    AddonStreamGroup(
+                        addonName = providerGroup.addonName,
+                        addonId = providerGroup.addonId,
+                        streams = completion.streams.sortedForGroupedDisplay(),
+                        isLoading = false,
+                        error = completion.error,
+                    )
+                }
+            }
+        }
+        val csSources = cloudStreamGroups
+            .filter { includePlugin(it.addonName) }
+            .filterNot { it.providerId == directCloudRoute?.providerId }
+            .map { csGroup ->
+                val myIndex = nextSourceIndex++
+                StreamSource(csGroup.addonName, csGroup.addonId) {
+                    resolveCloudStreamProviderStreams(
+                        providerGroup = csGroup,
+                        request = cloudStreamSearchRequest,
+                        onProgress = { partialItems ->
+                            if (partialItems.isNotEmpty()) {
+                                emissions.trySend(
+                                    SourceEmission(
+                                        index = myIndex,
+                                        group = present(
+                                            AddonStreamGroup(
+                                                addonName = csGroup.addonName,
+                                                addonId = csGroup.addonId,
+                                                streams = partialItems.sortedForGroupedDisplay(),
+                                                isLoading = true,
+                                            ),
+                                        ),
+                                        isFinal = false,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        val serverSources = targets.serverSources.filter { includeAddon(it.addonName) }.map { source ->
+            nextSourceIndex++
+            StreamSource(source.addonName, source.addonId) { source.load() }
+        }
+        val usenetSources = listOfNotNull(targets.usenetSource?.takeIf { includeAddon(it.addonName) }?.let { source ->
+            val myIndex = nextSourceIndex++
+            StreamSource(source.addonName, source.addonId) {
+                var finalGroup = source.loadingGroup()
+                source.search().collect { group ->
+                    finalGroup = group
+                    if (group.isLoading) emissions.trySend(SourceEmission(myIndex, present(group), false))
+                }
+                finalGroup
+            }
+        })
+        val embeddedSources = if (embeddedStreams.isEmpty()) emptyList() else {
+            val group = embeddedStreamGroup(embeddedStreams)
+            listOf(StreamSource(group.addonName, group.addonId) { group })
+        }
+        // Append embedded links: provider emission indices above must stay unchanged.
+        val sources = directCloudSources + addonSources + pluginSources + csSources + serverSources + usenetSources + embeddedSources
         if (sources.isEmpty()) return emptyList()
 
-        val results = Channel<Pair<Int, AddonStreamGroup>>(Channel.UNLIMITED)
         val arrivedByIndex = mutableMapOf<Int, AddonStreamGroup>()
+        var lastEmittedStreams: List<StreamItem> = emptyList()
+
+        fun buildOrderedStreams(): List<StreamItem> {
+            val arrivedGroups = sources.indices.mapNotNull { arrivedByIndex[it] }
+            return StreamAutoPlaySelector.orderAddonStreams(
+                groups = arrivedGroups,
+                installedOrder = targets.installedAddonOrder,
+                preferredGroupIds = targets.preferredGroupIds,
+            ).flatMap { it.streams }
+        }
+
         val loadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             sources.forEachIndexed { index, source ->
@@ -298,13 +479,28 @@ internal object StreamSourceLoader {
                     } catch (e: Throwable) {
                         failedGroup(source.addonName, source.addonId, e)
                     }
-                    results.send(index to group)
+                    emissions.send(SourceEmission(index = index, group = group, isFinal = true))
                 }
             }
+            var completedFinals = 0
             withTimeoutOrNull(timeoutMs) {
-                repeat(sources.size) {
-                    val (index, group) = results.receive()
-                    arrivedByIndex[index] = group
+                while (completedFinals < sources.size) {
+                    val emission = emissions.receive()
+                    val existing = arrivedByIndex[emission.index]
+                    // Never overwrite a non-empty partial group with a timed-out empty group
+                    if (emission.group.streams.isNotEmpty() || existing == null) {
+                        arrivedByIndex[emission.index] = emission.group
+                    }
+                    if (emission.isFinal) {
+                        completedFinals += 1
+                    }
+                    if (onProgress != null && emission.group.streams.isNotEmpty()) {
+                        val orderedNow = buildOrderedStreams()
+                        if (orderedNow.isNotEmpty() && orderedNow != lastEmittedStreams) {
+                            lastEmittedStreams = orderedNow
+                            onProgress(orderedNow)
+                        }
+                    }
                 }
             }
         } catch (e: CancellationException) {
@@ -313,35 +509,10 @@ internal object StreamSourceLoader {
             log.w(e) { "Stream loading error: ${e.message}" }
         } finally {
             loadScope.cancel()
+            // Detached extension callbacks can arrive late; trySend must reject them.
+            emissions.close()
         }
 
-        val arrivedGroups = sources.indices.mapNotNull { arrivedByIndex[it] }
-        return StreamAutoPlaySelector.orderAddonStreams(
-            groups = arrivedGroups,
-            installedOrder = targets.installedAddonOrder,
-            preferredGroupIds = targets.preferredGroupIds,
-        ).flatMap { it.streams }
-    }
-
-    /** Runs every scraper of [providerGroup] and merges their streams into one group. */
-    private suspend fun loadPluginProviderGroup(
-        providerGroup: PluginProviderGroup,
-        type: String,
-        videoId: String,
-        season: Int?,
-        episode: Int?,
-    ): AddonStreamGroup = supervisorScope {
-        val streams = providerGroup.scrapers
-            .map { scraper ->
-                async { executePluginScraper(scraper, providerGroup, type, videoId, season, episode) }
-            }
-            .awaitAll()
-            .flatMap { it.streams }
-        AddonStreamGroup(
-            addonName = providerGroup.addonName,
-            addonId = providerGroup.addonId,
-            streams = streams.sortedForGroupedDisplay(),
-            isLoading = false,
-        )
+        return buildOrderedStreams()
     }
 }

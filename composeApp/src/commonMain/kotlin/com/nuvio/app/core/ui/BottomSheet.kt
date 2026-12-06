@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.core.ui
 
 import com.nuvio.app.core.ui.background.isGlassUiActive
@@ -17,6 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -103,6 +107,17 @@ fun NuvioModalBottomSheet(
     fullHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (isModernInterface) {
+        ModalBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState,
+            modifier = modifier.then(if (fullHeight) Modifier.fillMaxSize(.95f) else Modifier), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = containerColor, contentColor = contentColor,
+            dragHandle = if (showDragHandle) ({ BottomSheetDefaults.DragHandle() }) else null) {
+            CompositionLocalProvider(LocalBottomInsetsConsumed provides true) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = ModernDesign.pageInset).navigationBarsPadding(), content = content)
+            }
+        }
+        return
+    }
     if (usesNativeNuvioBottomSheet && !isGlassUiActive()) {
         NuvioNativeModalBottomSheet(
             onDismissRequest = onDismissRequest,
@@ -176,6 +191,19 @@ fun NuvioBottomSheetActionRow(
     selected: Boolean = false,
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioBottomSheetActionRow(title = title, onClick = onClick, modifier = modifier, icon = icon, selected = selected, trailingContent = trailingContent)
+    else OriginalNuvioBottomSheetActionRow(title = title, onClick = onClick, modifier = modifier, icon = icon, selected = selected, trailingContent = trailingContent)
+}
+
+@Composable
+fun OriginalNuvioBottomSheetActionRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    selected: Boolean = false,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
+) {
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = modifier
@@ -241,4 +269,20 @@ private fun NuvioBottomSheetDragHandle(modifier: Modifier = Modifier) {
             .clip(tokens.shapes.chip)
             .background(tokens.colors.borderStrong),
     )
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernNuvioBottomSheetActionRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    selected: Boolean = false,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
+) {
+    ModernChoiceRow(title = title, selected = selected, onClick = onClick, modifier = modifier.padding(vertical = 3.dp),
+        leading = { if (icon != null) Icon(icon, null, tint = MaterialTheme.nuvio.colors.accent, modifier = Modifier.size(22.dp)) },
+        trailing = { trailingContent?.invoke(this) })
 }

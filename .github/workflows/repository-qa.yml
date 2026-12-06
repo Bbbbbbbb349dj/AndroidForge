@@ -1,0 +1,172 @@
+name: Repository QA
+on:
+  push:
+    branches:
+      - arena/3ce57ebf-androidforge
+    paths:
+      - .github/workflows/repository-qa.yml
+      - qa/**
+  workflow_dispatch:
+    inputs:
+      recover_run:
+        description: Optional earlier QA run whose logs need recovery (no tests/build)
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+  actions: read
+  checks: write
+concurrency:
+  group: repository-qa-${{ github.ref }}-${{ inputs.recover_run || 'tests' }}
+  cancel-in-progress: true
+jobs:
+  host-and-lint:
+    if: ${{ inputs.recover_run == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: repository-qa-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            nuvio-enhanced-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+      - name: Configure SDK and bounded Gradle memory
+        run: |
+          chmod +x gradlew
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;3.22.1'
+      - name: Audit tracked file inventory
+        run: python3 qa/repository_audit.py --output repository-audit.json
+      - name: Current source regression guards
+        run: python3 -m unittest discover -s qa -p 'test_*.py' -v
+      - name: Release verification and Original UI regression tests
+        run: |
+          for test in test_verify_apk_signer.py test_android_install_gate.py test_vlc_native.py test_original_ui_preservation.py; do
+            python3 -m unittest discover -s tests -p "$test" -v
+          done
+          python3 -m unittest discover -s tests -p test_latest_player_batch_fixes.py -k runtime_wiring -v
+      - name: Run complete Android host suite without historical include filters
+        id: host
+        run: |
+          set -o pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+            :composeApp:testAndroidHostTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log
+      - name: Publish host compiler and regression diagnostics
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          HOST_OUTCOME: ${{ steps.host.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const text = fs.existsSync('host-tests.log') ? fs.readFileSync('host-tests.log', 'utf8') : 'Host tests did not run';
+            const lines = text.split('\n');
+            const selected = lines.filter(l => /^e: |^FAILURE:|^> Task.*FAILED|^\* What went wrong|^> .*|^.* > .* FAILED$|^.*tests completed/.test(l));
+            const summary = 'Host step outcome: ' + process.env.HOST_OUTCOME + '\n\n```text\n' + (selected.join('\n') || lines.slice(-70).join('\n')).slice(-55000) + '\n```';
+            await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
+              name: 'repository-host-diagnostics', head_sha: context.sha, status: 'completed',
+              conclusion: process.env.HOST_OUTCOME === 'success' ? 'success' : 'failure',
+              output: {title: 'Complete Android host suite diagnostics', summary}});
+      - name: Android lint
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+            :androidApp:lintFullDebug --no-daemon --stacktrace --max-workers=2 2>&1 | tee lint.log
+      - name: Upload audit evidence including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repository-qa-evidence
+          retention-days: 14
+          path: |
+            repository-audit.json
+            host-tests.log
+            lint.log
+            composeApp/build/reports/tests/
+            composeApp/build/test-results/
+            androidApp/build/reports/lint-results*
+
+  recover-prior-qa:
+    if: ${{ inputs.recover_run != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover QA log on runner and expose diagnostics through GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RECOVER_RUN: ${{ inputs.recover_run }}
+        run: |
+          set -euo pipefail
+          [[ "$RECOVER_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RECOVER_RUN" > prior-run.json 2>recovery-error.txt
+          gh api "repos/$GH_REPO/actions/runs/$RECOVER_RUN/jobs" > prior-jobs.json 2>>recovery-error.txt
+          JOB=$(python3 -c 'import json; j=json.load(open("prior-jobs.json")); print(next(x["id"] for x in j["jobs"] if x["name"]=="host-and-lint"))')
+          [[ "$JOB" =~ ^[0-9]+$ ]]
+          gh api --allow-escape-sequences "repos/$GH_REPO/actions/jobs/$JOB/logs" > recovered-qa.log 2>>recovery-error.txt
+          gh run download "$RECOVER_RUN" --name repository-qa-evidence --dir recovered-evidence
+          python3 qa/summarize_test_results.py recovered-evidence --output recovered-host-results.json
+      - uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const fs = require('fs');
+            const run = fs.existsSync('prior-run.json') ? JSON.parse(fs.readFileSync('prior-run.json', 'utf8')) : {id: 'unknown', head_sha: context.sha};
+            const error = fs.existsSync('recovery-error.txt') ? fs.readFileSync('recovery-error.txt', 'utf8') : '';
+            const text = fs.existsSync('recovered-qa.log') ? fs.readFileSync('recovered-qa.log', 'utf8') : '';
+            const lines = (text || error || 'No log was recovered').split('\n');
+            const selected = [...new Set(lines.filter(line =>
+              /e: file:|What went wrong:|FAILURE:| > .* FAILED|tests completed|Execution failed for task/.test(line)))];
+            await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
+              name: 'recovered-repository-qa-diagnostics', head_sha: run.head_sha,
+              status: 'completed', conclusion: 'neutral',
+              output: {title: 'Recovered QA logs (not a passing check)',
+                summary: 'Run ' + run.id + '\n```text\n' + (selected.join('\n') || lines.slice(-100).join('\n')).slice(0,55000) + '\n```'}});
+      - uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('recovered-host-results.json')) return;
+            const run = JSON.parse(fs.readFileSync('prior-run.json', 'utf8'));
+            const report = JSON.parse(fs.readFileSync('recovered-host-results.json', 'utf8'));
+            const chunks = []; let chunk = '';
+            for (const failure of report.failures) {
+              const text = JSON.stringify(failure, null, 2) + '\n';
+              if (chunk.length + text.length > 45000) { chunks.push(chunk); chunk = ''; }
+              chunk += text;
+            }
+            chunks.push(chunk);
+            for (let i = 0; i < chunks.length; i++) {
+              await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
+                name: 'repository-host-XML-results-' + (i + 1), head_sha: run.head_sha,
+                status: 'completed', conclusion: 'neutral',
+                output: {title: 'Recovered host results (not an acceptance check)',
+                  summary: JSON.stringify({results_present: report.results_present, counts: report.counts}) + '\n```json\n' + chunks[i] + '\n```'}});
+            }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovered-repository-qa-log
+          path: |
+            recovered-qa.log
+            recovered-host-results.json

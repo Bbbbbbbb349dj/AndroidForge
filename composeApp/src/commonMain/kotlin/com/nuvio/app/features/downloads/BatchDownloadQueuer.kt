@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nuvio.composeapp.generated.resources.downloads_preparing_batch
+import nuvio.composeapp.generated.resources.downloads_batch_ready
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.batch_download_failed_multiple
 import nuvio.composeapp.generated.resources.batch_download_failed_single
@@ -39,21 +41,38 @@ internal object BatchDownloadQueuer {
     private var queueJob = SupervisorJob()
 
     fun queue(meta: MetaDetails, items: List<BatchQueueItem>) {
+        if (items.isEmpty()) return
         val startingProfileId = ProfileRepository.activeProfileId
         scope.launch(queueJob + Dispatchers.Default) {
             var failedCount = 0
+            var readyCount = 0
+            withContext(Dispatchers.Main) {
+                NuvioToastController.show(getString(Res.string.downloads_preparing_batch, items.size))
+            }
+            var lastFailure: String? = null
             for (item in items) {
                 if (ProfileRepository.activeProfileId != startingProfileId) break
                 val target = meta.batchTargetFor(item.episode, item.season)
-                val streamToEnqueue = when (val resolved = resolveDownloadableStream(item.stream, target)) {
+                val resolution = try {
+                    resolveDownloadableStream(item.stream, target)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    failedCount++
+                    lastFailure = error.message ?: "Source resolution failed"
+                    continue
+                }
+                val streamToEnqueue = when (val resolved = resolution) {
                     is StreamCandidateResolution.Success -> resolved.stream
                     StreamCandidateResolution.MissingApiKey -> {
+                        lastFailure = "A debrid API key is required for this source"
                         // Only debrid sources need the key; other episodes may use direct links.
                         InAppLogger.warn("Downloads/Batch", "Missing debrid API key, skipping S${target.season}E${target.episode}")
                         failedCount++
                         continue
                     }
                     is StreamCandidateResolution.Failed -> {
+                        lastFailure = resolved.reason
                         InAppLogger.warn("Downloads/Batch", "Skipping S${target.season}E${target.episode}: ${resolved.reason}")
                         failedCount++
                         continue
@@ -62,10 +81,21 @@ internal object BatchDownloadQueuer {
 
                 val didEnqueue = withContext(Dispatchers.Main) {
                     if (ProfileRepository.activeProfileId != startingProfileId) return@withContext false
-                    if (!enqueue(meta, item.episode, target, streamToEnqueue)) failedCount++
+                    val result = enqueue(meta, item.episode, target, streamToEnqueue)
+                    if (!result.isSuccess) {
+                        failedCount++
+                        lastFailure = result.toastMessage()
+                    } else {
+                        readyCount++
+                    }
                     true
                 }
                 if (!didEnqueue) break
+            }
+            if (failedCount == 0 && readyCount > 0 && ProfileRepository.activeProfileId == startingProfileId) {
+                withContext(Dispatchers.Main) {
+                    NuvioToastController.show(getString(Res.string.downloads_batch_ready, readyCount))
+                }
             }
             if (failedCount > 0 && ProfileRepository.activeProfileId == startingProfileId) {
                 val message = if (failedCount == 1) {
@@ -73,7 +103,12 @@ internal object BatchDownloadQueuer {
                 } else {
                     Res.string.batch_download_failed_multiple
                 }
-                withContext(Dispatchers.Main) { NuvioToastController.show(getString(message, failedCount)) }
+                withContext(Dispatchers.Main) {
+                    NuvioToastController.show(
+                        if (meta.type.equals("movie", true)) "Could not queue ${meta.name}: ${lastFailure ?: "source unavailable"}"
+                        else "${getString(message, failedCount)} ${lastFailure.orEmpty()}",
+                    )
+                }
             }
         }
     }
@@ -84,7 +119,7 @@ internal object BatchDownloadQueuer {
         queueJob = SupervisorJob()
     }
 
-    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem): Boolean {
+    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem): DownloadEnqueueResult {
         val episodeDetails = episode.takeUnless { target.isSingleTitle }
         val result = DownloadsRepository.enqueueFromStream(
             contentType = meta.type,
@@ -104,7 +139,7 @@ internal object BatchDownloadQueuer {
         )
         val succeeded = result.isSuccess
         if (!succeeded) InAppLogger.warn("Downloads/Batch", "Enqueue returned ${result.name} for S${target.season}E${target.episode}")
-        return succeeded
+        return result
     }
 
     private sealed interface StreamCandidateResolution {

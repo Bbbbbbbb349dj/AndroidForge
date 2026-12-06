@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.LocalIndication
@@ -77,6 +79,7 @@ fun SubtitleStylePanel(
     onAutoSyncCapture: () -> Unit,
     onAutoSyncCueSelected: (SubtitleSyncCue) -> Unit,
     onAutoSyncReload: () -> Unit,
+    supportsAssStyleCustomization: Boolean = false,
 ) {
     val sectionGap = if (isCompact) 12.dp else 16.dp
 
@@ -105,7 +108,44 @@ fun SubtitleStylePanel(
                         (subtitleDelayMs + SUBTITLE_DELAY_STEP_MS).coerceAtMost(SUBTITLE_DELAY_MAX_MS),
                     )
                 },
+                // Hold-repeat: keep nudging by one step while the button is held.
+                onDecreaseHold = {
+                    onSubtitleDelayChanged(
+                        (subtitleDelayMs - SUBTITLE_DELAY_STEP_MS).coerceAtLeast(SUBTITLE_DELAY_MIN_MS),
+                    )
+                },
+                onIncreaseHold = {
+                    onSubtitleDelayChanged(
+                        (subtitleDelayMs + SUBTITLE_DELAY_STEP_MS).coerceAtMost(SUBTITLE_DELAY_MAX_MS),
+                    )
+                },
             )
+            // Fine / coarse nudge chips with a one-tap reset.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(-500, -100, -50, 50, 100, 500).forEach { deltaMs ->
+                    SubtitleDelayChip(
+                        label = buildString {
+                            if (deltaMs > 0) append('+') else append('\u2212')
+                            append(abs(deltaMs))
+                            append("ms")
+                        },
+                        highlighted = false,
+                        onClick = {
+                            onSubtitleDelayChanged(
+                                (subtitleDelayMs + deltaMs).coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS),
+                            )
+                        },
+                    )
+                }
+                SubtitleDelayChip(
+                    label = "0ms",
+                    highlighted = subtitleDelayMs == 0,
+                    onClick = onSubtitleDelayReset,
+                )
+            }
             SubtitleTextAction(
                 label = stringResource(Res.string.compose_player_reset),
                 onClick = onSubtitleDelayReset,
@@ -119,6 +159,7 @@ fun SubtitleStylePanel(
         SubtitleAppearanceControls(
             style = style,
             spacing = sectionGap,
+            supportsAssStyleCustomization = supportsAssStyleCustomization,
             onStyleChanged = onStyleChanged,
         )
 
@@ -143,6 +184,15 @@ fun SubtitleStylePanel(
 
 @Composable
 internal fun SubtitleStyleSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernSubtitleStyleSection(title = title, content = content)
+    else OriginalSubtitleStyleSection(title = title, content = content)
+}
+
+@Composable
+internal fun OriginalSubtitleStyleSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -429,6 +479,31 @@ private fun SubtitleHelperText(text: String) {
     )
 }
 
+@Composable
+private fun SubtitleDelayChip(
+    label: String,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (highlighted) Color.White.copy(alpha = 0.22f)
+                else Color.White.copy(alpha = 0.08f),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
 private fun formatSubtitleDelay(delayMs: Int): String {
     val sign = if (delayMs >= 0) "+" else "-"
     val absoluteMs = abs(delayMs)
@@ -442,4 +517,17 @@ private fun formatCueTimestamp(timeMs: Long): String {
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
     return "$minutes:${seconds.toString().padStart(2, '0')}"
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernSubtitleStyleSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernPanel {
+        com.nuvio.app.core.ui.ModernSectionHeading(title)
+        content()
+    }
 }

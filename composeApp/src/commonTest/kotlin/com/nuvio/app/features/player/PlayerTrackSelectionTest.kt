@@ -316,7 +316,7 @@ class PlayerTrackSelectionTest {
     }
 
     @Test
-    fun forcedToggleKeepsPreferredLanguagesForAddonFiltering() {
+    fun forcedToggleDoesNotReintroduceNonEnglishSecondaryLanguage() {
         val subtitles = listOf(
             addonSubtitle(id = "japanese", language = "ja"),
             addonSubtitle(id = "french", language = "fr"),
@@ -336,7 +336,7 @@ class PlayerTrackSelectionTest {
             settings = settings,
         )
 
-        assertEquals(listOf("french", "english"), visibleSubtitles.map { it.id })
+        assertEquals(listOf("english"), visibleSubtitles.map { it.id })
     }
 
     private fun audioTrack(language: String?) = AudioTrack(

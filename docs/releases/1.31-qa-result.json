@@ -1,0 +1,26 @@
+{
+  "version": "1.31",
+  "version_code": 310,
+  "source_sha": "27e357d9cbee0604e9fafb061e156691af59cf3c",
+  "build_run": 47612527407,
+  "build_result": "success",
+  "architecture": "arm64-v8a",
+  "package": "com.nuvio.enhanced",
+  "apk_size_bytes": 125095943,
+  "apk_sha256": "fa7ef2f471e678c019bc31b3358cf3ec535a265c1a6ccb68fd85f02970fa1341",
+  "qa_run": 47612511462,
+  "android_lint": "passed",
+  "host_tests": {
+    "tests": 2522,
+    "passed": 2456,
+    "failures": 66,
+    "errors": 0,
+    "skipped": 0
+  },
+  "python_tests": "qa/: 8 passed; tests/: 14 passed, 4 errors (historical helpers/local JVM tooling)",
+  "device_verification": "not_performed",
+  "whole_repository_line_by_line_audit": "unfinished; inventory is not semantic review",
+  "release_type": "public_prerelease_not_latest",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-enhanced-v1.31-apk",
+  "publication_run": 47613542197
+}

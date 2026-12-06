@@ -8,20 +8,20 @@ import kotlin.test.assertTrue
 class PlayerChaptersTest {
 
     private val chapters = listOf(
-        PlayerChapter(0L, "Intro"),
-        PlayerChapter(90_000L, "Part 1"),
-        PlayerChapter(600_000L, "Credits"),
+        PlayerChapter(startMs = 0L, title = "Intro"),
+        PlayerChapter(startMs = 90_000L, title = "Part 1"),
+        PlayerChapter(startMs = 600_000L, title = "Credits"),
     )
 
     @Test
     fun aLoneChapterIsNoChapters() {
-        assertTrue(PlayerChapters.normalize(listOf(PlayerChapter(0L, "Chapter 1"))).isEmpty())
+        assertTrue(PlayerChapters.normalize(listOf(PlayerChapter(startMs = 0L, title = "Chapter 1"))).isEmpty())
     }
 
     @Test
     fun normalizeSortsAndDropsRepeatedStarts() {
         val normalized = PlayerChapters.normalize(
-            listOf(PlayerChapter(600_000L, "C"), PlayerChapter(0L, "A"), PlayerChapter(0L, "dup"), PlayerChapter(90_000L, "B")),
+            listOf(PlayerChapter(startMs = 600_000L, title = "C"), PlayerChapter(startMs = 0L, title = "A"), PlayerChapter(startMs = 0L, title = "dup"), PlayerChapter(startMs = 90_000L, title = "B")),
         )
         assertEquals(listOf(0L, 90_000L, 600_000L), normalized.map { it.startMs })
         assertEquals("A", normalized.first().title)
@@ -37,7 +37,7 @@ class PlayerChaptersTest {
 
     @Test
     fun indexIsMinusOneBeforeTheFirstChapter() {
-        assertEquals(-1, PlayerChapters.indexAt(listOf(PlayerChapter(5_000L, null), PlayerChapter(9_000L, null)), 1_000L))
+        assertEquals(-1, PlayerChapters.indexAt(listOf(PlayerChapter(startMs = 5_000L, title = ""), PlayerChapter(startMs = 9_000L, title = "")), 1_000L))
     }
 
     @Test
