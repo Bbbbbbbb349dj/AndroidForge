@@ -165,3 +165,14 @@ A draft **prerelease** is being populated, not promoted to stable. The audit is
 unfinished. In particular, the failures involving download lifecycle/subtitle
 caching, seek-preview release, subtitle restore, CloudStream year verification,
 settings-search targets and updater channel state need contextual debugging.
+
+## Candidate publication
+
+Publication run 47613542197 succeeded without rebuilding. v1.31 is now public as a
+**prerelease**, not marked latest/stable:
+https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-enhanced-v1.31-apk
+
+It has the exact signed APK above, matching source ZIP, SHA256SUMS and optional
+20 MiB parts/reassembly instructions. All 12 release assets are present. The release
+notes explicitly retain the 66 host failures and lack of device verification.
+This completes candidate build/publication, **not the repository-wide repair**.
