@@ -1,4 +1,5 @@
 name: Playback protocol and state checks
+# Standalone execution supplements the unfiltered Android host suite.
 on:
   workflow_dispatch:
   push:
