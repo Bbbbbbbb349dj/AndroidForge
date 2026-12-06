@@ -38,10 +38,15 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // The removed application updater registered no jobs/alarms/work requests.
         // Drop only its legacy data; extension updates and media downloads are unrelated.
         deleteSharedPreferences("nuvio_updater")
-        kotlin.concurrent.thread(name = "retired-release-cache-cleanup", isDaemon = true) {
+        kotlin.concurrent.thread(name = "legacy-cache-cleanup", isDaemon = true) {
             val retiredCache = java.io.File(cacheDir, "updates")
             if (retiredCache.exists() && !retiredCache.deleteRecursively()) {
                 android.util.Log.w("StorageMigration", "Could not remove retired release cache")
+            }
+            // Old playback spans were URL-only and could cross authorization contexts.
+            val unsafeLegacyMediaCache = java.io.File(cacheDir, "vod_playback_cache")
+            if (unsafeLegacyMediaCache.exists() && !unsafeLegacyMediaCache.deleteRecursively()) {
+                android.util.Log.w("StorageMigration", "Could not remove legacy media cache")
             }
         }
         DnsPlatform.initialize(this)

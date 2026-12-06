@@ -111,6 +111,7 @@ internal fun DataSource.Factory.withPlaybackBuffering(
     context: Context,
     settings: PlayerSettingsUiState,
     bufferedUrls: Set<String>,
+    defaultRequestHeaders: Map<String, String> = emptyMap(),
 ): DataSource.Factory {
     if (bufferedUrls.isEmpty() || (!settings.vodDiskCacheEnabled && !settings.exoNativeMemoryEnabled)) return this
     val plainFactory = this
@@ -120,6 +121,7 @@ internal fun DataSource.Factory.withPlaybackBuffering(
         bufferedFactory = CacheDataSource.Factory()
             .setCache(PlaybackDiskCache.get(context, settings))
             .setUpstreamDataSourceFactory(plainFactory)
+            .setCacheKeyFactory { spec -> playbackCacheIdentity(spec, defaultRequestHeaders) }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
     val readAheadBytes = settings.nativeReadAheadBytes()
@@ -145,7 +147,7 @@ private object PlaybackDiskCache {
     @Synchronized
     fun get(context: Context, settings: PlayerSettingsUiState): SimpleCache =
         cache ?: run {
-            val directory = File(context.cacheDir, "vod_playback_cache").apply { mkdirs() }
+            val directory = File(context.cacheDir, "vod_playback_cache_auth_v2").apply { mkdirs() }
             val maxBytes = if (settings.vodDiskCacheAutoSize) {
                 (directory.usableSpace / 5L).coerceIn(256L * MB, 10_240L * MB)
             } else {
