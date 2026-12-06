@@ -166,9 +166,10 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
     companion object {
         private val stores = ConcurrentHashMap<String, PlaybackRangeStore>()
         private val prefetchWorkers = Executors.newFixedThreadPool(2) { Thread(it, "media-prefetch").apply { isDaemon = true } }
-        fun get(context: Context, sizeMb: Int): PlaybackRangeStore {
+        fun get(context: Context, sizeMb: Int, autoSize: Boolean): PlaybackRangeStore {
             val directory = File(context.filesDir, "media-ranges-v1").apply { mkdirs() }
-            val limit = sizeMb.coerceIn(2048, 5120).toLong() * 1024 * 1024
+            val limit = if (autoSize) (directory.usableSpace / 5).coerceIn(2048L * 1024 * 1024, 5120L * 1024 * 1024)
+                else sizeMb.coerceIn(2048, 5120).toLong() * 1024 * 1024
             return stores.getOrPut(directory.path) { PlaybackRangeStore(directory, limit).also { it.evict() } }.also { it.limit = limit }
         }
         private fun digest(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }

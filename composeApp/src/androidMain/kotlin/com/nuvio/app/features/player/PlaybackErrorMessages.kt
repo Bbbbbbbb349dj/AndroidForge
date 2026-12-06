@@ -54,6 +54,7 @@ internal fun PlaybackException.findInvalidResponseCodeException(): HttpDataSourc
 /** The error screen text for an ExoPlayer failure. */
 @OptIn(UnstableApi::class)
 internal suspend fun PlaybackException.toDisplayMessage(): String {
+    findCause<com.nuvio.app.core.network.MediaServerEmbargo>()?.let { return it.message ?: "Media server retry embargo" }
     val responseException = findInvalidResponseCodeException()
     if (responseException != null) {
         val code = responseException.responseCode

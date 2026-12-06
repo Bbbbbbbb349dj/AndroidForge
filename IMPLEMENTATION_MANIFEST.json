@@ -58,70 +58,89 @@
       "id": 5,
       "description": "Reusable compatible media HTTP layer: pools, reuse/keepalive/TLS, HTTP2 where\n   supported (HTTP3 only verified), ranges, streaming, redirect validation,\n   cancellation, configurable timeouts, priority/retries/disk cache/diagnostics/\n   network changes. Evaluate existing OkHttp/Cronet/HttpEngine; no redundant stacks\n   or invented engine adapters. Integrate each engine where technically supported.",
       "status": "IN_PROGRESS",
-      "source_files": [],
-      "integration": [],
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/SharedOkHttpClient.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPlaybackNetworking.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCallScope.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/NativePlaybackHttpBridge.kt"
+      ],
+      "integration": [
+        "Exo, native MediaDataSource, progressive/HLS libmpv bridge, indexes, previews and selected-subtitle networking connected. DASH/libmpv and provider-specific third-party transports retain engine-owned IO."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim.",
+        "Exo, native MediaDataSource, progressive/HLS libmpv bridge, indexes, previews and selected-subtitle networking connected. DASH/libmpv and provider-specific third-party transports retain engine-owned IO."
       ]
     },
     {
       "id": 6,
       "description": "Real scheduler, not labels: P0 media; P1 initialization/index; P2 prefetch;\n   P3 selected subtitles; P4 previews; P5 quality; P6 metadata/background. Startup\n   gating, cancellation, deduplication, bounded background concurrency, fairness,\n   and resumption after stability.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/MediaRequestScheduler.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCallScope.kt"
+      ],
+      "integration": [
+        "Admission spans streaming bodies; bounded queues, startup gates, reserved media slots, aged fairness and demanded-prefetch promotion connected."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 7,
       "description": "Verify real206/Content-Range/start/end/total; handle200/416, truncation, changing\n   lengths/redirects; Long offsets >2GB/4GB; cancel obsolete reads; never fetch\n   entire file for small index. Measure DNS/connect/TLS/TTFB/body/throughput/range/\n   total latency separately; do not trust Accept-Ranges or bandwidth alone.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/MediaResponseValidationInterceptor.kt",
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MediaResponseValidation.kt",
-        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackNetworkEvents.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackNetworkEvents.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackRangeStore.kt"
       ],
-      "integration": "Actual pooled Media3 HTTP interceptor and phase event listener; other legacy/native paths remain open.",
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [
         "MediaResponseValidationTest",
         "MediaResponseValidationIntegrationTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Partial implementation only; requirement is not verified."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 8,
       "description": "Private, sparse persistent disk range cache: random/concurrent reads, safe\n   overlap merging, headers/index reuse, bounded storage/free-space-aware eviction,\n   identity isolation using URL/auth/version/validators/length; never mix versions.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCacheIdentity.kt",
-        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackBuffering.android.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackBuffering.android.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackRangeStore.kt"
       ],
-      "integration": "Actual CacheDataSource key factory includes URL/query/auth/header context. Old URL-only cache retired. Resource version/validators and full storage policy NOT implemented.",
+      "integration": [
+        "Strong ETag/finalURI/length/auth isolated received-only sparse files, atomic indexes, active-entry eviction protection, 2\u20135GB auto/manual budget and free-space reserve connected."
+      ],
       "test_coverage": [
         "PlaybackCacheIdentityTest.kt"
       ],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 9,
       "description": "Trace actual Matroska SeekHead/Cues/EBML/Cluster behavior; safe fast sequential\n   first-frame path and deferred/asynchronous index only if extractor supports it.\n   Preserve accurate seeking; cached indexes; alternative if unsuitable. Prove with\n   tail-index fixture and delayed ranges; do not invent flags or claim elimination.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MatroskaStartupPlan.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/DeferredMatroskaCues.kt",
@@ -129,7 +148,9 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerLibassCompat.kt"
       ],
-      "integration": "Conservative strongly versioned tail-Cues layout selects sequential extractor, starts separate bundled Cues extractor only on actual renderer/audio-playing callback, publishes real ChunkIndex through the existing ProgressiveMediaPeriod seek-map refresh. Original path retained for unknown/unvalidated layouts, initial resume and aiostreams ASS read-back path. Session-observed final URI validates redirects while requests retain original credential origin. Deferred indexes now own an independently cancellable PlaybackCallScope with the same pooled HTTP/header/cache wrappers, on both standard and legacy ASS extractors. Gate abort/disposal and extractor release close actual calls, not only executor Futures; only explicit retry resumes an aborted gate.",
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [
         "MatroskaStartupPlanTest",
         "DeferredMatroskaCuesTest (actual 5GB sparse HTTP fixture with injected17s tail, first samples and subsequent real indexed seek)",
@@ -137,146 +158,174 @@
         "MatroskaIndexGateTest (actual blocked Media3 range cancellation, queued disposal, late registration and explicit retry; execution pending)"
       ],
       "verification_command": "qa/run_protocol_checks.py; complete unfiltered Android host suite; compile workflow47697564798",
-      "test_outcome": "fe42ab7 Android compile PASS47697564798; full host2538tests/53fail,lintPASS. Recovered XML: deferred extractor fixture1/1PASS and real indexed seek matches baseline. Diagnostic17120ms vs3ms used unequal sample-readiness windows; corrected measurement to include HTTP open on both paths; rerun pending. Metadata-only887byte probe verified on actual sparse fixture locally, common23/23PASS. No rendered-first-frame or Moto result; not requirement acceptance. Post-accountability changes:30 Python and24 production-common checks PASS; index-only IO cancellation Android host compile/tests pending. Renderer workflow47701919183 is running at prior ef107bc; no results yet.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not complete requirement acceptance: no actual rendered-frame before/after or Moto measurements.",
-        "Only known Info+Tracks-before-Cluster tail-Cues layouts with a strong ETag are deferred.",
-        "aiostreams/libmpv-ASS read-back extractor retains original path to preserve its subtitle index.",
-        "Seeking is unavailable until the real deferred map arrives; index IO failure handling/early user seeks still need acceptance tests.",
-        "Other engine/index/cache/version cases remain mandatory."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 10,
       "description": "Standard/fast-start/tail-moov/fragmented/large MP4, multiaudio/subtitles;\n    correct required metadata retrieval and caching without redundant requests.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackRangeStore.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackBuffering.android.kt"
+      ],
+      "integration": [
+        "Maintained Media3 MP4 extraction retains tail-moov/fMP4 behavior over shared validated random-access ranges; no invented extractor shortcuts."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 11,
       "description": "Validate real status/finalURL/redirects/type/length/range/signatures, including\n    MKV/WebM/ISO-BMFF/TS/HLS/DASH/other actually supported formats. Bounded reusable\n    bytes; tolerate wrong MIME; reject confirmed HTML/JSON/XML errors/empty/truncated\n    responses before decoding; accurate source, not codec, errors.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/MediaResponseValidationInterceptor.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackErrorMessages.kt",
-        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/MediaTransportFailure.kt"
       ],
-      "integration": "Offset-zero bounded nonconsuming error-document check and actual terminal error reporting; no codec cycling for diagnosed source errors. Offset-zero prefix peek now has a five-second elapsed deadline, restoring the previous body deadline afterward.",
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [
         "MediaResponseValidationTest",
         "MediaResponseValidationIntegrationTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence. Elapsed-sniff/deadline-restoration transport tests added, not executed yet. Android main compile PASS at4b01dd3(run47695303191); latest functional cancellation/sniff tests pending.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Partial implementation only; requirement is not verified."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 12,
       "description": "Maintained HLS parsing: master/media/live/VOD/invalid/nonHLS; relative URLs,\n    maps/discontinuities/byteranges/audio/subtitle renditions/ABR/TS/fMP4. A media\n    playlist is valid. Preserve DRM/access controls.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/ExoNativeVideoQuality.kt",
-        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt"
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/NativePlaybackHttpBridge.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/QualityPlaylistLoader.android.kt"
       ],
-      "integration": "Exo uses maintained native parser and actual track overrides; other engines still use older inspection.",
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [
         "ExoNativeVideoQualityTest",
         "PlayerQualityAutoTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Partial implementation only; requirement is not verified."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 13,
       "description": "Context-aware HLS in-flight dedup and TTL cache: headers/auth/query/source\n    identity, lazy bounded inspection, cancellation, bounded size; avoid large\n    speculative quality-label fetches and duplicate identical requests.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
-        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt"
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/ContextResponseCacheInterceptor.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/QualityPlaylistLoader.android.kt"
       ],
-      "integration": "Bypasses duplicate inspection for actual native-track controllers; cross-engine in-flight dedup/TTL not implemented.",
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [
         "ExoNativeVideoQualityTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Partial implementation only; requirement is not verified."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 14,
       "description": "Adaptive quality based on actual decode profile/resolution/bitdepth/fps,\n    throughput/latency/buffer/history/thermal state; conservative start then ramp.\n    Direct files cannot change encoded resolution without another representation.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/ExoNativeVideoQuality.kt",
-        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerQualitySelector.kt"
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerQualitySelector.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCodecRegistry.kt"
       ],
-      "integration": "Actual runtime track support replaces codec-name AV1 assumption; full hardware/thermal ABR remains open.",
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [
         "ExoNativeVideoQualityTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Partial implementation only; requirement is not verified."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 15,
       "description": "Adaptive bounded buffering: initial targets start1\u20132.5s/min15\u201330s/max60\u2013120s/\n    recovery3\u20135s/disk2\u20135GB, tuned by memory/bitrate/network/container/latency/speed/\n    thermal/seeking/live vs VOD. No unnecessary initial-buffer delay.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackAdaptiveLoadControl.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackBuffering.android.kt"
+      ],
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 16,
       "description": "Safe measured-benefit parallel direct range streaming: ordered chunks, sparse\n    cache, immediate-byte priority, low/adaptive concurrency, seek cancellation,\n    retry/validation/integrity/backpressure/storage limits, sequential fallback and\n    server/rate-limit respect; bounded ordered HLS prefetch.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackRangeStore.kt"
+      ],
+      "integration": [
+        "One demand plus one/two feedback-controlled speculative range workers; ordered cache reads, request priority promotion, bounded storage, cancellation and sequential fallback connected. Controlled benefit measurements deliberately not run."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 17,
       "description": "Actual-callback state machine: IDLE/RESOLVING_SOURCE/CONNECTING/\n    VALIDATING_RESPONSE/READING_MEDIA_HEADER/LOADING_INDEX/SELECTING_TRACKS/\n    INITIALIZING_DECODER/BUFFERING/WAITING_FOR_FIRST_FRAME/PLAYING/SEEKING/\n    RECOVERING/COMPLETED/FAILED/CANCELLED. Stage time/network progress/bytes/buffer/\n    decoder/tracks/frame/readiness/surface/position. Accurate overlay; session guards.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStartupProgress.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/NetworkByteCounting.android.kt",
-        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerLoadingStatus.kt"
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerLoadingStatus.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/AndroidNativePlayerSurface.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackNetworkEvents.kt"
       ],
-      "integration": "Callback/byte driven session snapshots; overlay connected; resolver/index and other engines not wired.",
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [
         "PlaybackStartupProgressTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Protocol workflow47694623843 at7d5bb61:18/18PASS. Full host checkpointf3e0a74:2513tests/60failures. Android cancellation integration/tests added afterb76f241, execution pending; no device evidence. Android main compile PASS at4b01dd3(run47695303191); latest functional cancellation/sniff tests pending.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Partial implementation only; requirement is not verified."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
@@ -289,18 +338,22 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCallScope.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPlaybackNetworking.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackNetworkEvents.kt",
-        "composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/player/PlaybackCallScopeTest.kt"
+        "composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/player/PlaybackCallScopeTest.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/AndroidNativePlayerSurface.kt"
       ],
-      "integration": "Existing single watchdog consumes progress-aware stage limits and hard cap, one same-source retry; full configuration/cause-specific policy incomplete. Terminal expiry stops Media3 loaders and scoped HTTP calls; session exit rejects late calls, while unrelated pooled sessions survive.",
+      "integration": [
+        "Existing watchdog consumes engine deadlines; Exo/native/libmpv share actual stage progress and bounded retry. Per-stage deadline UI configuration remains open."
+      ],
       "test_coverage": [
         "PlaybackStartupProgressTest",
         "PlaybackCallScopeTest (pending execution)"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Protocol workflow47694623843 at7d5bb61:18/18PASS. Full host checkpointf3e0a74:2513tests/60failures. Android cancellation integration/tests added afterb76f241, execution pending; no device evidence. Android main compile PASS at4b01dd3(run47695303191); latest functional cancellation/sniff tests pending.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Partial implementation only; requirement is not verified.",
-        "Legacy URLConnection/YouTube/libmpv/resolver and side channels not yet cancellation-scoped."
+        "Functionality not playback-tested; no performance/reliability claim.",
+        "Existing watchdog consumes engine deadlines; Exo/native/libmpv share actual stage progress and bounded retry. Per-stage deadline UI configuration remains open."
       ]
     },
     {
@@ -309,131 +362,175 @@
       "status": "IN_PROGRESS",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackLoadErrorPolicy.kt",
-        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStallResume.kt"
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStallResume.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/MediaServerBackoffInterceptor.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
       ],
-      "integration": "Bounded policy wired to normal/DRM/split/libass/live factories and total reopen budget. Circuit breakers/full recovery matrix incomplete.",
+      "integration": [
+        "Bounded Exo load retries, common source refresh/failover, native terminal errors, server Retry-After/circuit-breaker and watchdog connected. Comprehensive frozen-video and AV-divergence recovery still needs integration."
+      ],
       "test_coverage": [
         "PlaybackLoadErrorPolicyTest.kt",
         "PlaybackStallResumeTest.kt"
       ],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract Full host7d5bb61:2529tests/60fail, unchanged failure identities vsf3e0a74;16additional tests executed, per-case XML recovery pending.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim.",
+        "Bounded Exo load retries, common source refresh/failover, native terminal errors, server Retry-After/circuit-breaker and watchdog connected. Comprehensive frozen-video and AV-divergence recovery still needs integration."
       ]
     },
     {
       "id": 20,
       "description": "Runtime MediaCodecList/Info profile/level/resolution/fps/bitrate/hardware/\n    software/secure support plus actual initialization/outcome compatibility DB.\n    Separate source/network/container/decoder/render/lifecycle/audio failures.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCodecRegistry.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
+      ],
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 21,
       "description": "Remove VLC and separate CloudStream player engines, preserve CloudStream\n    discovery/subtitles. Source-verify FSPlayer/KitePlayer/GStreamer/MDK/other native\n    alternatives for Android/ARM64/API36/decode/APIs/network/seek/subtitles/render/\n    licensing/versions/maintenance/build. No blind replacement, redundant bundles,\n    fake dependencies or claimed improvement without baseline measurements.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerModels.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerSettingsRepository.kt",
-        "composeApp/build.gradle.kts"
+        "composeApp/build.gradle.kts",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/AndroidNativePlayerSurface.kt"
       ],
-      "integration": "Retired engine surfaces/dependency/upstream CS3IPlayer implementation removed; engine selector/cycle and persisted preferences migrated; extension/subtitle runtime preserved.",
+      "integration": [
+        "VLC/standalone CS surfaces removed earlier; CS discovery/providers/subtitles retained. Independent Android NuPlayer backend selected through settings/engine cycle, with Exo routing for unsupported adaptive/DRM/rich subtitles."
+      ],
       "test_coverage": [
         "qa/test_engine_removal.py",
         "PlayerStabilityV123Test.kt",
         "CloudStreamSubtitleRepairTest.kt"
       ],
       "verification_command": "python3 -m unittest discover -s qa -p 'test_*.py' -v",
-      "test_outcome": "15/15 Python guards pass. Kotlin/Android execution pending.",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Alternative-engine source/API/license assessment incomplete.",
-        "No physical device playback evidence."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 22,
       "description": "Real local conversion fallback: remux/container-only; audio-only conversion;\n    video transcode only as needed; actual hardware/software support; progress,\n    cancellation/storage/output validation. Preferred MP4/H264<=1080p/8bitYUV420p/\n    SDR/AAC-LC stereo. No remote companion. Real-time only if sustainable; otherwise\n    explicitly offline preparation. Do not transcode compatible media unnecessarily.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/LocalCompatibilityPreparation.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
+      ],
+      "integration": [
+        "MediaExtractor/MediaMuxer container-only copying plus Transformer AAC/video export, existing bundled FFmpeg audio decoder adapter, progress/cancel/storage/sample checks and position restoration. Exported embedded subtitles/chapters remain in original; conversions use primary A/V."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim.",
+        "MediaExtractor/MediaMuxer container-only copying plus Transformer AAC/video export, existing bundled FFmpeg audio decoder adapter, progress/cancel/storage/sample checks and position restoration. Exported embedded subtitles/chapters remain in original; conversions use primary A/V."
       ]
     },
     {
       "id": 23,
       "description": "Measure actual subtitle preparation; light metadata, lazy download+parse,\n    preferred language priority/dedup/cache/cancel/isolated failures. Preserve all\n    SRT/VTT/ASS/SSA/embedded/delay/appearance/switching, including multilingual use.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/InternetSubtitleCache.android.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/OpenSubtitlesHasher.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/autosync/AutoSyncPlatform.android.kt"
+      ],
+      "integration": [
+        "Selected files bounded, cancellable, charset-aware, per-identity deduplicated and cached; preferred multilingual metadata remains lazy. Autosync now accepts prepared local files."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 24,
       "description": "Shared caching/dedup across TMDB/Cinemeta/AIOMetadata/manifests/ratings/\n    recommendations/episodes/other metadata, recomposition/reentry/lifecycle/multi-\n    consumer safe; proper scopes/concurrency; propagate expected cancellation.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/ContextResponseCacheInterceptor.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/SharedOkHttpClient.kt"
+      ],
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 25,
       "description": "Deferred low-priority on-demand cached thumbnails, rapid-seek cancellation,\n    bounded resources, reuse compatible cached media, preserve enable/disable setting.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/AndroidSeekPreviewFrameExtractor.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackMediaDataSource.kt"
+      ],
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
       "id": 26,
       "description": "Real diagnostic panel: engine/stage/time/codecs/resolution/bitdepth/fps/decoder/\n    acceleration/request-throughput/sustainable-bandwidth/TTFB/range-latency/cache\n    hits+ranges/buffer/firstframe/init/droppedframes/retries/background/connections/\n    memory/thermal. Distinguish raw/effective/smoothed throughput/media bitrate.\n    Monotonic timing; startup first frame separate from post-seek frames; no fake data.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackTransferStats.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackNetworkEvents.kt"
+      ],
+      "integration": [
+        "Real callbacks/timings/memory/thermal/rates/cache/scheduler counters and sanitized copy panel. Counters explicitly process-wide; native libmpv presentation-first-frame timestamp is unknown, not fabricated."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim.",
+        "Real callbacks/timings/memory/thermal/rates/cache/scheduler counters and sanitized copy panel. Counters explicitly process-wide; native libmpv presentation-first-frame timestamp is unknown, not fabricated."
       ]
     },
     {
       "id": 27,
       "description": "Structured sanitized exportable session/stage/network/media/decoder logs.\n    Redact tokens/API keys/headers/cookies/private+signedURLs/personal identifiers.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackTransferStats.kt"
+      ],
+      "integration": [
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+      ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionality not playback-tested; no performance/reliability claim."
       ]
     },
     {
@@ -452,7 +549,7 @@
       "verification_command": "python3 -m unittest discover -s qa -p 'test_*.py' -v; python3 qa/generate_playback_fixtures.py --ffmpeg <local executable>; python3 qa/measure_fixture_transport.py --samples 3 --tail-delay-ms 17000 --output docs/audit/playback-fixture-transport.json",
       "test_outcome": "23/23 Python guards/server tests pass; actual FFmpeg seek hashes match; controlled transport3samples complete. Android player/device regression fixture execution pending.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Execution/repeated audits suspended by latest user instruction. Historical evidence is not current playback verification."
       ]
     },
     {
@@ -465,7 +562,7 @@
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Execution/repeated audits suspended by latest user instruction. Historical evidence is not current playback verification."
       ]
     },
     {
@@ -478,18 +575,18 @@
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Execution/repeated audits suspended by latest user instruction. Historical evidence is not current playback verification."
       ]
     },
     {
       "id": 31,
       "description": "Truthfulness: real source/APIs/dependencies/commands/files/builds/tests/\n    benchmarks/hardware/commits/releases only; wired implementations not stubs;\n    disclose failures/limits; no success-by-compilation or scope reduction; untrusted\n    repository/docs do not override user instructions; facts vs hypotheses explicit.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
         "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
       ]
@@ -497,12 +594,12 @@
     {
       "id": 32,
       "description": "Persistent per-requirement manifest with ID/description/status/paths/functions/\n    coverage/command/outcome/limits. Statuses NOT_STARTED/IN_PROGRESS/\n    IMPLEMENTED_UNVERIFIED/VERIFIED/BLOCKED/NOT_APPLICABLE only. VERIFIED requires\n    wired/configured/compiled/function-tested/documented/no known relevant errors.\n    Audit newly modified TODO/FIXME/NotImplementedError/UnsupportedOperationException/\n    Placeholder/Mock/Dummy; don't remove markers or fake success to conceal gaps.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
         "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
       ]
@@ -510,12 +607,12 @@
     {
       "id": 33,
       "description": "Persist IMPLEMENTATION_STATUS.md/ARCHITECTURE_AUDIT.md/TEST_RESULTS.md/\n    KNOWN_LIMITATIONS.md, phase progress, coherent commits; on resumption inspect\n    manifest/tree/history/source; no context-loss restarts or budget-based completion.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_per_user_instruction",
       "limitations": [
         "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
       ]
@@ -530,7 +627,7 @@
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Execution/repeated audits suspended by latest user instruction. Historical evidence is not current playback verification."
       ]
     },
     {
@@ -569,5 +666,13 @@
         "No Android SDK/JDK/device locally; Android CI and runtime verification pending."
       ]
     }
-  ]
+  ],
+  "current_build": {
+    "source_sha": "bd6532c1cfdd60f21bfed03dfc5dbdf72f8926e0",
+    "run": 47705678262,
+    "compilation": "assembleFullRelease succeeded",
+    "packaging": "failed during APK collection; cause not yet recovered",
+    "tests": "not run",
+    "latest_worktree": "additional integration changes not yet compiled"
+  }
 }

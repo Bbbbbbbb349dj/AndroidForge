@@ -593,6 +593,7 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
     // errors never reload the engine: refresh/fallback handle those first, and local files
     // have nothing to refresh. Callers passing no message keep legacy behaviour (host tests).
     if (message != null) {
+        if (Regex("HTTP[ :]+[45][0-9]{2}|HTML response|JSON response|XML error|Content-Range|byte range|truncated (media|range)|unsafe redirect|source (unavailable|expired)", RegexOption.IGNORE_CASE).containsMatchIn(message)) return false
         val looksLikeCodecFailure =
             Regex(
                 "decod|codec|renderer|MediaCodec|OMX|c2\\.|libgav1|unsupported (video|audio|mime)|video format|format not supported",

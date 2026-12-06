@@ -122,7 +122,7 @@ internal fun DataSource.Factory.withPlaybackBuffering(
     val cacheDirectory = context.cacheDir
     var bufferedFactory: DataSource.Factory = plainFactory
     if (settings.vodDiskCacheEnabled) {
-        val rangeStore = PlaybackRangeStore.get(context, settings.vodDiskCacheSizeMb)
+        val rangeStore = PlaybackRangeStore.get(context, settings.vodDiskCacheSizeMb, settings.vodDiskCacheAutoSize)
         bufferedFactory = DataSource.Factory {
             VersionedRangeDataSource(plainFactory, rangeStore, defaultRequestHeaders,
                 callScope ?: PlaybackCallScope(), allowPrefetch = callScope?.priority == com.nuvio.app.core.network.MediaPriority.MEDIA)

@@ -76,9 +76,8 @@ internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false
     val subtitleKey = subtitle.selectionKey
     scope.launch {
         val result = runCatching {
-            val body = httpGetTextWithHeaders(
-                url = subtitle.url,
-                headers = subtitle.headers,
+            val body = com.nuvio.app.features.autosync.AutomaticSubtitleSync.downloadSubtitleBody(
+                url = subtitle.url, headers = subtitle.headers, languageHint = subtitle.language,
             )
             PlayerSubtitleCueParser.parse(body, subtitle.url)
         }

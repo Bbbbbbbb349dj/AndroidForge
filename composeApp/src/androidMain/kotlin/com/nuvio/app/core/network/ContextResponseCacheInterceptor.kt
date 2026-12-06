@@ -21,11 +21,14 @@ internal class ContextResponseCacheInterceptor : Interceptor {
     private data class Cached(val finalUrl: okhttp3.HttpUrl, val code: Int, val message: String, val protocol: Protocol, val headers: Headers,
         val bytes: ByteArray, val mime: String?, val expires: Long)
     private val cache = LinkedHashMap<String, Cached>(32, .75f, true)
-    private val pending = ConcurrentHashMap<String, CompletableFuture<Cached?>>()
+    private data class Flight(val value: CompletableFuture<Cached?>, val owner: Long?)
+    private val pending = ConcurrentHashMap<String, Flight>()
     private var size = 0L
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (request.method != "GET" || request.header("Range") != null || request.tag(MediaRequestContext::class.java)?.priority in setOf(MediaPriority.MEDIA, MediaPriority.PREFETCH, MediaPriority.INITIALIZATION)) {
+        val context = request.tag(MediaRequestContext::class.java)
+        val playlistPath = request.url.encodedPath.let { it.endsWith(".m3u8", true) || it.endsWith(".mpd", true) }
+        if (request.method != "GET" || request.header("Range") != null || (!playlistPath && context?.priority in setOf(MediaPriority.MEDIA, MediaPriority.PREFETCH, MediaPriority.INITIALIZATION))) {
             if (request.method !in setOf("GET", "HEAD")) synchronized(cache) { cache.clear(); size = 0 }
             return chain.proceed(request)
         }
@@ -38,8 +41,11 @@ internal class ContextResponseCacheInterceptor : Interceptor {
             }
         }
         val own = CompletableFuture<Cached?>()
-        val current = pending.putIfAbsent(key, own)
-        if (current != null) {
+        val flight = Flight(own, context?.owner)
+        val existing = pending.putIfAbsent(key, flight)
+        if (existing != null) {
+            if (context != null && context.priority.ordinal <= MediaPriority.INITIALIZATION.ordinal) existing.owner?.let(MediaRequestScheduler::demand)
+            val current = existing.value
             while (!current.isDone) {
                 if (chain.call().isCanceled()) throw InterruptedIOException("Shared request consumer cancelled")
                 try { current.get(100, TimeUnit.MILLISECONDS) }
@@ -93,7 +99,7 @@ internal class ContextResponseCacheInterceptor : Interceptor {
             result.close()
             return response(request, value)
         } catch (error: Exception) { own.completeExceptionally(error); throw error }
-        finally { pending.remove(key, own) }
+        finally { pending.remove(key, flight) }
     }
     private fun response(request: Request, value: Cached): Response = Response.Builder()
         .request(request.newBuilder().url(value.finalUrl).build()).protocol(value.protocol).code(value.code).message(value.message).headers(value.headers)

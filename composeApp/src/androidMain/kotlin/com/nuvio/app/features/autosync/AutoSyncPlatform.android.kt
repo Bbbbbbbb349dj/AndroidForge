@@ -1,3 +1,4 @@
+@file:OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
 package com.nuvio.app.features.autosync
 
 import com.nuvio.app.features.addons.AddonHttpClientProvider
@@ -9,6 +10,7 @@ import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
@@ -43,6 +45,20 @@ internal actual suspend fun <T> autoSyncHttpGet(
     timeoutMs: Long?,
     block: suspend (AutoSyncHttpResponse) -> T,
 ): T {
+    if (url.startsWith("file:", true) || url.startsWith("content:", true) || url.startsWith("/")) {
+        return withContext(Dispatchers.IO) {
+            val stream = com.nuvio.app.features.player.SubtitleFileCache.openLocalSubtitle(url)
+                ?: throw IOException("Local subtitle is unavailable")
+            stream.use {
+                block(AutoSyncHttpResponse(200, "OK", url, emptyMap(), object : AutoSyncHttpBody {
+                    override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        return it.read(buffer, offset, length)
+                    }
+                }))
+            }
+        }
+    }
     val requestBuilder = Request.Builder().url(url).get()
     headers.forEach { (name, value) -> requestBuilder.header(name, value) }
 
@@ -50,16 +66,20 @@ internal actual suspend fun <T> autoSyncHttpGet(
         AutoSyncHttpClientKind.CONTAINER_INDEX -> containerIndexHttpClient
         AutoSyncHttpClientKind.SUBTITLE -> AddonHttpClientProvider.get()
     }
-    val call = client.newCall(requestBuilder.build())
+    val calls = com.nuvio.app.features.player.PlaybackCallScope(
+        if (kind == AutoSyncHttpClientKind.CONTAINER_INDEX) com.nuvio.app.core.network.MediaPriority.INITIALIZATION
+        else com.nuvio.app.core.network.MediaPriority.SELECTED_SUBTITLE)
+    val call = calls.factory(client).newCall(requestBuilder.build())
     if (timeoutMs != null) call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
 
     // OkHttp's async API lets coroutine cancellation interrupt DNS/connect/headers immediately
     // instead of waiting for a blocking execute() to return.
     val response = suspendCancellableCoroutine { continuation ->
-        continuation.invokeOnCancellation { call.cancel() }
+        continuation.invokeOnCancellation { calls.close() }
         call.enqueue(
             object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
+                    calls.finished(call); calls.close()
                     if (continuation.isActive) {
                         continuation.resumeWith(Result.failure(cancellationIfCanceled(call, e)))
                     }
@@ -77,8 +97,8 @@ internal actual suspend fun <T> autoSyncHttpGet(
     }
 
     // Cancelling the caller while the body is read cancels the call, which aborts the read.
-    val cancelHandle = currentCoroutineContext().job.invokeOnCompletion { cause ->
-        if (cause != null) call.cancel()
+    val cancelHandle = currentCoroutineContext().job.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
+        if (cause != null) calls.close()
     }
     return try {
         response.use { current ->
@@ -101,7 +121,7 @@ internal actual suspend fun <T> autoSyncHttpGet(
     } catch (error: IOException) {
         throw cancellationIfCanceled(call, error)
     } finally {
-        cancelHandle.dispose()
+        cancelHandle.dispose(); calls.finished(call); calls.close()
     }
 }
 

@@ -126,12 +126,8 @@ internal object PlayerQualityResolver {
                 "requestHeaders=${InAppLogger.headerKeys(requestHeaders)}",
         )
 
-        val playlistText = runCatching {
-            if (requestHeaders.isEmpty()) {
-                httpGetText(normalizedUrl)
-            } else {
-                httpGetTextWithHeaders(url = normalizedUrl, headers = requestHeaders)
-            }
+        val document = runCatching {
+            loadQualityPlaylist(normalizedUrl, requestHeaders)
         }.onFailure { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error
             log.w(error) { "Failed to fetch HLS master playlist for quality detection" }
@@ -145,6 +141,7 @@ internal object PlayerQualityResolver {
             errorMessage = "Unable to inspect HLS quality variants.",
         )
 
+        val playlistText = document.text
         if (playlistText.length > 1024 * 1024 || !playlistText.trimStart().startsWith("#EXTM3U")) {
             return PlayerQualitySelectionState(sourceUrl = normalizedUrl, errorMessage = "Invalid or oversized HLS playlist.")
         }
@@ -157,7 +154,7 @@ internal object PlayerQualityResolver {
             return PlayerQualitySelectionState(sourceUrl = normalizedUrl)
         }
 
-        val parsed = HlsMasterPlaylist.parse(normalizedUrl, playlistText)
+        val parsed = HlsMasterPlaylist.parse(document.finalUrl, playlistText)
         if (parsed.variants.isEmpty()) {
             InAppLogger.warn(
                 "Player/Quality",

@@ -305,6 +305,8 @@ actual fun PlatformPlayerSurface(
                 LaunchedEffect(playerSourceKey) { activeEngine = ResolvedAndroidPlaybackEngine.ExoPlayer }
             } else AndroidNativePlayerSurface(
                 sourceUrl = effectiveSource, headers = sourceHeaders, initialPositionMs = preparedPosition ?: initialPositionMs,
+                initialPositionRequestKey = if (preparedSource != null) "prepared:$preparedSource" else initialPositionRequestKey,
+                onInitialPositionHandled = onInitialPositionHandled,
                 playWhenReady = playWhenReady && castBridge?.isCasting != true, resizeMode = resizeMode, modifier = modifier,
                 onControllerReady = preparationController, onSnapshot = preparationOnSnapshot, onError = surfaceOnError,
                 onRequiresPrimaryRenderer = { position, subtitle ->
@@ -1226,7 +1228,10 @@ private fun ExoPlayerSurface(
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (error.errorCode in setOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED)) {
-                    PlaybackCodecRegistry.get(context).outcome(initializedVideoDecoderName, false)
+                    val failedDecoder = error.findCause<androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException>()?.codecInfo?.name
+                        ?: error.findCause<androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException>()?.codecInfo?.name
+                        ?: initializedVideoDecoderName
+                    PlaybackCodecRegistry.get(context).outcome(failedDecoder, false)
                 }
                 if (liveEdgeRejoin?.tryRejoin(error, exoPlayer) == true) return
                 if (bluraySession?.isExtraPlaying == true && returnToDiscFeature("extra failed")) return
@@ -1457,6 +1462,7 @@ private fun ExoPlayerSurface(
             ) {
                 startupProgress.decoder(video = false, initializedAtMs = initializedTimestampMs)
                 initializedAudioDecoderName = decoderName
+                PlaybackCodecRegistry.get(context).outcome(decoderName, true)
                 InAppLogger.info(
                     "ExoPlayer/Android",
                     "audioDecoder=$decoderName acceleration=${decoderName.decoderAccelerationHint()} initMs=$initializationDurationMs",
@@ -2297,7 +2303,9 @@ private fun LibmpvPlayerSurface(
                         }
                     }
                     MPV.mpvEvent.MPV_EVENT_END_FILE -> {
+                        val failure = view.onFileEnded(data)
                         coroutineScope.launch(Dispatchers.Main.immediate) {
+                            if (failure != null) latestOnError.value(failure)
                             val snapshot = view.snapshot()
                             Log.w(
                                 PLAYER_DIAGNOSTIC_TAG,
@@ -2508,6 +2516,25 @@ private class NuvioLibmpvView(
     private var nativeStartupScope = PlaybackCallScope()
     fun onFileStarted() { fileLoaded = false; nativeProgress.stage(PlaybackStartupStage.READING_MEDIA_HEADER) }
     fun onFileLoaded() { fileLoaded = true; nativeProgress.tracks(); nativeProgress.stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME) }
+    fun onFileEnded(event: MPVNode): String? {
+        val failed = event.nodeInt("reason") == 4 || event.nodeString("reason") == "error"
+        if (!failed) {
+            if (event.nodeInt("reason") == 0 || event.nodeString("reason") == "eof") nativeProgress.stage(PlaybackStartupStage.COMPLETED)
+            nativeStartupScope.close()
+            return null
+        }
+        nativeProgress.stage(PlaybackStartupStage.FAILED)
+        nativeStartupScope.close()
+        val failure = nativeBridges.firstNotNullOfOrNull { it.failureMessage } ?: when (val code = event.nodeInt("error")) {
+            -14 -> "Audio output initialization failed"
+            -15 -> "Video renderer initialization failed"
+            -17 -> "Media container format is unsupported or corrupt"
+            -18 -> "Unsupported video/audio format in libmpv"
+            else -> "libmpv source playback failed (error=${code ?: "unknown"})"
+        }
+        nativeBridges.forEach { it.close() }
+        return failure
+    }
     fun onPlaybackRestarted() {
         // libmpv reports playback resumption, not a presentation timestamp; first-frame stays unknown.
         nativeProgress.audioStarted()
@@ -2723,8 +2750,11 @@ private class NuvioLibmpvView(
     }
 
     fun seekToMs(positionMs: Long) {
+        nativeProgress.stage(PlaybackStartupStage.SEEKING)
         executeMpv {
+            val obsolete = nativeBridges.map { it.obsoleteReadsCancellation() }
             mpv.command("seek", (positionMs.coerceAtLeast(0L) / 1000.0).toString(), "absolute")
+            obsolete.forEach { it() }
         }
     }
 
@@ -3027,8 +3057,11 @@ private class NuvioLibmpvView(
     }
 
     fun seekByMs(offsetMs: Long) {
+        nativeProgress.stage(PlaybackStartupStage.SEEKING)
         executeMpv {
+            val obsolete = nativeBridges.map { it.obsoleteReadsCancellation() }
             mpv.command("seek", (offsetMs / 1000.0).toString(), "relative")
+            obsolete.forEach { it() }
         }
     }
 

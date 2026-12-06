@@ -20,6 +20,7 @@ internal class PlaybackLoadErrorPolicy(
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         if (loadErrorInfo.errorCount > MAX_RETRIES) return C.TIME_UNSET
         val error = loadErrorInfo.exception
+        error.findCause<com.nuvio.app.core.network.MediaServerEmbargo>()?.let { return C.TIME_UNSET }
         error.findCause<MediaResponseException>()?.let {
             // Retrying HTML/invalid ranges with another decoder/request cannot make them valid.
             if (it.failure != MediaResponseFailure.TRUNCATED_BODY) return C.TIME_UNSET

@@ -1438,11 +1438,11 @@
     <string name="settings_playback_back_buffer">Back Buffer</string>
     <string name="settings_playback_target_buffer_size">Target Buffer Size</string>
     <string name="settings_playback_vod_disk_cache">VOD Disk Cache</string>
-    <string name="settings_playback_vod_disk_cache_description">Save the current progressive stream to disk. Seek-back stays instant past the memory buffer and short network drops keep playing. HLS and DASH are not cached.</string>
+    <string name="settings_playback_vod_disk_cache_description">Privately reuse received progressive media ranges when a stable server version is available. HLS and DASH segments are not stored in this disk cache.</string>
     <string name="settings_playback_vod_disk_cache_auto_size">Auto Size</string>
-    <string name="settings_playback_vod_disk_cache_auto_size_description">Size the cache from free disk space. Turn off to choose a size.</string>
+    <string name="settings_playback_vod_disk_cache_auto_size_description">Use 20% of free space within a 2–5 GB budget, leaving a storage reserve. Turn off to choose a size.</string>
     <string name="settings_playback_vod_disk_cache_size">Cache Size</string>
-    <string name="settings_playback_vod_disk_cache_note">Disk writes continue while a cached stream plays. A new size applies the next time the app starts.</string>
+    <string name="settings_playback_vod_disk_cache_note">Only received ranges use storage. New limits apply when the next source opens; active ranges are protected from eviction.</string>
     <string name="settings_playback_tunneled_playback_description">Hardware-level audio/video sync. May improve playback on some Android TV devices</string>
     <string name="settings_tmdb_api_key_label">API key</string>
     <string name="settings_tmdb_api_key_override_description">Use your own TMDB API key, or leave blank to use the default.</string>

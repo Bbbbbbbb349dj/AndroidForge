@@ -45,6 +45,15 @@ object SubtitleFileCache {
         get() = appContext?.let { File(it.cacheDir, SUBTITLE_CACHE_DIR).also { dir -> dir.mkdirs() } }
 
     internal val internetCacheDirectory: File? get() = cacheDir
+    internal fun openLocalSubtitle(url: String): java.io.InputStream? {
+        val uri = Uri.parse(url)
+        return when (uri.scheme) {
+            "file" -> File(URI(url)).inputStream()
+            "content" -> appContext?.contentResolver?.openInputStream(uri)
+            null -> File(url).takeIf { it.isFile }?.inputStream()
+            else -> null
+        }
+    }
 
     /**
      * Downloads subtitle files and returns updated [SubtitleInput] list with

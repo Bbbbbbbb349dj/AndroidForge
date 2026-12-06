@@ -127,7 +127,9 @@ internal object LocalCompatibilityPreparation {
                     .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(8_000_000)
                         .setEncodingProfileLevel(MediaCodecInfo.CodecProfileLevel.AVCProfileHigh, MediaCodecInfo.CodecProfileLevel.AVCLevel41).build())
                     .setEnableFallback(true).build()
-                val builder = Transformer.Builder(context).setEncoderFactory(encoder)
+                val assetLoader = androidx.media3.transformer.DefaultAssetLoaderFactory(
+                    context, androidx.media3.decoder.ffmpeg.OfflineAudioDecoderFactory(context), androidx.media3.common.util.Clock.DEFAULT, null)
+                val builder = Transformer.Builder(context).setEncoderFactory(encoder).setAssetLoaderFactory(assetLoader)
                 if (mode != CompatibilityPreparationMode.REMUX) builder.setAudioMimeType(MimeTypes.AUDIO_AAC)
                 if (mode == CompatibilityPreparationMode.VIDEO) builder.setVideoMimeType(MimeTypes.VIDEO_H264)
                 report("Offline preparation: ${mode.name.lowercase()}; decoding/encoding on this device")

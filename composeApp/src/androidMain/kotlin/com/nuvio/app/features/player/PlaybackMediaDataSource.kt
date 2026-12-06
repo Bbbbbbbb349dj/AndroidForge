@@ -23,12 +23,14 @@ internal class PlaybackMediaDataSource(
     private val factory = PlayerPlaybackNetworking.createDataSourceFactory(context, headers, callScope = scope, startupProgress = progress)
         .withPlaybackBuffering(context, PlayerSettingsRepository.uiState.value, setOf(url), headers, scope)
         .countingNetworkBytes(java.util.concurrent.atomic.AtomicLong(), progress)
+    @Volatile var failureMessage: String? = null; private set
     private var source: DataSource? = null
     private var cursor = -1L
     private var size = -1L
     private val closed = AtomicBoolean(false)
     // Cancellation is deliberately independent from readAt's monitor: socket reads must unblock.
     fun playing() = scope.playing()
+    fun buffer(milliseconds: Long) = scope.buffer(milliseconds)
     fun cancel() { closed.set(true); scope.close() }
     @Synchronized override fun getSize(): Long {
         if (closed.get()) throw InterruptedIOException("Native media reader cancelled")
@@ -41,7 +43,8 @@ internal class PlaybackMediaDataSource(
         if (source != null && cursor == position) return
         source?.close()
         source = factory.createDataSource()
-        val remaining = requireNotNull(source).open(DataSpec.Builder().setUri(Uri.parse(url)).setPosition(position).build())
+        val remaining = try { requireNotNull(source).open(DataSpec.Builder().setUri(Uri.parse(url)).setPosition(position).build()) }
+            catch (error: java.io.IOException) { if (!closed.get()) failureMessage = mediaTransportFailureMessage(error); throw error }
         if (remaining != C.LENGTH_UNSET.toLong()) size = position + remaining
         cursor = position
     }
@@ -49,7 +52,8 @@ internal class PlaybackMediaDataSource(
         if (requested == 0) return 0
         if (position < 0 || (size >= 0 && position >= size)) return -1
         ensureOpen(position)
-        val count = requireNotNull(source).read(buffer, offset, requested)
+        val count = try { requireNotNull(source).read(buffer, offset, requested) }
+            catch (error: java.io.IOException) { if (!closed.get()) failureMessage = mediaTransportFailureMessage(error); throw error }
         if (count > 0) cursor += count
         return count
     }

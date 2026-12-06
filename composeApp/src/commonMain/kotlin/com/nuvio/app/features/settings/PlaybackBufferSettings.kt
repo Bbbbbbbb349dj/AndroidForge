@@ -136,7 +136,7 @@ internal fun PlaybackBufferSettings(
                     title = stringResource(Res.string.settings_playback_vod_disk_cache),
                     description = stringResource(Res.string.settings_playback_vod_disk_cache_description),
                     checked = settings.vodDiskCacheEnabled,
-                    enabled = exoOptionsEnabled,
+                    enabled = !settings.externalPlayerEnabled,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setVodDiskCacheEnabled,
                 )
@@ -146,19 +146,19 @@ internal fun PlaybackBufferSettings(
                         title = stringResource(Res.string.settings_playback_vod_disk_cache_auto_size),
                         description = stringResource(Res.string.settings_playback_vod_disk_cache_auto_size_description),
                         checked = settings.vodDiskCacheAutoSize,
-                        enabled = exoOptionsEnabled,
+                        enabled = !settings.externalPlayerEnabled,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setVodDiskCacheAutoSize,
                     )
                     if (!settings.vodDiskCacheAutoSize) {
                         SettingsSliderRow(
                             title = stringResource(Res.string.settings_playback_vod_disk_cache_size),
-                            value = settings.vodDiskCacheSizeMb,
+                            value = settings.vodDiskCacheSizeMb.coerceIn(2048, 5120),
                             formatValue = { "$it MB" },
-                            valueRange = 256..20480,
+                            valueRange = 2048..5120,
                             step = 256,
                             isTablet = isTablet,
-                            enabled = exoOptionsEnabled,
+                            enabled = !settings.externalPlayerEnabled,
                             onValueChange = PlayerSettingsRepository::setVodDiskCacheSizeMb,
                         )
                     }

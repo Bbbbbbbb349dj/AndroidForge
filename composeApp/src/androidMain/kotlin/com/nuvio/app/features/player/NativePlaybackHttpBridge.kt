@@ -25,6 +25,7 @@ internal class NativePlaybackHttpBridge(
     private val headers: Map<String, String>,
     private val progress: PlaybackStartupProgress? = null,
 ) : AutoCloseable {
+    @Volatile var failureMessage: String? = null; private set
     private val scope = PlaybackCallScope()
     private val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
     private val token = UUID.randomUUID().toString()
@@ -118,6 +119,7 @@ internal class NativePlaybackHttpBridge(
             val reader = factory(remote, calls).createDataSource()
             source = reader
             val remaining = reader.open(spec.build())
+            failureMessage = null
             val responseHeaders = reader.responseHeaders
             fun header(name: String) = responseHeaders.entries.firstOrNull { it.key.equals(name, true) }?.value?.firstOrNull()
             val mime = header("Content-Type").orEmpty()
@@ -191,6 +193,7 @@ internal class NativePlaybackHttpBridge(
                 if (read > 0) { output.write(bytes, 0, read); output.flush() }
             }
         } catch (error: Exception) {
+            if (!closed.get() && error is IOException && (!sentHeaders || error !is java.net.SocketException)) failureMessage = mediaTransportFailureMessage(error)
             if (!sentHeaders && !closed.get()) try {
                 val http = error.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
                 val validation = error.findCause<MediaResponseException>()
@@ -207,6 +210,15 @@ internal class NativePlaybackHttpBridge(
         } finally {
             cancellation.close(); activeScopes.remove(calls); calls.close()
             try { source?.close() } finally { sockets.remove(socket); socket.close() }
+        }
+    }
+    fun obsoleteReadsCancellation(): () -> Unit {
+        val previousScopes = activeScopes.toList()
+        val previousSockets = sockets.toList()
+        return {
+            previousScopes.forEach { it.close() }
+            previousSockets.forEach { try { it.close() } catch (_: IOException) { } }
+            failureMessage = null
         }
     }
     fun buffer(milliseconds: Long) { bufferedMs = milliseconds; activeScopes.forEach { it.buffer(milliseconds) } }
