@@ -36,6 +36,15 @@ for method in exoPlayerScreenSurvivesStartupAndReentry libmpvPlayerScreenSurvive
   adb logcat -d -b all > "playback-renderer-evidence/logcat-$method.txt"
   adb exec-out run-as com.nuviodebug.com cat shared_prefs/nuvio_local_crash_diagnostics.xml > "playback-renderer-evidence/crash-$method.xml" 2>/dev/null || true
 done
+# Exercise real default buffering and each eligible engine, not only custom-buffer timings.
+adb shell am instrument -w -r \
+  -e class com.nuvio.android.PlaybackEngineStartupTest \
+  -e fixture_url http://127.0.0.1:8088 \
+  "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" \
+  | tee playback-renderer-evidence/screen-default-engine-playback.txt
+grep -q 'OK (4 tests)' playback-renderer-evidence/screen-default-engine-playback.txt || screen_failed=1
+adb logcat -d -b all > playback-renderer-evidence/logcat-default-engine-playback.txt
+adb exec-out run-as com.nuviodebug.com cat shared_prefs/nuvio_local_crash_diagnostics.xml > playback-renderer-evidence/crash-default-engine-playback.xml 2>/dev/null || true
 # Expose the all-engine screen outcome before the longer rendering benchmarks finish.
 if [[ -n "${GH_TOKEN:-}" && -n "${GITHUB_REPOSITORY:-}" ]]; then
   SCREEN_FAILED="$screen_failed" python3 - <<'PY_CHECK'
@@ -48,7 +57,7 @@ for pattern in ('screen-*.txt', 'crash-*.xml'):
         parts.append(path.name + '\n' + path.read_text(errors='replace')[:6500])
 payload = dict(name='player-screen-startup-evidence', head_sha=os.environ['GITHUB_SHA'],
                status='completed', conclusion='failure' if os.environ['SCREEN_FAILED'] == '1' else 'success',
-               output=dict(title='Complete PlayerScreen lifecycle only; not rendered-frame certification',
+               output=dict(title='Full-screen lifecycle plus default-engine startup; not hardware certification',
                            summary=('```text\n' + '\n'.join(parts))[:55000] + '\n```'))
 (root / 'early-screen-result.json').write_text(json.dumps(payload))
 PY_CHECK

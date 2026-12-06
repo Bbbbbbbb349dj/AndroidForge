@@ -3,12 +3,47 @@ package com.nuvio.app.features.player
 
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.TrackGroupArray
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.Allocator
 
 /** Context changes are evaluated on every real loader decision; explicit user profiles still win. */
 internal class PlaybackAdaptiveLoadControl(
     private val delegate: DefaultLoadControl,
     private val local: Boolean,
-) : LoadControl by delegate {
+) : LoadControl {
+    // Kotlin interface delegation does not forward Java default methods. Media3's
+    // defaults throw for required callbacks, including one invoked by ExoPlayer's
+    // constructor. Forward the entire current interface explicitly, as LiveStartLoadControl does.
+    override fun onPrepared(playerId: PlayerId) {
+        loading = false
+        delegate.onPrepared(playerId)
+    }
+    override fun onTracksSelected(
+        parameters: LoadControl.Parameters,
+        trackGroups: TrackGroupArray,
+        trackSelections: Array<out ExoTrackSelection?>,
+    ) = delegate.onTracksSelected(parameters, trackGroups, trackSelections)
+    override fun onStopped(playerId: PlayerId) {
+        loading = false
+        delegate.onStopped(playerId)
+    }
+    override fun onReleased(playerId: PlayerId) {
+        loading = false
+        delegate.onReleased(playerId)
+    }
+    override fun getAllocator(): Allocator = delegate.allocator
+    override fun getBackBufferDurationUs(playerId: PlayerId): Long = delegate.getBackBufferDurationUs(playerId)
+    override fun retainBackBufferFromKeyframe(playerId: PlayerId): Boolean = delegate.retainBackBufferFromKeyframe(playerId)
+    override fun shouldContinuePreloading(
+        timeline: Timeline,
+        mediaPeriodId: MediaSource.MediaPeriodId,
+        bufferedDurationUs: Long,
+    ): Boolean = delegate.shouldContinuePreloading(timeline, mediaPeriodId, bufferedDurationUs)
+
     private var loading = false
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
         PlaybackTransferStats.refreshMemoryState()
