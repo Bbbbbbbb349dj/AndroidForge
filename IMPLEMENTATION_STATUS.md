@@ -47,3 +47,10 @@ FILE_LOADED; audio capability queries include channel count and sample rate.
 Final release-only compilation/packaging is next; no tests, benchmarks, duplicate
 push-trigger builds or additional architecture audits. Source manifests/limitations
 will ship with the APK. Production functionality is unverified, never100%-certified.
+
+Release47710543451 failed before compilation: Gradle could not resolve the existing
+Compose1.13.0-beta01 plugin. Upstream release/tag component coordinates confirm
+stable1.13.0; switched Compose/Material3 to that published stable patch line without
+UI changes. Diagnostics-only recovery performed no current APK assembly/tests;
+the historical job's default trigger is now explicitly excluded for diagnostics.
+Release compilation still required; no successful APK yet.

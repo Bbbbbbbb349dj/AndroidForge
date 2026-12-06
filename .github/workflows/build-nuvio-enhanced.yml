@@ -234,7 +234,7 @@ jobs:
 
   build-nuvio-apk:
     name: Build Nuvio Enhanced v1.25 Signed APK
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.compiler_log_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -1509,7 +1509,7 @@ jobs:
           const fs = require('fs');
           const path = process.env.RUNNER_TEMP + '/previous-interface-log/interface-build.log';
           const lines = fs.readFileSync(path, 'utf8').split('\n');
-          const errors = lines.filter(l => /^e:|^FAILURE:|^What went wrong:|^Execution failed|^> |^\* What/.test(l));
+          const errors = lines.filter(l => !/^\s+at |^\tat |^\s*\.\.\. \d+ more/.test(l));
           await github.rest.checks.create({...context.repo, head_sha: context.sha,
             name: 'Recovered interface compiler diagnostics', status: 'completed', conclusion: 'neutral',
             output: {title: 'Previous build compiler output', summary: 'Compiler diagnostics only; no optional tests were run.',
@@ -1614,6 +1614,7 @@ jobs:
           ~/.cargo/git/db
         key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
         restore-keys: |
+          standalone-apk-${{ runner.os }}-
           source-repair-${{ runner.os }}-
           nuvio-enhanced-${{ runner.os }}-
         save-always: true
@@ -1647,7 +1648,7 @@ jobs:
           const path = process.env.RUNNER_TEMP + '/interface-build.log';
           if (!fs.existsSync(path)) return;
           const lines = fs.readFileSync(path, 'utf8').split('\n');
-          const errors = lines.filter(l => /^e:|^FAILURE:|^What went wrong:|^Execution failed|^> |^\* What/.test(l));
+          const errors = lines.filter(l => !/^\s+at |^\tat |^\s*\.\.\. \d+ more/.test(l));
           await github.rest.checks.create({...context.repo, head_sha: context.sha,
             name: 'Interface compiler diagnostics', status: 'completed', conclusion: 'neutral',
             output: {title: 'Build-only compiler output', summary: 'Compiler diagnostics only; no optional tests were run.',
