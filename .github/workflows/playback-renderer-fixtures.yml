@@ -86,10 +86,12 @@ jobs:
             const build = fs.existsSync('renderer-build.log') ? fs.readFileSync('renderer-build.log', 'utf8') : '';
             const errors = build.split('\n').filter(line => /^e: |FAILURE:|What went wrong:|Execution failed|^> Task.*FAILED/.test(line));
             const instrument = fs.existsSync('playback-renderer-evidence/instrumentation.txt') ? fs.readFileSync('playback-renderer-evidence/instrumentation.txt', 'utf8') : '';
+            const screen = fs.existsSync('playback-renderer-evidence') ? fs.readdirSync('playback-renderer-evidence').filter(n => /^screen-.*\.txt$/.test(n)).map(n => n + '\n' + fs.readFileSync('playback-renderer-evidence/' + n, 'utf8')).join('\n') : '';
+            const crashes = fs.existsSync('playback-renderer-evidence') ? fs.readdirSync('playback-renderer-evidence').filter(n => /^crash-.*\.xml$/.test(n)).map(n => n + '\n' + fs.readFileSync('playback-renderer-evidence/' + n, 'utf8')).join('\n') : '';
             await github.rest.checks.create({...context.repo, head_sha: context.sha,
               name: 'playback-renderer-fixture-evidence', status: 'completed', conclusion: 'neutral',
               output: {title: 'Actual emulator measurements and failures; no Moto certification',
-                summary: '```json\n' + summary + '\n```\n```text\n' + errors.join('\n').slice(-15000) + '\n' + instrument.slice(-25000) + '\n```'}});
+                summary: '```json\n' + summary + '\n```\n```text\n' + errors.join('\n').slice(-15000) + '\n' + instrument.slice(-12000) + '\n' + screen.slice(-12000) + '\n' + crashes.slice(-20000) + '\n```'}});
       - uses: actions/upload-artifact@v4
         if: always()
         with:
