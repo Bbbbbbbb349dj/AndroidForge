@@ -1,0 +1,241 @@
+name: Cinematic Enhanced candidate
+on:
+  push:
+    branches:
+      - "chatgpt/cinematic-enhanced-v131"
+    paths:
+      - "composeApp/**"
+      - "androidApp/**"
+      - ".github/workflows/cinematic-enhanced.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  checks: write
+concurrency:
+  group: cinematic-enhanced-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-interface-apk:
+    name: Build cinematic Enhanced candidate
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+    - name: Checkout Enhanced integration source
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Record integration build scope
+      run: |
+        printf 'Cinematic redesign candidate from the exact Enhanced v1.31 source. No tests or device verification.\n' >> "$GITHUB_STEP_SUMMARY"
+    - name: Recover previous compiler diagnostics
+      if: ${{ inputs.compiler_log_run != '' }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ inputs.compiler_log_run }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/previous-interface-log"
+        gh run download "$RUN_ID" --name interface-build-log --dir "$RUNNER_TEMP/previous-interface-log"
+    - name: Report previous compiler diagnostics
+      if: ${{ inputs.compiler_log_run != '' }}
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          const path = process.env.RUNNER_TEMP + '/previous-interface-log/interface-build.log';
+          const lines = fs.readFileSync(path, 'utf8').split('\n');
+          const errors = lines.filter(l => /^e:|^FAILURE:|^What went wrong:|^Execution failed|^> |^\* What/.test(l));
+          await github.rest.checks.create({...context.repo, head_sha: context.sha,
+            name: 'Recovered interface compiler diagnostics', status: 'completed', conclusion: 'neutral',
+            output: {title: 'Previous build compiler output', summary: 'Compiler diagnostics only; no optional tests were run.',
+              text: '```text\n' + (errors.join('\n') || lines.slice(-90).join('\n')).slice(-60000) + '\n```'}});
+    - name: Set up JDK 21 (Zulu)
+      uses: actions/setup-java@v5
+      with:
+        distribution: zulu
+        java-version: '21'
+    - name: Cache persistent Nuvio Enhanced release keystore
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuvio-signing
+        key: nuvio-enhanced-release-keystore-v1
+        restore-keys: |
+          nuvio-enhanced-release-keystore-
+        save-always: true
+    - name: Configure persistent release signing keystore
+      id: signing
+      env:
+        SECRET_KEYSTORE_B64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+        SECRET_STORE_PASS: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
+        SECRET_KEY_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
+        SECRET_KEY_PASS: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
+        SIGNING_SEED_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO_ID: ${{ github.repository_id }}
+      run: |
+        set -euo pipefail
+        SIGN_DIR="$HOME/.nuvio-signing"
+        mkdir -p "$SIGN_DIR"
+        chmod 700 "$SIGN_DIR"
+
+        if [ -n "${SECRET_KEYSTORE_B64:-}" ] && [ -n "${SECRET_STORE_PASS:-}" ] && [ -n "${SECRET_KEY_ALIAS:-}" ]; then
+          echo "Using repository secret release keystore (NUVIO_RELEASE_KEYSTORE_BASE64)"
+          KS_FILE="$RUNNER_TEMP/nuvio-secret-release.jks"
+          printf '%s' "$SECRET_KEYSTORE_B64" | base64 -d > "$KS_FILE"
+          KS_PASS="$SECRET_STORE_PASS"
+          KS_ALIAS="$SECRET_KEY_ALIAS"
+          KEY_PASS="${SECRET_KEY_PASS:-$SECRET_STORE_PASS}"
+        else
+          KS_FILE="$SIGN_DIR/nuvio-enhanced-release.jks"
+          PassFile="$SIGN_DIR/nuvio-enhanced-release.pass"
+          KS_ALIAS="nuvioenhanced"
+          if [ ! -f "$KS_FILE" ] || [ ! -f "$PassFile" ]; then
+            echo "::error::The existing release signing identity is not available. Restore the release secrets/cache; no new identity will be generated."
+            exit 1
+          else
+            echo "Restored cached persistent release keystore from ~/.nuvio-signing"
+          fi
+          KS_PASS=$(cat "$PassFile")
+          KEY_PASS="$KS_PASS"
+        fi
+
+        echo "::add-mask::$KS_PASS"
+        echo "::add-mask::$KEY_PASS"
+        echo "NUVIO_RELEASE_STORE_FILE=$KS_FILE" >> "$GITHUB_ENV"
+        echo "NUVIO_RELEASE_STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+        echo "NUVIO_RELEASE_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+        echo "NUVIO_RELEASE_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+    - name: Use actual repaired checkout, not historical reconstruction
+      id: source
+      run: |
+        set -euo pipefail
+        chmod +x gradlew
+        printf 'project_root=%s\n' "$GITHUB_WORKSPACE" >> "$GITHUB_OUTPUT"
+        mkdir -p ~/.gradle
+        cat > ~/.gradle/gradle.properties <<'PROPS'
+        org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+        org.gradle.configuration-cache=false
+        kotlin.compiler.execution.strategy=in-process
+        org.gradle.workers.max=2
+        PROPS
+        # Refuse accidental use of the old release tree.
+        test -f composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerBottomActionRow.kt
+        grep -q 'CURRENT_PROJECT_VERSION=310' iosApp/Configuration/Version.xcconfig
+    - name: Accept Android SDK licenses & ensure CMake 3.22.1
+      run: |
+        set -euo pipefail
+        SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+        if [ ! -d "$ANDROID_HOME/cmake/3.22.1" ]; then
+          yes | "$SDKM" "cmake;3.22.1" >/dev/null 2>&1 || true
+        fi
+    - name: Cache Gradle & Cargo dependencies
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+        key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+        restore-keys: |
+          source-repair-${{ runner.os }}-
+          nuvio-enhanced-${{ runner.os }}-
+        save-always: true
+    - name: Set up Rust (2024 edition) & cargo-ndk
+      run: |
+        set -euo pipefail
+        rustup toolchain install stable --profile minimal --no-self-update
+        rustup default stable
+        rustup target add aarch64-linux-android
+        mkdir -p "$HOME/.cargo/bin"
+        if ! command -v cargo-ndk >/dev/null 2>&1; then
+          curl -fsSL "https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz" \
+            | tar -xz -C "$HOME/.cargo/bin" cargo-ndk \
+            || cargo install cargo-ndk --locked
+        fi
+        rustc --version
+        cargo --version
+        cargo ndk --version
+    - name: Assemble signed full ARM64 APK without optional tests
+      run: |
+        set -euo pipefail
+        ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+          -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease \
+          --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/interface-build.log"
+    - name: Publish compiler diagnostics
+      if: always()
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          const path = process.env.RUNNER_TEMP + '/interface-build.log';
+          if (!fs.existsSync(path)) return;
+          const lines = fs.readFileSync(path, 'utf8').split('\n');
+          const errors = lines.filter(l => /^e:|^FAILURE:|^What went wrong:|^Execution failed|^> |^\* What/.test(l));
+          await github.rest.checks.create({...context.repo, head_sha: context.sha,
+            name: 'Interface compiler diagnostics', status: 'completed', conclusion: 'neutral',
+            output: {title: 'Build-only compiler output', summary: 'Compiler diagnostics only; no optional tests were run.',
+              text: '```text\n' + (errors.join('\n') || lines.slice(-90).join('\n')).slice(-60000) + '\n```'}});
+    - name: Collect APK and build metadata
+      run: |
+        set -euo pipefail
+        mkdir -p output
+        APK=$(find androidApp/build/outputs/apk/full/release -name '*arm64-v8a*.apk' -print -quit)
+        test -n "$APK"
+        cp "$APK" output/Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release.apk
+        sha256sum output/*.apk > output/SHA256SUMS.txt
+        cp docs/upstream/INTEGRATION_STATUS.md output/INTEGRATION_STATUS.md
+        git archive --format=zip HEAD -o output/Nuvio-Enhanced-Cinematic-v1.31-source.zip
+        printf 'Source: %s\nVersion: 1.31 (310)\nPackage: com.nuvio.enhanced\nTests: not run in APK packaging job; see separate Repository QA results\nDevice verification: not run\n' "$GITHUB_SHA" > output/BUILD.txt
+    - name: Prepare optional 20 MiB transport parts
+      run: |
+        mkdir -p apk-parts
+        split -b 20M -d -a 2 output/Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release.apk apk-parts/Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release.apk.part-
+        cp output/SHA256SUMS.txt apk-parts/
+        printf 'These are binary transport parts, not individually installable APKs.\nLinux/macOS: cat Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release.apk.part-* > Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release.apk\nWindows cmd: copy /b Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release.apk.part-* Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release.apk\nInstall the rejoined APK, not a part.\n' > apk-parts/REASSEMBLE.txt
+    - name: Upload signed APK
+      id: interface_apk_upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release
+        path: output/
+        compression-level: 0
+        retention-days: 30
+    - name: Upload optional transport parts
+      uses: actions/upload-artifact@v4
+      with:
+        name: Nuvio-Enhanced-Cinematic-v1.31-20MiB-parts
+        path: apk-parts/
+        compression-level: 0
+        retention-days: 30
+    - name: Publish APK download metadata
+      uses: actions/github-script@v7
+      env:
+        APK_ARTIFACT_URL: ${{ steps.interface_apk_upload.outputs.artifact-url }}
+      with:
+        script: |
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const filename = 'Nuvio-Enhanced-Cinematic-v1.31-full-arm64-v8a-release.apk';
+          const bytes = fs.readFileSync('output/' + filename);
+          const metadata = {filename, source_sha: context.sha, version: '1.31', version_code: 310,
+            package: 'com.nuvio.enhanced', architecture: 'arm64-v8a', size_bytes: bytes.length,
+            sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+            artifact_url: process.env.APK_ARTIFACT_URL, optional_parts_artifact: 'Nuvio-Enhanced-Cinematic-v1.31-20MiB-parts',
+            tests: 'not run in APK packaging job; see separate Repository QA checks', device_verification: 'not run',
+            upstream_commit: '56822a42f03e3af34abea3e647403d8d5b0473cd',
+            feature_parity: 'source integration candidate; runtime parity not established'};
+          await github.rest.checks.create({...context.repo, head_sha: context.sha,
+            name: 'cinematic-apk-download', status: 'completed', conclusion: 'success',
+            output: {title: filename, summary: '```json\n' + JSON.stringify(metadata, null, 2) + '\n```'}});
+    - name: Upload compiler and packaging log
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: interface-build-log
+        path: ${{ runner.temp }}/interface-build.log
+        if-no-files-found: ignore
+        retention-days: 14
+
