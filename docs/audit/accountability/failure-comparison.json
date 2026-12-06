@@ -1,0 +1,315 @@
+{
+  "baseline_sha": "27e357d",
+  "latest_sha": "575348f",
+  "baseline_failure_count": 66,
+  "latest_failure_count": 53,
+  "persistent_names": [
+    {
+      "suite": "com.nuvio.app.RootTabHostTest",
+      "test": "activityEffectsFollowSelectionWithoutRecomposingTheirParentContent"
+    },
+    {
+      "suite": "com.nuvio.app.RootTabHostTest",
+      "test": "switchingAllTabsRetainsVisitedContentWithoutMountingUnvisitedTabs"
+    },
+    {
+      "suite": "com.nuvio.app.StreamOrientationTest",
+      "test": "disablingBingeGroupReuseKeepsEpisodeSourcesInPortrait"
+    },
+    {
+      "suite": "com.nuvio.app.StreamOrientationTest",
+      "test": "openingAndRefreshingEpisodeWithUnmatchedSavedBingeGroupDoesNotRequestLandscape"
+    },
+    {
+      "suite": "com.nuvio.app.core.network.BackendRateLimitTest",
+      "test": "retry delay uses bounded fallback and adds jitter"
+    },
+    {
+      "suite": "com.nuvio.app.core.ui.MixedDirectionTextTest",
+      "test": "searchContentAndEditing"
+    },
+    {
+      "suite": "com.nuvio.app.features.details.RatingsVisibilityTest",
+      "test": "allEpisodeLayoutsRespectVisibilityForFetchedAndAddonRatings"
+    },
+    {
+      "suite": "com.nuvio.app.features.details.RatingsVisibilityTest",
+      "test": "overallVisibilityRespectsMdbListProvidersWithoutStandardRatingFallback"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.AndroidDownloadLifecycleTest",
+      "test": "missingSystemJobIsPausedInsteadOfSilentlyRescheduling"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.AndroidDownloadLifecycleTest",
+      "test": "missingSystemJobIsPausedInsteadOfSilentlyRescheduling[34]"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.DownloadSubtitlesTest",
+      "test": "backgroundDownloadSavesAddonAndStreamSubtitlesBeforeVideo"
+    },
+    {
+      "suite": "com.nuvio.app.features.downloads.DownloadSubtitlesTest",
+      "test": "externalPlayersReceiveReadableLocalSubtitlesWithoutAddonRequests"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.HomeHeroMetaRepositoryTest",
+      "test": "full meta logo replaces a missing catalog logo"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.HomeHeroPagerTest",
+      "test": "automaticCyclingFromLastToFirstDoesNotShowOtherTitles"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.HomeHeroPagerTest",
+      "test": "swipingAcrossEitherEndOnlyShowsTheFirstAndLastTitles"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.components.HomeHeroSectionTest",
+      "test": "mobile hero can shrink below default minimum to fit short viewport"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.components.HomeHeroSectionTest",
+      "test": "mobile hero height leaves room for continue watching card section"
+    },
+    {
+      "suite": "com.nuvio.app.features.home.components.HomeHeroSectionTest",
+      "test": "mobile hero height stays compact without continue watching"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.MatroskaChapterParserTest",
+      "test": "chaptersOfTheOnlyEditionWithTitlesAndTimes"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "legacyLayoutStillShowsTheSeekTarget"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "longTitlesShowHoursAndSeekFurtherPerSwipe"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "releasingSeeksToThePreviewedTargetAndHidesThePreview"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "speedAndBrightnessFeedbackAreUnchanged"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "swipingBackPastTheStartStopsAtZero"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "swipingLeftShowsABackwardTarget"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "swipingRightShowsTheSeekTargetWhileTheFingerIsDown"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerGestureOverlayTest",
+      "test": "thePreviewFollowsTheFingerAcrossTheStartingPoint"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerScreenRuntimeStateTest",
+      "test": "activePlaybackKeepsItsExistingScrubReleaseBehavior"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerScreenRuntimeStateTest",
+      "test": "bufferingEndReleasesThePreviewEvenWhenThePlayerLandsOnAnotherKeyframe"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSourceFallbackTest",
+      "test": "engineSwitchOnErrorExcludesTheFallback"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSourceFallbackTest",
+      "test": "failureAfterPlaybackStartedNeverFallsBack"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSourceFallbackTest",
+      "test": "manualSourceSelectionModeNeverFallsBack"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerStartupSubtitlesTest",
+      "test": "remoteStreamSidecarsJoinTheAddonPoolWithoutReplacingFetchedAddons"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "missingSavedProviderFallsBackToCurrentEpisodeWithSameLanguage"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "nextEpisodeReplacesManuallySelectedAddonSubtitle"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "nextEpisodeSelectsCurrentSubtitleWithoutStoredManualSelection"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "restoreSelectsTheSavedProviderAsSoonAsItsSubtitlesArrive"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "sameEpisodeRestoresItsStoredManualSelectionWhileOtherAddonsLoad"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.PlayerSubtitleRestoreTest",
+      "test": "savedLanguageTakesPrecedenceOverGlobalLanguageAndTrackOrder"
+    },
+    {
+      "suite": "com.nuvio.app.features.player.SubtitleAppearanceStorageTest",
+      "test": "appearanceSurvivesRestartAndIsExcludedFromSharedProfileSync"
+    },
+    {
+      "suite": "com.nuvio.app.features.plugins.PluginSyncTest",
+      "test": "emptyRemoteRemovesCachedAddonsWithoutUploadingAndStaysEmptyAfterReload"
+    },
+    {
+      "suite": "com.nuvio.app.features.profiles.AvatarPickerTest",
+      "test": "rowsFillTheWidthAcrossDensitiesAndLayoutDirections"
+    },
+    {
+      "suite": "com.nuvio.app.features.search.SearchRequestStateTest",
+      "test": "pending addon settles to catalog capability empty states"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "layoutKeepsItsChildPagesAndMobileNavigationControls"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "phoneRootRoutesAppearanceAndPlayback"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "playbackNavigationKeepsMobileControlsAndSavesTheirChanges"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "searchOpensTheMovedControlsAndFiltersUnsupportedBufferOptions"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.SettingsPagesTest",
+      "test": "tabletRootContainsIntegrationsTrackingAndGeneralPages"
+    },
+    {
+      "suite": "com.nuvio.app.features.streams.CloudStreamMatchTest",
+      "test": "rejectsUnverifiedMovieYearWhenRequestedYearIsKnown"
+    },
+    {
+      "suite": "com.nuvio.app.features.streams.StreamBackgroundSettingsTest",
+      "test": "olderSettingsRestoreTheDefaultWithoutChangingOtherProfiles"
+    },
+    {
+      "suite": "com.nuvio.app.features.whatsnew.WhatsNewSnapshotBuilderTest",
+      "test": "cleanReleaseNotesPreservesAllItemsFromTheThirteenChangeRelease"
+    },
+    {
+      "suite": "com.nuvio.app.features.whatsnew.WhatsNewSnapshotBuilderTest",
+      "test": "formatReleaseNoteForDisplayNormalizesSentenceStartWithoutRewritingMidSentenceAdd"
+    },
+    {
+      "suite": "com.nuvio.app.features.whatsnew.WhatsNewSnapshotBuilderTest",
+      "test": "lastCheckedTreatsEndOfMonthAsARealCalendarMonth"
+    }
+  ],
+  "baseline_only": [
+    {
+      "suite": "com.nuvio.app.features.player.PlayerTrackSelectionTest",
+      "test": "forcedToggleDoesNotReintroduceNonEnglishSecondaryLanguage",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[english]> but was:<[french, english]>",
+      "triage": "check_against_user_multilingual_subtitle_requirement"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfacePersistenceRepairTest",
+      "test": "cloudThemeReplacementDoesNotSelectAnInterface",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfacePersistenceRepairTest",
+      "test": "persistedChoiceDecodesAfterStorageReinitializationInBothModes",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfacePersistenceRepairTest",
+      "test": "repeatedRoundTripsChangeOnlyTheDeviceInterfaceKey",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfaceStyleRepairTest",
+      "test": "bothPersistedChoicesDecodeExactly",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.settings.InterfaceStyleRepairTest",
+      "test": "unsetChoiceUsesModern",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<Modern> but was:<Original>",
+      "triage": "superseded_modern_UI_contract; migrate_tests_to_original_only"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.AppUpdaterControllerTest",
+      "test": "channelChangeCancelsDebugDownloadAndClearsItsState",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<AppUpdaterUiState(updateChannel=BETA, isChecking=false, update=null, isUpdateAvailable=false, isDownloading=false, downloadProgress=null, downloadedApkPath=null, showDialog=false, showUnknownSourcesDialog=false, errorMessage=null, isDebugTest=false)> but was:<AppUpdaterUiState(updateChannel=BETA, isChecking=false, update=AppUpdate(tag=9.9.9, title=Nuvio 9.9.9, notes=A local preview of the new update experience.\n\n- The banner pushes the app content down.\n- Download progress fills the banner with the primary accent.\n- Release notes live behind the info button., releaseUrl=null, assetName=Nuvio-debug-preview.apk, assetUrl=debug://update-preview, assetSizeBytes=193986560), isUpdateAvailable=true, isDownloading=true, downloadProgress=0.0, downloadedApkPath=null, showDialog=true, showUnknownSourcesDialog=false, errorMessage=null, isDebugTest=true)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.AppUpdaterControllerTest",
+      "test": "channelChangeChecksNewChannelAndIgnoresLateResults",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<[STABLE, BETA]> but was:<[BETA]>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.AppUpdaterControllerTest",
+      "test": "channelChangeDiscardsPendingUpdate",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<AppUpdaterUiState(updateChannel=BETA, isChecking=false, update=null, isUpdateAvailable=false, isDownloading=false, downloadProgress=null, downloadedApkPath=null, showDialog=false, showUnknownSourcesDialog=false, errorMessage=null, isDebugTest=false)> but was:<AppUpdaterUiState(updateChannel=BETA, isChecking=false, update=AppUpdate(tag=999.0.0, title=999.0.0, notes=, releaseUrl=null, assetName=app.apk, assetUrl=https://example.com/app.apk, assetSizeBytes=null), isUpdateAvailable=true, isDownloading=false, downloadProgress=null, downloadedApkPath=null, showDialog=true, showUnknownSourcesDialog=false, errorMessage=null, isDebugTest=false)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.AppUpdaterRepositoryTest",
+      "test": "stableRejectsLegacyBetaNamesEvenIfGithubMarksThemStable",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: actual value is not null expected null, but was:<AppUpdate(tag=1.1.0, title=Beta 1.1.0 Hotfix, notes=, releaseUrl=null, assetName=app.apk, assetUrl=https://example.com/app.apk, assetSizeBytes=null)>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.UpdatePreferencesTest",
+      "test": "changingChannelClearsIgnoredRelease",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: actual value is not null expected null, but was:<1.2.0>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.UpdatePreferencesTest",
+      "test": "initializationAndReselectingChannelPreserveIgnoredRelease",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<1.2.0> but was:<null>",
+      "triage": "requires_contextual_review"
+    },
+    {
+      "suite": "com.nuvio.app.features.updater.UpdatePreferencesTest",
+      "test": "stableChoiceSurvivesInstallingABetaBuild",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError: expected:<STABLE> but was:<BETA>",
+      "triage": "requires_contextual_review"
+    }
+  ],
+  "latest_only": [],
+  "note": "Matching names is not proof of root-cause identity or fixes; baseline predates9c95b7a, with no production source changes between27e357d and9c95b7a."
+}

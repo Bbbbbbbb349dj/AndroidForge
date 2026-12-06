@@ -1,0 +1,2803 @@
+{
+  "source_scope": "GitHub Actions runs whose head is in9c95b7a..03b4ea1; first100 branch runs, contains all overhaul run heads at retrieval",
+  "workflow_runs": 33,
+  "jobs_with_time": 72,
+  "recorded_step_seconds": 6394.0,
+  "recorded_job_seconds": 6461.0,
+  "union_ci_wall_seconds": 4588.0,
+  "categories": [
+    {
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 191.0,
+      "percent_of_step_seconds": 2.99
+    },
+    {
+      "category": "CI setup / dependencies / environment",
+      "seconds": 478.0,
+      "percent_of_step_seconds": 7.48
+    },
+    {
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 4254.0,
+      "percent_of_step_seconds": 66.53
+    },
+    {
+      "category": "Repository inspection / source guards",
+      "seconds": 6.0,
+      "percent_of_step_seconds": 0.09
+    },
+    {
+      "category": "Debugging / evidence recovery",
+      "seconds": 15.0,
+      "percent_of_step_seconds": 0.23
+    },
+    {
+      "category": "Compilation (includes Gradle dependency work)",
+      "seconds": 1450.0,
+      "percent_of_step_seconds": 22.68
+    }
+  ],
+  "steps": [
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:05Z",
+      "completed_at": "2026-12-06T20:45:06Z"
+    },
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:06Z",
+      "completed_at": "2026-12-06T20:45:09Z"
+    },
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:09Z",
+      "completed_at": "2026-12-06T20:45:16Z"
+    },
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Install checksum-pinned standalone Kotlin compiler",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:16Z",
+      "completed_at": "2026-12-06T20:45:18Z"
+    },
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Execute actual common production tests without Maven or Android substitutes",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 8.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:18Z",
+      "completed_at": "2026-12-06T20:45:26Z"
+    },
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Publish actual execution output",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:26Z",
+      "completed_at": "2026-12-06T20:45:26Z"
+    },
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:26Z",
+      "completed_at": "2026-12-06T20:45:26Z"
+    },
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:26Z",
+      "completed_at": "2026-12-06T20:45:27Z"
+    },
+    {
+      "run_id": 47699556034,
+      "job": "protocol",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:45:27Z",
+      "completed_at": "2026-12-06T20:45:27Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:29Z",
+      "completed_at": "2026-12-06T20:41:30Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:30Z",
+      "completed_at": "2026-12-06T20:41:33Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:33Z",
+      "completed_at": "2026-12-06T20:41:36Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 16.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:36Z",
+      "completed_at": "2026-12-06T20:41:52Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Configure SDK and bounded Gradle memory",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:52Z",
+      "completed_at": "2026-12-06T20:41:59Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Audit tracked file inventory",
+      "category": "Repository inspection / source guards",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:59Z",
+      "completed_at": "2026-12-06T20:42:00Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Current source regression guards",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:42:00Z",
+      "completed_at": "2026-12-06T20:42:02Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Release verification and Original UI regression tests",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:42:02Z",
+      "completed_at": "2026-12-06T20:42:02Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Run actions/cache/restore@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:42:02Z",
+      "completed_at": "2026-12-06T20:42:02Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Prefetch and verify the actual Robolectric Android 14 runtime",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:42:02Z",
+      "completed_at": "2026-12-06T20:42:04Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Run actions/cache/save@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:42:04Z",
+      "completed_at": "2026-12-06T20:42:06Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Install fixture generator runtime (synthetic media only)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:42:06Z",
+      "completed_at": "2026-12-06T20:42:09Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Run complete Android host suite without historical include filters",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 548.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T20:42:09Z",
+      "completed_at": "2026-12-06T20:51:17Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Publish host compiler and regression diagnostics",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:51:17Z",
+      "completed_at": "2026-12-06T20:51:18Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Android lint",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 467.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:51:18Z",
+      "completed_at": "2026-12-06T20:59:05Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Upload audit evidence including failures",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:59:05Z",
+      "completed_at": "2026-12-06T20:59:07Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:59:07Z",
+      "completed_at": "2026-12-06T20:59:07Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:59:07Z",
+      "completed_at": "2026-12-06T20:59:08Z"
+    },
+    {
+      "run_id": 47699191268,
+      "job": "host-and-lint",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:59:08Z",
+      "completed_at": "2026-12-06T20:59:08Z"
+    },
+    {
+      "run_id": 47699190714,
+      "job": "recover-prior-qa",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:29Z",
+      "completed_at": "2026-12-06T20:41:30Z"
+    },
+    {
+      "run_id": 47699190714,
+      "job": "recover-prior-qa",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:30Z",
+      "completed_at": "2026-12-06T20:41:33Z"
+    },
+    {
+      "run_id": 47699190714,
+      "job": "recover-prior-qa",
+      "step": "Recover QA log on runner and expose diagnostics through GitHub API",
+      "category": "Debugging / evidence recovery",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:33Z",
+      "completed_at": "2026-12-06T20:41:37Z"
+    },
+    {
+      "run_id": 47699190714,
+      "job": "recover-prior-qa",
+      "step": "Run actions/github-script@v7",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:37Z",
+      "completed_at": "2026-12-06T20:41:38Z"
+    },
+    {
+      "run_id": 47699190714,
+      "job": "recover-prior-qa",
+      "step": "Run actions/github-script@v7",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:38Z",
+      "completed_at": "2026-12-06T20:41:42Z"
+    },
+    {
+      "run_id": 47699190714,
+      "job": "recover-prior-qa",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:42Z",
+      "completed_at": "2026-12-06T20:41:43Z"
+    },
+    {
+      "run_id": 47699190714,
+      "job": "recover-prior-qa",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:43Z",
+      "completed_at": "2026-12-06T20:41:44Z"
+    },
+    {
+      "run_id": 47699190714,
+      "job": "recover-prior-qa",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:41:44Z",
+      "completed_at": "2026-12-06T20:41:44Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:39Z",
+      "completed_at": "2026-12-06T20:25:40Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:40Z",
+      "completed_at": "2026-12-06T20:25:43Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:43Z",
+      "completed_at": "2026-12-06T20:25:50Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Install checksum-pinned standalone Kotlin compiler",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:50Z",
+      "completed_at": "2026-12-06T20:25:51Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Execute actual common production tests without Maven or Android substitutes",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:51Z",
+      "completed_at": "2026-12-06T20:25:57Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Publish actual execution output",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:57Z",
+      "completed_at": "2026-12-06T20:25:58Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:58Z",
+      "completed_at": "2026-12-06T20:25:58Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:58Z",
+      "completed_at": "2026-12-06T20:25:58Z"
+    },
+    {
+      "run_id": 47697565005,
+      "job": "protocol",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:58Z",
+      "completed_at": "2026-12-06T20:25:58Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:40Z",
+      "completed_at": "2026-12-06T20:25:43Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:43Z",
+      "completed_at": "2026-12-06T20:25:49Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:49Z",
+      "completed_at": "2026-12-06T20:25:53Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 14.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:53Z",
+      "completed_at": "2026-12-06T20:26:07Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Compile actual checkout only",
+      "category": "Compilation (includes Gradle dependency work)",
+      "seconds": 239.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:26:07Z",
+      "completed_at": "2026-12-06T20:30:06Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Publish compiler diagnostics (not test results)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:30:06Z",
+      "completed_at": "2026-12-06T20:30:06Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:30:06Z",
+      "completed_at": "2026-12-06T20:30:07Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:30:07Z",
+      "completed_at": "2026-12-06T20:30:07Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:30:07Z",
+      "completed_at": "2026-12-06T20:30:07Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:30:07Z",
+      "completed_at": "2026-12-06T20:30:07Z"
+    },
+    {
+      "run_id": 47697564798,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:30:07Z",
+      "completed_at": "2026-12-06T20:30:07Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:40Z",
+      "completed_at": "2026-12-06T20:25:42Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:42Z",
+      "completed_at": "2026-12-06T20:25:45Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:45Z",
+      "completed_at": "2026-12-06T20:25:51Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 19.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:51Z",
+      "completed_at": "2026-12-06T20:26:10Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Configure SDK and bounded Gradle memory",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:26:10Z",
+      "completed_at": "2026-12-06T20:26:16Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Audit tracked file inventory",
+      "category": "Repository inspection / source guards",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:26:16Z",
+      "completed_at": "2026-12-06T20:26:17Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Current source regression guards",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:26:17Z",
+      "completed_at": "2026-12-06T20:26:18Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Release verification and Original UI regression tests",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:26:18Z",
+      "completed_at": "2026-12-06T20:26:19Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Install fixture generator runtime (synthetic media only)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:26:19Z",
+      "completed_at": "2026-12-06T20:26:21Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Run complete Android host suite without historical include filters",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 444.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T20:26:21Z",
+      "completed_at": "2026-12-06T20:33:45Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Publish host compiler and regression diagnostics",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:33:45Z",
+      "completed_at": "2026-12-06T20:33:46Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Android lint",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 354.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:33:46Z",
+      "completed_at": "2026-12-06T20:39:40Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Upload audit evidence including failures",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:39:40Z",
+      "completed_at": "2026-12-06T20:39:42Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:39:42Z",
+      "completed_at": "2026-12-06T20:39:42Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:39:42Z",
+      "completed_at": "2026-12-06T20:39:42Z"
+    },
+    {
+      "run_id": 47697564961,
+      "job": "host-and-lint",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:39:42Z",
+      "completed_at": "2026-12-06T20:39:42Z"
+    },
+    {
+      "run_id": 47697520256,
+      "job": "recover-prior-qa",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:16Z",
+      "completed_at": "2026-12-06T20:25:16Z"
+    },
+    {
+      "run_id": 47697520256,
+      "job": "recover-prior-qa",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:16Z",
+      "completed_at": "2026-12-06T20:25:19Z"
+    },
+    {
+      "run_id": 47697520256,
+      "job": "recover-prior-qa",
+      "step": "Recover QA log on runner and expose diagnostics through GitHub API",
+      "category": "Debugging / evidence recovery",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:19Z",
+      "completed_at": "2026-12-06T20:25:21Z"
+    },
+    {
+      "run_id": 47697520256,
+      "job": "recover-prior-qa",
+      "step": "Run actions/github-script@v7",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:21Z",
+      "completed_at": "2026-12-06T20:25:21Z"
+    },
+    {
+      "run_id": 47697520256,
+      "job": "recover-prior-qa",
+      "step": "Run actions/github-script@v7",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:21Z",
+      "completed_at": "2026-12-06T20:25:24Z"
+    },
+    {
+      "run_id": 47697520256,
+      "job": "recover-prior-qa",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:24Z",
+      "completed_at": "2026-12-06T20:25:25Z"
+    },
+    {
+      "run_id": 47697520256,
+      "job": "recover-prior-qa",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:25Z",
+      "completed_at": "2026-12-06T20:25:25Z"
+    },
+    {
+      "run_id": 47697520256,
+      "job": "recover-prior-qa",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:25:25Z",
+      "completed_at": "2026-12-06T20:25:25Z"
+    },
+    {
+      "run_id": 47696144450,
+      "job": "recover-prior-qa",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:19Z",
+      "completed_at": "2026-12-06T20:12:20Z"
+    },
+    {
+      "run_id": 47696144450,
+      "job": "recover-prior-qa",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:20Z",
+      "completed_at": "2026-12-06T20:12:23Z"
+    },
+    {
+      "run_id": 47696144450,
+      "job": "recover-prior-qa",
+      "step": "Recover QA log on runner and expose diagnostics through GitHub API",
+      "category": "Debugging / evidence recovery",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:23Z",
+      "completed_at": "2026-12-06T20:12:26Z"
+    },
+    {
+      "run_id": 47696144450,
+      "job": "recover-prior-qa",
+      "step": "Run actions/github-script@v7",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:26Z",
+      "completed_at": "2026-12-06T20:12:27Z"
+    },
+    {
+      "run_id": 47696144450,
+      "job": "recover-prior-qa",
+      "step": "Run actions/github-script@v7",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:27Z",
+      "completed_at": "2026-12-06T20:12:30Z"
+    },
+    {
+      "run_id": 47696144450,
+      "job": "recover-prior-qa",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:30Z",
+      "completed_at": "2026-12-06T20:12:31Z"
+    },
+    {
+      "run_id": 47696144450,
+      "job": "recover-prior-qa",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:31Z",
+      "completed_at": "2026-12-06T20:12:31Z"
+    },
+    {
+      "run_id": 47696144450,
+      "job": "recover-prior-qa",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:31Z",
+      "completed_at": "2026-12-06T20:12:31Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:18Z",
+      "completed_at": "2026-12-06T20:12:21Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:21Z",
+      "completed_at": "2026-12-06T20:12:27Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:27Z",
+      "completed_at": "2026-12-06T20:12:31Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 35.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:12:31Z",
+      "completed_at": "2026-12-06T20:13:06Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Configure SDK and bounded Gradle memory",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 9.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:13:06Z",
+      "completed_at": "2026-12-06T20:13:15Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Audit tracked file inventory",
+      "category": "Repository inspection / source guards",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:13:15Z",
+      "completed_at": "2026-12-06T20:13:16Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Current source regression guards",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:13:16Z",
+      "completed_at": "2026-12-06T20:13:17Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Release verification and Original UI regression tests",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:13:17Z",
+      "completed_at": "2026-12-06T20:13:17Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Run complete Android host suite without historical include filters",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 314.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T20:13:17Z",
+      "completed_at": "2026-12-06T20:18:31Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Publish host compiler and regression diagnostics",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:18:31Z",
+      "completed_at": "2026-12-06T20:18:31Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Android lint",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 331.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:18:31Z",
+      "completed_at": "2026-12-06T20:24:02Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Upload audit evidence including failures",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:24:02Z",
+      "completed_at": "2026-12-06T20:24:05Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:24:05Z",
+      "completed_at": "2026-12-06T20:24:05Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:24:05Z",
+      "completed_at": "2026-12-06T20:24:05Z"
+    },
+    {
+      "run_id": 47696141876,
+      "job": "host-and-lint",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:24:05Z",
+      "completed_at": "2026-12-06T20:24:05Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:04:26Z",
+      "completed_at": "2026-12-06T20:04:27Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:04:27Z",
+      "completed_at": "2026-12-06T20:04:30Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:04:30Z",
+      "completed_at": "2026-12-06T20:04:37Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 11.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:04:37Z",
+      "completed_at": "2026-12-06T20:04:48Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Compile actual checkout only",
+      "category": "Compilation (includes Gradle dependency work)",
+      "seconds": 353.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:04:48Z",
+      "completed_at": "2026-12-06T20:10:41Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Publish compiler diagnostics (not test results)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:10:41Z",
+      "completed_at": "2026-12-06T20:10:42Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:10:42Z",
+      "completed_at": "2026-12-06T20:10:43Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:10:43Z",
+      "completed_at": "2026-12-06T20:10:43Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:10:43Z",
+      "completed_at": "2026-12-06T20:10:43Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:10:43Z",
+      "completed_at": "2026-12-06T20:10:43Z"
+    },
+    {
+      "run_id": 47695303191,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:10:43Z",
+      "completed_at": "2026-12-06T20:10:43Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:01Z",
+      "completed_at": "2026-12-06T20:03:03Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:03Z",
+      "completed_at": "2026-12-06T20:03:07Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:07Z",
+      "completed_at": "2026-12-06T20:03:14Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 20.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:14Z",
+      "completed_at": "2026-12-06T20:03:34Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Compile actual checkout only",
+      "category": "Compilation (includes Gradle dependency work)",
+      "seconds": 20.0,
+      "conclusion": "cancelled",
+      "started_at": "2026-12-06T20:03:34Z",
+      "completed_at": "2026-12-06T20:03:54Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Publish compiler diagnostics (not test results)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:54Z",
+      "completed_at": "2026-12-06T20:03:55Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:55Z",
+      "completed_at": "2026-12-06T20:03:56Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:56Z",
+      "completed_at": "2026-12-06T20:03:56Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:56Z",
+      "completed_at": "2026-12-06T20:03:57Z"
+    },
+    {
+      "run_id": 47695152289,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:03:57Z",
+      "completed_at": "2026-12-06T20:03:57Z"
+    },
+    {
+      "run_id": 47694626058,
+      "job": "recover-prior-qa",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:57:59Z",
+      "completed_at": "2026-12-06T19:58:02Z"
+    },
+    {
+      "run_id": 47694626058,
+      "job": "recover-prior-qa",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:02Z",
+      "completed_at": "2026-12-06T19:58:09Z"
+    },
+    {
+      "run_id": 47694626058,
+      "job": "recover-prior-qa",
+      "step": "Recover QA log on runner and expose diagnostics through GitHub API",
+      "category": "Debugging / evidence recovery",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:09Z",
+      "completed_at": "2026-12-06T19:58:15Z"
+    },
+    {
+      "run_id": 47694626058,
+      "job": "recover-prior-qa",
+      "step": "Run actions/github-script@v7",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:15Z",
+      "completed_at": "2026-12-06T19:58:16Z"
+    },
+    {
+      "run_id": 47694626058,
+      "job": "recover-prior-qa",
+      "step": "Run actions/github-script@v7",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:16Z",
+      "completed_at": "2026-12-06T19:58:18Z"
+    },
+    {
+      "run_id": 47694626058,
+      "job": "recover-prior-qa",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:18Z",
+      "completed_at": "2026-12-06T19:58:20Z"
+    },
+    {
+      "run_id": 47694626058,
+      "job": "recover-prior-qa",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:20Z",
+      "completed_at": "2026-12-06T19:58:20Z"
+    },
+    {
+      "run_id": 47694626058,
+      "job": "recover-prior-qa",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:20Z",
+      "completed_at": "2026-12-06T19:58:20Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:57:57Z",
+      "completed_at": "2026-12-06T19:57:58Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:57:58Z",
+      "completed_at": "2026-12-06T19:58:02Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:02Z",
+      "completed_at": "2026-12-06T19:58:09Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Install checksum-pinned standalone Kotlin compiler",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:09Z",
+      "completed_at": "2026-12-06T19:58:11Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Execute actual common production tests without Maven or Android substitutes",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:11Z",
+      "completed_at": "2026-12-06T19:58:17Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Publish actual execution output",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:17Z",
+      "completed_at": "2026-12-06T19:58:18Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:18Z",
+      "completed_at": "2026-12-06T19:58:18Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:18Z",
+      "completed_at": "2026-12-06T19:58:18Z"
+    },
+    {
+      "run_id": 47694623843,
+      "job": "protocol",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:18Z",
+      "completed_at": "2026-12-06T19:58:18Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:57:57Z",
+      "completed_at": "2026-12-06T19:57:59Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:57:59Z",
+      "completed_at": "2026-12-06T19:58:03Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:03Z",
+      "completed_at": "2026-12-06T19:58:10Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 19.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:10Z",
+      "completed_at": "2026-12-06T19:58:29Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Configure SDK and bounded Gradle memory",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 8.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:29Z",
+      "completed_at": "2026-12-06T19:58:37Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Audit tracked file inventory",
+      "category": "Repository inspection / source guards",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:37Z",
+      "completed_at": "2026-12-06T19:58:38Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Current source regression guards",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:38Z",
+      "completed_at": "2026-12-06T19:58:39Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Release verification and Original UI regression tests",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:39Z",
+      "completed_at": "2026-12-06T19:58:40Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Run complete Android host suite without historical include filters",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 414.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T19:58:40Z",
+      "completed_at": "2026-12-06T20:05:34Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Publish host compiler and regression diagnostics",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:05:34Z",
+      "completed_at": "2026-12-06T20:05:35Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Android lint",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 355.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:05:35Z",
+      "completed_at": "2026-12-06T20:11:30Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Upload audit evidence including failures",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:11:30Z",
+      "completed_at": "2026-12-06T20:11:33Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:11:33Z",
+      "completed_at": "2026-12-06T20:11:33Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:11:33Z",
+      "completed_at": "2026-12-06T20:11:33Z"
+    },
+    {
+      "run_id": 47694623914,
+      "job": "host-and-lint",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:11:33Z",
+      "completed_at": "2026-12-06T20:11:33Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:57:57Z",
+      "completed_at": "2026-12-06T19:57:59Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 5.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:57:59Z",
+      "completed_at": "2026-12-06T19:58:04Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 5.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:04Z",
+      "completed_at": "2026-12-06T19:58:09Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 14.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:58:09Z",
+      "completed_at": "2026-12-06T19:58:23Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Compile actual checkout only",
+      "category": "Compilation (includes Gradle dependency work)",
+      "seconds": 237.0,
+      "conclusion": "cancelled",
+      "started_at": "2026-12-06T19:58:23Z",
+      "completed_at": "2026-12-06T20:02:20Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Publish compiler diagnostics (not test results)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:02:20Z",
+      "completed_at": "2026-12-06T20:02:21Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:02:21Z",
+      "completed_at": "2026-12-06T20:02:22Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:02:22Z",
+      "completed_at": "2026-12-06T20:02:22Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:02:22Z",
+      "completed_at": "2026-12-06T20:02:22Z"
+    },
+    {
+      "run_id": 47694623541,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T20:02:22Z",
+      "completed_at": "2026-12-06T20:02:22Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:37Z",
+      "completed_at": "2026-12-06T19:45:39Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:39Z",
+      "completed_at": "2026-12-06T19:45:45Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:45Z",
+      "completed_at": "2026-12-06T19:45:49Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 24.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:49Z",
+      "completed_at": "2026-12-06T19:46:13Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Compile actual checkout only",
+      "category": "Compilation (includes Gradle dependency work)",
+      "seconds": 246.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:46:13Z",
+      "completed_at": "2026-12-06T19:50:19Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Publish compiler diagnostics (not test results)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:50:19Z",
+      "completed_at": "2026-12-06T19:50:19Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:50:19Z",
+      "completed_at": "2026-12-06T19:50:21Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:50:21Z",
+      "completed_at": "2026-12-06T19:50:21Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:50:21Z",
+      "completed_at": "2026-12-06T19:50:21Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:50:21Z",
+      "completed_at": "2026-12-06T19:50:21Z"
+    },
+    {
+      "run_id": 47693393199,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:50:21Z",
+      "completed_at": "2026-12-06T19:50:21Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:30Z",
+      "completed_at": "2026-12-06T19:45:31Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:31Z",
+      "completed_at": "2026-12-06T19:45:34Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:34Z",
+      "completed_at": "2026-12-06T19:45:41Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Install checksum-pinned standalone Kotlin compiler",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:41Z",
+      "completed_at": "2026-12-06T19:45:43Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Execute actual common production tests without Maven or Android substitutes",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:43Z",
+      "completed_at": "2026-12-06T19:45:49Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Publish actual execution output",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:49Z",
+      "completed_at": "2026-12-06T19:45:50Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:50Z",
+      "completed_at": "2026-12-06T19:45:50Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:50Z",
+      "completed_at": "2026-12-06T19:45:50Z"
+    },
+    {
+      "run_id": 47693383658,
+      "job": "protocol",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:45:50Z",
+      "completed_at": "2026-12-06T19:45:50Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:19Z",
+      "completed_at": "2026-12-06T19:39:21Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:21Z",
+      "completed_at": "2026-12-06T19:39:24Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 5.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:24Z",
+      "completed_at": "2026-12-06T19:39:29Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 19.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:29Z",
+      "completed_at": "2026-12-06T19:39:48Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Configure SDK and bounded Gradle memory",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:48Z",
+      "completed_at": "2026-12-06T19:39:54Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Audit tracked file inventory",
+      "category": "Repository inspection / source guards",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:54Z",
+      "completed_at": "2026-12-06T19:39:54Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Current source regression guards",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:54Z",
+      "completed_at": "2026-12-06T19:39:55Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Release verification and Original UI regression tests",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:55Z",
+      "completed_at": "2026-12-06T19:39:55Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Run complete Android host suite without historical include filters",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 384.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T19:39:55Z",
+      "completed_at": "2026-12-06T19:46:19Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Publish host compiler and regression diagnostics",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:46:19Z",
+      "completed_at": "2026-12-06T19:46:20Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Android lint",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 287.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:46:20Z",
+      "completed_at": "2026-12-06T19:51:07Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Upload audit evidence including failures",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:51:07Z",
+      "completed_at": "2026-12-06T19:51:09Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:51:09Z",
+      "completed_at": "2026-12-06T19:51:09Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:51:09Z",
+      "completed_at": "2026-12-06T19:51:09Z"
+    },
+    {
+      "run_id": 47692730878,
+      "job": "host-and-lint",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:51:09Z",
+      "completed_at": "2026-12-06T19:51:09Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:01Z",
+      "completed_at": "2026-12-06T19:39:02Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:02Z",
+      "completed_at": "2026-12-06T19:39:06Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 8.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:06Z",
+      "completed_at": "2026-12-06T19:39:14Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 27.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:14Z",
+      "completed_at": "2026-12-06T19:39:41Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Compile actual checkout only",
+      "category": "Compilation (includes Gradle dependency work)",
+      "seconds": 307.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:41Z",
+      "completed_at": "2026-12-06T19:44:48Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Publish compiler diagnostics (not test results)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:44:48Z",
+      "completed_at": "2026-12-06T19:44:48Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:44:48Z",
+      "completed_at": "2026-12-06T19:44:49Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 8.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:44:49Z",
+      "completed_at": "2026-12-06T19:44:57Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:44:57Z",
+      "completed_at": "2026-12-06T19:44:58Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:44:58Z",
+      "completed_at": "2026-12-06T19:44:58Z"
+    },
+    {
+      "run_id": 47692730923,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:44:58Z",
+      "completed_at": "2026-12-06T19:44:58Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:34Z",
+      "completed_at": "2026-12-06T19:36:37Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 5.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:37Z",
+      "completed_at": "2026-12-06T19:36:42Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 5.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:42Z",
+      "completed_at": "2026-12-06T19:36:47Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 13.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:47Z",
+      "completed_at": "2026-12-06T19:37:00Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Compile actual checkout only",
+      "category": "Compilation (includes Gradle dependency work)",
+      "seconds": 48.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T19:37:00Z",
+      "completed_at": "2026-12-06T19:37:48Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Publish compiler diagnostics (not test results)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:48Z",
+      "completed_at": "2026-12-06T19:37:49Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Run actions/upload-artifact@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:49Z",
+      "completed_at": "2026-12-06T19:37:49Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:49Z",
+      "completed_at": "2026-12-06T19:37:49Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:49Z",
+      "completed_at": "2026-12-06T19:37:50Z"
+    },
+    {
+      "run_id": 47692491816,
+      "job": "Compile Enhanced source merge (no tests)",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:50Z",
+      "completed_at": "2026-12-06T19:37:50Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:53Z",
+      "completed_at": "2026-12-06T19:36:55Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:55Z",
+      "completed_at": "2026-12-06T19:36:58Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:58Z",
+      "completed_at": "2026-12-06T19:37:02Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 24.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:02Z",
+      "completed_at": "2026-12-06T19:37:26Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Configure SDK and bounded Gradle memory",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 9.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:26Z",
+      "completed_at": "2026-12-06T19:37:35Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Audit tracked file inventory",
+      "category": "Repository inspection / source guards",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:35Z",
+      "completed_at": "2026-12-06T19:37:36Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Current source regression guards",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:36Z",
+      "completed_at": "2026-12-06T19:37:37Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Release verification and Original UI regression tests",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T19:37:37Z",
+      "completed_at": "2026-12-06T19:37:38Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Publish host compiler and regression diagnostics",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:37:38Z",
+      "completed_at": "2026-12-06T19:37:38Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Android lint",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 92.0,
+      "conclusion": "cancelled",
+      "started_at": "2026-12-06T19:37:38Z",
+      "completed_at": "2026-12-06T19:39:10Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Upload audit evidence including failures",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:10Z",
+      "completed_at": "2026-12-06T19:39:12Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:12Z",
+      "completed_at": "2026-12-06T19:39:12Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:12Z",
+      "completed_at": "2026-12-06T19:39:13Z"
+    },
+    {
+      "run_id": 47692492565,
+      "job": "host-and-lint",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:39:13Z",
+      "completed_at": "2026-12-06T19:39:13Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:34:48Z",
+      "completed_at": "2026-12-06T19:34:50Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Checkout AndroidForge helpers",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 4.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:34:50Z",
+      "completed_at": "2026-12-06T19:34:54Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Require implementation-ready source before APK packaging",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:34:54Z",
+      "completed_at": "2026-12-06T19:34:54Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Set up JDK 17 (Zulu)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 6.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:34:54Z",
+      "completed_at": "2026-12-06T19:35:00Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Cache persistent Nuvio Enhanced release keystore",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:35:00Z",
+      "completed_at": "2026-12-06T19:35:01Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Configure persistent release signing keystore",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:35:01Z",
+      "completed_at": "2026-12-06T19:35:01Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Download & verify Nuvio Enhanced source archive",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T19:35:01Z",
+      "completed_at": "2026-12-06T19:35:01Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Preserve focused regression reports",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:35:01Z",
+      "completed_at": "2026-12-06T19:35:01Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Publish Gradle Failure Diagnostics",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:35:01Z",
+      "completed_at": "2026-12-06T19:35:02Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Preserve Android 16 install diagnostics",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:35:02Z",
+      "completed_at": "2026-12-06T19:35:02Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Post Set up JDK 17 (Zulu)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:35:02Z",
+      "completed_at": "2026-12-06T19:35:02Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Post Checkout AndroidForge helpers",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:35:02Z",
+      "completed_at": "2026-12-06T19:35:02Z"
+    },
+    {
+      "run_id": 47692311115,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:35:02Z",
+      "completed_at": "2026-12-06T19:35:02Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:12Z",
+      "completed_at": "2026-12-06T19:32:14Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Checkout AndroidForge helpers",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:14Z",
+      "completed_at": "2026-12-06T19:32:17Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Require implementation-ready source before APK packaging",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:17Z",
+      "completed_at": "2026-12-06T19:32:17Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Set up JDK 17 (Zulu)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 5.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:17Z",
+      "completed_at": "2026-12-06T19:32:22Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Cache persistent Nuvio Enhanced release keystore",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:22Z",
+      "completed_at": "2026-12-06T19:32:22Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Configure persistent release signing keystore",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:22Z",
+      "completed_at": "2026-12-06T19:32:22Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Download & verify Nuvio Enhanced source archive",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "failure",
+      "started_at": "2026-12-06T19:32:22Z",
+      "completed_at": "2026-12-06T19:32:23Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Preserve focused regression reports",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:23Z",
+      "completed_at": "2026-12-06T19:32:23Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Publish Gradle Failure Diagnostics",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:23Z",
+      "completed_at": "2026-12-06T19:32:23Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Preserve Android 16 install diagnostics",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:23Z",
+      "completed_at": "2026-12-06T19:32:23Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Post Set up JDK 17 (Zulu)",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:23Z",
+      "completed_at": "2026-12-06T19:32:24Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Post Checkout AndroidForge helpers",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:24Z",
+      "completed_at": "2026-12-06T19:32:24Z"
+    },
+    {
+      "run_id": 47692041576,
+      "job": "Build Nuvio Enhanced v1.25 Signed APK",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:24Z",
+      "completed_at": "2026-12-06T19:32:24Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Set up job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:14Z",
+      "completed_at": "2026-12-06T19:32:16Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 3.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:16Z",
+      "completed_at": "2026-12-06T19:32:19Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 7.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:19Z",
+      "completed_at": "2026-12-06T19:32:26Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Run actions/cache@v4",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 20.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:26Z",
+      "completed_at": "2026-12-06T19:32:46Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Configure SDK and bounded Gradle memory",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 8.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:46Z",
+      "completed_at": "2026-12-06T19:32:54Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Audit tracked file inventory",
+      "category": "Repository inspection / source guards",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:54Z",
+      "completed_at": "2026-12-06T19:32:55Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Current source regression guards",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:55Z",
+      "completed_at": "2026-12-06T19:32:56Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Release verification and Original UI regression tests",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:32:56Z",
+      "completed_at": "2026-12-06T19:32:56Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Run complete Android host suite without historical include filters",
+      "category": "Automated tests and lint (includes host compilation)",
+      "seconds": 227.0,
+      "conclusion": "cancelled",
+      "started_at": "2026-12-06T19:32:56Z",
+      "completed_at": "2026-12-06T19:36:43Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Publish host compiler and regression diagnostics",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:43Z",
+      "completed_at": "2026-12-06T19:36:44Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Upload audit evidence including failures",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 2.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:44Z",
+      "completed_at": "2026-12-06T19:36:46Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Post Run actions/setup-java@v5",
+      "category": "CI setup / dependencies / environment",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:46Z",
+      "completed_at": "2026-12-06T19:36:46Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Post Run actions/checkout@v4",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 1.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:46Z",
+      "completed_at": "2026-12-06T19:36:47Z"
+    },
+    {
+      "run_id": 47692041685,
+      "job": "host-and-lint",
+      "step": "Complete job",
+      "category": "CI orchestration / artifact and diagnostics handling",
+      "seconds": 0.0,
+      "conclusion": "success",
+      "started_at": "2026-12-06T19:36:47Z",
+      "completed_at": "2026-12-06T19:36:47Z"
+    }
+  ],
+  "clock_note": "API/Git recorded timestamps are reported literally, not used to infer agent active work or a trusted calendar date."
+}

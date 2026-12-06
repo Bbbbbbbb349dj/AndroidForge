@@ -1,0 +1,49 @@
+{
+  "suites": [
+    {
+      "name": "com.nuvio.app.features.player.DeferredMatroskaCuesTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.nuvio.app.features.player.MatroskaStartupPlanTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.nuvio.app.features.player.MediaResponseValidationIntegrationTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlaybackCacheIdentityTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlaybackCallScopeTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.nuvio.app.features.player.PlaybackLoadErrorPolicyTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "observations": [
+    "MKV extractor fixture: baselineSamplesMs=17123 deferredSamplesMs=4 cuePosition=809147; NOT first-frame timing"
+  ]
+}

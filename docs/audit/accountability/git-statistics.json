@@ -1,0 +1,110 @@
+{
+  "overhaul": {
+    "base": "9c95b7a",
+    "head": "03b4ea1",
+    "categories": {
+      "CI / build scripts": {
+        "files": 6,
+        "added": 249,
+        "deleted": 8,
+        "binary": 0
+      },
+      "Documentation / audit data": {
+        "files": 15,
+        "added": 1938,
+        "deleted": 0,
+        "binary": 0
+      },
+      "Application tests": {
+        "files": 26,
+        "added": 926,
+        "deleted": 425,
+        "binary": 0
+      },
+      "Application source": {
+        "files": 88,
+        "added": 1251,
+        "deleted": 9683,
+        "binary": 0
+      },
+      "Build / dependencies / other": {
+        "files": 1,
+        "added": 0,
+        "deleted": 2,
+        "binary": 0
+      },
+      "Application resources": {
+        "files": 33,
+        "added": 2510,
+        "deleted": 3633,
+        "binary": 0
+      },
+      "QA fixtures / tools / tests": {
+        "files": 13,
+        "added": 881,
+        "deleted": 4,
+        "binary": 0
+      }
+    },
+    "totals": {
+      "files": 182,
+      "added": 7755,
+      "deleted": 13755,
+      "binary": 0
+    }
+  },
+  "whole_branch": {
+    "base": "8738133",
+    "head": "03b4ea1",
+    "categories": {
+      "CI / build scripts": {
+        "files": 9,
+        "added": 2504,
+        "deleted": 0,
+        "binary": 0
+      },
+      "Build / dependencies / other": {
+        "files": 55,
+        "added": 6701,
+        "deleted": 27,
+        "binary": 8
+      },
+      "Documentation / audit data": {
+        "files": 65,
+        "added": 33749,
+        "deleted": 4,
+        "binary": 0
+      },
+      "Application tests": {
+        "files": 75,
+        "added": 2933,
+        "deleted": 554,
+        "binary": 0
+      },
+      "Application source": {
+        "files": 557,
+        "added": 64753,
+        "deleted": 8208,
+        "binary": 0
+      },
+      "Application resources": {
+        "files": 112,
+        "added": 15604,
+        "deleted": 5962,
+        "binary": 1
+      },
+      "QA fixtures / tools / tests": {
+        "files": 22,
+        "added": 1649,
+        "deleted": 0,
+        "binary": 0
+      }
+    },
+    "totals": {
+      "files": 895,
+      "added": 127893,
+      "deleted": 14755,
+      "binary": 9
+    }
+  }
+}
