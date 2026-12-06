@@ -1,0 +1,133 @@
+{
+  "scope": "Controlled synthetic HTTP transport only; NOT Android first-frame/decoder/device metrics or app before/after comparison",
+  "samples_per_scenario": 3,
+  "configured_tail_delay_ms": 17000,
+  "fixture_large_mkv": {
+    "file": "large-tail-cues.mkv",
+    "size_bytes": 5000061372,
+    "cues_offset": 4999999932,
+    "cues_range_bytes": 61440,
+    "allocated_bytes": 2572288,
+    "segment_payload_offset": 52
+  },
+  "measurements": [
+    {
+      "scenario": "initial_media_header",
+      "sample": 1,
+      "status": 206,
+      "range_start": 0,
+      "bytes": 65536,
+      "content_range": "bytes 0-65535/2568011",
+      "headers_ttfb_ms": 1.268979000087711,
+      "first_byte_ms": 1.4560609999989538,
+      "body_after_headers_ms": 0.23236400011228397,
+      "total_ms": 1.501343000199995
+    },
+    {
+      "scenario": "delayed_mkv_tail",
+      "sample": 1,
+      "status": 206,
+      "range_start": 4999999932,
+      "bytes": 61440,
+      "content_range": "bytes 4999999932-5000061371/5000061372",
+      "headers_ttfb_ms": 17001.52011099999,
+      "first_byte_ms": 17001.84996499979,
+      "body_after_headers_ms": 0.42452100001355575,
+      "total_ms": 17001.944632000006
+    },
+    {
+      "scenario": "initial_media_header",
+      "sample": 2,
+      "status": 206,
+      "range_start": 0,
+      "bytes": 65536,
+      "content_range": "bytes 0-65535/2568011",
+      "headers_ttfb_ms": 1.4444010000715934,
+      "first_byte_ms": 1.6047910000906995,
+      "body_after_headers_ms": 0.2567719998296525,
+      "total_ms": 1.701172999901246
+    },
+    {
+      "scenario": "delayed_mkv_tail",
+      "sample": 2,
+      "status": 206,
+      "range_start": 4999999932,
+      "bytes": 61440,
+      "content_range": "bytes 4999999932-5000061371/5000061372",
+      "headers_ttfb_ms": 17001.302843000078,
+      "first_byte_ms": 17001.69099499999,
+      "body_after_headers_ms": 0.4440210000211664,
+      "total_ms": 17001.746864000095
+    },
+    {
+      "scenario": "initial_media_header",
+      "sample": 3,
+      "status": 206,
+      "range_start": 0,
+      "bytes": 65536,
+      "content_range": "bytes 0-65535/2568011",
+      "headers_ttfb_ms": 1.4975789999880362,
+      "first_byte_ms": 1.605684999958612,
+      "body_after_headers_ms": 0.14850299999125127,
+      "total_ms": 1.6460819999792875
+    },
+    {
+      "scenario": "delayed_mkv_tail",
+      "sample": 3,
+      "status": 206,
+      "range_start": 4999999932,
+      "bytes": 61440,
+      "content_range": "bytes 4999999932-5000061371/5000061372",
+      "headers_ttfb_ms": 17001.383003000003,
+      "first_byte_ms": 17001.650546000063,
+      "body_after_headers_ms": 0.32056600002761115,
+      "total_ms": 17001.703569000027
+    }
+  ],
+  "summary_ms": {
+    "delayed_mkv_tail": {
+      "headers_ttfb_ms": {
+        "median": 17001.383003000003,
+        "p95_nearest_rank": 17001.52011099999,
+        "max": 17001.52011099999
+      },
+      "first_byte_ms": {
+        "median": 17001.69099499999,
+        "p95_nearest_rank": 17001.84996499979,
+        "max": 17001.84996499979
+      },
+      "body_after_headers_ms": {
+        "median": 0.42452100001355575,
+        "p95_nearest_rank": 0.4440210000211664,
+        "max": 0.4440210000211664
+      },
+      "total_ms": {
+        "median": 17001.746864000095,
+        "p95_nearest_rank": 17001.944632000006,
+        "max": 17001.944632000006
+      }
+    },
+    "initial_media_header": {
+      "headers_ttfb_ms": {
+        "median": 1.4444010000715934,
+        "p95_nearest_rank": 1.4975789999880362,
+        "max": 1.4975789999880362
+      },
+      "first_byte_ms": {
+        "median": 1.6047910000906995,
+        "p95_nearest_rank": 1.605684999958612,
+        "max": 1.605684999958612
+      },
+      "body_after_headers_ms": {
+        "median": 0.23236400011228397,
+        "p95_nearest_rank": 0.2567719998296525,
+        "max": 0.2567719998296525
+      },
+      "total_ms": {
+        "median": 1.6460819999792875,
+        "p95_nearest_rank": 1.701172999901246,
+        "max": 1.701172999901246
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "generator": "synthetic FFmpeg testsrc2 + sine; no third-party media",
+  "ffmpeg_version": "ffmpeg version n9.0.2-17-g2a571b6068-20260930 Copyright (c) 2000-2026 the FFmpeg developers",
+  "large_mkv": {
+    "file": "large-tail-cues.mkv",
+    "size_bytes": 5000061372,
+    "cues_offset": 4999999932,
+    "cues_range_bytes": 61440,
+    "allocated_bytes": 2572288,
+    "segment_payload_offset": 52
+  },
+  "frame_at_1_second_hashes": {
+    "compatible-faststart.mp4": "MD5=6b6362ec7b53314b3d9ab40dbb1e6acc",
+    "compatible-tail-moov.mp4": "MD5=6b6362ec7b53314b3d9ab40dbb1e6acc",
+    "compatible-tail-cues.mkv": "MD5=6b6362ec7b53314b3d9ab40dbb1e6acc",
+    "large-tail-cues.mkv": "MD5=6b6362ec7b53314b3d9ab40dbb1e6acc"
+  },
+  "files": {
+    "compatible-faststart.mp4": {
+      "size_bytes": 2568011,
+      "sha256": "6242d0f0a4ec937c1713cae7e38198a97bd98de21c8d48b37435b6ef1de270c0"
+    },
+    "segment-000.ts": {
+      "size_bytes": 829832,
+      "sha256": "7bd6e379e1a2dbdb6b683aa89fff83088c283abd8ac25fcf196a52f5ddd39f8e"
+    },
+    "compatible-tail-moov.mp4": {
+      "size_bytes": 2568011,
+      "sha256": "40bddd739c6e44b3f570419c3455c5c955f39c93a41f5beeb2d520f2d9aee031"
+    },
+    "compatible-fragmented.mp4": {
+      "size_bytes": 2568287,
+      "sha256": "64543cdadeb2f2edf410e44adae202a87ba0efea2965454730a340987066aaf7"
+    },
+    "compatible-tail-cues.mkv": {
+      "size_bytes": 2567650,
+      "sha256": "99105cf716cef8b09548900009704464be64239008f39c6e13c0edd492356cad"
+    },
+    "segment-001.ts": {
+      "size_bytes": 867808,
+      "sha256": "5f35a42010b46d60298f8c7f9adc2bead518261681efbc5cc821f2e1c3feae30"
+    },
+    "media.m3u8": {
+      "size_bytes": 187,
+      "sha256": "d6d98a8075791719d97f182620b3fca076dda18ca5c41a0b960d79b56be2f7a7"
+    },
+    "segment-002.ts": {
+      "size_bytes": 936616,
+      "sha256": "c040b86f689a070288db9abab40f1131272e3548b5bfc7bc225ce294de6d9c91"
+    }
+  }
+}
