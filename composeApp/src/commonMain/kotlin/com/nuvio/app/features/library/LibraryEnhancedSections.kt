@@ -1,7 +1,12 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.library
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -206,6 +210,15 @@ private fun LibraryHealthCard(
     report: LibraryHealthReport,
     modifier: Modifier = Modifier,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLibraryHealthCard(report = report, modifier = modifier)
+    else OriginalLibraryHealthCard(report = report, modifier = modifier)
+}
+
+@Composable
+private fun OriginalLibraryHealthCard(
+    report: LibraryHealthReport,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
     Surface(
@@ -287,6 +300,16 @@ private fun LibraryHealthMetric(
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernLibraryHealthMetric(value = value, label = label, modifier = modifier)
+    else OriginalLibraryHealthMetric(value = value, label = label, modifier = modifier)
+}
+
+@Composable
+private fun OriginalLibraryHealthMetric(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
@@ -314,3 +337,47 @@ private fun LibraryHealthMetric(
 }
 
 private val ISO_DATE_REGEX = Regex("\\d{4}-\\d{2}-\\d{2}")
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLibraryHealthCard(
+    report: LibraryHealthReport,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    com.nuvio.app.core.ui.ModernPanel(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("LIBRARY / INSIGHTS", style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                Text("Library Health", style = MaterialTheme.typography.headlineSmall, color = colors.onSurface)
+                Text(report.summary, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+            Text("${report.score}%", style = MaterialTheme.typography.displaySmall, color = colors.primary)
+        }
+        LinearProgressIndicator(progress = { (report.score / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LibraryHealthMetric(report.missingArtwork.toString(), "artwork gaps")
+            LibraryHealthMetric(report.thinMetadata.toString(), "thin metadata")
+            LibraryHealthMetric(report.upcomingSignals.toString(), "radar signals")
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernLibraryHealthMetric(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier.clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainerHigh)
+        .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(value, style = MaterialTheme.typography.titleLarge, color = colors.primary)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    }
+}

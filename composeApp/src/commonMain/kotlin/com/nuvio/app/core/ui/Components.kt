@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.core.ui
 
 import androidx.compose.ui.layout.layout
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,6 +66,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +88,7 @@ import com.nuvio.app.navigation.LocalNativeNavigationBarHidden
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 
 @Stable
-internal class NuvioScreenMetrics(val horizontalPadding: Dp) {
+internal class NuvioScreenMetrics(val horizontalPadding: Dp, val listState: LazyListState) {
     var hasPinnedHeader by mutableStateOf(false)
 }
 
@@ -116,6 +121,19 @@ fun NuvioScreen(
     autoHidesNativeTabBar: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioScreen(modifier = modifier, horizontalPadding = horizontalPadding, topPadding = topPadding, listState = listState, autoHidesNativeTabBar = autoHidesNativeTabBar, content = content)
+    else OriginalNuvioScreen(modifier = modifier, horizontalPadding = horizontalPadding, topPadding = topPadding, listState = listState, autoHidesNativeTabBar = autoHidesNativeTabBar, content = content)
+}
+
+@Composable
+fun OriginalNuvioScreen(
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = MaterialTheme.nuvio.spacing.screenHorizontal,
+    topPadding: Dp? = null,
+    listState: LazyListState = rememberLazyListState(),
+    autoHidesNativeTabBar: Boolean = false,
+    content: LazyListScope.() -> Unit,
+) {
     NativeTabBarScrollEffect(listState = listState, enabled = autoHidesNativeTabBar)
     val tokens = MaterialTheme.nuvio
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -124,7 +142,7 @@ fun NuvioScreen(
     } else {
         tokens.colors.background
     }
-    val metrics = remember(horizontalPadding) { NuvioScreenMetrics(horizontalPadding) }
+    val metrics = remember(horizontalPadding, listState) { NuvioScreenMetrics(horizontalPadding, listState) }
     val resolvedTopPadding = topPadding ?: if (metrics.hasPinnedHeader) {
         NuvioTokens.Space.none
     } else {
@@ -160,7 +178,7 @@ internal fun Modifier.nuvioConsumePointerEvents(): Modifier =
     }
 
 @Composable
-fun NuvioSurfaceCard(
+private fun OriginalNuvioSurfaceCard(
     modifier: Modifier = Modifier,
     tonalElevation: Int = 0,
     content: @Composable ColumnScope.() -> Unit,
@@ -181,7 +199,7 @@ fun NuvioSurfaceCard(
 }
 
 @Composable
-fun NuvioScreenHeader(
+private fun OriginalNuvioScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
     includeStatusBarPadding: Boolean = true,
@@ -279,7 +297,7 @@ fun NuvioScreenHeader(
 }
 
 @Composable
-fun NuvioSectionLabel(
+private fun OriginalNuvioSectionLabel(
     text: String,
     modifier: Modifier = Modifier,
 ) {
@@ -369,7 +387,7 @@ fun NuvioBackButton(
 }
 
 @Composable
-fun NuvioPrimaryButton(
+private fun OriginalNuvioPrimaryButton(
     text: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -424,12 +442,33 @@ fun NuvioInputField(
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     trailingContent: (@Composable (() -> Unit))? = null,
     containerColor: Color = MaterialTheme.nuvio.colors.surfaceCard,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioInputField(value = value, onValueChange = onValueChange, placeholder = placeholder, modifier = modifier, shape = shape, textStyle = textStyle, trailingContent = trailingContent, containerColor = containerColor, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions)
+    else OriginalNuvioInputField(value = value, onValueChange = onValueChange, placeholder = placeholder, modifier = modifier, shape = shape, textStyle = textStyle, trailingContent = trailingContent, containerColor = containerColor, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions)
+}
+
+@Composable
+fun OriginalNuvioInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.nuvio.shapes.compactCard,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    trailingContent: (@Composable (() -> Unit))? = null,
+    containerColor: Color = MaterialTheme.nuvio.colors.surfaceCard,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val tokens = MaterialTheme.nuvio
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         singleLine = true,
         shape = shape,
         placeholder = {
@@ -630,4 +669,127 @@ object NuvioToastController {
             _currentToast.value = null
         }
     }
+}
+
+
+// Original bodies above are intentionally retained. Modern dispatch changes presentation only.
+@Composable
+fun NuvioSurfaceCard(modifier: Modifier = Modifier, tonalElevation: Int = 0, content: @Composable ColumnScope.() -> Unit) {
+    if (isModernInterface) ModernPanel(modifier, content)
+    else OriginalNuvioSurfaceCard(modifier, tonalElevation, content)
+}
+
+@Composable
+fun NuvioScreenHeader(title: String, modifier: Modifier = Modifier, includeStatusBarPadding: Boolean = true,
+    topPadding: Dp? = null, onBack: (() -> Unit)? = null, coverAbove: Boolean = true,
+    actions: @Composable RowScope.() -> Unit = {}) {
+    if (isModernInterface) ModernScreenHeader(title, modifier, includeStatusBarPadding, topPadding, onBack, actions)
+    else OriginalNuvioScreenHeader(title, modifier, includeStatusBarPadding, topPadding, onBack, coverAbove, actions)
+}
+
+@Composable
+fun NuvioPrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit = {}) {
+    if (!isModernInterface) { OriginalNuvioPrimaryButton(text, modifier, enabled, onClick); return }
+    Button(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = ModernDesign.minTouch),
+        shape = RoundedCornerShape(ModernDesign.controlRadius), enabled = enabled) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 4.dp))
+    }
+}
+
+@Composable
+fun NuvioSectionLabel(text: String, modifier: Modifier = Modifier) {
+    if (!isModernInterface) { OriginalNuvioSectionLabel(text, modifier); return }
+    Text(text, modifier.padding(vertical = 6.dp), color = MaterialTheme.nuvio.colors.textPrimary,
+        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernNuvioScreen(
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = MaterialTheme.nuvio.spacing.screenHorizontal,
+    topPadding: Dp? = null,
+    listState: LazyListState = rememberLazyListState(),
+    autoHidesNativeTabBar: Boolean = false,
+    content: LazyListScope.() -> Unit,
+) {
+    NativeTabBarScrollEffect(listState = listState, enabled = autoHidesNativeTabBar)
+    val tokens = MaterialTheme.nuvio
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val screenBackground = if (LocalDynamicArtworkBackgroundActive.current) {
+        Color.Transparent
+    } else {
+        tokens.colors.background
+    }
+    val metrics = remember(horizontalPadding, listState) { NuvioScreenMetrics(horizontalPadding, listState) }
+    val resolvedTopPadding = topPadding ?: if (metrics.hasPinnedHeader) {
+        NuvioTokens.Space.none
+    } else {
+        tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
+    }
+    CompositionLocalProvider(LocalNuvioScreenMetrics provides metrics) {
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = modifier.fillMaxSize().background(screenBackground).background(modernCanvasBrush()),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        val sideInset = if (maxWidth > 1000.dp && horizontalPadding > 0.dp) ((maxWidth - 1000.dp) / 2) + horizontalPadding else horizontalPadding
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = sideInset,
+                top = resolvedTopPadding,
+                end = sideInset,
+                bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom),
+            ).withVerticalBar(),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+            content = content,
+        )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernNuvioInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.nuvio.shapes.compactCard,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    trailingContent: (@Composable (() -> Unit))? = null,
+    containerColor: Color = MaterialTheme.nuvio.colors.surfaceCard,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val tokens = MaterialTheme.nuvio
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth().heightIn(min = 60.dp),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = true,
+        shape = RoundedCornerShape(18.dp),
+        label = { Text(placeholder, style = MaterialTheme.typography.labelMedium) },
+        placeholder = {
+            Text(
+                text = placeholder,
+                color = tokens.colors.textMuted,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        },
+        textStyle = textStyle.copy(color = tokens.colors.textPrimary),
+        trailingIcon = trailingContent,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = tokens.colors.borderFocus,
+            unfocusedBorderColor = tokens.colors.borderDefault,
+            focusedContainerColor = containerColor,
+            unfocusedContainerColor = containerColor,
+            cursorColor = tokens.colors.accent,
+        ),
+    )
 }

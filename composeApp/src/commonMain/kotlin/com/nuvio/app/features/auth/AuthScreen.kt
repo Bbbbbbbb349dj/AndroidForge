@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.auth
 
 import androidx.compose.animation.AnimatedContent
@@ -443,6 +445,32 @@ private fun AuthMobileLayout(
     onEmailBoundsChange: (Rect) -> Unit,
     onPasswordBoundsChange: (Rect) -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthMobileLayout(isSignUp = isSignUp, email = email, password = password, passwordVisible = passwordVisible, isLoading = isLoading, authError = authError, deviceLinkAuthState = deviceLinkAuthState, deviceLinkEnabled = deviceLinkEnabled, statusBarTop = statusBarTop, onEmailChange = onEmailChange, onPasswordChange = onPasswordChange, onPasswordVisibilityToggle = onPasswordVisibilityToggle, onSubmit = onSubmit, onToggleAuthMode = onToggleAuthMode, onContinueWithoutAccount = onContinueWithoutAccount, onStartDeviceLink = onStartDeviceLink, onCancelDeviceLink = onCancelDeviceLink, onEmailBoundsChange = onEmailBoundsChange, onPasswordBoundsChange = onPasswordBoundsChange)
+    else OriginalAuthMobileLayout(isSignUp = isSignUp, email = email, password = password, passwordVisible = passwordVisible, isLoading = isLoading, authError = authError, deviceLinkAuthState = deviceLinkAuthState, deviceLinkEnabled = deviceLinkEnabled, statusBarTop = statusBarTop, onEmailChange = onEmailChange, onPasswordChange = onPasswordChange, onPasswordVisibilityToggle = onPasswordVisibilityToggle, onSubmit = onSubmit, onToggleAuthMode = onToggleAuthMode, onContinueWithoutAccount = onContinueWithoutAccount, onStartDeviceLink = onStartDeviceLink, onCancelDeviceLink = onCancelDeviceLink, onEmailBoundsChange = onEmailBoundsChange, onPasswordBoundsChange = onPasswordBoundsChange)
+}
+
+@Composable
+private fun OriginalAuthMobileLayout(
+    isSignUp: Boolean,
+    email: String,
+    password: String,
+    passwordVisible: Boolean,
+    isLoading: Boolean,
+    authError: String?,
+    deviceLinkAuthState: DeviceLinkAuthState,
+    deviceLinkEnabled: Boolean,
+    statusBarTop: Dp,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onPasswordVisibilityToggle: () -> Unit,
+    onSubmit: () -> Unit,
+    onToggleAuthMode: () -> Unit,
+    onContinueWithoutAccount: () -> Unit,
+    onStartDeviceLink: () -> Unit,
+    onCancelDeviceLink: () -> Unit,
+    onEmailBoundsChange: (Rect) -> Unit,
+    onPasswordBoundsChange: (Rect) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -510,6 +538,37 @@ private fun AuthMobileLayout(
 
 @Composable
 private fun AuthLargeLayout(
+    modifier: Modifier = Modifier,
+    isSignUp: Boolean,
+    email: String,
+    password: String,
+    passwordVisible: Boolean,
+    isLoading: Boolean,
+    authError: String?,
+    deviceLinkAuthState: DeviceLinkAuthState,
+    deviceLinkEnabled: Boolean,
+    formPaneWidth: Dp,
+    brandHorizontalPadding: Dp,
+    formHorizontalPadding: Dp,
+    formMetrics: AuthFormMetrics,
+    scale: Float,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onPasswordVisibilityToggle: () -> Unit,
+    onSubmit: () -> Unit,
+    onToggleAuthMode: () -> Unit,
+    onContinueWithoutAccount: () -> Unit,
+    onStartDeviceLink: () -> Unit,
+    onCancelDeviceLink: () -> Unit,
+    onEmailBoundsChange: (Rect) -> Unit,
+    onPasswordBoundsChange: (Rect) -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthLargeLayout(modifier = modifier, isSignUp = isSignUp, email = email, password = password, passwordVisible = passwordVisible, isLoading = isLoading, authError = authError, deviceLinkAuthState = deviceLinkAuthState, deviceLinkEnabled = deviceLinkEnabled, formPaneWidth = formPaneWidth, brandHorizontalPadding = brandHorizontalPadding, formHorizontalPadding = formHorizontalPadding, formMetrics = formMetrics, scale = scale, onEmailChange = onEmailChange, onPasswordChange = onPasswordChange, onPasswordVisibilityToggle = onPasswordVisibilityToggle, onSubmit = onSubmit, onToggleAuthMode = onToggleAuthMode, onContinueWithoutAccount = onContinueWithoutAccount, onStartDeviceLink = onStartDeviceLink, onCancelDeviceLink = onCancelDeviceLink, onEmailBoundsChange = onEmailBoundsChange, onPasswordBoundsChange = onPasswordBoundsChange)
+    else OriginalAuthLargeLayout(modifier = modifier, isSignUp = isSignUp, email = email, password = password, passwordVisible = passwordVisible, isLoading = isLoading, authError = authError, deviceLinkAuthState = deviceLinkAuthState, deviceLinkEnabled = deviceLinkEnabled, formPaneWidth = formPaneWidth, brandHorizontalPadding = brandHorizontalPadding, formHorizontalPadding = formHorizontalPadding, formMetrics = formMetrics, scale = scale, onEmailChange = onEmailChange, onPasswordChange = onPasswordChange, onPasswordVisibilityToggle = onPasswordVisibilityToggle, onSubmit = onSubmit, onToggleAuthMode = onToggleAuthMode, onContinueWithoutAccount = onContinueWithoutAccount, onStartDeviceLink = onStartDeviceLink, onCancelDeviceLink = onCancelDeviceLink, onEmailBoundsChange = onEmailBoundsChange, onPasswordBoundsChange = onPasswordBoundsChange)
+}
+
+@Composable
+private fun OriginalAuthLargeLayout(
     modifier: Modifier = Modifier,
     isSignUp: Boolean,
     email: String,
@@ -669,6 +728,16 @@ private fun AuthHeading(
     headingStyle: TextStyle,
     subtitleStyle: TextStyle,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthHeading(isSignUp = isSignUp, headingStyle = headingStyle, subtitleStyle = subtitleStyle)
+    else OriginalAuthHeading(isSignUp = isSignUp, headingStyle = headingStyle, subtitleStyle = subtitleStyle)
+}
+
+@Composable
+private fun OriginalAuthHeading(
+    isSignUp: Boolean,
+    headingStyle: TextStyle,
+    subtitleStyle: TextStyle,
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -702,6 +771,33 @@ private fun AuthHeading(
 
 @Composable
 private fun AuthForm(
+    isSignUp: Boolean,
+    email: String,
+    password: String,
+    passwordVisible: Boolean,
+    isLoading: Boolean,
+    authError: String?,
+    deviceLinkAuthState: DeviceLinkAuthState,
+    deviceLinkEnabled: Boolean,
+    metrics: AuthFormMetrics,
+    scale: Float = 1f,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onPasswordVisibilityToggle: () -> Unit,
+    onSubmit: () -> Unit,
+    onToggleAuthMode: () -> Unit,
+    onContinueWithoutAccount: () -> Unit,
+    onStartDeviceLink: () -> Unit,
+    onCancelDeviceLink: () -> Unit,
+    onEmailBoundsChange: (Rect) -> Unit,
+    onPasswordBoundsChange: (Rect) -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthForm(isSignUp = isSignUp, email = email, password = password, passwordVisible = passwordVisible, isLoading = isLoading, authError = authError, deviceLinkAuthState = deviceLinkAuthState, deviceLinkEnabled = deviceLinkEnabled, metrics = metrics, scale = scale, onEmailChange = onEmailChange, onPasswordChange = onPasswordChange, onPasswordVisibilityToggle = onPasswordVisibilityToggle, onSubmit = onSubmit, onToggleAuthMode = onToggleAuthMode, onContinueWithoutAccount = onContinueWithoutAccount, onStartDeviceLink = onStartDeviceLink, onCancelDeviceLink = onCancelDeviceLink, onEmailBoundsChange = onEmailBoundsChange, onPasswordBoundsChange = onPasswordBoundsChange)
+    else OriginalAuthForm(isSignUp = isSignUp, email = email, password = password, passwordVisible = passwordVisible, isLoading = isLoading, authError = authError, deviceLinkAuthState = deviceLinkAuthState, deviceLinkEnabled = deviceLinkEnabled, metrics = metrics, scale = scale, onEmailChange = onEmailChange, onPasswordChange = onPasswordChange, onPasswordVisibilityToggle = onPasswordVisibilityToggle, onSubmit = onSubmit, onToggleAuthMode = onToggleAuthMode, onContinueWithoutAccount = onContinueWithoutAccount, onStartDeviceLink = onStartDeviceLink, onCancelDeviceLink = onCancelDeviceLink, onEmailBoundsChange = onEmailBoundsChange, onPasswordBoundsChange = onPasswordBoundsChange)
+}
+
+@Composable
+private fun OriginalAuthForm(
     isSignUp: Boolean,
     email: String,
     password: String,
@@ -860,6 +956,15 @@ private fun AuthTermsAcknowledgement(
     scale: Float,
     onTermsClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthTermsAcknowledgement(scale = scale, onTermsClick = onTermsClick)
+    else OriginalAuthTermsAcknowledgement(scale = scale, onTermsClick = onTermsClick)
+}
+
+@Composable
+private fun OriginalAuthTermsAcknowledgement(
+    scale: Float,
+    onTermsClick: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -890,6 +995,26 @@ private fun AuthTermsAcknowledgement(
 
 @Composable
 private fun AuthTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    icon: ImageVector,
+    metrics: AuthFormMetrics,
+    scale: Float,
+    modifier: Modifier = Modifier,
+    isPassword: Boolean = false,
+    passwordVisible: Boolean = false,
+    onPasswordVisibilityToggle: () -> Unit = {},
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onImeAction: (() -> Unit)? = null,
+    autofillContentType: ContentType? = null,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthTextField(value = value, onValueChange = onValueChange, placeholder = placeholder, icon = icon, metrics = metrics, scale = scale, modifier = modifier, isPassword = isPassword, passwordVisible = passwordVisible, onPasswordVisibilityToggle = onPasswordVisibilityToggle, keyboardOptions = keyboardOptions, onImeAction = onImeAction, autofillContentType = autofillContentType)
+    else OriginalAuthTextField(value = value, onValueChange = onValueChange, placeholder = placeholder, icon = icon, metrics = metrics, scale = scale, modifier = modifier, isPassword = isPassword, passwordVisible = passwordVisible, onPasswordVisibilityToggle = onPasswordVisibilityToggle, keyboardOptions = keyboardOptions, onImeAction = onImeAction, autofillContentType = autofillContentType)
+}
+
+@Composable
+private fun OriginalAuthTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -1018,6 +1143,19 @@ internal fun AuthPrimaryButton(
     scale: Float,
     onClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthPrimaryButton(text = text, isLoading = isLoading, enabled = enabled, height = height, scale = scale, onClick = onClick)
+    else OriginalAuthPrimaryButton(text = text, isLoading = isLoading, enabled = enabled, height = height, scale = scale, onClick = onClick)
+}
+
+@Composable
+internal fun OriginalAuthPrimaryButton(
+    text: String,
+    isLoading: Boolean,
+    enabled: Boolean,
+    height: Dp,
+    scale: Float,
+    onClick: () -> Unit,
+) {
     Button(
         onClick = onClick,
         modifier = Modifier
@@ -1057,6 +1195,16 @@ internal fun AuthPrimaryButton(
 
 @Composable
 private fun AuthModeToggle(
+    isSignUp: Boolean,
+    scale: Float,
+    onToggleAuthMode: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthModeToggle(isSignUp = isSignUp, scale = scale, onToggleAuthMode = onToggleAuthMode)
+    else OriginalAuthModeToggle(isSignUp = isSignUp, scale = scale, onToggleAuthMode = onToggleAuthMode)
+}
+
+@Composable
+private fun OriginalAuthModeToggle(
     isSignUp: Boolean,
     scale: Float,
     onToggleAuthMode: () -> Unit,
@@ -1108,6 +1256,12 @@ private fun AuthModeToggle(
 
 @Composable
 private fun AuthDivider(scale: Float) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthDivider(scale = scale)
+    else OriginalAuthDivider(scale = scale)
+}
+
+@Composable
+private fun OriginalAuthDivider(scale: Float) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1139,6 +1293,18 @@ private fun AuthDivider(scale: Float) {
 
 @Composable
 internal fun AuthSecondaryButton(
+    text: String,
+    enabled: Boolean,
+    height: Dp,
+    scale: Float,
+    onClick: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernAuthSecondaryButton(text = text, enabled = enabled, height = height, scale = scale, onClick = onClick)
+    else OriginalAuthSecondaryButton(text = text, enabled = enabled, height = height, scale = scale, onClick = onClick)
+}
+
+@Composable
+internal fun OriginalAuthSecondaryButton(
     text: String,
     enabled: Boolean,
     height: Dp,
@@ -1229,4 +1395,758 @@ private fun LayoutCoordinates.boundsInRoot(): Rect {
         right = position.x + size.width,
         bottom = position.y + size.height,
     )
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthMobileLayout(
+    isSignUp: Boolean,
+    email: String,
+    password: String,
+    passwordVisible: Boolean,
+    isLoading: Boolean,
+    authError: String?,
+    deviceLinkAuthState: DeviceLinkAuthState,
+    deviceLinkEnabled: Boolean,
+    statusBarTop: Dp,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onPasswordVisibilityToggle: () -> Unit,
+    onSubmit: () -> Unit,
+    onToggleAuthMode: () -> Unit,
+    onContinueWithoutAccount: () -> Unit,
+    onStartDeviceLink: () -> Unit,
+    onCancelDeviceLink: () -> Unit,
+    onEmailBoundsChange: (Rect) -> Unit,
+    onPasswordBoundsChange: (Rect) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = 24.dp,
+                top = statusBarTop + 24.dp,
+                end = 24.dp,
+                bottom = 40.dp,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AuthBrandLockup(logoHeight = 32.dp)
+            Spacer(Modifier.height(24.dp))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .45f)))
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            AuthHeading(
+                isSignUp = isSignUp,
+                headingStyle = MaterialTheme.typography.headlineLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 28.sp,
+                    lineHeight = 31.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                subtitleStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            com.nuvio.app.core.ui.ModernPanel {
+            AuthForm(
+                isSignUp = isSignUp,
+                email = email,
+                password = password,
+                passwordVisible = passwordVisible,
+                isLoading = isLoading,
+                authError = authError,
+                deviceLinkAuthState = deviceLinkAuthState,
+                deviceLinkEnabled = deviceLinkEnabled,
+                metrics = MobileAuthFormMetrics,
+                onEmailChange = onEmailChange,
+                onPasswordChange = onPasswordChange,
+                onPasswordVisibilityToggle = onPasswordVisibilityToggle,
+                onSubmit = onSubmit,
+                onToggleAuthMode = onToggleAuthMode,
+                onContinueWithoutAccount = onContinueWithoutAccount,
+                onStartDeviceLink = onStartDeviceLink,
+                onCancelDeviceLink = onCancelDeviceLink,
+                onEmailBoundsChange = onEmailBoundsChange,
+                onPasswordBoundsChange = onPasswordBoundsChange,
+            )
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthLargeLayout(
+    modifier: Modifier = Modifier,
+    isSignUp: Boolean,
+    email: String,
+    password: String,
+    passwordVisible: Boolean,
+    isLoading: Boolean,
+    authError: String?,
+    deviceLinkAuthState: DeviceLinkAuthState,
+    deviceLinkEnabled: Boolean,
+    formPaneWidth: Dp,
+    brandHorizontalPadding: Dp,
+    formHorizontalPadding: Dp,
+    formMetrics: AuthFormMetrics,
+    scale: Float,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onPasswordVisibilityToggle: () -> Unit,
+    onSubmit: () -> Unit,
+    onToggleAuthMode: () -> Unit,
+    onContinueWithoutAccount: () -> Unit,
+    onStartDeviceLink: () -> Unit,
+    onCancelDeviceLink: () -> Unit,
+    onEmailBoundsChange: (Rect) -> Unit,
+    onPasswordBoundsChange: (Rect) -> Unit,
+) {
+    Row(
+        modifier = modifier.background(MaterialTheme.colorScheme.background).background(com.nuvio.app.core.ui.modernCanvasBrush()),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(horizontal = brandHorizontalPadding),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.Start,
+        ) {
+            AppBrandWordmark(
+                contentDescription = null,
+                modifier = Modifier.height(60.dp * scale),
+            )
+            Spacer(modifier = Modifier.height(32.dp * scale))
+            Text(
+                text = stringResource(Res.string.compose_auth_tagline),
+                modifier = Modifier.widthIn(max = 440.dp * scale),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = (40f * scale).sp,
+                    lineHeight = (45f * scale).sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+            Spacer(modifier = Modifier.height(18.dp * scale))
+            Text(
+                text = stringResource(Res.string.compose_auth_sign_up_subtitle),
+                modifier = Modifier.widthIn(max = 400.dp * scale),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = (17f * scale).sp,
+                    lineHeight = (26f * scale).sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .width(formPaneWidth)
+                .fillMaxHeight()
+                .background(AuthPaneBackground)
+                .drawBehind {
+                    drawLine(
+                        color = AuthPaneBorder,
+                        start = Offset(0f, 0f),
+                        end = Offset(0f, size.height),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = formHorizontalPadding),
+            ) {
+                AuthHeading(
+                    isSignUp = isSignUp,
+                    headingStyle = MaterialTheme.typography.headlineLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = (30f * scale).sp,
+                        lineHeight = (33f * scale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    subtitleStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = (15f * scale).sp,
+                        lineHeight = (21f * scale).sp,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                )
+
+                Spacer(modifier = Modifier.height(32.dp * scale))
+
+                com.nuvio.app.core.ui.ModernPanel {
+                AuthForm(
+                    isSignUp = isSignUp,
+                    email = email,
+                    password = password,
+                    passwordVisible = passwordVisible,
+                    isLoading = isLoading,
+                    authError = authError,
+                    deviceLinkAuthState = deviceLinkAuthState,
+                    deviceLinkEnabled = deviceLinkEnabled,
+                    metrics = formMetrics,
+                    scale = scale,
+                    onEmailChange = onEmailChange,
+                    onPasswordChange = onPasswordChange,
+                    onPasswordVisibilityToggle = onPasswordVisibilityToggle,
+                    onSubmit = onSubmit,
+                    onToggleAuthMode = onToggleAuthMode,
+                    onContinueWithoutAccount = onContinueWithoutAccount,
+                    onStartDeviceLink = onStartDeviceLink,
+                    onCancelDeviceLink = onCancelDeviceLink,
+                    onEmailBoundsChange = onEmailBoundsChange,
+                    onPasswordBoundsChange = onPasswordBoundsChange,
+                )
+                }
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthForm(
+    isSignUp: Boolean,
+    email: String,
+    password: String,
+    passwordVisible: Boolean,
+    isLoading: Boolean,
+    authError: String?,
+    deviceLinkAuthState: DeviceLinkAuthState,
+    deviceLinkEnabled: Boolean,
+    metrics: AuthFormMetrics,
+    scale: Float = 1f,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onPasswordVisibilityToggle: () -> Unit,
+    onSubmit: () -> Unit,
+    onToggleAuthMode: () -> Unit,
+    onContinueWithoutAccount: () -> Unit,
+    onStartDeviceLink: () -> Unit,
+    onCancelDeviceLink: () -> Unit,
+    onEmailBoundsChange: (Rect) -> Unit,
+    onPasswordBoundsChange: (Rect) -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    val autofillManager = LocalAutofillManager.current
+    val submitWithAutofillCommit: () -> Unit = {
+        autofillManager?.commit()
+        onSubmit()
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        AuthTextField(
+            value = email,
+            onValueChange = onEmailChange,
+            placeholder = stringResource(Res.string.compose_auth_email),
+            icon = Icons.Rounded.Email,
+            metrics = metrics,
+            scale = scale,
+            modifier = Modifier.onGloballyPositioned { coordinates ->
+                onEmailBoundsChange(coordinates.boundsInRoot())
+            },
+            autofillContentType = ContentType.EmailAddress + ContentType.Username,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Email,
+                imeAction = ImeAction.Next,
+            ),
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        AuthTextField(
+            value = password,
+            onValueChange = onPasswordChange,
+            placeholder = stringResource(Res.string.compose_auth_password),
+            icon = Icons.Rounded.Lock,
+            metrics = metrics,
+            scale = scale,
+            isPassword = true,
+            passwordVisible = passwordVisible,
+            onPasswordVisibilityToggle = onPasswordVisibilityToggle,
+            modifier = Modifier.onGloballyPositioned { coordinates ->
+                onPasswordBoundsChange(coordinates.boundsInRoot())
+            },
+            autofillContentType = if (isSignUp) ContentType.NewPassword else ContentType.Password,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done,
+            ),
+            onImeAction = submitWithAutofillCommit,
+        )
+
+        authError?.let { errorText ->
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = errorText,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = (13f * scale).sp,
+                    lineHeight = (18f * scale).sp,
+                ),
+            )
+        }
+
+        if (isSignUp) {
+            Spacer(modifier = Modifier.height(14.dp * scale))
+            AuthTermsAcknowledgement(
+                scale = scale,
+                onTermsClick = { uriHandler.openUri("https://nuvio.tv/terms") },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(metrics.primaryTop))
+
+        AuthPrimaryButton(
+            text = if (isSignUp) stringResource(Res.string.compose_auth_create_account)
+            else stringResource(Res.string.compose_auth_sign_in),
+            isLoading = isLoading,
+            enabled = !isLoading,
+            height = metrics.primaryHeight,
+            scale = scale,
+            onClick = submitWithAutofillCommit,
+        )
+
+        Spacer(modifier = Modifier.height(metrics.toggleTop))
+
+        AuthModeToggle(
+            isSignUp = isSignUp,
+            scale = scale,
+            onToggleAuthMode = onToggleAuthMode,
+        )
+
+        Spacer(modifier = Modifier.height(metrics.dividerTop))
+
+        AuthDivider(scale = scale)
+
+        Spacer(modifier = Modifier.height(metrics.secondaryTop))
+
+        if (!isSignUp && deviceLinkEnabled) {
+            DeviceLinkAuthSection(
+                state = deviceLinkAuthState,
+                enabled = !isLoading,
+                height = metrics.secondaryHeight,
+                scale = scale,
+                onStart = onStartDeviceLink,
+                onCancel = onCancelDeviceLink,
+            )
+
+            Spacer(modifier = Modifier.height(14.dp * scale))
+        }
+
+        AuthSecondaryButton(
+            text = stringResource(Res.string.compose_auth_continue_without_account),
+            enabled = !isLoading,
+            height = metrics.secondaryHeight,
+            scale = scale,
+            onClick = onContinueWithoutAccount,
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = stringResource(Res.string.compose_auth_store_locally),
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = (13f * scale).sp,
+                lineHeight = (18f * scale).sp,
+                fontWeight = FontWeight.Normal,
+            ),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    icon: ImageVector,
+    metrics: AuthFormMetrics,
+    scale: Float,
+    modifier: Modifier = Modifier,
+    isPassword: Boolean = false,
+    passwordVisible: Boolean = false,
+    onPasswordVisibilityToggle: () -> Unit = {},
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onImeAction: (() -> Unit)? = null,
+    autofillContentType: ContentType? = null,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    val state = rememberTextFieldState(initialText = value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text -> currentOnValueChange(text) }
+    }
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+    }
+
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(
+        color = MaterialTheme.colorScheme.onSurface,
+        fontSize = (16f * scale).sp,
+        lineHeight = (22f * scale).sp,
+        fontWeight = FontWeight.Normal,
+    )
+    val fieldModifier = Modifier
+        .fillMaxHeight()
+        .then(
+            if (autofillContentType != null) {
+                Modifier.semantics { contentType = autofillContentType }
+            } else {
+                Modifier
+            },
+        )
+    val keyboardActionHandler = onImeAction?.let { action -> KeyboardActionHandler { action() } }
+    val decorator = TextFieldDecorator { innerTextField ->
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (state.text.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                )
+            }
+            innerTextField()
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(metrics.fieldHeight)
+            .background(metrics.fieldBackground, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(horizontal = metrics.fieldHorizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(metrics.iconSize),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        if (isPassword) {
+            BasicSecureTextField(
+                state = state,
+                modifier = Modifier.weight(1f).then(fieldModifier),
+                textStyle = textStyle,
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = keyboardActionHandler,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                decorator = decorator,
+                textObfuscationMode = if (passwordVisible) {
+                    TextObfuscationMode.Visible
+                } else {
+                    TextObfuscationMode.RevealLastTyped
+                },
+            )
+        } else {
+            BasicTextField(
+                state = state,
+                modifier = Modifier.weight(1f).then(fieldModifier),
+                textStyle = textStyle,
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = keyboardActionHandler,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                decorator = decorator,
+            )
+        }
+        if (isPassword) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .clickable(onClick = onPasswordVisibilityToggle),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff
+                    else Icons.Rounded.Visibility,
+                    contentDescription = null,
+                    modifier = Modifier.size(metrics.passwordIconSize),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthModeToggle(
+    isSignUp: Boolean,
+    scale: Float,
+    onToggleAuthMode: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedContent(
+            targetState = isSignUp,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "authTogglePrompt",
+        ) { signUp ->
+            Text(
+                text = if (signUp) {
+                    stringResource(Res.string.compose_auth_already_have_account).trimEnd()
+                } else {
+                    stringResource(Res.string.compose_auth_dont_have_account).trimEnd()
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = (14f * scale).sp,
+                    lineHeight = (20f * scale).sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+            )
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        AnimatedContent(
+            targetState = isSignUp,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "authToggleAction",
+        ) { signUp ->
+            Text(
+                text = if (signUp) stringResource(Res.string.compose_auth_sign_in)
+                else stringResource(Res.string.compose_auth_sign_up),
+                modifier = Modifier.clickable(onClick = onToggleAuthMode),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = (14f * scale).sp,
+                    lineHeight = (20f * scale).sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthTermsAcknowledgement(
+    scale: Float,
+    onTermsClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.compose_auth_terms_prefix),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = (13f * scale).sp,
+                lineHeight = (18f * scale).sp,
+                fontWeight = FontWeight.Normal,
+            ),
+        )
+        Spacer(modifier = Modifier.width(4.dp * scale))
+        Text(
+            text = stringResource(Res.string.compose_auth_terms_link),
+            modifier = Modifier.clickable(onClick = onTermsClick),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = (13f * scale).sp,
+                lineHeight = (18f * scale).sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+        )
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthPrimaryButton(
+    text: String,
+    isLoading: Boolean,
+    enabled: Boolean,
+    height: Dp,
+    scale: Float,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height),
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = if (isLoading) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            },
+            disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.55f),
+        ),
+    ) {
+        if (isLoading) {
+            NuvioLoadingIndicator(
+                modifier = Modifier.size(20.dp * scale),
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+        } else {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = (16f * scale).sp,
+                    lineHeight = (22f * scale).sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthSecondaryButton(
+    text: String,
+    enabled: Boolean,
+    height: Dp,
+    scale: Float,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height),
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f),
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+        ),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = (15f * scale).sp,
+                lineHeight = (21f * scale).sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthHeading(
+    isSignUp: Boolean,
+    headingStyle: TextStyle,
+    subtitleStyle: TextStyle,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AnimatedContent(
+            targetState = isSignUp,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "authHeading",
+        ) { signUp ->
+            Text(
+                text = if (signUp) stringResource(Res.string.compose_auth_create_account)
+                else stringResource(Res.string.compose_auth_welcome_back),
+                style = headingStyle,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        AnimatedContent(
+            targetState = isSignUp,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "authSubtitle",
+        ) { signUp ->
+            Text(
+                text = if (signUp) stringResource(Res.string.compose_auth_sign_up_subtitle)
+                else stringResource(Res.string.compose_auth_sign_in_subtitle),
+                style = subtitleStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernAuthDivider(scale: Float) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        )
+        Text(
+            text = stringResource(Res.string.compose_auth_or_separator).trim(),
+            modifier = Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = (13f * scale).sp,
+                lineHeight = (18f * scale).sp,
+                fontWeight = FontWeight.Normal,
+            ),
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        )
+    }
 }

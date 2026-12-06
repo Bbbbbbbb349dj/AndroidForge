@@ -1,5 +1,10 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.home.components
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import com.nuvio.app.features.watchprogress.ContinueWatchingCardDisplayRepository
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -688,6 +693,10 @@ private fun ContinueWatchingCard(
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        ModernContinueWatchingCard(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick)
+        return
+    }
     val posterCardStyle = rememberPosterCardStyleUiState()
     val cardMetrics = remember(posterCardStyle.widthDp, posterCardStyle.cornerRadiusDp) {
         continueWatchingLandscapeCardMetrics(
@@ -720,6 +729,9 @@ private fun ContinueWatchingCard(
     val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
     val backgroundColor = MaterialTheme.colorScheme.background
     val badgeBackground = continueWatchingBadgeBackground(item)
+    val cardDisplay by ContinueWatchingCardDisplayRepository.uiState.collectAsState()
+    LaunchedEffect(Unit) { ContinueWatchingCardDisplayRepository.ensureLoaded() }
+    val showCardText = cardDisplay.showTitle
 
     Box(
         modifier = Modifier
@@ -752,6 +764,7 @@ private fun ContinueWatchingCard(
                     .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier)
                     .drawWithContent {
                         drawContent()
+                        if (!showCardText) return@drawWithContent
 
                         val startY = size.height * 0.45f
                         val gradient = Brush.verticalGradient(
@@ -782,7 +795,7 @@ private fun ContinueWatchingCard(
                     .padding(if (item.shufflePlayback) PaddingValues(start = 44.dp, top = cardMetrics.badgeInset) else PaddingValues(cardMetrics.badgeInset)),
             )
         }
-        Column(
+        if (showCardText) Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(cardMetrics.contentPadding),
@@ -823,7 +836,7 @@ private fun ContinueWatchingCard(
                 )
             }
         }
-        Box(
+        if (cardDisplay.showStatusBadge) Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(cardMetrics.badgeInset)
@@ -907,6 +920,20 @@ private fun continueWatchingCardBadgeText(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueWatchingWideCard(
+    item: ContinueWatchingItem,
+    layout: ContinueWatchingLayout,
+    useEpisodeThumbnails: Boolean,
+    blurNextUp: Boolean,
+    showReadyBadge: Boolean = true,
+    onClick: (() -> Unit)?,
+    onLongClick: (() -> Unit)?,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernContinueWatchingWideCard(item = item, layout = layout, useEpisodeThumbnails = useEpisodeThumbnails, blurNextUp = blurNextUp, showReadyBadge = showReadyBadge, onClick = onClick, onLongClick = onLongClick)
+    else OriginalContinueWatchingWideCard(item = item, layout = layout, useEpisodeThumbnails = useEpisodeThumbnails, blurNextUp = blurNextUp, showReadyBadge = showReadyBadge, onClick = onClick, onLongClick = onLongClick)
+}
+
+@Composable
+private fun OriginalContinueWatchingWideCard(
     item: ContinueWatchingItem,
     layout: ContinueWatchingLayout,
     useEpisodeThumbnails: Boolean,
@@ -1056,8 +1083,23 @@ private fun ContinueWatchingPosterCard(
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernContinueWatchingPosterCard(item = item, layout = layout, useEpisodeThumbnails = useEpisodeThumbnails, blurNextUp = blurNextUp, showReadyBadge = showReadyBadge, onClick = onClick, onLongClick = onLongClick)
+    else OriginalContinueWatchingPosterCard(item = item, layout = layout, useEpisodeThumbnails = useEpisodeThumbnails, blurNextUp = blurNextUp, showReadyBadge = showReadyBadge, onClick = onClick, onLongClick = onLongClick)
+}
+
+@Composable
+private fun OriginalContinueWatchingPosterCard(
+    item: ContinueWatchingItem,
+    layout: ContinueWatchingLayout,
+    useEpisodeThumbnails: Boolean,
+    blurNextUp: Boolean,
+    showReadyBadge: Boolean = true,
+    onClick: (() -> Unit)?,
+    onLongClick: (() -> Unit)?,
+) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     val imageUrl = item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
+    val showStatusBadge = ContinueWatchingCardDisplayRepository.uiState.collectAsState().value.showStatusBadge
     Column(
         modifier = Modifier.width(layout.posterCardWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1109,7 +1151,7 @@ private fun ContinueWatchingPosterCard(
                         .padding(if (item.shufflePlayback) PaddingValues(start = 44.dp, top = 8.dp) else PaddingValues(8.dp)),
                 )
             }
-            if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
+            if (showStatusBadge && item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -1404,3 +1446,117 @@ private fun ContinueWatchingItem.localizedSmartSignal(compactAirDateText: String
         progressFraction >= 0.70f -> stringResource(Res.string.home_continue_watching_signal_almost_there)
         else -> stringResource(Res.string.home_continue_watching_signal_resume_ready)
     }
+
+
+@Composable
+private fun ModernContinueWatchingCard(item: ContinueWatchingItem, useEpisodeThumbnails: Boolean,
+    blurNextUp: Boolean, onClick: (() -> Unit)?, onLongClick: (() -> Unit)?) {
+    val style = rememberPosterCardStyleUiState()
+    val artwork = item.continueWatchingCardArtworkUrl(useEpisodeThumbnails, item.isNextUp)
+    val blur = item.shouldBlurContinueWatchingArtwork(blurNextUp, useEpisodeThumbnails, artwork)
+    val imageModel = artwork?.let {
+        continuewatchingImageModel(cloudLibraryDisplayArtworkUrl(it), item.fallbackUrlForArtwork(it))
+    }
+    val airDate = if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null)
+        computeAirDateBadgeText(item.released, CurrentDateProvider.todayIsoDate()) else null
+    val badge = continueWatchingCardBadgeText(item, airDate)
+    Column(Modifier.width(continueWatchingLandscapeCardWidth(style.widthDp))
+        .clip(RoundedCornerShape(style.cornerRadiusDp.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .posterCardClickable(onClick = onClick, onLongClick = onLongClick, zoomImageUrl = artwork,
+            zoomCornerRadius = style.cornerRadiusDp.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(PosterLandscapeAspectRatio)) {
+            if (imageModel != null) AsyncImage(imageModel, item.title,
+                Modifier.fillMaxSize().then(if (blur) Modifier.blur(18.dp) else Modifier), contentScale = ContentScale.Crop)
+            Text(badge, Modifier.align(Alignment.TopStart).padding(10.dp)
+                .clip(RoundedCornerShape(8.dp)).background(continueWatchingBadgeBackground(item)).padding(8.dp),
+                color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(localizedContinueWatchingMetaLine(item), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            localizedEpisodeTitle(item.episodeTitle, item.episodeNumber)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (item.progressFraction > 0f) androidx.compose.material3.LinearProgressIndicator(
+                progress = { item.progressFraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun ModernContinueWatchingSizedCard(item: ContinueWatchingItem, useEpisodeThumbnails: Boolean,
+    blurNextUp: Boolean, onClick: (() -> Unit)?, onLongClick: (() -> Unit)?, width: Dp, artworkHeight: Dp, showReadyBadge: Boolean) {
+    val style = rememberPosterCardStyleUiState()
+    val artwork = if (artworkHeight > width) item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
+        else item.continueWatchingCardArtworkUrl(useEpisodeThumbnails, item.isNextUp)
+    val blur = item.shouldBlurContinueWatchingArtwork(blurNextUp, useEpisodeThumbnails, artwork)
+    val imageModel = artwork?.let {
+        continuewatchingImageModel(cloudLibraryDisplayArtworkUrl(it), item.fallbackUrlForArtwork(it))
+    }
+    val airDate = if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null)
+        computeAirDateBadgeText(item.released, CurrentDateProvider.todayIsoDate()) else null
+    val badge = continueWatchingCardBadgeText(item, airDate)
+    Column(Modifier.width(width)
+        .clip(RoundedCornerShape(style.cornerRadiusDp.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .posterCardClickable(onClick = onClick, onLongClick = onLongClick, zoomImageUrl = artwork,
+            zoomCornerRadius = style.cornerRadiusDp.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth().height(artworkHeight)) {
+            if (imageModel != null) AsyncImage(imageModel, item.title,
+                Modifier.fillMaxSize().then(if (blur) Modifier.blur(18.dp) else Modifier), contentScale = ContentScale.Crop)
+            Text(badge, Modifier.align(Alignment.TopStart).padding(10.dp)
+                .clip(RoundedCornerShape(8.dp)).background(continueWatchingBadgeBackground(item)).padding(8.dp),
+                color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (item.shufflePlayback) ShuffleBadge()
+                if (showReadyBadge) ContinueWatchingSmartSignalPill(text = item.localizedSmartSignal(), compact = true)
+            }
+            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(localizedContinueWatchingMetaLine(item), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            localizedEpisodeTitle(item.episodeTitle, item.episodeNumber)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (item.progressFraction > 0f) androidx.compose.material3.LinearProgressIndicator(
+                progress = { item.progressFraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernContinueWatchingWideCard(
+    item: ContinueWatchingItem,
+    layout: ContinueWatchingLayout,
+    useEpisodeThumbnails: Boolean,
+    blurNextUp: Boolean,
+    showReadyBadge: Boolean = true,
+    onClick: (() -> Unit)?,
+    onLongClick: (() -> Unit)?,
+) {
+    ModernContinueWatchingSizedCard(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick,
+        layout.wideCardWidth, layout.wideCardHeight * .58f, showReadyBadge)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernContinueWatchingPosterCard(
+    item: ContinueWatchingItem,
+    layout: ContinueWatchingLayout,
+    useEpisodeThumbnails: Boolean,
+    blurNextUp: Boolean,
+    showReadyBadge: Boolean = true,
+    onClick: (() -> Unit)?,
+    onLongClick: (() -> Unit)?,
+) {
+    ModernContinueWatchingSizedCard(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick,
+        layout.posterCardWidth, layout.posterCardHeight, showReadyBadge)
+}

@@ -1,0 +1,7 @@
+<resources>
+    <string name="downloads_already_queued">Already in Downloads — progress has been kept</string>
+    <string name="downloads_already_downloaded">Already downloaded — open it in Downloads</string>
+    <string name="downloads_resumed">Download resumed</string>
+    <string name="downloads_preparing_batch">Preparing %1$d downloads…</string>
+    <string name="downloads_batch_ready">%1$d items ready in Downloads</string>
+</resources>

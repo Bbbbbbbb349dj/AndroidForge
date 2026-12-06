@@ -44,13 +44,13 @@ internal object PlayerPlaybackNetworking {
         }
     }
 
-    private val playbackHttpClient: OkHttpClient by lazy {
+    internal val playbackHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .dns(IPv4FirstDns())
             .sslSocketFactory(sslContext.socketFactory, trustAllManager)
             .hostnameVerifier(playbackHostnameVerifier)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
@@ -84,7 +84,11 @@ internal object PlayerPlaybackNetworking {
             baseClient.newBuilder()
                 .addNetworkInterceptor { chain ->
                     val request = chain.request()
-                    if (request.header("Authorization") == null) {
+                    val origin = chain.call().request().url
+                    // Never reattach a media-server credential after a CDN/host redirect.
+                    val sameOrigin = request.url.scheme == origin.scheme &&
+                        request.url.host == origin.host && request.url.port == origin.port
+                    if (sameOrigin && request.header("Authorization") == null) {
                         chain.proceed(
                             request.newBuilder()
                                 .header("Authorization", authorization)

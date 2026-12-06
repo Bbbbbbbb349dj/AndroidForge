@@ -19,9 +19,6 @@ internal object AnimeShaders {
     private const val THIN_SHADER = "Anime4K_Thin_HQ.glsl"
     private const val UPSCALE_SHADER = "Anime4K_Upscale_CNN_x2_S.glsl"
     private const val FINAL_SHARPEN_SHADER = "Nuvio_Line_Sharpen.glsl"
-    private const val UPSCALE_CONDITION = "//!WHEN OUTPUT.w MAIN.w / 1.200 > OUTPUT.h MAIN.h / 1.200 > *"
-    const val MINIMUM_UPSCALE_LONG_SIDE = 2560
-    const val MINIMUM_UPSCALE_SHORT_SIDE = 1440
 
     fun shaderNames(upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): List<String> = buildList {
         if (lineSharpenEnabled) addAll(listOf(RESTORE_SHADER, DARKEN_SHADER, THIN_SHADER))
@@ -30,7 +27,9 @@ internal object AnimeShaders {
     }
 
     fun mpvShaderPaths(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): List<String> {
-        val names = shaderNames(upscaleEnabled, lineSharpenEnabled)
+        val profile = performancePolicy(context)
+        val names = if (profile.allowCnn) shaderNames(upscaleEnabled, lineSharpenEnabled)
+            else if (upscaleEnabled || lineSharpenEnabled) listOf(FINAL_SHARPEN_SHADER) else emptyList()
         if (names.isEmpty()) return emptyList()
         val directory = File(context.filesDir, ASSET_DIR)
         return names.mapNotNull { name ->
@@ -57,8 +56,10 @@ internal object AnimeShaders {
     ): List<Effect> {
         if (!upscaleEnabled && !lineSharpenEnabled) return emptyList()
         return runCatching {
-            val (longSide, shortSide) = displaySize(context)
-            val passes = orderedPasses(context, upscaleEnabled, lineSharpenEnabled)
+            val profile = performancePolicy(context)
+            val longSide = profile.longSide
+            val shortSide = profile.shortSide
+            val passes = orderedPasses(context, upscaleEnabled, lineSharpenEnabled, profile.allowCnn)
             listOf<Effect>(
                 AnimeShaderEffect(
                     passes = passes.ordered,
@@ -101,7 +102,11 @@ internal object AnimeShaders {
         val upscale: List<MpvUserShaderPass>,
     )
 
-    private fun orderedPasses(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): OrderedPasses {
+    private fun orderedPasses(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean, allowCnn: Boolean = true): OrderedPasses {
+        if (!allowCnn) {
+            val fast = if (upscaleEnabled || lineSharpenEnabled) parsedShader(context, FINAL_SHARPEN_SHADER) else emptyList()
+            return OrderedPasses(fast, if (lineSharpenEnabled) fast else emptyList(), if (upscaleEnabled) fast else emptyList())
+        }
         val restore = if (lineSharpenEnabled) {
             parsedShader(context, RESTORE_SHADER) + parsedShader(context, DARKEN_SHADER) + parsedShader(context, THIN_SHADER)
         } else {
@@ -124,21 +129,24 @@ internal object AnimeShaders {
 
     private fun shaderSource(context: Context, name: String): String {
         val source = context.assets.open("$ASSET_DIR/$name").bufferedReader().use { it.readText() }
-        return if (name == UPSCALE_SHADER) withMinimumUpscaleTarget(source) else source
+        return if (name == FINAL_SHARPEN_SHADER) source.replace("//!BIND HOOKED", "//!BIND HOOKED\n//!WIDTH OUTPUT.w\n//!HEIGHT OUTPUT.h") else source
     }
 
-    fun withMinimumUpscaleTarget(source: String): String {
-        val long = MINIMUM_UPSCALE_LONG_SIDE
-        val short = MINIMUM_UPSCALE_SHORT_SIDE
-        val condition = "$UPSCALE_CONDITION " +
-            "$long MAIN.w / 1.200 > $short MAIN.h / 1.200 > * + " +
-            "$short MAIN.w / 1.200 > $long MAIN.h / 1.200 > * + 0 >"
-        return source.replace(UPSCALE_CONDITION + "\n", condition + "\n")
+    // Keep upstream's output/input ratio condition. Never force CNN work for a 4K envelope.
+    fun withMinimumUpscaleTarget(source: String): String = source
+
+    private fun performancePolicy(context: Context): com.nuvio.app.features.player.AnimePerformancePolicy {
+        val (long, short) = displaySize(context)
+        val memory = context.getSystemService(android.app.ActivityManager::class.java)
+        val power = context.getSystemService(android.os.PowerManager::class.java)
+        return com.nuvio.app.features.player.AnimePerformancePolicy.resolve(long, short,
+            memory?.isLowRamDevice == true, power?.isPowerSaveMode == true,
+            memory?.memoryClass ?: 128, if (Build.VERSION.SDK_INT >= 31) Build.VERSION.MEDIA_PERFORMANCE_CLASS else 0)
     }
 
     private fun displaySize(context: Context): Pair<Int, Int> {
         val (width, height) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bounds = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
+            val bounds = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds
             if (bounds != null) {
                 bounds.width() to bounds.height()
             } else {

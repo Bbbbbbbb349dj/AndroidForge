@@ -30,6 +30,28 @@ class ThemeSettingsStorageTest {
     }
 
     @Test
+    fun interfaceStyleSurvivesReloadAndRestoreDoesNotChangeOtherPreferences() {
+        ThemeSettingsStorage.saveNavBarGlowEnabled(false)
+        ThemeSettingsStorage.saveInterfaceStyle("modern")
+        ThemeSettingsStorage.initialize(RuntimeEnvironment.getApplication())
+        assertEquals("modern", ThemeSettingsStorage.loadInterfaceStyle())
+        InterfaceStyleRepository.select(InterfaceStyle.Modern)
+        InterfaceStyleRepository.restoreOriginal()
+        assertEquals(InterfaceStyle.Original, InterfaceStyleRepository.style.value)
+        assertEquals("original", ThemeSettingsStorage.loadInterfaceStyle())
+        assertEquals(false, ThemeSettingsStorage.loadNavBarGlowEnabled())
+    }
+
+    @Test
+    fun interfaceStyleIsNotChangedByCloudThemePayload() {
+        ThemeSettingsStorage.saveInterfaceStyle("original")
+        val payload = ThemeSettingsStorage.exportToSyncPayload()
+        assertTrue(!payload.toString().contains("device_interface_style"))
+        ThemeSettingsStorage.replaceFromSyncPayload(buildJsonObject {})
+        assertEquals("original", ThemeSettingsStorage.loadInterfaceStyle())
+    }
+
+    @Test
     fun glowPreferenceSurvivesReloadAndSync() {
         ThemeSettingsStorage.saveNavBarGlowEnabled(false)
         ThemeSettingsStorage.initialize(RuntimeEnvironment.getApplication())

@@ -1,4 +1,10 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.settings
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 
 import com.nuvio.app.core.build.AppFeaturePolicy
 import androidx.compose.foundation.BorderStroke
@@ -100,7 +106,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.ceil
 import kotlin.math.roundToInt
-import androidx.compose.material3.BasicAlertDialog
+import com.nuvio.app.core.ui.InterfaceAlertDialog as BasicAlertDialog
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Icon
@@ -175,6 +181,7 @@ private fun p2pProfileLabel(profile: P2pTorrentProfile): String = when (profile)
 
 @Composable
 private fun p2pCacheSizeLabel(size: P2pCacheSize): String = when (size) {
+    P2pCacheSize.MEMORY_ONLY -> stringResource(Res.string.settings_p2p_cache_memory_only)
     P2pCacheSize.NONE -> stringResource(Res.string.settings_p2p_cache_none)
     P2pCacheSize.GB_2 -> stringResource(Res.string.settings_p2p_cache_2_gb)
     P2pCacheSize.GB_5 -> stringResource(Res.string.settings_p2p_cache_5_gb)
@@ -315,6 +322,15 @@ private fun PlaybackSettingsSection(
                     checked = autoPlayPlayerSettings.showPlayerLoadingStatus,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setShowPlayerLoadingStatus,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_control_glass),
+                    description = stringResource(Res.string.settings_playback_control_glass_description),
+                    checked = autoPlayPlayerSettings.playerControlGlassEnabled,
+                    enabled = !autoPlayPlayerSettings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setPlayerControlGlassEnabled,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -727,7 +743,7 @@ private fun PlaybackSettingsSection(
                         },
                     )
                 }
-                val showLibassSettings = !isIos && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
+                val showLibassSettings = !isIos && androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer)
                 if (showLibassSettings) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
@@ -992,8 +1008,8 @@ private fun PlaybackSettingsSection(
 
         if (!isIos) {
             val decoderEnabled = !autoPlayPlayerSettings.externalPlayerEnabled
-            val exoOptionsEnabled = decoderEnabled && androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
-            val libmpvOptionsVisible = androidPlaybackEngine != AndroidPlaybackEngine.ExoPlayer
+            val exoOptionsEnabled = decoderEnabled && androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer)
+            val libmpvOptionsVisible = androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.Libmpv)
             val libmpvOptionsEnabled = decoderEnabled && libmpvOptionsVisible
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_section_decoder),
@@ -2180,6 +2196,7 @@ private fun PlaybackEngineDialog(
         AndroidPlaybackEngine.Auto to Res.string.settings_playback_engine_auto_description,
         AndroidPlaybackEngine.ExoPlayer to Res.string.settings_playback_engine_exoplayer_description,
         AndroidPlaybackEngine.Libmpv to Res.string.settings_playback_engine_libmpv_description,
+        AndroidPlaybackEngine.Vlc to Res.string.v123_vlc_description,
     )
 
     DialogSurface(
@@ -2190,11 +2207,11 @@ private fun PlaybackEngineDialog(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AndroidPlaybackEngine.entries.forEach { engine ->
+            availablePlaybackEngines(com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled).forEach { engine ->
                 val isSelected = engine == selectedEngine
                 DialogOption(
                     text = engine.label,
-                    description = stringResource(descriptions.getValue(engine)),
+                    description = if (engine == AndroidPlaybackEngine.CloudStream) "CloudStream's actual embedded CS3IPlayer engine with its Matroska extractor, live recovery, subtitle decoder and previews. Uses Nuvio's controls; no separate app required." else stringResource(descriptions.getValue(engine)),
                     selected = isSelected,
                     onClick = { onEngineSelected(engine) },
                 )
@@ -2282,6 +2299,16 @@ private fun HoldToSpeedValueDialog(
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun SubtitleBackgroundColorDialog(
+    selectedColor: Color,
+    onSave: (Color) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernSubtitleBackgroundColorDialog(selectedColor = selectedColor, onSave = onSave, onDismiss = onDismiss)
+    else OriginalSubtitleBackgroundColorDialog(selectedColor = selectedColor, onSave = onSave, onDismiss = onDismiss)
+}
+
+@Composable
+private fun OriginalSubtitleBackgroundColorDialog(
     selectedColor: Color,
     onSave: (Color) -> Unit,
     onDismiss: () -> Unit,
@@ -2642,6 +2669,163 @@ private fun SkipSecondsDialog(
                 text = stringResource(Res.string.action_cancel),
                 onClick = onDismiss,
             )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernSubtitleBackgroundColorDialog(
+    selectedColor: Color,
+    onSave: (Color) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var color by remember(selectedColor) { mutableStateOf(selectedColor) }
+    var opacity by remember(selectedColor) { mutableFloatStateOf(selectedColor.alpha) }
+    val backgroundColors = remember {
+        SubtitleBackgroundColorSwatches
+            .filter { it.alpha > 0f }
+            .distinctBy { Triple(it.red, it.green, it.blue) }
+    }
+
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .heightIn(max = 560.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.settings_playback_subtitle_background_color),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(88.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = color.copy(alpha = opacity),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                    ),
+                ) {}
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 280.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(backgroundColors) { swatch ->
+                        val isSelected = color.red == swatch.red &&
+                            color.green == swatch.green &&
+                            color.blue == swatch.blue
+                        val containerColor = if (isSelected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    color = swatch.copy(alpha = opacity)
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = containerColor,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(28.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = swatch.copy(alpha = 1f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                    ),
+                                ) {}
+                                Spacer(modifier = Modifier.size(12.dp))
+                                Text(
+                                    text = subtitleColorLabel(swatch.copy(alpha = 1f)),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val transparency = ((1f - opacity) * 100f).roundToInt().coerceIn(0, 100)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.settings_playback_subtitle_background_transparency),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ValueBox(
+                        text = stringResource(
+                            Res.string.settings_playback_subtitle_background_transparency_value,
+                            transparency,
+                        ),
+                    )
+                }
+                Slider(
+                    value = transparency.toFloat(),
+                    onValueChange = { value ->
+                        val snapped = snapToStep(value, 5f).coerceIn(0f, 100f)
+                        opacity = 1f - (snapped / 100f)
+                        color = color.copy(alpha = opacity)
+                    },
+                    valueRange = 0f..100f,
+                    steps = calculateSteps(0f, 100f, 5f),
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(Res.string.action_cancel))
+                    }
+                    TextButton(onClick = { onSave(color.copy(alpha = opacity)) }) {
+                        Text(stringResource(Res.string.action_save))
+                    }
+                }
+            }
         }
     }
 }

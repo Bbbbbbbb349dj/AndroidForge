@@ -99,4 +99,5 @@
     <string name="settings_licenses_attributions_torbox_body">கணக்கு அங்கீகாரம், cloud நூலக அணுகல், cache சரிபார்ப்பு மற்றும் cloud பிளேபேக் வசதிகளுக்காக Nuvio TorBox-ஐ இணைக்கிறது. Nuvio, TorBox உடன் இணைக்கப்பட்டதோ அதன் ஆதரவைப் பெற்றதோ அல்ல.</string>
     <string name="settings_licenses_attributions_mdblist_title">MDBList</string>
     <string name="settings_licenses_attributions_mdblist_body">மதிப்பீடுகள், பார்த்த வரலாறு மற்றும் பிளேபேக் கண்காணிப்புக்கு Nuvio MDBList-ஐப் பயன்படுத்துகிறது. Nuvio, MDBList உடன் இணைக்கப்பட்டதோ அதன் ஆதரவைப் பெற்றதோ அல்ல.</string>
+    <string name="compose_settings_page_supporters_contributors">ஆதரவாளர்கள் மற்றும் பங்களிப்பாளர்கள்</string>
 </resources>

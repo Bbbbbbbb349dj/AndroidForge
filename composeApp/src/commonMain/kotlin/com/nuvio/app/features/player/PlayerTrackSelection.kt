@@ -456,13 +456,11 @@ internal fun filterAddonSubtitlesForSettings(
     }
 }
 
-internal fun preferredSubtitleTargetsForSettings(settings: PlayerSettingsUiState): List<String> {
-    return resolvePreferredSubtitleLanguageTargets(
-        preferredSubtitleLanguage = settings.preferredSubtitleLanguage,
-        secondaryPreferredSubtitleLanguage = settings.secondaryPreferredSubtitleLanguage,
-        deviceLanguages = DeviceLanguagePreferences.preferredLanguageCodes(),
-    ).filterNot { it == SubtitleLanguageOption.FORCED }
-}
+internal fun preferredSubtitleTargetsForSettings(settings: PlayerSettingsUiState): List<String> =
+    when (normalizeLanguageCode(settings.preferredSubtitleLanguage)) {
+        SubtitleLanguageOption.NONE, SubtitleLanguageOption.FORCED -> emptyList()
+        else -> listOfNotNull(normalizeLanguageCode(settings.preferredSubtitleLanguage), normalizeLanguageCode(settings.secondaryPreferredSubtitleLanguage)).filter { it != SubtitleLanguageOption.NONE && it != SubtitleLanguageOption.FORCED }.distinct()
+    }
 
 internal fun findPersistedAudioTrackIndex(
     tracks: List<AudioTrack>,

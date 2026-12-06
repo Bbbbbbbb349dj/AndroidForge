@@ -25,6 +25,7 @@ import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watchprogress.WatchProgressUiState
 import kotlinx.coroutines.CoroutineScope
+import com.nuvio.app.features.usenet.UsenetFallbackSession
 import kotlinx.coroutines.Job
 import kotlin.time.TimeMark
 
@@ -83,6 +84,8 @@ internal class PlayerScreenRuntime(
     val isLiveTvPlayback: Boolean get() = contentType == "live"
 
     lateinit var scope: CoroutineScope
+    var subtitleAttachmentJob: Job? = null
+    var manualSubtitleDelayRevision = 0L
     lateinit var hapticFeedback: HapticFeedback
 
     var playerSettingsUiState by mutableStateOf(PlayerSettingsUiState())
@@ -95,9 +98,9 @@ internal class PlayerScreenRuntime(
     var sourceStreamsState by mutableStateOf(StreamsUiState())
     var episodeStreamsRepoState by mutableStateOf(StreamsUiState())
     var metaUiState: MetaDetailsUiState = MetaDetailsUiState()
-    var addonsUiState: AddonsUiState = AddonsUiState()
-    var addonSubtitles: List<AddonSubtitle> = emptyList()
-    var isLoadingAddonSubtitles: Boolean = false
+    var addonsUiState by mutableStateOf(AddonsUiState())
+    var addonSubtitles by mutableStateOf<List<AddonSubtitle>>(emptyList())
+    var isLoadingAddonSubtitles by mutableStateOf(false)
 
     var horizontalSafePadding: Dp = 0.dp
     var metrics: PlayerLayoutMetrics = PlayerLayoutMetrics.fromWidth(0.dp)
@@ -235,8 +238,9 @@ internal class PlayerScreenRuntime(
     var playerMoreLikeThis by mutableStateOf<List<MetaPreview>?>(null)
     val isAnimePlayback: Boolean
         get() {
-            val genres = playerMeta?.genres.orEmpty()
-            val country = playerMeta?.country
+            val metadata = playerMeta ?: metaUiState.meta?.takeIf { it.id == parentMetaId }
+            val genres = metadata?.genres.orEmpty()
+            val country = metadata?.country
             return isAnimeContent(activeVideoId, genres, country) || isAnimeContent(parentMetaId, genres, country)
         }
     var skipIntervals by mutableStateOf<List<SkipInterval>>(emptyList())
@@ -255,6 +259,7 @@ internal class PlayerScreenRuntime(
     var nextEpisodeInfo by mutableStateOf<NextEpisodeInfo?>(null)
     var showNextEpisodeCard by mutableStateOf(false)
     var nextEpisodeCardDismissed by mutableStateOf(false)
+    var showManualRecommendations by mutableStateOf(false)
     var showMovieRecommendationCard by mutableStateOf(false)
     var movieRecommendationDismissedStage by mutableStateOf(0)
     var movieRecommendationStage by mutableStateOf(0)
@@ -276,10 +281,16 @@ internal class PlayerScreenRuntime(
     var sourceFallbackAttempts = 0
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null
+    /** Nuvio Enhanced: transient non-blocking status shown while a backup stream is tried. */
+    var sourceFallbackStatus: String? = null
+    /** Automatic Usenet fallback of the release playing now, from the stream screen or a source switch. */
+    var usenetFallbackSession: UsenetFallbackSession? = null
+    var usenetFallbackJob: Job? = null
 
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
     var showVideoSettingsModal by mutableStateOf(false)
+    var showToolbarCustomizer by mutableStateOf(false)
     var showStreamInfoModal by mutableStateOf(false)
     var showUserRatingSheet by mutableStateOf(false)
     var showStreamInfo by mutableStateOf(false)
@@ -334,10 +345,11 @@ internal class PlayerScreenRuntime(
     var autoSubtitleMuteActivationJob by mutableStateOf<Job?>(null)
 
     val isAnyOverlayVisible: Boolean
-        get() = showAudioModal ||
+        get() = showManualRecommendations || showAudioModal ||
             showSubtitleModal ||
             showVideoSettingsModal ||
             showDiscTitlesPanel ||
+            showToolbarCustomizer ||
             showStreamInfoModal ||
             showStreamInfo ||
             showUserRatingSheet ||

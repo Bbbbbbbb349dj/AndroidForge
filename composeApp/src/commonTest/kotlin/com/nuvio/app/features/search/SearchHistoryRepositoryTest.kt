@@ -18,11 +18,15 @@ class SearchHistoryRepositoryTest {
     @Test
     fun `applySearchHistoryEntry respects max size`() {
         val updated = applySearchHistoryEntry(
-            current = listOf("a", "b", "c"),
-            query = "d",
+            current = listOf("alpha", "beta", "gamma"),
+            query = "delta",
             limit = 3,
         )
 
-        assertEquals(listOf("d", "a", "b"), updated)
+        assertEquals(listOf("delta", "alpha", "beta"), updated)
+    }
+    @Test
+    fun `single character queries are intentionally not stored`() {
+        assertEquals(listOf("dune"), applySearchHistoryEntry(listOf("dune"), "d", 3))
     }
 }

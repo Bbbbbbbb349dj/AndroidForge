@@ -17,9 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +59,10 @@ import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.features.usenet.BuiltInUsenetOrder
+import com.nuvio.app.features.usenet.UsenetNoticeDialog
+import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetSourceConfiguration
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -89,6 +95,17 @@ internal fun AddonsSettingsPageContent(
 
     val uiState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val pendingTrackingConsent by AddonRepository.pendingTrackingConsent.collectAsStateWithLifecycle()
+    // Built-in Usenet is listed among the addons once it has a provider and an indexer.
+    val usenetSources: UsenetSourceConfiguration? = if (UsenetRepository.isSupported) {
+        val usenetState by remember {
+            UsenetRepository.ensureLoaded()
+            UsenetRepository.uiState
+        }.collectAsStateWithLifecycle()
+        usenetState.sources.takeIf { usenetState.loaded && it.configured }
+    } else {
+        null
+    }
+    var showUsenetNotice by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
     var addonUrl by rememberSaveable { mutableStateOf("") }
@@ -149,22 +166,64 @@ internal fun AddonsSettingsPageContent(
         SectionHeader(stringResource(Res.string.addons_section_installed))
         if (uiState.addons.isEmpty()) {
             EmptyStateCard(usePersonalMediaCopy = usePersonalMediaCopy)
-        } else {
-            val lastIndex = uiState.addons.lastIndex
-            uiState.addons.forEachIndexed { index, addon ->
+        }
+        val addonUrls = uiState.addons.map { it.manifestUrl }
+        val usenetIndex = usenetSources?.let { BuiltInUsenetOrder.index(addonUrls, it.addonsAbove) }
+        val rowCount = uiState.addons.size + if (usenetIndex != null) 1 else 0
+
+        /** Moves an addon, or built-in Usenet when [url] is null, in the list that shows both. */
+        fun move(url: String?, direction: Int) {
+            val from = url?.let(addonUrls::indexOf) ?: -1
+            val moved = usenetIndex?.let { BuiltInUsenetOrder.move(addonUrls, it, url, direction) }
+            when {
+                usenetIndex == null -> if (from >= 0) AddonRepository.moveAddon(from, from + direction)
+                moved == null -> Unit
+                // Two addons swapped places: that is the synced addon order.
+                moved.addonUrls != addonUrls -> if (from >= 0) AddonRepository.moveAddon(from, from + direction)
+                // Built-in Usenet and an addon swapped: only its place, kept on this device, changes.
+                else -> UsenetRepository.updateSources { it.copy(addonsAbove = moved.addonsAbove) }
+            }
+        }
+
+        for (row in 0 until rowCount) {
+            if (row == usenetIndex && usenetSources != null) {
+                BuiltInUsenetAddonCard(
+                    enabled = usenetSources.enabled,
+                    onMoveUpClick = if (row > 0) {
+                        { move(null, -1) }
+                    } else {
+                        null
+                    },
+                    onMoveDownClick = if (row < rowCount - 1) {
+                        { move(null, 1) }
+                    } else {
+                        null
+                    },
+                    onEnabledChange = { enabled ->
+                        if (enabled && !usenetSources.firstUseAccepted) {
+                            showUsenetNotice = true
+                        } else {
+                            UsenetRepository.updateSources { it.copy(enabled = enabled) }
+                        }
+                    },
+                )
+                continue
+            }
+            run {
+                val addon = uiState.addons[if (usenetIndex != null && row > usenetIndex) row - 1 else row]
                 val manifest = addon.manifest
                 val behaviorHints = manifest?.behaviorHints
                 val showConfigureAction = behaviorHints?.configurable == true || behaviorHints?.configurationRequired == true
                 val configureUrl = addon.manifestUrl.toConfigureUrl()
                 InstalledAddonCard(
                     addon = addon,
-                    onMoveUpClick = if (index > 0) {
-                        { AddonRepository.moveAddon(index, index - 1) }
+                    onMoveUpClick = if (row > 0) {
+                        { move(addon.manifestUrl, -1) }
                     } else {
                         null
                     },
-                    onMoveDownClick = if (index < lastIndex) {
-                        { AddonRepository.moveAddon(index, index + 1) }
+                    onMoveDownClick = if (row < rowCount - 1) {
+                        { move(addon.manifestUrl, 1) }
                     } else {
                         null
                     },
@@ -190,6 +249,16 @@ internal fun AddonsSettingsPageContent(
                 )
             }
         }
+    }
+
+    if (showUsenetNotice) {
+        UsenetNoticeDialog(
+            onTurnOn = {
+                showUsenetNotice = false
+                UsenetRepository.updateSources { it.copy(enabled = true, firstUseAccepted = true) }
+            },
+            onDismiss = { showUsenetNotice = false },
+        )
     }
 
     val pendingDeletionUrl = addonPendingDeletionUrl
@@ -446,6 +515,11 @@ private fun InstalledAddonCard(
     onConfigureClick: (() -> Unit)?,
     onDeleteClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) {
+        ModernInstalledAddonCard(addon, onMoveUpClick, onMoveDownClick, onRefreshClick,
+            onEnabledChange, onConfigureClick, onDeleteClick)
+        return
+    }
     val manifest = addon.manifest
 
     NuvioSurfaceCard {
@@ -610,6 +684,80 @@ private fun InstalledAddonCard(
     }
 }
 
+/** Built-in Usenet among the addons: its place sets where its results are listed. It has nothing to remove. */
+@Composable
+private fun BuiltInUsenetAddonCard(
+    enabled: Boolean,
+    onMoveUpClick: (() -> Unit)?,
+    onMoveDownClick: (() -> Unit)?,
+    onEnabledChange: (Boolean) -> Unit,
+) {
+    NuvioSurfaceCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            AddonIconBadge(imageUrl = null, icon = Icons.Rounded.Dns, tint = Color(0xFF71BDE8))
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.usenet_builtin_addon_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(Res.string.usenet_builtin_addon_desc),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Switch(
+                checked = enabled,
+                onCheckedChange = onEnabledChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
+            )
+        }
+        if (onMoveUpClick != null || onMoveDownClick != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                onMoveUpClick?.let { onMoveUp ->
+                    NuvioIconActionButton(
+                        icon = Icons.Rounded.ArrowUpward,
+                        contentDescription = stringResource(Res.string.addons_move_up),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = onMoveUp,
+                    )
+                }
+                onMoveDownClick?.let { onMoveDown ->
+                    NuvioIconActionButton(
+                        icon = Icons.Rounded.ArrowDownward,
+                        contentDescription = stringResource(Res.string.addons_move_down),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = onMoveDown,
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Spacer(modifier = Modifier.height(18.dp))
+        NuvioInfoBadge(
+            text = stringResource(if (enabled) Res.string.addons_badge_active else Res.string.addons_badge_disabled),
+        )
+    }
+}
+
 @Composable
 private fun AddonIconBadge(
     imageUrl: String?,
@@ -665,5 +813,42 @@ private fun String.toConfigureUrl(): String {
         base.removeSuffix("/manifest.json") + "/configure"
     } else {
         "$base/configure"
+    }
+}
+
+
+@Composable
+private fun ModernInstalledAddonCard(addon: ManagedAddon, onMoveUpClick: (() -> Unit)?,
+    onMoveDownClick: (() -> Unit)?, onRefreshClick: () -> Unit, onEnabledChange: (Boolean) -> Unit,
+    onConfigureClick: (() -> Unit)?, onDeleteClick: () -> Unit) {
+    val manifest = addon.manifest
+    com.nuvio.app.core.ui.ModernPanel {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            AddonIconBadge(manifest?.logoUrl, Icons.Rounded.Extension, MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(addon.displayTitle, style = MaterialTheme.typography.titleLarge)
+                manifest?.version?.let { Text(stringResource(Res.string.addons_version_format, it), style = MaterialTheme.typography.labelMedium) }
+            }
+            Switch(addon.enabled, onEnabledChange)
+        }
+        Text(when {
+            !addon.enabled -> stringResource(Res.string.addons_badge_disabled)
+            addon.isRefreshing -> stringResource(Res.string.addons_badge_refreshing)
+            manifest != null -> stringResource(Res.string.addons_badge_active)
+            else -> stringResource(Res.string.addons_badge_unavailable)
+        }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        if (addon.isRefreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        manifest?.description?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (manifest != null) Text(manifestSummary(manifest), style = MaterialTheme.typography.bodySmall)
+        addon.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            onMoveUpClick?.let { NuvioIconActionButton(Icons.Rounded.ArrowUpward, stringResource(Res.string.addons_move_up), onClick = it) }
+            onMoveDownClick?.let { NuvioIconActionButton(Icons.Rounded.ArrowDownward, stringResource(Res.string.addons_move_down), onClick = it) }
+            NuvioIconActionButton(Icons.Rounded.Refresh, stringResource(Res.string.addons_refresh), onClick = onRefreshClick)
+            onConfigureClick?.let { NuvioIconActionButton(Icons.Rounded.Settings, stringResource(Res.string.addons_configure), onClick = it) }
+            NuvioIconActionButton(Icons.Rounded.Delete, stringResource(Res.string.addons_delete), tint = MaterialTheme.colorScheme.error, onClick = onDeleteClick)
+        }
     }
 }

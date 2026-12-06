@@ -1,0 +1,18 @@
+{
+  "filename": "Nuvio-Enhanced-v1.29-full-arm64-v8a-release.apk",
+  "source_sha": "4c65692babdda764279fc7535eaf8534302c1cf9",
+  "version": "1.29",
+  "version_code": 290,
+  "package": "com.nuvio.enhanced",
+  "architecture": "arm64-v8a",
+  "size_bytes": 107824602,
+  "sha256": "ee552f7c3afa0650cd9498749d3285bfa3af04922e5bc1af086e15fa9619b5dc",
+  "artifact_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46911001312/artifacts/15624420876",
+  "optional_parts_artifact": "Nuvio-Enhanced-v1.29-20MiB-parts",
+  "tests": "not run for this implementation follow-up, as requested",
+  "device_verification": "not run",
+  "prior_host_failures": "11 reported at source 30ea539; not resolved or waived by this packaging run",
+  "run_id": 46911001312,
+  "build_result": "success",
+  "parts_artifact_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/46911001312/artifacts/15624291252"
+}

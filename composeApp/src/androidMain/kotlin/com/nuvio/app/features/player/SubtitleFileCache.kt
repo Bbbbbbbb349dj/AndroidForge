@@ -7,12 +7,17 @@ import androidx.core.content.FileProvider
 import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import com.nuvio.app.core.network.NetworkErrorInterceptor
 import com.nuvio.app.features.streams.redactedForLogs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.net.URI
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /**
  * Downloads subtitle files from remote URLs to local cache and provides
@@ -25,6 +30,7 @@ object SubtitleFileCache {
     private var appContext: Context? = null
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .callTimeout(30, TimeUnit.SECONDS)
             .dns(com.nuvio.app.core.network.NuvioDns)
             .addInterceptor(NetworkErrorInterceptor())
             .addInterceptor(SentryNetworkBreadcrumbInterceptor())
@@ -38,6 +44,8 @@ object SubtitleFileCache {
     private val cacheDir: File?
         get() = appContext?.let { File(it.cacheDir, SUBTITLE_CACHE_DIR).also { dir -> dir.mkdirs() } }
 
+    internal val internetCacheDirectory: File? get() = cacheDir
+
     /**
      * Downloads subtitle files and returns updated [SubtitleInput] list with
      * content:// URIs instead of HTTP URLs.
@@ -49,10 +57,11 @@ object SubtitleFileCache {
         if (subtitles.isEmpty()) return null
         val context = appContext ?: return null
 
-        // Clean old cached subtitles before downloading new ones
-        clearCache()
+        // Another external player may still be reading a previously granted URI.
+        // Never clear its files when preparing a new launch.
 
         val cached = subtitles.mapNotNull { input ->
+            currentCoroutineContext().ensureActive()
             try {
                 val localUri = downloadToCache(context, input)
                 if (localUri != null) {
@@ -62,6 +71,7 @@ object SubtitleFileCache {
                     null
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 Log.w(TAG, "Error caching subtitle: ${input.name}", e)
                 null
             }
@@ -77,27 +87,32 @@ object SubtitleFileCache {
         withContext(Dispatchers.IO) {
             val dir = cacheDir ?: return@withContext null
             val extension = guessExtension(input.url)
-            val filename = sanitizeFilename("${input.lang}_${input.name}.$extension")
-            val file = File(dir, filename)
+            // Names are not identities: different tracks can have identical labels.
+            val file = File.createTempFile("subtitle-", ".$extension", dir)
 
             try {
-                if (input.url.startsWith("file:")) {
-                    File(URI(input.url)).copyTo(file, overwrite = true)
+                val uri = Uri.parse(input.url)
+                if (uri.scheme == "file" || uri.scheme == "content") {
+                    val stream = if (uri.scheme == "file") File(URI(input.url)).inputStream()
+                        else context.contentResolver.openInputStream(uri) ?: throw IOException("Subtitle is unavailable")
+                    stream.use { source -> file.outputStream().use { copySubtitleBounded(source, it) } }
+                    currentCoroutineContext().ensureActive()
                     return@withContext FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 }
                 val request = Request.Builder().url(input.url).build()
                 okHttpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         Log.w(TAG, "HTTP ${response.code} downloading subtitle: ${input.url.redactedForLogs()}")
-                        return@withContext null
+                        throw IOException("Subtitle HTTP ${response.code}")
                     }
 
-                    val body = response.body ?: return@withContext null
+                    val body = response.body ?: throw IOException("Empty subtitle response")
                     file.outputStream().use { output ->
-                        body.byteStream().copyTo(output)
+                        body.byteStream().use { copySubtitleBounded(it, output) }
                     }
                 }
 
+                currentCoroutineContext().ensureActive()
                 // Return content:// URI via FileProvider
                 FileProvider.getUriForFile(
                     context,
@@ -105,8 +120,9 @@ object SubtitleFileCache {
                     file
                 )
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to download subtitle file: ${input.url.redactedForLogs()}", e)
                 file.delete()
+                if (e is CancellationException) throw e
+                Log.w(TAG, "Failed to download subtitle file: ${input.url.redactedForLogs()}", e)
                 null
             }
         }
@@ -134,8 +150,18 @@ object SubtitleFileCache {
         }
     }
 
-    private fun sanitizeFilename(name: String): String {
-        return name.replace(Regex("[^a-zA-Z0-9._\\-]"), "_")
-            .take(100) // Limit filename length
+}
+
+/** Subtitles are text, not unbounded media downloads. Limit both network and local copies. */
+internal fun copySubtitleBounded(source: java.io.InputStream, output: java.io.OutputStream) {
+    val buffer = ByteArray(8192)
+    var total = 0L
+    while (true) {
+        val count = source.read(buffer)
+        if (count < 0) break
+        if (count == 0) continue
+        total += count
+        if (total > 20L * 1024 * 1024) throw IOException("Subtitle exceeds 20 MiB limit")
+        output.write(buffer, 0, count)
     }
 }

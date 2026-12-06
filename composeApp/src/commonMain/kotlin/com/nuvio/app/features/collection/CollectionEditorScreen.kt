@@ -1,6 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.collection
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +58,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -534,6 +538,17 @@ private fun FolderReorderableList(
 
 @Composable
 private fun FolderListItem(
+    folder: CollectionFolder,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    dragHandleScope: ReorderableCollectionItemScope,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernFolderListItem(folder = folder, onEdit = onEdit, onDelete = onDelete, dragHandleScope = dragHandleScope)
+    else OriginalFolderListItem(folder = folder, onEdit = onEdit, onDelete = onDelete, dragHandleScope = dragHandleScope)
+}
+
+@Composable
+private fun OriginalFolderListItem(
     folder: CollectionFolder,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -1854,6 +1869,16 @@ private fun PickerPanel(
     subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPickerPanel(title = title, subtitle = subtitle, content = content)
+    else OriginalPickerPanel(title = title, subtitle = subtitle, content = content)
+}
+
+@Composable
+private fun OriginalPickerPanel(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     NuvioSurfaceCard {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1880,6 +1905,17 @@ private fun PickerPanel(
 
 @Composable
 private fun PickerOptionRow(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPickerOptionRow(title = title, subtitle = subtitle, selected = selected, onClick = onClick)
+    else OriginalPickerOptionRow(title = title, subtitle = subtitle, selected = selected, onClick = onClick)
+}
+
+@Composable
+private fun OriginalPickerOptionRow(
     title: String,
     subtitle: String? = null,
     selected: Boolean,
@@ -2141,6 +2177,16 @@ private fun FolderEditorSection(
     actions: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernFolderEditorSection(title = title, actions = actions, content = content)
+    else OriginalFolderEditorSection(title = title, actions = actions, content = content)
+}
+
+@Composable
+private fun OriginalFolderEditorSection(
+    title: String,
+    actions: @Composable (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2157,6 +2203,17 @@ private fun FolderEditorSection(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FolderEditorToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernFolderEditorToggleRow(title = title, subtitle = subtitle, checked = checked, onCheckedChange = onCheckedChange)
+    else OriginalFolderEditorToggleRow(title = title, subtitle = subtitle, checked = checked, onCheckedChange = onCheckedChange)
+}
+
+@Composable
+private fun OriginalFolderEditorToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -2205,6 +2262,15 @@ private fun FolderTmdbSourceCard(
     source: CollectionSource,
     onRemove: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernFolderTmdbSourceCard(source = source, onRemove = onRemove)
+    else OriginalFolderTmdbSourceCard(source = source, onRemove = onRemove)
+}
+
+@Composable
+private fun OriginalFolderTmdbSourceCard(
+    source: CollectionSource,
+    onRemove: () -> Unit,
+) {
     NuvioSurfaceCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2247,6 +2313,16 @@ private fun FolderTmdbSourceCard(
 
 @Composable
 private fun FolderTraktSourceCard(
+    source: CollectionSource,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernFolderTraktSourceCard(source = source, onEdit = onEdit, onRemove = onRemove)
+    else OriginalFolderTraktSourceCard(source = source, onEdit = onEdit, onRemove = onRemove)
+}
+
+@Composable
+private fun OriginalFolderTraktSourceCard(
     source: CollectionSource,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
@@ -2305,6 +2381,17 @@ private fun FolderTraktSourceCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FolderCatalogSourceCard(
+    source: CollectionCatalogSource,
+    matchingCatalog: AvailableCatalog?,
+    onRemove: () -> Unit,
+    onOpenGenrePicker: () -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernFolderCatalogSourceCard(source = source, matchingCatalog = matchingCatalog, onRemove = onRemove, onOpenGenrePicker = onOpenGenrePicker)
+    else OriginalFolderCatalogSourceCard(source = source, matchingCatalog = matchingCatalog, onRemove = onRemove, onOpenGenrePicker = onOpenGenrePicker)
+}
+
+@Composable
+private fun OriginalFolderCatalogSourceCard(
     source: CollectionCatalogSource,
     matchingCatalog: AvailableCatalog?,
     onRemove: () -> Unit,
@@ -2619,6 +2706,297 @@ private fun GenrePickerOptionRow(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPickerOptionRow(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernChoiceRow(title, subtitle, selected = selected, onClick = onClick)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPickerPanel(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernPanel {
+        com.nuvio.app.core.ui.ModernSectionHeading(title, supporting = subtitle)
+        content()
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernFolderListItem(
+    folder: CollectionFolder,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    dragHandleScope: ReorderableCollectionItemScope,
+) {
+    val hapticFeedback = LocalHapticFeedback.current
+    com.nuvio.app.core.ui.ModernPanel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .10f)) {
+                Text(folder.coverEmoji ?: "▤", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(folder.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.collections_editor_source_count, folder.resolvedSources.size,
+                    posterShapeLabel(folder.posterShape)), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(modifier = with(dragHandleScope) { Modifier.draggableHandle(
+                onDragStarted = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress) },
+                onDragStopped = { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove) }) }, onClick = {}) {
+                Icon(Icons.Rounded.Menu, stringResource(Res.string.action_reorder))
+            }
+            Spacer(Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onEdit) { Text(stringResource(Res.string.action_edit)) }
+            IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(Res.string.action_delete), tint = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernFolderEditorSection(
+    title: String,
+    actions: @Composable (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernPanel {
+        com.nuvio.app.core.ui.ModernSectionHeading(title, actions = { actions?.invoke() })
+        content()
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernFolderEditorToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernChoiceRow(title, subtitle, selected = checked,
+        onClick = { onCheckedChange(!checked) }, trailing = {
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        })
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernFolderTmdbSourceCard(
+    source: CollectionSource,
+    onRemove: () -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = source.title?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.source_tmdb),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(Res.string.source_tmdb),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(Res.string.action_remove),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
+            Text(
+                text = tmdbSourceSubtitle(source),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernFolderTraktSourceCard(
+    source: CollectionSource,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    com.nuvio.app.core.ui.ModernPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = source.title?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.source_trakt),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(Res.string.source_trakt),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = stringResource(Res.string.action_edit),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(Res.string.action_remove),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
+            Text(
+                text = traktSourceSubtitle(source),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernFolderCatalogSourceCard(
+    source: CollectionCatalogSource,
+    matchingCatalog: AvailableCatalog?,
+    onRemove: () -> Unit,
+    onOpenGenrePicker: () -> Unit,
+) {
+    val typeLabel = source.type.replaceFirstChar {
+        if (it.isLowerCase()) it.titlecase() else it.toString()
+    }
+    val metaLine = buildString {
+        append(typeLabel)
+        append(" · ${source.catalogId}")
+    }
+    val genreOptions = matchingCatalog?.genreOptions.orEmpty()
+    val selectedGenreLabel = source.genre ?: if (matchingCatalog?.genreRequired == true) {
+        stringResource(Res.string.collections_editor_select_genre)
+    } else {
+        stringResource(Res.string.collections_editor_all_genres)
+    }
+
+    com.nuvio.app.core.ui.ModernPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = matchingCatalog?.catalogName ?: source.catalogId,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = matchingCatalog?.addonName ?: source.addonId,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(Res.string.action_remove),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
+            Text(
+                text = metaLine,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (genreOptions.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenGenrePicker),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.collections_editor_genre_filter),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = selectedGenreLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = onOpenGenrePicker) {
+                        Text(stringResource(Res.string.collections_editor_choose_genre))
+                    }
+                }
+            }
         }
     }
 }

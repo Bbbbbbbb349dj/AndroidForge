@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -70,7 +71,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal val PlayerTimelineContentInset = 2.dp
 
-internal val PlayerChapterMarkWidth = 2.dp
+internal val PlayerChapterMarkWidth = 1.dp
 
 internal val PlayerChapterMarkColor = Color.Black.copy(alpha = 0.6f)
 
@@ -113,7 +114,7 @@ internal fun PlayerTimelineDetails(
                 lineHeight = metrics.titleSize * 1.16f,
                 fontWeight = FontWeight.ExtraBold,
             ),
-            textColor = Color.White,
+            textColor = playerControlForeground,
             maxLines = 1,
             maxLogoHeight = metrics.timelineLogoMaxHeight,
             maxLogoWidth = metrics.logoMaxWidth,
@@ -131,17 +132,17 @@ internal fun PlayerTimelineDetails(
                         modifier = Modifier
                             .border(
                                 width = 1.dp,
-                                color = Color.White.copy(alpha = 0.45f),
+                                color = playerControlForeground.copy(alpha = 0.45f),
                                 shape = RoundedCornerShape(999.dp),
                             )
-                            .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                            .playerLiquidGlass(RoundedCornerShape(999.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = pill,
                             style = typeScale.labelSm.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White,
+                            color = playerControlForeground,
                             maxLines = 1,
                         )
                     }
@@ -157,7 +158,7 @@ internal fun PlayerTimelineDetails(
             Text(
                 text = if (displayEpisodeTitle.isNullOrBlank()) episodeCode else "$episodeCode • $displayEpisodeTitle",
                 style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize),
-                color = Color.White.copy(alpha = 0.9f),
+                color = playerControlForeground.copy(alpha = 0.9f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -166,7 +167,7 @@ internal fun PlayerTimelineDetails(
             Text(
                 text = releaseInfo,
                 style = typeScale.bodyMd.copy(fontSize = metrics.metadataSize),
-                color = Color.White.copy(alpha = 0.85f),
+                color = playerControlForeground.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -196,6 +197,8 @@ internal fun PlayerTimeline(
     onTouchChange: (Boolean) -> Unit = {},
     chapters: List<PlayerChapter> = emptyList(),
 ) {
+    val baseTrackColor = PlayerBaseTrackColor
+    val bufferedTrackColor = PlayerBufferedTrackColor
     val durationMs = snapshot.durationMs.coerceAtLeast(0L)
     val rangeEnd = durationMs.coerceAtLeast(1L).toFloat()
     val bufferedFraction = playerBufferedFraction(snapshot.bufferedPositionMs, durationMs)
@@ -203,9 +206,9 @@ internal fun PlayerTimeline(
     val chapterMarks = remember(effectiveChapters, durationMs) {
         effectiveChapters.chapterMarkFractions(durationMs)
     }
-    val accentBrush = MaterialTheme.themePalette.accentBrush()
+    val accentBrush = Brush.horizontalGradient(listOf(LocalPlayerControlAccent.current, LocalPlayerControlAccent.current))
     val description = stringResource(Res.string.player_seek_position)
-    var scrubPosition by remember { mutableStateOf<Long?>(null) }
+    var scrubPosition by remember(durationMs) { mutableStateOf<Long?>(null) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isDragged by interactionSource.collectIsDraggedAsState()
@@ -218,7 +221,7 @@ internal fun PlayerTimeline(
     )
 
     val sliderState = remember(rangeEnd) { SliderState(trackRange = 0f..rangeEnd) }
-    sliderState.value = displayedPositionMs.coerceIn(0L, durationMs).toFloat()
+    sliderState.value = (scrubPosition ?: displayedPositionMs).coerceIn(0L, durationMs).toFloat()
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box {
@@ -246,13 +249,13 @@ internal fun PlayerTimeline(
                                 val trackOrigin = Offset(0f, 35.dp.toPx() - trackHeight / 2)
                                 val radius = CornerRadius(trackHeight / 2)
                                 drawRoundRect(
-                                    color = PlayerBaseTrackColor,
+                                    color = baseTrackColor,
                                     topLeft = trackOrigin,
                                     size = Size(size.width, trackHeight),
                                     cornerRadius = radius,
                                 )
                                 drawRoundRect(
-                                    color = PlayerBufferedTrackColor,
+                                    color = bufferedTrackColor,
                                     topLeft = trackOrigin,
                                     size = Size(size.width * bufferedFraction, trackHeight),
                                     cornerRadius = radius,
@@ -312,7 +315,7 @@ internal fun PlayerChapterTitle(
     Text(
         text = title,
         style = MaterialTheme.nuvioTypeScale.bodyMd,
-        color = Color.White.copy(alpha = 0.9f),
+        color = playerControlForeground.copy(alpha = 0.9f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.padding(horizontal = PlayerTimelineContentInset),

@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +84,16 @@ private fun DetailInfoRow(
     value: String,
     showDivider: Boolean,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernDetailInfoRow(label = label, value = value, showDivider = showDivider)
+    else OriginalDetailInfoRow(label = label, value = value, showDivider = showDivider)
+}
+
+@Composable
+private fun OriginalDetailInfoRow(
+    label: String,
+    value: String,
+    showDivider: Boolean,
+) {
     androidx.compose.foundation.layout.Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -120,5 +133,22 @@ private fun DetailInfoRow(
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
             )
         }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernDetailInfoRow(
+    label: String,
+    value: String,
+    showDivider: Boolean,
+) {
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        if (showDivider) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f),
+            modifier = Modifier.padding(top = 8.dp))
     }
 }

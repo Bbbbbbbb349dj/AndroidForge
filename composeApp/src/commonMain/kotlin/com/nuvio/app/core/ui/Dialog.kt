@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app.core.ui
 
 import com.nuvio.app.core.ui.background.appGlassBackdrop
@@ -31,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +58,16 @@ fun DialogSurface(
     properties: DialogProperties = DialogProperties(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (isModernInterface) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+            ModernPanel(modifier.widthIn(max = MaterialTheme.nuvio.components.dialogMaxWidth)) {
+                if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)
+                if (message != null) Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.nuvio.colors.textMuted)
+                content()
+            }
+        }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
         Surface(
@@ -180,6 +195,21 @@ fun DialogOption(
     role: Role = Role.RadioButton,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernDialogOption(text = text, selected = selected, onClick = onClick, modifier = modifier, description = description, enabled = enabled, role = role, leading = leading)
+    else OriginalDialogOption(text = text, selected = selected, onClick = onClick, modifier = modifier, description = description, enabled = enabled, role = role, leading = leading)
+}
+
+@Composable
+fun OriginalDialogOption(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    enabled: Boolean = true,
+    role: Role = Role.RadioButton,
+    leading: (@Composable () -> Unit)? = null,
+) {
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = modifier
@@ -225,4 +255,24 @@ fun DialogOption(
             )
         }
     }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernDialogOption(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    enabled: Boolean = true,
+    role: Role = Role.RadioButton,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    ModernChoiceRow(text, description, selected, enabled, onClick,
+        modifier.semantics { this.role = role; this.selected = selected },
+        leading = { leading?.invoke() }, trailing = {
+            if (selected) Text("✓", color = MaterialTheme.nuvio.colors.accent, style = MaterialTheme.typography.titleMedium)
+        })
 }

@@ -1,6 +1,11 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -194,6 +198,19 @@ private fun TrailerCard(
     metaFontSize: androidx.compose.ui.unit.TextUnit,
     onClick: () -> Unit,
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernTrailerCard(trailer = trailer, cardWidth = cardWidth, cornerRadius = cornerRadius, titleFontSize = titleFontSize, metaFontSize = metaFontSize, onClick = onClick)
+    else OriginalTrailerCard(trailer = trailer, cardWidth = cardWidth, cornerRadius = cornerRadius, titleFontSize = titleFontSize, metaFontSize = metaFontSize, onClick = onClick)
+}
+
+@Composable
+private fun OriginalTrailerCard(
+    trailer: MetaTrailer,
+    cardWidth: androidx.compose.ui.unit.Dp,
+    cornerRadius: androidx.compose.ui.unit.Dp,
+    titleFontSize: androidx.compose.ui.unit.TextUnit,
+    metaFontSize: androidx.compose.ui.unit.TextUnit,
+    onClick: () -> Unit,
+) {
     Column(
         modifier = Modifier.width(cardWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -310,3 +327,35 @@ private fun trailerSectionSizing(maxWidthDp: Float, userCornerRadius: androidx.c
             metaFontSize = 10.sp,
         )
     }
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernTrailerCard(
+    trailer: MetaTrailer,
+    cardWidth: androidx.compose.ui.unit.Dp,
+    cornerRadius: androidx.compose.ui.unit.Dp,
+    titleFontSize: androidx.compose.ui.unit.TextUnit,
+    metaFontSize: androidx.compose.ui.unit.TextUnit,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.width(cardWidth).clip(RoundedCornerShape(cornerRadius))
+        .background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            AsyncImage("https://img.youtube.com/vi/${trailer.key}/hqdefault.jpg", trailer.displayName ?: trailer.name,
+                Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(16.dp),
+                color = androidx.compose.ui.graphics.Color.Black.copy(alpha = .72f)) {
+                Text("▶", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = androidx.compose.ui.graphics.Color.White)
+            }
+        }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(trailer.displayName ?: trailer.name, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = titleFontSize), color = MaterialTheme.colorScheme.onSurface)
+            val year = trailer.publishedAt?.take(4).orEmpty()
+            if (year.isNotBlank()) Text(year, style = MaterialTheme.typography.labelMedium.copy(fontSize = metaFontSize),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

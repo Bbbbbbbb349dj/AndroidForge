@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
@@ -66,6 +68,19 @@ import com.nuvio.app.core.ui.glass.ambientLiquidGlass
 
 @Composable
 internal fun PlayerSidePanel(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    width: Dp = 520.dp,
+    modal: Boolean = true,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPlayerSidePanel(visible = visible, onDismiss = onDismiss, width = width, modal = modal, modifier = modifier, content = content)
+    else OriginalPlayerSidePanel(visible = visible, onDismiss = onDismiss, width = width, modal = modal, modifier = modifier, content = content)
+}
+
+@Composable
+internal fun OriginalPlayerSidePanel(
     visible: Boolean,
     onDismiss: () -> Unit,
     width: Dp = 520.dp,
@@ -142,6 +157,16 @@ internal fun PlayerPanelHeader(
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPlayerPanelHeader(title = title, modifier = modifier, actions = actions)
+    else OriginalPlayerPanelHeader(title = title, modifier = modifier, actions = actions)
+}
+
+@Composable
+internal fun OriginalPlayerPanelHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     val tokens = MaterialTheme.nuvio
 
     Row(
@@ -168,6 +193,17 @@ internal fun PlayerPanelHeader(
 
 @Composable
 internal fun PlayerDialogButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPlayerDialogButton(label = label, onClick = onClick, modifier = modifier, enabled = enabled)
+    else OriginalPlayerDialogButton(label = label, onClick = onClick, modifier = modifier, enabled = enabled)
+}
+
+@Composable
+internal fun OriginalPlayerDialogButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -298,4 +334,64 @@ private fun AddonFilterChip(
             )
         }
     }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPlayerPanelHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    com.nuvio.app.core.ui.ModernSectionHeading(title, modifier = modifier, actions = actions)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPlayerDialogButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    com.nuvio.app.core.ui.ModernTag(label, false, onClick, modifier, enabled)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernPlayerSidePanel(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    width: Dp = 520.dp,
+    modal: Boolean = true,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ModernPlayerChrome {
+    val tokens = MaterialTheme.nuvio
+    PlatformBackHandler(enabled = visible, onBack = onDismiss)
+    val outside = remember { MutableInteractionSource() }
+    AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(140)), modifier = modifier) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compact = maxWidth < 600.dp && maxHeight > maxWidth
+            if (modal) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f))
+                .clickable(interactionSource = outside, indication = null, onClick = onDismiss))
+            androidx.compose.material3.Surface(
+                modifier = Modifier.align(if (compact) Alignment.BottomCenter else Alignment.CenterEnd)
+                    .width(if (compact) maxWidth else minOf(maxWidth, width))
+                    .fillMaxHeight(if (compact) .88f else 1f),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = if (compact) 28.dp else 0.dp,
+                    bottomStart = if (compact) 0.dp else 28.dp),
+                color = tokens.colors.surfaceSheet,
+                border = androidx.compose.foundation.BorderStroke(1.dp, tokens.colors.borderSubtle),
+            ) {
+                Column(Modifier.fillMaxSize().background(com.nuvio.app.core.ui.modernCanvasBrush())
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.End)), content = content)
+            }
+        }
+    }
+}
 }

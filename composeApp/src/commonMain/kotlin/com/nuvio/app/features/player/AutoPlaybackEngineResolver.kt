@@ -2,7 +2,8 @@ package com.nuvio.app.features.player
 
 /**
  * Mirrors NuvioTV's `resolveAutoInternalPlayerEngine()`: anime goes to libmpv, everything else to
- * ExoPlayer, HDR/Dolby Vision takes precedence over anime.
+ * ExoPlayer, HDR/Dolby Vision takes precedence over anime. Requested anime GL effects
+ * use ExoPlayer, because the libmpv integration does not attach this effect pipeline.
  */
 internal fun resolveAutoPlaybackEngine(
     playbackEngineSetting: AndroidPlaybackEngine,
@@ -13,6 +14,7 @@ internal fun resolveAutoPlaybackEngine(
     contentTitle: String?,
     genres: List<String>,
     country: String?,
+    animeEnhancementEnabled: Boolean = false,
 ): AndroidPlaybackEngine? {
     if (playbackEngineSetting != AndroidPlaybackEngine.Auto) return null
 
@@ -28,7 +30,9 @@ internal fun resolveAutoPlaybackEngine(
         return AndroidPlaybackEngine.ExoPlayer
     }
 
-    if (isAnimeContent(videoId, genres, country)) return AndroidPlaybackEngine.Libmpv
+    if (isAnimeContent(videoId, genres, country)) {
+        return if (animeEnhancementEnabled) AndroidPlaybackEngine.ExoPlayer else AndroidPlaybackEngine.Libmpv
+    }
 
     return AndroidPlaybackEngine.ExoPlayer
 }

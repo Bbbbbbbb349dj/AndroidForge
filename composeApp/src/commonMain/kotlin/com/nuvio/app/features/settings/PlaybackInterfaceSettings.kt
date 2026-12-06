@@ -9,6 +9,7 @@ import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,11 +65,27 @@ internal fun PlaybackInterfaceSettings(
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_avoid_display_cutout),
+                    description = stringResource(Res.string.settings_playback_avoid_display_cutout_description),
+                    checked = settings.avoidDisplayCutout,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setAvoidDisplayCutout,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_show_skip_buttons),
                     description = stringResource(Res.string.settings_playback_show_skip_buttons_description),
                     checked = settings.showSkipButtons,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setShowSkipButtons,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_show_end_time),
+                    description = stringResource(Res.string.settings_playback_show_end_time_description),
+                    checked = settings.showEndTime,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setShowEndTime,
                 )
                 if (!settings.useLegacyPlayerLayout) {
                     SettingsGroupDivider(isTablet = isTablet)
@@ -78,7 +95,8 @@ internal fun PlaybackInterfaceSettings(
                         isTablet = isTablet,
                         onClick = { showToolbarLayoutDialog = true },
                     )
-                } else {
+                }
+                if (settings.useLegacyPlayerLayout) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_playback_legacy_top_buttons),
@@ -179,6 +197,7 @@ internal fun PlaybackInterfaceSettings(
                     onCheckedChange = PlayerSettingsRepository::setTouchGesturesEnabled,
                 )
                 if (settings.touchGesturesEnabled && !settings.externalPlayerEnabled) {
+                    val enhancedPlayerState by NuvioEnhancedSettingsRepository.uiState.collectAsStateWithLifecycle()
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_swipe_to_seek),
@@ -187,6 +206,30 @@ internal fun PlaybackInterfaceSettings(
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setSwipeToSeekEnabled,
                     )
+                    if (settings.swipeToSeekEnabled) {
+                        val currentSensitivity = enhancedPlayerState.swipeSeekSensitivity
+                        val presetLabel = when {
+                            currentSensitivity <= 0.75f -> "Fine (0.65x • frame & subtitle precision)"
+                            currentSensitivity <= 1.20f -> "Balanced (1.0x • dynamic distance + velocity)"
+                            currentSensitivity <= 1.70f -> "Fast (1.45x • brisk chapter scrubbing)"
+                            else -> "Turbo (2.0x • rapid long-form jumps)"
+                        }
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = "Swipe Seek Sensitivity",
+                            description = presetLabel,
+                            isTablet = isTablet,
+                            onClick = {
+                                val next = when {
+                                    currentSensitivity <= 0.75f -> 1.0f
+                                    currentSensitivity <= 1.20f -> 1.45f
+                                    currentSensitivity <= 1.70f -> 2.0f
+                                    else -> 0.65f
+                                }
+                                NuvioEnhancedSettingsRepository.setSwipeSeekSensitivity(next)
+                            },
+                        )
+                    }
                 }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(

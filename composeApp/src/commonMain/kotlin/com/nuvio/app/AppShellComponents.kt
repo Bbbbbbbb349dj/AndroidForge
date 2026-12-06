@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.nuvio.app
 
 import com.nuvio.app.features.settings.ThemeSettingsRepository
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,7 +56,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -61,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.DisintegrationRequest
-import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
@@ -76,6 +77,7 @@ import com.nuvio.app.features.library.LibraryScreen
 import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadsScreen
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvScreen
 import com.nuvio.app.features.livetv.LiveTvVodPlayback
@@ -100,6 +102,7 @@ import nuvio.composeapp.generated.resources.app_brand_name
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_live_tv
+import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.sidebar_library
@@ -147,6 +150,7 @@ internal data class AppTabRequests(
 )
 
 internal data class AppTabActions(
+    val onHomeSearchClick: (() -> Unit)? = null,
     val onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     val onPosterClick: ((MetaPreview) -> Unit)? = null,
     val onPosterLongClick: ((MetaPreview) -> Unit)? = null,
@@ -158,6 +162,9 @@ internal data class AppTabActions(
     val onConnectCloudClick: (() -> Unit)? = null,
     val onDownloadsClick: () -> Unit = {},
     val onOpenDownload: ((DownloadItem) -> Unit)? = null,
+    val onDownloadDetailsClick: ((DownloadItem) -> Unit)? = null,
+    val onDownloadShowClick: ((String, String) -> Unit)? = null,
+    val onDownloadSettingsClick: (() -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     val onLiveTvChannelClick: (LiveTvChannel) -> Unit = {},
@@ -205,6 +212,7 @@ internal fun AppTabHost(
                             modifier = Modifier.fillMaxSize(),
                             animateCollectionGifs = state.animateHomeCollectionGifs,
                             scrollToTopRequests = requests.homeScrollToTopRequests,
+                            onSearchClick = actions.onHomeSearchClick,
                             onCatalogClick = actions.onCatalogClick,
                             onPosterClick = actions.onPosterClick,
                             onPosterLongClick = actions.onPosterLongClick,
@@ -249,11 +257,12 @@ internal fun AppTabHost(
             }
 
             AppScreenTab.LiveTv -> {
-                LiveTvScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    scrollToTopRequests = requests.liveTvScrollToTopRequests,
-                    onChannelClick = actions.onLiveTvChannelClick,
-                    onVodClick = actions.onLiveTvVodClick,
+                DownloadsScreen(
+                    onBack = null,
+                    onOpenDownload = { item -> actions.onOpenDownload?.invoke(item) },
+                    onOpenDetails = { item -> actions.onDownloadDetailsClick?.invoke(item) },
+                    onNavigateToShow = actions.onDownloadShowClick,
+                    onOpenSettings = actions.onDownloadSettingsClick,
                 )
             }
 
@@ -289,6 +298,20 @@ internal fun AppTabHost(
 
 @Composable
 internal fun TabletFloatingTopBar(
+    selectedTab: AppScreenTab,
+    showLiveTv: Boolean,
+    onTabSelected: (AppScreenTab) -> Unit,
+    onProfileSelected: (NuvioProfile) -> Unit,
+    onAddProfileRequested: () -> Unit,
+    modifier: Modifier = Modifier,
+    topInset: Dp? = null,
+) {
+    if (com.nuvio.app.core.ui.isModernInterface) ModernTabletFloatingTopBar(selectedTab = selectedTab, showLiveTv = showLiveTv, onTabSelected = onTabSelected, onProfileSelected = onProfileSelected, onAddProfileRequested = onAddProfileRequested, modifier = modifier, topInset = topInset)
+    else OriginalTabletFloatingTopBar(selectedTab = selectedTab, showLiveTv = showLiveTv, onTabSelected = onTabSelected, onProfileSelected = onProfileSelected, onAddProfileRequested = onAddProfileRequested, modifier = modifier, topInset = topInset)
+}
+
+@Composable
+internal fun OriginalTabletFloatingTopBar(
     selectedTab: AppScreenTab,
     showLiveTv: Boolean,
     onTabSelected: (AppScreenTab) -> Unit,
@@ -370,18 +393,18 @@ internal fun TabletFloatingTopBar(
                 )
                 if (showLiveTv) {
                     TabletTopPillItem(
-                        label = stringResource(Res.string.compose_nav_live_tv),
+                        label = stringResource(Res.string.compose_settings_root_downloads_title),
                         selected = selectedTab == AppScreenTab.LiveTv,
                         onClick = { onTabSelected(AppScreenTab.LiveTv) },
                         icon = {
                             Icon(
-                                imageVector = Icons.Filled.Tv,
-                                contentDescription = stringResource(Res.string.compose_nav_live_tv),
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = stringResource(Res.string.compose_settings_root_downloads_title),
                                 modifier = Modifier.size(18.dp),
                                 tint = if (selectedTab == AppScreenTab.LiveTv) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    tokens.colors.textPrimary
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    tokens.colors.textMuted
                                 },
                             )
                         },
@@ -478,9 +501,7 @@ internal fun AppLoadingContent(
     val haloAlpha = remember { Animatable(0f) }
     val ringScale = remember { Animatable(0.7f) }
     val ringAlpha = remember { Animatable(0f) }
-    val density = LocalDensity.current
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
-    val profileTabIconFrame by NativeTabBridge.profileTabIconFrame.collectAsStateWithLifecycle()
 
     suspend fun CoroutineScope.pulseRing() {
         ringScale.snapTo(0.7f)
@@ -538,42 +559,14 @@ internal fun AppLoadingContent(
 
     LaunchedEffect(exitTowardProfileTab) {
         if (!exitTowardProfileTab) return@LaunchedEffect
-        // Prefer the real Profile tab icon's on-screen frame, pushed live from Swift (see
-        // NativeTabBridge.publishProfileTabIconFrame) — lands pixel-perfect on the actual icon.
-        // Falls back to an approximated bottom-right corner if that frame isn't known yet (e.g.
-        // this ran before Swift ever attached the tab bar coordinator).
-        val frame = profileTabIconFrame
-        val targetX: Float
-        val targetY: Float
-        if (frame != null) {
-            val iconCenterXPx = with(density) { (frame.xDp + frame.widthDp / 2f).dp.toPx() }
-            val iconCenterYPx = with(density) { (frame.yDp + frame.heightDp / 2f).dp.toPx() }
-            targetX = iconCenterXPx - containerSize.width / 2f
-            targetY = iconCenterYPx - containerSize.height / 2f
-        } else {
-            val marginPx = with(density) { 24.dp.toPx() }
-            targetX = (containerSize.width / 2f - marginPx).coerceAtLeast(0f)
-            targetY = (containerSize.height / 2f - marginPx).coerceAtLeast(0f)
-        }
-        // The tab bar is already visible underneath by this point, so the emblem stays fully
-        // opaque for almost the whole trip, only dissolving right at the very end — reading as the
-        // icon shrinking down and merging into the real one, not just fading away. Kept brisk
-        // (rather than the ~900ms this used to run) so the overlay doesn't overstay once content
-        // is ready — still long enough at 550ms for that shrink-and-merge motion to read clearly.
-        val travelDuration = 550
+        val zoomDuration = 450
+        onExitFinished()
         launch { haloAlpha.animateTo(0f, animationSpec = tween(220)) }
         launch { ringAlpha.animateTo(0f, animationSpec = tween(200)) }
         launch {
-            emblemOffsetX.animateTo(targetX, animationSpec = tween(travelDuration, easing = FastOutSlowInEasing))
+            emblemAlpha.animateTo(0f, animationSpec = tween(zoomDuration, easing = FastOutSlowInEasing))
         }
-        launch {
-            emblemScale.animateTo(0.22f, animationSpec = tween(travelDuration, easing = FastOutSlowInEasing))
-        }
-        launch {
-            emblemAlpha.animateTo(0f, animationSpec = tween(180, delayMillis = travelDuration - 180))
-        }
-        emblemOffsetY.animateTo(targetY, animationSpec = tween(travelDuration, easing = FastOutSlowInEasing))
-        onExitFinished()
+        emblemScale.animateTo(3f, animationSpec = tween(zoomDuration, easing = FastOutSlowInEasing))
     }
 
     Box(
@@ -694,5 +687,143 @@ internal fun AppLaunchOverlay(
             modifier = Modifier.fillMaxSize(),
         )
         AppLoadingContent(modifier = Modifier.fillMaxSize(), profile = profile)
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ModernTabletFloatingTopBar(
+    selectedTab: AppScreenTab,
+    showLiveTv: Boolean,
+    onTabSelected: (AppScreenTab) -> Unit,
+    onProfileSelected: (NuvioProfile) -> Unit,
+    onAddProfileRequested: () -> Unit,
+    modifier: Modifier = Modifier,
+    topInset: Dp? = null,
+) {
+    val tokens = MaterialTheme.nuvio
+    val statusBarPadding = topInset ?: (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + NuvioTokens.Space.s10)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = statusBarPadding, bottom = tokens.spacing.controlGap),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Surface(
+            color = tokens.colors.surface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+            tonalElevation = tokens.elevation.playerControls,
+            shadowElevation = 2.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TabletTopPillItem(
+                    label = stringResource(Res.string.compose_nav_home),
+                    selected = selectedTab == AppScreenTab.Home,
+                    onClick = { onTabSelected(AppScreenTab.Home) },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Filled.Home,
+                            contentDescription = stringResource(Res.string.compose_nav_home),
+                            modifier = Modifier.size(NuvioTokens.Space.s18),
+                            tint = if (selectedTab == AppScreenTab.Home) {
+                                tokens.colors.textPrimary
+                            } else {
+                                tokens.colors.textMuted
+                            },
+                        )
+                    },
+                )
+                TabletTopPillItem(
+                    label = stringResource(Res.string.compose_nav_search),
+                    selected = selectedTab == AppScreenTab.Search,
+                    onClick = { onTabSelected(AppScreenTab.Search) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(Res.drawable.sidebar_search),
+                            contentDescription = stringResource(Res.string.compose_nav_search),
+                            modifier = Modifier.size(NuvioTokens.Space.s18),
+                            tint = if (selectedTab == AppScreenTab.Search) {
+                                tokens.colors.textPrimary
+                            } else {
+                                tokens.colors.textMuted
+                            },
+                        )
+                    },
+                )
+                TabletTopPillItem(
+                    label = stringResource(Res.string.compose_nav_library),
+                    selected = selectedTab == AppScreenTab.Library,
+                    onClick = { onTabSelected(AppScreenTab.Library) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(Res.drawable.sidebar_library),
+                            contentDescription = stringResource(Res.string.compose_nav_library),
+                            modifier = Modifier.size(NuvioTokens.Space.s18),
+                            tint = if (selectedTab == AppScreenTab.Library) {
+                                tokens.colors.textPrimary
+                            } else {
+                                tokens.colors.textMuted
+                            },
+                        )
+                    },
+                )
+                if (showLiveTv) {
+                    TabletTopPillItem(
+                        label = stringResource(Res.string.compose_settings_root_downloads_title),
+                        selected = selectedTab == AppScreenTab.LiveTv,
+                        onClick = { onTabSelected(AppScreenTab.LiveTv) },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = stringResource(Res.string.compose_settings_root_downloads_title),
+                                modifier = Modifier.size(18.dp),
+                                tint = if (selectedTab == AppScreenTab.LiveTv) {
+                                    tokens.colors.textPrimary
+                                } else {
+                                    tokens.colors.textMuted
+                                },
+                            )
+                        },
+                    )
+                }
+                Surface(
+                    color = if (selectedTab == AppScreenTab.Settings) {
+                        tokens.colors.overlaySelected
+                    } else {
+                        tokens.colors.surface
+                    },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = tokens.spacing.listGap, vertical = tokens.spacing.controlGap),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ProfileSwitcherTab(
+                            selected = selectedTab == AppScreenTab.Settings,
+                            onClick = { onTabSelected(AppScreenTab.Settings) },
+                            onProfileSelected = onProfileSelected,
+                            onAddProfileRequested = onAddProfileRequested,
+                        )
+                        Text(
+                            text = stringResource(Res.string.compose_nav_profile),
+                            modifier = Modifier.clickable { onTabSelected(AppScreenTab.Settings) },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selectedTab == AppScreenTab.Settings) {
+                                tokens.colors.textPrimary
+                            } else {
+                                tokens.colors.textMuted
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }

@@ -147,6 +147,13 @@ internal fun playerHorizontalSafePadding(): Dp {
 }
 
 @Composable
+internal fun playerControlsHorizontalPadding(metrics: PlayerLayoutMetrics): Dp {
+    if (!LocalPlayerAvoidDisplayCutout.current) return metrics.horizontalPadding
+    val safe = playerHorizontalSafePadding()
+    return if (safe > metrics.horizontalPadding) safe else metrics.horizontalPadding
+}
+
+@Composable
 internal fun playerToolbarTopInsets(metrics: PlayerLayoutMetrics): WindowInsets {
     val safeInsets = WindowInsets.displayCutout.union(WindowInsets.statusBars).only(WindowInsetsSides.Top)
     val contentInsets = WindowInsets(top = metrics.sliderBottomOffset / 2)
