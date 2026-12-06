@@ -73,6 +73,7 @@ internal class DeferredMatroskaExtractor(
     private val indexSource: DataSource.Factory,
     private val gate: MatroskaIndexGate,
     private val requestUri: Uri = uri,
+    private val resolvedUri: Uri = uri,
 ) : Extractor {
     private var delegate = create(0)
     private var plan: MatroskaStartupPlan? = null
@@ -143,7 +144,7 @@ internal class DeferredMatroskaExtractor(
                 source.open(spec)
                 opened = true
                 val actualEtag = source.responseHeaders.entries.firstOrNull { it.key.equals("ETag", true) }?.value?.firstOrNull()
-                if (actualEtag != etag || source.uri != uri) throw IOException("Matroska resource identity changed")
+                if (actualEtag != etag || source.uri != resolvedUri) throw IOException("Matroska resource identity changed")
                 val reader = DataReader { buffer, offset, size ->
                     checkActive()
                     if (remaining <= 0L) throw IOException("Matroska index exceeds inspection budget")
@@ -226,6 +227,7 @@ internal fun ExtractorsFactory.withDeferredMatroskaCues(
     indexSource: DataSource.Factory,
     gate: MatroskaIndexGate?,
     requestUri: Uri? = null,
+    identity: PlaybackResourceIdentity? = null,
 ): ExtractorsFactory {
     if (gate == null) return this
     val base = this
@@ -250,7 +252,7 @@ internal fun ExtractorsFactory.withDeferredMatroskaCues(
         override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
             base.createExtractors(uri, responseHeaders).map { extractor ->
                 if (extractor.underlyingImplementation.javaClass == MatroskaExtractor::class.java) extractor.replaceInnermostExtractor(
-                    DeferredMatroskaExtractor({ flags -> MatroskaExtractor(subtitles, flags or subtitleFlags) }, uri, responseHeaders, indexSource, gate, requestUri ?: uri),
+                    DeferredMatroskaExtractor({ flags -> MatroskaExtractor(subtitles, flags or subtitleFlags) }, uri, responseHeaders, indexSource, gate, requestUri ?: uri, identity?.resolvedUri(uri) ?: uri),
                 ) else extractor
             }.toTypedArray()
     }

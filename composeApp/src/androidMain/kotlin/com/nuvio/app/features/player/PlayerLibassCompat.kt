@@ -38,6 +38,7 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
     audioDelayUsProvider: () -> Long = { 0L },
     matroskaIndexGate: MatroskaIndexGate? = null,
     requestUri: android.net.Uri? = null,
+    resourceIdentity: PlaybackResourceIdentity? = null,
 ): ExoPlayer {
     val assHandler = AssHandler()
     val assSubtitleParserFactory = CompatAssSubtitleParserFactory(assHandler)
@@ -47,6 +48,7 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
         dataSourceFactory = dataSourceFactory,
         gate = matroskaIndexGate,
         requestUri = requestUri,
+        resourceIdentity = resourceIdentity,
     )
 
     val mediaSourceFactory = DefaultMediaSourceFactory(
@@ -149,6 +151,7 @@ private fun ExtractorsFactory.withAssMkvSupportCompat(
     dataSourceFactory: DataSource.Factory,
     gate: MatroskaIndexGate?,
     requestUri: android.net.Uri?,
+    resourceIdentity: PlaybackResourceIdentity?,
 ): ExtractorsFactory {
     val base = this
     fun wrap(extractors: Array<androidx.media3.extractor.Extractor>, uri: android.net.Uri?, headers: Map<String, List<String>>): Array<androidx.media3.extractor.Extractor> {
@@ -156,7 +159,7 @@ private fun ExtractorsFactory.withAssMkvSupportCompat(
             if (extractor.underlyingImplementation is MatroskaExtractor || extractor.underlyingImplementation is DeferredMatroskaExtractor) {
                 val replacement = if (gate != null && uri != null) DeferredMatroskaExtractor(
                     { flags -> AssMatroskaExtractor(subtitleParserFactory, assHandler, flags) },
-                    uri, headers, dataSourceFactory, gate, requestUri ?: uri,
+                    uri, headers, dataSourceFactory, gate, requestUri ?: uri, resourceIdentity?.resolvedUri(uri) ?: uri,
                 ) else AssMatroskaExtractor(subtitleParserFactory, assHandler)
                 extractors[index] = extractor.replaceInnermostExtractor(replacement)
             }

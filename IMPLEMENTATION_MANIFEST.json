@@ -121,14 +121,28 @@
     {
       "id": 9,
       "description": "Trace actual Matroska SeekHead/Cues/EBML/Cluster behavior; safe fast sequential\n   first-frame path and deferred/asynchronous index only if extractor supports it.\n   Preserve accurate seeking; cached indexes; alternative if unsuitable. Prove with\n   tail-index fixture and delayed ranges; do not invent flags or claim elimination.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MatroskaStartupPlan.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/DeferredMatroskaCues.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackResourceIdentity.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerLibassCompat.kt"
+      ],
+      "integration": "Conservative strongly versioned tail-Cues layout selects sequential extractor, starts separate bundled Cues extractor only on actual renderer/audio-playing callback, publishes real ChunkIndex through the existing ProgressiveMediaPeriod seek-map refresh. Original path retained for unknown/unvalidated layouts, initial resume and aiostreams ASS read-back path. Session-observed final URI validates redirects while requests retain original credential origin.",
+      "test_coverage": [
+        "MatroskaStartupPlanTest",
+        "DeferredMatroskaCuesTest (actual 5GB sparse HTTP fixture with injected17s tail, first samples and subsequent real indexed seek)",
+        "MediaResponseValidationIntegrationTest.finalResourceIdentityComesFromTheActualOpenedDataSource"
+      ],
+      "verification_command": "qa/run_protocol_checks.py; complete unfiltered Android host suite; compile workflow47697564798",
+      "test_outcome": "fe42ab7 Android compile PASS. Common21/21PASS locally against real JRE21/Kotlin2.3; actual sparse header plan resolves Cues4999999932. Full host2538tests/53fail, new deferred fixture test not in failure list; exact XML/metrics recovery pending. Redirect observation refinement pending Android compile/run. Sample-readiness is not first-frame timing.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Not complete requirement acceptance: no actual rendered-frame before/after or Moto measurements.",
+        "Only known Info+Tracks-before-Cluster tail-Cues layouts with a strong ETag are deferred.",
+        "aiostreams/libmpv-ASS read-back extractor retains original path to preserve its subtitle index.",
+        "Seeking is unavailable until the real deferred map arrives; index IO failure handling/early user seeks still need acceptance tests.",
+        "Other engine/index/cache/version cases remain mandatory."
       ]
     },
     {

@@ -104,6 +104,24 @@ class MediaResponseValidationIntegrationTest {
         }
     }
 
+    @Test fun finalResourceIdentityComesFromTheActualOpenedDataSource() {
+        MockWebServer().use { origin ->
+            MockWebServer().use { cdn ->
+                val target = cdn.url("/resolved-media")
+                origin.enqueue(MockResponse().setResponseCode(302).setHeader("Location", target))
+                cdn.enqueue(MockResponse().setHeader("ETag", "\"fixture-version\"").setBody("media"))
+                val identity = PlaybackResourceIdentity()
+                val source = PlayerPlaybackNetworking.createHttpDataSourceFactory()
+                    .observingResourceIdentity(identity).createDataSource()
+                val original = Uri.parse(origin.url("/start").toString())
+                try {
+                    source.open(DataSpec(original))
+                    assertEquals(Uri.parse(target.toString()), identity.resolvedUri(original))
+                } finally { source.close() }
+            }
+        }
+    }
+
     @Test fun cookiesDoNotLeakAcrossRedirectOrigins() {
         MockWebServer().use { origin ->
             MockWebServer().use { cdn ->

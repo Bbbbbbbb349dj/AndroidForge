@@ -468,6 +468,7 @@ private fun ExoPlayerSurface(
             playbackCallScope.close()
         }
     }
+    val resourceIdentity = remember(startupProgress) { PlaybackResourceIdentity() }
     val networkBytesRead = remember(playerSourceKey) { AtomicLong(0L) }
     val networkSpeedSampler = remember(playerSourceKey) { ByteRateSampler() }
     val dataSourceFactory = remember(
@@ -505,7 +506,7 @@ private fun ExoPlayerSurface(
                     }
                     .toSet()
             },
-        ).countingNetworkBytes(networkBytesRead, startupProgress)
+        ).observingResourceIdentity(resourceIdentity).countingNetworkBytes(networkBytesRead, startupProgress)
     }
 
     val matroskaIndexGate = remember(startupProgress) {
@@ -528,7 +529,7 @@ private fun ExoPlayerSurface(
                 } else factory
             }
             .let { factory -> aiostreamsAss?.extractors(factory) ?: factory }
-            .withDeferredMatroskaCues(dataSourceFactory, matroskaIndexGate, Uri.parse(sourceUrl))
+            .withDeferredMatroskaCues(dataSourceFactory, matroskaIndexGate, Uri.parse(sourceUrl), resourceIdentity)
     }
     LaunchedEffect(playerSourceKey) {
         InAppLogger.info(
@@ -744,6 +745,7 @@ private fun ExoPlayerSurface(
                 audioDelayUsProvider = audioDelayUs::get,
                 matroskaIndexGate = matroskaIndexGate,
                 requestUri = Uri.parse(sourceUrl),
+                resourceIdentity = resourceIdentity,
             ).also { builtPlayer ->
                 builtPlayer.getAssHandlerCompat()?.applyAssFontScaleCompat(
                     playerSettings.assSubtitleStyle.assScale.toFloat(),
