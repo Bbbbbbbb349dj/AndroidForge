@@ -9,7 +9,7 @@ class ChapterSkipIntervalsTest {
     private val durationMs = 24 * 60_000L
 
     private fun chapters(vararg entries: Pair<Long, String?>): List<PlayerChapter> =
-        PlayerChapters.normalize(entries.map { (ms, title) -> PlayerChapter(ms, title) })
+        PlayerChapters.normalize(entries.map { (ms, title) -> PlayerChapter(startMs = ms, title = title.orEmpty()) })
 
     @Test
     fun opChapterProducesIntroInterval() {
@@ -63,7 +63,7 @@ class ChapterSkipIntervalsTest {
 
     @Test
     fun fewerThanTwoChaptersProduceNoIntervals() {
-        assertTrue(ChapterSkipIntervals.fromChapters(listOf(PlayerChapter(0L, "OP")), durationMs).isEmpty())
+        assertTrue(ChapterSkipIntervals.fromChapters(listOf(PlayerChapter(startMs = 0L, title = "OP")), durationMs).isEmpty())
     }
 
     @Test

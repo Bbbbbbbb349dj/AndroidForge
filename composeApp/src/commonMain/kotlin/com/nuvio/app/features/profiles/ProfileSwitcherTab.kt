@@ -859,11 +859,12 @@ fun ActiveProfileMiniAvatar(
         profileAvatarImageUrl(profile, avatarItem)
     }
 
-    val borderColor = if (selected) {
-        tokens.colors.borderSelected
-    } else {
-        avatarColor.copy(alpha = 0.5f)
-    }
+    val borderColor = resolveProfileAvatarBorderColor(
+        selected = selected,
+        avatarColor = avatarColor,
+        selectedBorderColor = tokens.colors.borderSelected,
+        defaultIconColorOverride = iconColorOverride,
+    )
 
     Box(
         modifier = Modifier
@@ -904,3 +905,11 @@ fun ActiveProfileMiniAvatar(
         }
     }
 }
+
+/** Keep the selected ring distinct while respecting the independent default icon override. */
+internal fun resolveProfileAvatarBorderColor(
+    selected: Boolean,
+    avatarColor: Color,
+    selectedBorderColor: Color,
+    defaultIconColorOverride: Color?,
+): Color = if (selected) selectedBorderColor else defaultIconColorOverride ?: avatarColor.copy(alpha = 0.5f)

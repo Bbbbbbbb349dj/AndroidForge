@@ -61,6 +61,8 @@ class PlayerGestureOverlayTest {
                         .testTag("surface")
                         .playerSurfaceDragGestures(
                             gestureController = null,
+                            playerController = null,
+                            swipeToSeekEnabledState = rememberUpdatedState(true),
                             layoutSize = IntSize(480, 270),
                             playbackGesturesEnabled = true,
                             sideGestureSystemEdgeExclusionPx = 0f,

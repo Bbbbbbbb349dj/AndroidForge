@@ -57,17 +57,17 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun phoneRootRoutesLayoutAndPlayback() {
+    fun phoneRootRoutesAppearanceAndPlayback() {
         var opened: SettingsPage? = null
         compose.setContent {
             NuvioTheme {
                 LazyColumn(Modifier.fillMaxSize()) {
-                    settingsRootContent(isTablet = false, onPageClick = { opened = it })
+                    renderRoot(isTablet = false, onPageClick = { opened = it })
                 }
             }
         }
-        compose.onNodeWithText("Layout").performScrollTo().performClick()
-        assertEquals(SettingsPage.Layout, opened)
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
+        assertEquals(SettingsPage.Appearance, opened)
         compose.onNodeWithText("Playback").performScrollTo().performClick()
         assertEquals(SettingsPage.Playback, opened)
         compose.onNodeWithText("Tracking").performScrollTo().performClick()
@@ -75,24 +75,24 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun tabletServicesGroupContainsIntegrationsAndTracking() {
+    fun tabletRootContainsIntegrationsTrackingAndGeneralPages() {
         var opened: SettingsPage? = null
         compose.setContent {
             NuvioTheme {
                 LazyColumn(Modifier.fillMaxSize()) {
-                    settingsRootContent(
+                    renderRoot(
                         isTablet = true,
-                        category = SettingsCategory.Services,
                         onPageClick = { opened = it },
                     )
                 }
             }
         }
-        compose.onNodeWithText("Integrations").assertIsDisplayed()
-        compose.onNodeWithText("Tracking").performClick()
+        compose.onNodeWithText("Integrations").performScrollTo().performClick()
+        assertEquals(SettingsPage.Integrations, opened)
+        compose.onNodeWithText("Tracking").performScrollTo().performClick()
         assertEquals(SettingsPage.TraktAuthentication, opened)
-        compose.onNodeWithText("Appearance").assertDoesNotExist()
-        compose.onNodeWithText("Playback").assertDoesNotExist()
+        compose.onNodeWithText("Appearance").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Playback").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -143,7 +143,7 @@ class SettingsPagesTest {
                             Button(onClick = { page.value = page.value.previousPage()!! }) { Text("Back") }
                         }
                     }
-                    playbackSettingsContent(false, page.value) { page.value = it }
+                    renderPlayback(page.value) { page.value = it }
                 }
             }
         }
@@ -179,7 +179,7 @@ class SettingsPagesTest {
         compose.setContent {
             NuvioTheme {
                 LazyColumn(Modifier.fillMaxSize()) {
-                    playbackSettingsContent(false, SettingsPage.PlaybackSubtitles) {}
+                    renderPlayback(SettingsPage.PlaybackSubtitles) {}
                 }
             }
         }
@@ -245,4 +245,35 @@ class SettingsPagesTest {
             assertTrue(entries.any { it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackVideo) })
         }
     }
+    // Use the same explicit callback routing and section renderer as SettingsScreen.
+    private fun androidx.compose.foundation.lazy.LazyListScope.renderRoot(
+        isTablet: Boolean,
+        onPageClick: (SettingsPage) -> Unit,
+    ) = settingsRootContent(
+        isTablet = isTablet,
+        onPlaybackClick = { onPageClick(SettingsPage.Playback) },
+        onDownloadsClick = { onPageClick(SettingsPage.Downloads) },
+        onAppearanceClick = { onPageClick(SettingsPage.Appearance) },
+        onAdvancedClick = { onPageClick(SettingsPage.Advanced) },
+        onNotificationsClick = { onPageClick(SettingsPage.Notifications) },
+        onContentDiscoveryClick = { onPageClick(SettingsPage.ContentDiscovery) },
+        onNuvioEnhancedClick = { onPageClick(SettingsPage.NuvioEnhanced) },
+        onIntegrationsClick = { onPageClick(SettingsPage.Integrations) },
+        onTrackingClick = { onPageClick(SettingsPage.TraktAuthentication) },
+        onLicensesAttributionsClick = { onPageClick(SettingsPage.LicensesAttributions) },
+        onWhatsNewClick = { onPageClick(SettingsPage.WhatsNew) },
+        onAccountClick = { onPageClick(SettingsPage.Account) },
+    )
+
+    private fun androidx.compose.foundation.lazy.LazyListScope.renderPlayback(
+        page: SettingsPage,
+        onPageClick: (SettingsPage) -> Unit,
+    ) {
+        if (page == SettingsPage.Playback) {
+            playbackSettingsOverviewContent(isTablet = false, onPageClick = onPageClick)
+        } else {
+            playbackSectionContent(isTablet = false, section = PlaybackSection.entries.first { it.page == page })
+        }
+    }
+
 }

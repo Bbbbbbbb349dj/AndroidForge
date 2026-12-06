@@ -19,7 +19,7 @@ class MpvChaptersTest {
             listOf(
                 PlayerChapter(startMs = 0L, title = "Opening"),
                 PlayerChapter(startMs = 90_500L, title = "Part A"),
-                PlayerChapter(startMs = 1_320_000L, title = null),
+                PlayerChapter(startMs = 1_320_000L, title = ""),
             ),
             mpvChapters(properties::get),
         )
@@ -28,12 +28,13 @@ class MpvChaptersTest {
     @Test
     fun `a chapter without a start time is skipped`() {
         val properties = mapOf(
-            "chapter-list/count" to "2",
+            "chapter-list/count" to "3",
             "chapter-list/0/time" to "",
             "chapter-list/1/time" to "60",
+            "chapter-list/2/time" to "120",
         )
 
-        assertEquals(listOf(PlayerChapter(startMs = 60_000L, title = null)), mpvChapters(properties::get))
+        assertEquals(listOf(PlayerChapter(startMs = 60_000L, title = ""), PlayerChapter(startMs = 120_000L, title = "")), mpvChapters(properties::get))
     }
 
     @Test

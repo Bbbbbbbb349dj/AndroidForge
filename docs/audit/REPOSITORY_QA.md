@@ -99,3 +99,29 @@ Source `5f3e1e3d3b3357185ab1f7e7294f6aa7c91156e5`. It does **not** contain
 subsequent expanded-QA repairs and is not a tested replacement release.
 The complete host-test step in QA run 47610311905 has failed; lint is still
 running at this entry. The failure details must be collected, not dismissed.
+
+## Full-suite compiler recovery
+
+QA run 47610311905 completed: **Android lint passed**, but the host suite failed
+in `:composeApp:compileAndroidHostTest`; **no host test executed**. Recovered
+compiler errors through an API-visible neutral diagnostics check because direct
+Azure log/artifact downloads are unavailable from this sandbox. The recovery
+workflow must capture ANSI bytes explicitly on current GitHub CLI.
+
+Compiler blockers spanned 14 test source files: missing fake-server lookup hooks,
+old chapter constructor order/null titles, old P2P configuration parameters,
+missing gesture controller/swipe settings, navigation saved-state import, old
+settings routing calls, floating-nav callback arity and touch-input dimensions.
+Update fixtures/call sites to the actual APIs, not production APIs solely to make
+tests compile. Chapter invalid-time coverage retains two valid entries because the
+UI intentionally omits lone chapters. Settings tests now exercise the actual
+Appearance root entry and explicit playback subsection renderers.
+
+Profile ring tests also exposed an absent override helper: the production avatar
+ignored the configured icon color for the unselected ring. Add the pure resolution
+helper and wire it into the real avatar; selected rings retain the selected theme
+color, and null overrides keep the prior alpha/color. Runtime results are pending.
+
+Latest local discovery: `qa/` **8 passed**; `tests/` **14 passed / 4 errors** out of
+18 discovered methods (remaining errors: historical interface/patch helpers and
+local Java/Kotlin tooling). The broad Python suite is still **not green**.
