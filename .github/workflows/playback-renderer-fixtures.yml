@@ -25,8 +25,9 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: renderer-fixtures-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          key: renderer-fixtures-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
+            renderer-fixtures-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}-
             nuvio-enhanced-${{ runner.os }}-
             source-repair-${{ runner.os }}-
       - name: Prepare actual SDK, native toolchain and synthetic fixtures
@@ -100,3 +101,14 @@ jobs:
             playback-renderer-evidence/
             renderer-build.log
           retention-days: 14
+      - name: Preserve successful compilation cache even if a later test fails
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: renderer-fixtures-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}-${{ github.run_id }}
