@@ -102,3 +102,12 @@ scope lifecycle tests; Android execution is pending. Full/Playstore ordinary HTT
 factories are wired. Legacy URLConnection, YouTube chunks, libmpv, resolver and
 subtitle/preview side channels remain outside this cancellation scope and require
 further integration; this is not complete cross-engine cancellation acceptance.
+
+
+### Evidence update
+4b01dd3 compiles successfully in47695303191 (6m19s). Full7d5bb61 host suite
+executed2529tests:2469pass/60fail, with exactly the same60failure identities as
+f3e0a74; this is not an accepted suite. Updated assertions/Android test runner and
+new cancellation/sniff tests postdate that host checkpoint and remain unexecuted.
+Protocol checks at7d5bb61:18/18PASS. New source/server/release guards pass locally.
+All36 remain applicable; no final overhaul APK/source release or device benchmark.

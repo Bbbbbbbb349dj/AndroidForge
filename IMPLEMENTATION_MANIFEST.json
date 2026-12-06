@@ -159,7 +159,7 @@
         "MediaResponseValidationIntegrationTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence. Elapsed-sniff/deadline-restoration transport tests added, not executed yet.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence. Elapsed-sniff/deadline-restoration transport tests added, not executed yet. Android main compile PASS at4b01dd3(run47695303191); latest functional cancellation/sniff tests pending.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -259,7 +259,7 @@
         "PlaybackStartupProgressTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Protocol workflow47694623843 at7d5bb61:18/18PASS. Full host checkpointf3e0a74:2513tests/60failures. Android cancellation integration/tests added afterb76f241, execution pending; no device evidence.",
+      "test_outcome": "Protocol workflow47694623843 at7d5bb61:18/18PASS. Full host checkpointf3e0a74:2513tests/60failures. Android cancellation integration/tests added afterb76f241, execution pending; no device evidence. Android main compile PASS at4b01dd3(run47695303191); latest functional cancellation/sniff tests pending.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -282,7 +282,7 @@
         "PlaybackCallScopeTest (pending execution)"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Protocol workflow47694623843 at7d5bb61:18/18PASS. Full host checkpointf3e0a74:2513tests/60failures. Android cancellation integration/tests added afterb76f241, execution pending; no device evidence.",
+      "test_outcome": "Protocol workflow47694623843 at7d5bb61:18/18PASS. Full host checkpointf3e0a74:2513tests/60failures. Android cancellation integration/tests added afterb76f241, execution pending; no device evidence. Android main compile PASS at4b01dd3(run47695303191); latest functional cancellation/sniff tests pending.",
       "limitations": [
         "Partial implementation only; requirement is not verified.",
         "Legacy URLConnection/YouTube/libmpv/resolver and side channels not yet cancellation-scoped."
@@ -302,7 +302,7 @@
         "PlaybackStallResumeTest.kt"
       ],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "not_run_for_this_contract Full host7d5bb61:2529tests/60fail, unchanged failure identities vsf3e0a74;16additional tests executed, per-case XML recovery pending.",
       "limitations": [
         "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
       ]

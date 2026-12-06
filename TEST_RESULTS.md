@@ -101,3 +101,22 @@ Two actual transport tests added: body delay exceeding injected200ms sniff budge
 and1024byte media whose second512bytes arrive after the sniff budget but remain
 readable. Execution pending. Scope cancellation additionally rejects new calls
 until explicit retry resumes it; disposal can never be resumed.
+
+
+## Latest compiled checkpoint and full host execution
+- **4b01dd3 Android main compile PASS**, workflow47695303191,6m19s.
+  Covers scoped cancellation and elapsed prefix sniff; not functional proof.
+- **7d5bb61 complete host suite:2529 tests/2469PASS/60FAIL**,
+  run47694623914. Main and host test compilation succeeded. All60 failing
+  suite+method identities exactly matchf3e0a74;16 additional tests ran with
+  no additional failing identity. Detailed per-case XML recovery is still pending.
+  Lint is still running at this checkpoint. Host evidence recorded in
+  `docs/audit/PLAYBACK_HOST_CHECKPOINT.json`.
+- b76f241 onward: the updated requirement assertions, corrected test runner,
+  cancellation/scope and elapsed-sniff transport tests need full host execution.
+- Earlier compile-only attempts47694623541 and47695152289 were CANCELLED by
+  workflow concurrency on later pushes; neither is a passing compile checkpoint.
+- Local rerun:source/server23/23PASS; signer4/4PASS;install gate3/3PASS;
+  native verifier5/5PASS;Original-UI guards3/3PASS;runtime-wiring1/1PASS.
+- Added-code placeholder scan since9c95b7a: no TODO/FIXME/unimplemented throw/
+  Placeholder/Dummy. Mock tokens occur only in real MockWebServer HTTP fixtures.
