@@ -12,7 +12,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 internal enum class MediaPriority { MEDIA, INITIALIZATION, PREFETCH, SELECTED_SUBTITLE, PREVIEW, QUALITY, BACKGROUND }
-internal data class MediaRequestContext(val owner: Long, val priority: MediaPriority)
+internal data class MediaRequestContext(val owner: Long, val priority: MediaPriority, val transientOwner: Boolean = false)
+
+/** Even non-player callers need an owner so shared in-flight work can be demand-promoted. */
+internal class MediaRequestContextInterceptor : Interceptor {
+    private val ids = AtomicLong()
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.tag(MediaRequestContext::class.java) != null) return chain.proceed(request)
+        val context = MediaRequestContext(-ids.incrementAndGet(), MediaRequestScheduler.classify(request.url.encodedPath), transientOwner = true)
+        return chain.proceed(request.newBuilder().tag(MediaRequestContext::class.java, context).build())
+    }
+}
 
 /** Admission covers the entire streaming body, not merely receipt of response headers. */
 internal object MediaRequestScheduler {
@@ -44,9 +55,9 @@ internal object MediaRequestScheduler {
     fun snapshot(): String = synchronized(monitor) {
         "active=${active.size} queued=${pending.size} background=${active.values.count { it.ordinal >= 2 }} starting=${starting.size} networkGeneration=$networkGeneration"
     }
-    fun acquire(call: Call): AutoCloseable {
-        val context = call.request().tag(MediaRequestContext::class.java)
-        val priority = context?.priority ?: classify(call.request().url.encodedPath)
+    fun acquire(call: Call, request: okhttp3.Request = call.request()): AutoCloseable {
+        val context = request.tag(MediaRequestContext::class.java)
+        val priority = context?.priority ?: classify(request.url.encodedPath)
         val ticket = Ticket(serial.incrementAndGet(), priority, SystemClock.elapsedRealtime(), context?.owner)
         synchronized(monitor) {
             if (pending.size >= 1024 || (pending.size >= 512 && priority.ordinal >= 3)) throw java.io.IOException("Media request queue capacity exceeded")
@@ -70,15 +81,21 @@ internal object MediaRequestScheduler {
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 pending.remove(ticket); trackedCalls.remove(ticket.id)
+                if (context?.transientOwner == true) demanded.remove(context.owner)
                 throw InterruptedIOException("Network scheduling interrupted").apply { initCause(e) }
             } catch (e: Exception) {
                 pending.remove(ticket); trackedCalls.remove(ticket.id)
+                if (context?.transientOwner == true) demanded.remove(context.owner)
                 throw e
             }
         }
         val released = AtomicBoolean()
         return AutoCloseable {
-            if (released.compareAndSet(false, true)) synchronized(monitor) { active.remove(ticket.id); trackedCalls.remove(ticket.id); monitor.notifyAll() }
+            if (released.compareAndSet(false, true)) synchronized(monitor) {
+                active.remove(ticket.id); trackedCalls.remove(ticket.id)
+                if (context?.transientOwner == true) demanded.remove(context.owner)
+                monitor.notifyAll()
+            }
         }
     }
     private fun allowed(priority: MediaPriority): Boolean {
@@ -90,7 +107,7 @@ internal object MediaRequestScheduler {
         if (starting.isNotEmpty()) return false
         return active.values.count { it.ordinal >= 2 && it != MediaPriority.SELECTED_SUBTITLE } < 2
     }
-    private fun classify(path: String): MediaPriority = when {
+    internal fun classify(path: String): MediaPriority = when {
         path.contains("/stream/", true) -> MediaPriority.INITIALIZATION
         path.endsWith(".m3u8", true) || path.endsWith(".mpd", true) -> MediaPriority.QUALITY
         path.endsWith(".srt", true) || path.endsWith(".vtt", true) || path.endsWith(".ass", true) -> MediaPriority.SELECTED_SUBTITLE
@@ -100,7 +117,7 @@ internal object MediaRequestScheduler {
 
 internal class MediaSchedulingInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val lease = MediaRequestScheduler.acquire(chain.call())
+        val lease = MediaRequestScheduler.acquire(chain.call(), chain.request())
         try {
             val response = chain.proceed(chain.request())
             val body = response.body

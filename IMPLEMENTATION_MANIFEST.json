@@ -86,7 +86,8 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCallScope.kt"
       ],
       "integration": [
-        "Admission spans streaming bodies; bounded queues, startup gates, reserved media slots, aged fairness and demanded-prefetch promotion connected."
+        "Admission spans streaming bodies; bounded queues, startup gates, reserved media slots, aged fairness and demanded-prefetch promotion connected.",
+        "All pooled calls, including untagged metadata/quality callers, receive transient owners before in-flight dedup; demanded shared flights can promote queued background work without a startup-gating deadlock."
       ],
       "test_coverage": [],
       "verification_command": null,
@@ -128,7 +129,8 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackRangeStore.kt"
       ],
       "integration": [
-        "Strong ETag/finalURI/length/auth isolated received-only sparse files, atomic indexes, active-entry eviction protection, 2\u20135GB auto/manual budget and free-space reserve connected."
+        "Strong ETag/finalURI/length/auth isolated received-only sparse files, atomic indexes, active-entry eviction protection, 2\u20135GB auto/manual budget and free-space reserve connected.",
+        "Crash-orphan sparse files and temporary indexes are reclaimed; persisted objects and in-memory entry handles have independent count bounds."
       ],
       "test_coverage": [
         "PlaybackCacheIdentityTest.kt"
@@ -281,7 +283,8 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackBuffering.android.kt"
       ],
       "integration": [
-        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed.",
+        "Memory pressure is sampled by active load decisions rather than only opening diagnostics; native libmpv cache bytes adapt to real memory/thermal state and explicit user limits."
       ],
       "test_coverage": [],
       "verification_command": null,
@@ -374,7 +377,8 @@
       "integration": [
         "Bounded Exo load retries, common source refresh/failover, native terminal errors, server Retry-After/circuit-breaker and watchdog connected. Comprehensive frozen-video and AV-divergence recovery still needs integration.",
         "Frame-processing/TextureView liveness recovery and measured libmpv AV-sync recovery are bounded; old-network calls cancel on network changes.",
-        "Signed-URL refresh only follows observed HTTP401/403/410, not codec/runtime or range errors."
+        "Signed-URL refresh only follows observed HTTP401/403/410, not codec/runtime or range errors.",
+        "Native same-source retry preserves position, primary/secondary subtitles, delays, speed and volume. MediaPlayer retries retain volume/speed/languages/track choices and unwrap the host Activity for PiP lifecycle. Recovery has its own bounded progress-aware window without resetting the original startup cap."
       ],
       "test_coverage": [
         "PlaybackLoadErrorPolicyTest.kt",
@@ -395,7 +399,8 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
       ],
       "integration": [
-        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed.",
+        "Compatibility outcomes are format/profile/bit-depth scoped, storage bounded, runtime failures persist across decoder reinitialization and clear only after stable playback; cached support decisions expire."
       ],
       "test_coverage": [],
       "verification_command": null,
@@ -533,7 +538,8 @@
       ],
       "integration": [
         "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed.",
-        "Log sink sanitizes URL paths/query/userinfo, sensitive header lines, credential fields and emails; Android playback throwable summaries use same sanitizer."
+        "Log sink sanitizes URL paths/query/userinfo, sensitive header lines, credential fields and emails; Android playback throwable summaries use same sanitizer.",
+        "Sentry network breadcrumbs no longer contain media URL paths/userinfo or raw transport exception messages; shared URL-log helper also strips paths."
       ],
       "test_coverage": [],
       "verification_command": null,
@@ -677,11 +683,11 @@
     }
   ],
   "current_build": {
-    "source_sha": "0f7fc02396ec73d5382b4e24a3d9b6f5e4e5bf01",
-    "run": 47707925644,
-    "compilation": "failed: missing mutableIntStateOf import; switched to existing mutableStateOf",
-    "packaging": "not reached; Conscrypt2.10.0 upgrade still unverified",
+    "source_sha": "57721648a9f892a1800ceda76062e3862cdbc5d3",
+    "run": 47709184701,
+    "outcome": "cancelled on explicit user instruction before completion",
     "tests": "not run per user instruction",
-    "latest_worktree": "follow-up requires release compilation"
+    "latest_worktree": "additional production integration committed next; not compiled",
+    "build_policy": "Finish remaining production work before one final APK build; no intermediate APK builds"
   }
 }

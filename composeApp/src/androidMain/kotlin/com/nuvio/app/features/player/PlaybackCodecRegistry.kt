@@ -15,16 +15,18 @@ import org.json.JSONObject
 /** Android's reported capabilities plus observed initialization outcomes; no SoC-name assumptions. */
 internal class PlaybackCodecRegistry private constructor(context: Context) {
     private val preferences = context.getSharedPreferences("playback_codec_outcomes_v1", Context.MODE_PRIVATE)
-    private val formatSupport = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private data class SupportDecision(val supported: Boolean, val atMs: Long)
+    private val formatSupport = java.util.concurrent.ConcurrentHashMap<String, SupportDecision>()
     private val codecs by lazy { MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.filterNot { it.isEncoder } }
     init {
-        val generation = "${Build.FINGERPRINT}:${Build.VERSION.SDK_INT}"
+        val generation = "format-scoped-v2:${Build.FINGERPRINT}:${Build.VERSION.SDK_INT}"
         if (preferences.getString("generation", null) != generation) preferences.edit().clear().putString("generation", generation).apply()
     }
     fun supports(format: Format, secure: Boolean = false): Boolean {
         val mime = format.sampleMimeType ?: return false
-        val identity = "$mime:${format.codecs}:${format.width}:${format.height}:${format.frameRate}:${format.bitrate}:$secure"
-        formatSupport[identity]?.let { return it }
+        val identity = formatIdentity(format) + ":$secure"
+        val now = android.os.SystemClock.elapsedRealtime()
+        formatSupport[identity]?.let { if (now - it.atMs < 60_000) return it.supported }
         val query = MediaFormat().apply {
             setString(MediaFormat.KEY_MIME, mime)
             if (format.width > 0) setInteger(MediaFormat.KEY_WIDTH, format.width)
@@ -38,27 +40,57 @@ internal class PlaybackCodecRegistry private constructor(context: Context) {
         }
         val supported = codecs.any { info ->
             try {
-                if (info.supportedTypes.none { it.equals(mime, true) } || quarantined(info.name)) false
+                if (info.supportedTypes.none { it.equals(mime, true) } || quarantined(info.name, format)) false
                 else info.getCapabilitiesForType(mime).let { caps ->
                     (!secure || caps.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_SecurePlayback)) && caps.isFormatSupported(query)
                 }
             } catch (_: IllegalArgumentException) { false }
         }
         if (formatSupport.size > 128) formatSupport.clear()
-        formatSupport[identity] = supported
+        formatSupport[identity] = SupportDecision(supported, now)
         PlaybackTransferStats.codecQuerySummary = "decoders=${codecs.size} checked_formats=${formatSupport.size}"
         return supported
     }
-    fun outcome(name: String?, success: Boolean) {
+    private fun formatIdentity(format: Format): String =
+        "${format.sampleMimeType}:${format.codecs}:${format.width}:${format.height}:${format.frameRate}:${format.bitrate}:" +
+            "${format.colorInfo?.lumaBitdepth}:${format.colorInfo?.colorTransfer}:${format.channelCount}:${format.sampleRate}:${format.drmInitData != null}"
+    private fun outcomeKey(name: String, format: Format?): String {
+        val scope = format?.let { value -> java.security.MessageDigest.getInstance("SHA-256")
+            .digest(formatIdentity(value).toByteArray()).take(16).joinToString("") { "%02x".format(it.toInt() and 255) } } ?: "unknown-format"
+        return "codec:$name:$scope"
+    }
+    @Synchronized fun outcome(name: String?, success: Boolean, format: Format? = null, runtime: Boolean = false) {
         if (name.isNullOrBlank()) return
         formatSupport.clear()
-        val key = "codec:$name"
-        val failures = if (success) 0 else preferences.getInt("$key:failures", 0) + 1
-        preferences.edit().putInt("$key:failures", failures).putLong("$key:at", System.currentTimeMillis()).putBoolean("$key:success", success).apply()
-        PlaybackTransferStats.event(if (success) "decoder_initialized" else "decoder_failed")
+        val key = outcomeKey(name, format)
+        val counter = if (runtime) "runtime-failures" else "init-failures"
+        val failures = if (success) 0 else (preferences.getInt("$key:$counter", 0) + 1).coerceAtMost(100)
+        val edit = preferences.edit().putInt("$key:$counter", failures)
+            .putLong("$key:at", System.currentTimeMillis()).putBoolean("$key:success", success)
+        // Keep this private outcome store bounded across long-lived libraries and formats.
+        val observations = preferences.all.keys.filter { it.startsWith("codec:") && it.endsWith(":at") }
+            .sortedBy { preferences.getLong(it, 0L) }
+        observations.take((observations.size - 255).coerceAtLeast(0)).forEach { old ->
+            val prefix = old.removeSuffix(":at")
+            listOf(":at", ":success", ":init-failures", ":runtime-failures").forEach { edit.remove(prefix + it) }
+        }
+        edit.apply()
+        PlaybackTransferStats.event(if (success) "decoder_initialized" else if (runtime) "decoder_runtime_failed" else "decoder_init_failed")
     }
-    private fun quarantined(name: String): Boolean = preferences.getInt("codec:$name:failures", 0) >= 2 &&
-        System.currentTimeMillis() - preferences.getLong("codec:$name:at", 0L) in 0 until 15 * 60 * 1000L
+    /** Initialization alone must not erase a repeated runtime crash. Clear it after stable output. */
+    @Synchronized fun healthy(name: String?, format: Format?) {
+        if (name.isNullOrBlank()) return
+        val key = outcomeKey(name, format)
+        if (preferences.getInt("$key:runtime-failures", 0) > 0) {
+            preferences.edit().putInt("$key:runtime-failures", 0).apply()
+            formatSupport.clear()
+        }
+    }
+    private fun quarantined(name: String, format: Format? = null): Boolean {
+        val key = outcomeKey(name, format)
+        return (preferences.getInt("$key:init-failures", 0) >= 2 || preferences.getInt("$key:runtime-failures", 0) >= 2) &&
+            System.currentTimeMillis() - preferences.getLong("$key:at", 0L) in 0 until 15 * 60 * 1000L
+    }
     val selector = MediaCodecSelector { mime, secure, tunnel ->
         val available = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunnel)
         val candidates = available.filterNot { quarantined(it.name) }
@@ -95,6 +127,7 @@ internal class PlaybackCodecRegistry private constructor(context: Context) {
 }
 
 internal fun ExoPlayer.applyRuntimeQualityPolicy(registry: PlaybackCodecRegistry) {
+    PlaybackTransferStats.refreshMemoryState()
     // A manual representation override is a user decision, not automatic ABR.
     if (trackSelectionParameters.overrides.isNotEmpty()) return
     val constrained = PlaybackTransferStats.thermalStatus >= 3 || PlaybackTransferStats.memoryLow

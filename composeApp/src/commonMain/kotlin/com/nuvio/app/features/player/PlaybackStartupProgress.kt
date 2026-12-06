@@ -23,20 +23,25 @@ data class PlaybackStartupSnapshot(
     val audioDecoderInitializedAtMs: Long? = null,
     val tracksKnown: Boolean = false,
     val playbackEstablished: Boolean = false,
+    val recoveryStartedAtMs: Long? = null,
 ) {
     val terminal: Boolean get() = stage in setOf(PlaybackStartupStage.COMPLETED, PlaybackStartupStage.FAILED, PlaybackStartupStage.CANCELLED)
 
     fun startupDeadline(nowMs: Long, hardCapMs: Long = 90_000L, settings: PlaybackDeadlineSettings = PlaybackDeadlineSettings()): PlaybackStartupDeadline? {
-        if (terminal || playbackEstablished || stage == PlaybackStartupStage.IDLE) return null
-        if (nowMs - startedAtMs >= hardCapMs) return PlaybackStartupDeadline(stage, hardCap = true)
+        if (terminal || stage == PlaybackStartupStage.IDLE || (playbackEstablished && recoveryStartedAtMs == null)) return null
+        val recovery = playbackEstablished && recoveryStartedAtMs != null
+        val attemptStarted = if (recovery) requireNotNull(recoveryStartedAtMs) else startedAtMs
+        if (nowMs - attemptStarted >= hardCapMs) return PlaybackStartupDeadline(stage, hardCap = true, recovery = recovery)
         val idleLimit = settings.idleLimitMs(stage)
-        return if (nowMs - lastProgressAtMs >= idleLimit) PlaybackStartupDeadline(stage, hardCap = false) else null
+        return if (nowMs - lastProgressAtMs >= idleLimit) PlaybackStartupDeadline(stage, hardCap = false, recovery = recovery) else null
     }
 }
 
-data class PlaybackStartupDeadline(val stage: PlaybackStartupStage, val hardCap: Boolean) {
-    val message: String get() = if (hardCap) "Playback startup exceeded its hard deadline at $stage"
-        else "Playback startup stopped making progress at $stage"
+data class PlaybackStartupDeadline(val stage: PlaybackStartupStage, val hardCap: Boolean, val recovery: Boolean = false) {
+    val message: String get() {
+        val operation = if (recovery) "Playback recovery" else "Playback startup"
+        return if (hardCap) "$operation exceeded its hard deadline at $stage" else "$operation stopped making progress at $stage"
+    }
 }
 
 /** Atomic updates allow loader/network callbacks and application-thread player callbacks to coexist. */
@@ -56,7 +61,9 @@ internal class PlaybackStartupProgress(sessionId: Long, private val clock: () ->
                     (next in setOf(PlaybackStartupStage.CONNECTING, PlaybackStartupStage.VALIDATING_RESPONSE,
                         PlaybackStartupStage.READING_MEDIA_HEADER) && (previous.tracksKnown || previous.decoderInitialized))
                 if (notYetObserved || previous.stage == next) previous
-                else previous.copy(stage = next, stageStartedAtMs = now, lastProgressAtMs = now)
+                else previous.copy(stage = next, stageStartedAtMs = now, lastProgressAtMs = now,
+                    recoveryStartedAtMs = if (next == PlaybackStartupStage.RECOVERING && previous.playbackEstablished)
+                        previous.recoveryStartedAtMs ?: now else previous.recoveryStartedAtMs)
             }
         }
     }
@@ -82,13 +89,13 @@ internal class PlaybackStartupProgress(sessionId: Long, private val clock: () ->
     fun firstFrame() {
         val now = clock()
         state.update { if (it.terminal) it else it.copy(stage = PlaybackStartupStage.PLAYING,
-            stageStartedAtMs = now, lastProgressAtMs = now, firstFrameAtMs = it.firstFrameAtMs ?: now, playbackEstablished = true) }
+            stageStartedAtMs = now, lastProgressAtMs = now, firstFrameAtMs = it.firstFrameAtMs ?: now, playbackEstablished = true, recoveryStartedAtMs = null) }
     }
 
     fun audioStarted() {
         val now = clock()
         state.update { if (it.terminal) it else it.copy(stage = PlaybackStartupStage.PLAYING,
-            stageStartedAtMs = now, lastProgressAtMs = now, playbackEstablished = true) }
+            stageStartedAtMs = now, lastProgressAtMs = now, playbackEstablished = true, recoveryStartedAtMs = null) }
     }
 
     fun deadline(): PlaybackStartupDeadline? {
@@ -99,6 +106,7 @@ internal class PlaybackStartupProgress(sessionId: Long, private val clock: () ->
     fun retry() {
         val now = clock()
         state.update { if (it.stage == PlaybackStartupStage.CANCELLED || it.stage == PlaybackStartupStage.COMPLETED) it else it.copy(stage = PlaybackStartupStage.RECOVERING,
-            stageStartedAtMs = now, lastProgressAtMs = now) }
+            stageStartedAtMs = now, lastProgressAtMs = now,
+            recoveryStartedAtMs = if (it.playbackEstablished) it.recoveryStartedAtMs ?: now else null) }
     }
 }

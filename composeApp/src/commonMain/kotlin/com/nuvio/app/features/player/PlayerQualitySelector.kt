@@ -430,4 +430,4 @@ private fun formatOneDecimal(value: Double): String {
     return if (asText.endsWith(".0")) asText.dropLast(2) else asText
 }
 
-private fun redactUrl(url: String): String = url.substringBefore('?')
+private fun redactUrl(url: String): String = InAppLogger.redactUrl(url)

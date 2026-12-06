@@ -48,6 +48,15 @@ internal fun AndroidNativePlayerSurface(
     val lifecycle = LocalLifecycleOwner.current
     var attempt by remember(sourceUrl, headers, initialPositionRequestKey) { mutableIntStateOf(0) }
     var resumeMs by remember(sourceUrl, headers, initialPositionRequestKey) { mutableLongStateOf(initialPositionMs ?: 0L) }
+    // A same-source retry replaces the MediaPlayer, not the user's playback preferences.
+    var volume by remember(sourceUrl, headers, initialPositionRequestKey) { mutableFloatStateOf(1f) }
+    var muted by remember(sourceUrl, headers, initialPositionRequestKey) { mutableStateOf(false) }
+    var playbackSpeed by remember(sourceUrl, headers, initialPositionRequestKey) { mutableFloatStateOf(1f) }
+    var audioLanguages by remember(sourceUrl, headers, initialPositionRequestKey) { mutableStateOf(emptyList<String>()) }
+    var selectedAudio by remember(sourceUrl, headers, initialPositionRequestKey) { mutableStateOf<Int?>(null) }
+    var selectedText by remember(sourceUrl, headers, initialPositionRequestKey) { mutableStateOf<Int?>(null) }
+    var retainedSubtitleStyle by remember(sourceUrl, headers, initialPositionRequestKey) { mutableStateOf(SubtitleStyleState.DEFAULT) }
+    var retainedSubtitlePreferences by remember(sourceUrl, headers, initialPositionRequestKey) { mutableStateOf<NativeSubtitlePreferences?>(null) }
     key(sourceUrl, headers, initialPositionRequestKey, attempt) {
         val player = remember { MediaPlayer() }
         val progress = remember { PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime) }
@@ -68,9 +77,6 @@ internal fun AndroidNativePlayerSurface(
         var nominalVideoRate by remember { mutableFloatStateOf(0f) }
         var text by remember { mutableStateOf<String?>(null) }
         var subtitleDelay by remember { mutableIntStateOf(0) }
-        var volume by remember { mutableFloatStateOf(1f) }
-        var muted by remember { mutableStateOf(false) }
-        var playbackSpeed by remember { mutableFloatStateOf(1f) }
         var applyPreparedPreferences by remember { mutableStateOf<(() -> Unit)?>(null) }
         var lifecyclePaused by remember { mutableStateOf(false) }
         var nativeSurface by remember { mutableStateOf<Surface?>(null) }
@@ -130,7 +136,9 @@ internal fun AndroidNativePlayerSurface(
                     prepared = true
                     progress.tracks()
                     nominalVideoRate = player.trackInfo.firstOrNull { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO }?.let {
-                        runCatching { it.format?.getFloat(android.media.MediaFormat.KEY_FRAME_RATE) }.getOrNull()
+                        val format = it.format
+                        runCatching { format?.getFloat(android.media.MediaFormat.KEY_FRAME_RATE) }.getOrNull()
+                            ?: runCatching { format?.getInteger(android.media.MediaFormat.KEY_FRAME_RATE)?.toFloat() }.getOrNull()
                     } ?: 0f
                     val complexText = player.trackInfo.any { track ->
                         val mime = runCatching { track.format?.getString(android.media.MediaFormat.KEY_MIME) }.getOrNull().orEmpty()
@@ -203,7 +211,7 @@ internal fun AndroidNativePlayerSurface(
         DisposableEffect(player, lifecycle) {
             val observer = LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_STOP && prepared && !disposed.get()) {
-                    val activity = context as? android.app.Activity
+                    val activity = context.nativePlayerActivity()
                     if (Build.VERSION.SDK_INT < 26 || activity?.isInPictureInPictureMode != true) { lifecyclePaused = true; player.pause() }
                 } else if (event == Lifecycle.Event.ON_START && lifecyclePaused) {
                     lifecyclePaused = false
@@ -216,15 +224,15 @@ internal fun AndroidNativePlayerSurface(
         }
         LaunchedEffect(player) {
             val controller = object : PlayerEngineController {
-                private var audioLanguages = emptyList<String>()
-                private var subtitlePreferences: (() -> Unit)? = null
-                private var subtitleStyle = SubtitleStyleState.DEFAULT
                 fun reapplyPreferences() {
                     if (!disposed.get()) player.setVolume(if (muted) 0f else volume, if (muted) 0f else volume)
                     if (playbackSpeed != 1f) player.playbackParams = player.playbackParams.setSpeed(playbackSpeed)
                     applyAudioLanguagePreferences(audioLanguages)
-                    subtitlePreferences?.invoke()
-                    applySubtitleStyle(subtitleStyle)
+                    retainedSubtitlePreferences?.let { value -> applySubtitlePreferences(value.language, value.secondary,
+                        value.forced, false, false, value.custom) }
+                    selectedAudio?.let { index -> if (tracks(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO).any { it.first == index }) player.selectTrack(index) }
+                    selectedText?.let { index -> selectSubtitleTrack(index) }
+                    applySubtitleStyle(retainedSubtitleStyle)
                 }
                 override val playbackEngine = AndroidPlaybackEngine.AndroidNative
                 override val supportsNightMode = false
@@ -259,7 +267,8 @@ internal fun AndroidNativePlayerSurface(
                 override fun getSubtitleTracks(): List<SubtitleTrack> =
                     (tracks(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT) + tracks(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE)).map { (index, track) ->
                         SubtitleTrack(index, index.toString(), track.language ?: "Subtitle ${index + 1}", track.language,
-                            index == player.getSelectedTrack(track.trackType))
+                            index == player.getSelectedTrack(track.trackType),
+                            isForced = runCatching { track.format?.getInteger(android.media.MediaFormat.KEY_IS_FORCED_SUBTITLE) == 1 }.getOrDefault(false))
                     }
                 override fun applyAudioLanguagePreferences(languages: List<String>) {
                     audioLanguages = languages
@@ -277,19 +286,25 @@ internal fun AndroidNativePlayerSurface(
                 }
                 override fun applySubtitlePreferences(preferredLanguage: String, secondaryPreferredLanguage: String?, useForcedSubtitles: Boolean,
                     autoSelectionApplied: Boolean, hasActiveSubtitle: Boolean, useCustomSubtitles: Boolean) {
-                    subtitlePreferences = { applySubtitlePreferences(preferredLanguage, secondaryPreferredLanguage, useForcedSubtitles, autoSelectionApplied, hasActiveSubtitle, useCustomSubtitles) }
+                    retainedSubtitlePreferences = NativeSubtitlePreferences(preferredLanguage, secondaryPreferredLanguage, useForcedSubtitles, useCustomSubtitles)
                     if (!secondaryPreferredLanguage.isNullOrBlank() || useCustomSubtitles) { fallback(position(), null); return }
                     if (autoSelectionApplied || hasActiveSubtitle || !prepared) return
                     if (preferredLanguage.lowercase() in setOf("none", "off", "disabled")) { clearExternalSubtitle(); return }
-                    getSubtitleTracks().firstOrNull { languageMatchesPreference(it.language, preferredLanguage) }?.let { player.selectTrack(it.index) }
+                    val forcedOnly = useForcedSubtitles || preferredLanguage.equals(SubtitleLanguageOption.FORCED, true)
+                    getSubtitleTracks().firstOrNull { track ->
+                        val native = player.trackInfo.getOrNull(track.index)
+                        val forced = runCatching { native?.format?.getInteger(android.media.MediaFormat.KEY_IS_FORCED_SUBTITLE) == 1 }.getOrDefault(false)
+                        (!forcedOnly || forced) && (preferredLanguage.equals(SubtitleLanguageOption.FORCED, true) || languageMatchesPreference(track.language, preferredLanguage))
+                    }?.let { player.selectTrack(it.index) }
                 }
-                override fun selectAudioTrack(index: Int) { if (prepared && index >= 0) player.selectTrack(index) }
-                override fun selectSubtitleTrack(index: Int) { if (index < 0) clearExternalSubtitle() else if (prepared) player.selectTrack(index) }
+                override fun selectAudioTrack(index: Int) { selectedAudio = index; if (prepared && index >= 0) player.selectTrack(index) }
+                override fun selectSubtitleTrack(index: Int) { selectedText = index; if (index < 0) clearExternalSubtitle() else if (prepared) player.selectTrack(index) }
                 override fun setSubtitleUri(url: String) {
                     // Rich sidecars keep the primary renderer's formatting/delay/appearance support.
                     fallback(position(), url)
                 }
                 override fun clearExternalSubtitle() {
+                    selectedText = -1
                     if (!prepared) return
                     listOf(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE, MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT).forEach { type ->
                         player.getSelectedTrack(type).takeIf { it >= 0 }?.let { player.deselectTrack(it) }
@@ -302,7 +317,7 @@ internal fun AndroidNativePlayerSurface(
                     if (delayMs != 0) fallback(position(), null) // Preserve delayed embedded/sidecar rendering via primary engine.
                 }
                 override fun applySubtitleStyle(style: SubtitleStyleState) {
-                    subtitleStyle = style
+                    retainedSubtitleStyle = style
                     if (style != SubtitleStyleState.DEFAULT && prepared) fallback(position(), null)
                 }
             }
@@ -372,4 +387,12 @@ internal fun AndroidNativePlayerSurface(
             text?.let { Text(it, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter)) }
         }
     }
+}
+
+private data class NativeSubtitlePreferences(val language: String, val secondary: String?, val forced: Boolean, val custom: Boolean)
+
+private tailrec fun android.content.Context.nativePlayerActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.nativePlayerActivity()
+    else -> null
 }

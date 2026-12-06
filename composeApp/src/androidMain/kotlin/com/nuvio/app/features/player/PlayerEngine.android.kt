@@ -410,7 +410,7 @@ private fun ExoPlayerSurface(
     val latestAnimeContent = rememberUpdatedState(animeContent)
     var videoEffectsNeeded by remember(sourceUrl) { mutableStateOf(false) }
     var animeRebuildGeneration by remember(sourceUrl) { mutableStateOf(0) }
-    var rendererRecoveryCount by remember(sourceUrl, sourceHeaders) { mutableStateOf(0) }
+    var rendererRecoveryCount by remember(sourceUrl, sourceHeaders, initialPositionRequestKey) { mutableStateOf(0) }
     val exoVideoEffects = remember(sourceUrl) { ExoVideoEffectsHolder() }
     var attachedAddonSubtitleConfig by remember(sourceUrl) { mutableStateOf<MediaItem.SubtitleConfiguration?>(null) }
     val context = LocalContext.current
@@ -1063,16 +1063,26 @@ private fun ExoPlayerSurface(
         }
     }
 
-    val pendingSubtitleTrackIndex = remember { mutableListOf<Int>() }
-    val pendingAudioTrackSelection = remember { mutableListOf<TrackSelectionSnapshot>() }
+    val pendingSubtitleTrackIndex = remember(playerSourceKey) { mutableListOf<Int>() }
+    val pendingAudioTrackSelection = remember(playerSourceKey) { mutableListOf<TrackSelectionSnapshot>() }
     var subtitleSelectionJob by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(exoPlayer) {
         var stableSince = SystemClock.elapsedRealtime()
         var previousPosition = exoPlayer.currentPosition
+        var healthySince = SystemClock.elapsedRealtime()
+        var healthyReported = false
         while (isActive) {
             exoPlayer.applyRuntimeQualityPolicy(PlaybackCodecRegistry.get(context))
             val now = SystemClock.elapsedRealtime()
             val position = exoPlayer.currentPosition
+            if (!exoPlayer.isPlaying || exoPlayer.isLoading || position <= previousPosition || position - previousPosition > 5_000) {
+                healthySince = now; healthyReported = false
+            } else if (!healthyReported && now - healthySince >= 30_000) {
+                val registry = PlaybackCodecRegistry.get(context)
+                registry.healthy(initializedVideoDecoderName, exoPlayer.videoFormat)
+                registry.healthy(initializedAudioDecoderName, exoPlayer.audioFormat)
+                healthyReported = true
+            }
             val video = exoPlayer.videoFormat
             val surface = playerViewRef
             val eligible = exoPlayer.isPlaying && !exoPlayer.isLoading && !exoPlayer.isPlayingAd &&
@@ -1277,8 +1287,10 @@ private fun ExoPlayerSurface(
                 if (error.errorCode in setOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED)) {
                     val failedDecoder = error.findCause<androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException>()?.codecInfo?.name
                         ?: error.findCause<androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException>()?.codecInfo?.name
-                        ?: initializedVideoDecoderName
-                    PlaybackCodecRegistry.get(context).outcome(failedDecoder, false)
+                    val failedFormat = if (failedDecoder != null && failedDecoder == initializedAudioDecoderName) exoPlayer.audioFormat
+                        else if (failedDecoder != null && failedDecoder == initializedVideoDecoderName) exoPlayer.videoFormat else null
+                    PlaybackCodecRegistry.get(context).outcome(failedDecoder, false, failedFormat,
+                        runtime = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED)
                 }
                 if (liveEdgeRejoin?.tryRejoin(error, exoPlayer) == true) return
                 if (bluraySession?.isExtraPlaying == true && returnToDiscFeature("extra failed")) return
@@ -1493,7 +1505,7 @@ private fun ExoPlayerSurface(
             ) {
                 startupProgress.decoder(video = true, initializedAtMs = initializedTimestampMs)
                 initializedVideoDecoderName = decoderName
-                PlaybackCodecRegistry.get(context).outcome(decoderName, true)
+                PlaybackCodecRegistry.get(context).outcome(decoderName, true, exoPlayer.videoFormat)
                 InAppLogger.info(
                     "ExoPlayer/Android",
                     "videoDecoder=$decoderName acceleration=${decoderName.decoderAccelerationHint()} initMs=$initializationDurationMs",
@@ -1509,7 +1521,7 @@ private fun ExoPlayerSurface(
             ) {
                 startupProgress.decoder(video = false, initializedAtMs = initializedTimestampMs)
                 initializedAudioDecoderName = decoderName
-                PlaybackCodecRegistry.get(context).outcome(decoderName, true)
+                PlaybackCodecRegistry.get(context).outcome(decoderName, true, exoPlayer.audioFormat)
                 InAppLogger.info(
                     "ExoPlayer/Android",
                     "audioDecoder=$decoderName acceleration=${decoderName.decoderAccelerationHint()} initMs=$initializationDurationMs",
@@ -1734,6 +1746,7 @@ private fun ExoPlayerSurface(
                     val resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
                     exoPlayer.stop()
                     playbackCallScope.cancelActive()
+                    matroskaIndexGate?.cancelActive()
                     playbackCallScope.resume(startup = true)
                     matroskaIndexGate?.resume()
                     exoPlayer.seekTo(resumePosition)
@@ -1919,7 +1932,7 @@ private fun ExoPlayerSurface(
                                 .build()
                             Log.d(
                                 TAG,
-                                "setSubtitleUri: subtitleConfig built, uri=${subtitleConfig.uri}, mime=${subtitleConfig.mimeType}, selectionFlags=${subtitleConfig.selectionFlags}"
+                                "setSubtitleUri: subtitleConfig built, uri=${InAppLogger.redactUrl(subtitleConfig.uri.toString())}, mime=${subtitleConfig.mimeType}, selectionFlags=${subtitleConfig.selectionFlags}"
                             )
                             attachedAddonSubtitleConfig = subtitleConfig
                             val newMediaItem = currentMediaItem.buildUpon()
@@ -2571,8 +2584,10 @@ private class NuvioLibmpvView(
     fun onFileEnded(event: MPVNode): String? {
         val failed = event.nodeInt("reason") == 4 || event.nodeString("reason") == "error"
         if (!failed) {
-            if (event.nodeInt("reason") == 0 || event.nodeString("reason") == "eof") nativeProgress.stage(PlaybackStartupStage.COMPLETED)
-            nativeStartupScope.close()
+            if (event.nodeInt("reason") == 0 || event.nodeString("reason") == "eof") {
+                nativeProgress.stage(PlaybackStartupStage.COMPLETED)
+                nativeStartupScope.close()
+            }
             return null
         }
         nativeProgress.stage(PlaybackStartupStage.FAILED)
@@ -2603,6 +2618,16 @@ private class NuvioLibmpvView(
     fun takeRuntimeFailure(): String? = runtimeFailure.getAndSet(null)
     private var avSyncBadSince = 0L
     private var avSyncRecoveries = 0
+    private data class NativeRecoveryState(
+        val positionSeconds: Double,
+        val audio: String?,
+        val subtitle: String?,
+        val secondarySubtitle: String?,
+        val selectedExternalSubtitles: Map<Int, String>,
+        val numericPreferences: Map<String, Double>,
+    )
+    private var pendingRecovery: NativeRecoveryState? = null
+    private var activeNativeCacheBytes = 0
     private var currentSourceUrl: String? = null
     private var currentSourceAudioUrl: String? = null
     private var currentRequestHeaders: Map<String, String> = emptyMap()
@@ -2742,6 +2767,7 @@ private class NuvioLibmpvView(
                 currentRequestHeaders = requestHeaders
                 currentExternalSubtitles = externalSubtitles
                 if (!sameSource) {
+                    pendingRecovery = null
                     InAppLogger.info(
                         "MPV/Android",
                         "loadfile url=${sourceUrl.redactedPlaybackUrlForLogs()} audio=${!sourceAudioUrl.isNullOrBlank()} subtitles=${externalSubtitles.size} playWhenReady=$playWhenReady",
@@ -2786,7 +2812,45 @@ private class NuvioLibmpvView(
                 val flag = if (index == 0) "auto" else "cached"
                 mpv.command("sub-add", subtitle.url.toMpvSource(), flag, subtitle.name ?: subtitle.language, subtitle.language)
             }
+            val restore = pendingRecovery
+            pendingRecovery = null
+            if (restore != null) {
+                val remappedSubtitles = restore.selectedExternalSubtitles.mapValues { (_, path) ->
+                    var existing = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
+                        .firstOrNull { it.nodeString("external-filename") == path }?.nodeInt("id")
+                    if (existing == null) {
+                        mpv.command("sub-add", path, "cached")
+                        existing = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
+                            .firstOrNull { it.nodeString("external-filename") == path }?.nodeInt("id")
+                    }
+                    existing
+                }
+                fun restoredId(id: String?): String? = id?.let { original ->
+                    val numeric = original.toIntOrNull()
+                    if (numeric != null && numeric in restore.selectedExternalSubtitles) remappedSubtitles[numeric]?.toString() ?: "no" else original
+                }
+                restore.audio?.let { mpv.setPropertyString("aid", it) }
+                restoredId(restore.subtitle)?.let { mpv.setPropertyString("sid", it) }
+                restoredId(restore.secondarySubtitle)?.let { mpv.setPropertyString("secondary-sid", it) }
+                restore.numericPreferences.forEach { (property, value) -> mpv.setPropertyDouble(property, value) }
+                if (restore.positionSeconds > 0.0) mpv.command("seek", restore.positionSeconds.toString(), "absolute+exact")
+            }
         }
+    }
+
+    private fun captureRecoveryNow(): NativeRecoveryState {
+        val sid = mpv.getPropertyString("sid")
+        val secondary = mpv.getPropertyString("secondary-sid")
+        val selected = setOfNotNull(sid?.toIntOrNull(), secondary?.toIntOrNull())
+        val external = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty().mapNotNull { node ->
+            val id = node.nodeInt("id") ?: return@mapNotNull null
+            val path = node.nodeString("external-filename") ?: return@mapNotNull null
+            if (node.nodeString("type") == "sub" && id in selected) id to path else null
+        }.toMap()
+        val preferences = listOf("speed", "audio-delay", "sub-delay", "sub-scale", "sub-pos", "volume")
+            .mapNotNull { property -> mpv.getPropertyDouble(property)?.takeIf { it.isFinite() }?.let { property to it } }.toMap()
+        return NativeRecoveryState(mpv.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0 } ?: 0.0,
+            mpv.getPropertyString("aid"), sid, secondary, external, preferences)
     }
 
     private fun String.toMpvSource(): String =
@@ -2864,6 +2928,13 @@ private class NuvioLibmpvView(
     private var cachedChaptersKey: String? = null
 
     private fun readSnapshotNow(): PlayerPlaybackSnapshot {
+        PlaybackTransferStats.refreshMemoryState()
+        val nativeBudget = libmpvCacheBytes()
+        if (nativeBudget != activeNativeCacheBytes) {
+            mpv.setPropertyString("demuxer-max-bytes", nativeBudget.toString())
+            mpv.setPropertyString("demuxer-max-back-bytes", (nativeBudget / 4).toString())
+            activeNativeCacheBytes = nativeBudget
+        }
         val paused = mpv.getPropertyBoolean("pause") ?: true
         val pausedForCache = mpv.getPropertyBoolean("paused-for-cache") ?: false
         val idle = mpv.getPropertyBoolean("core-idle") ?: false
@@ -3186,7 +3257,10 @@ private class NuvioLibmpvView(
 
             override fun retry() {
                 InAppLogger.info("MPV/Android", "control retry url=${InAppLogger.redactUrl(currentSourceUrl)}")
-                executeMpv { loadCurrentSourceNow(playWhenReady = true) }
+                executeMpv {
+                    pendingRecovery = captureRecoveryNow()
+                    loadCurrentSourceNow(playWhenReady = true)
+                }
             }
 
             override suspend fun getChapters(): List<PlayerChapter> = this@NuvioLibmpvView.readChapters()
@@ -3584,7 +3658,7 @@ private class NuvioLibmpvView(
         mpvScope.launch {
             if (released.get()) return@launch
             runCatching(block).onFailure { error ->
-                Log.w(TAG, "libmpv operation failed", error)
+                Log.w(TAG, "libmpv operation failed type=${error.javaClass.simpleName}")
             }
         }
     }
@@ -3771,8 +3845,13 @@ private fun MPVNode.toMpvNodeSummary(): String =
         .getOrElse { "<unavailable>" }
         .let { if (it.length <= 240) it else it.take(240) + "…" }
 
-private fun libmpvCacheBytes(): Int =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) 64 * 1024 * 1024 else 32 * 1024 * 1024
+private fun libmpvCacheBytes(): Int {
+    val settings = PlayerSettingsRepository.uiState.value
+    val safeMb = PlaybackMemoryInfo.safeBufferLimitMb().coerceAtLeast(16)
+    val requested = if (settings.customPlaybackBuffersEnabled) settings.playbackTargetBufferMb else 64
+    val capped = if (PlaybackTransferStats.memoryLow || PlaybackTransferStats.thermalStatus >= 3) minOf(requested, 32) else requested
+    return minOf(capped.coerceAtLeast(16), safeMb, 256).toInt() * 1024 * 1024
+}
 
 private fun Int.logIfMpvError(option: String) {
     if (this < 0) {
@@ -3781,14 +3860,9 @@ private fun Int.logIfMpvError(option: String) {
     }
 }
 
-private fun String.redactedPlaybackUrlForLogs(maxLength: Int = 180): String {
-    val withoutQuery = substringBefore('?')
-    return if (withoutQuery.length <= maxLength) {
-        withoutQuery
-    } else {
-        withoutQuery.take(maxLength) + "…"
-    }
-}
+private fun String.redactedPlaybackUrlForLogs(maxLength: Int = 180): String =
+    InAppLogger.redactUrl(this, maxLength)
+
 
 private fun Double?.toMillis(): Long =
     this?.takeIf { it.isFinite() && it > 0.0 }?.let { (it * 1000.0).toLong() } ?: 0L

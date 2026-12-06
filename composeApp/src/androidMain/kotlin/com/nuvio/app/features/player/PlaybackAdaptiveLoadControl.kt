@@ -11,6 +11,7 @@ internal class PlaybackAdaptiveLoadControl(
 ) : LoadControl by delegate {
     private var loading = false
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        PlaybackTransferStats.refreshMemoryState()
         val speed = parameters.playbackSpeed.coerceAtLeast(0.25f)
         val bufferedMs = (parameters.bufferedDurationUs / 1000L / speed).toLong()
         val constrained = PlaybackTransferStats.memoryLow || PlaybackTransferStats.thermalStatus >= 3

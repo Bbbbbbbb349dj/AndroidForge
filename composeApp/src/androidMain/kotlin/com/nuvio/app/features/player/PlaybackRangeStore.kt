@@ -143,6 +143,13 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
         }
     }
     @Synchronized private fun evict(reserve: Long = 0L) {
+        // A process can die before publishing a chunk's index. Those orphan sparse files
+        // have no reusable bytes; remove them rather than leaking storage outside the budget.
+        directory.listFiles().orEmpty().forEach { file ->
+            val key = file.name.removeSuffix(".bytes").removeSuffix(".json.tmp")
+            if (file.name.endsWith(".json.tmp") && entries[key] == null) file.delete()
+            else if (file.extension == "bytes" && entries[key] == null && !File(directory, "$key.json").exists()) file.delete()
+        }
         // Count received ranges, not sparse logical file length (>4GB files can occupy KB).
         val indexed = directory.listFiles { file -> file.extension == "json" }.orEmpty().sortedBy { it.lastModified() }
         fun stored(file: File): Long = try {
@@ -152,16 +159,21 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
         val persistedKeys = indexed.map { it.nameWithoutExtension }.toSet()
         var total = indexed.sumOf { entries[it.nameWithoutExtension]?.storedBytes() ?: stored(it) } +
             entries.filterKeys { it !in persistedKeys }.values.sumOf { it.storedBytes() }
+        var fileCount = indexed.size
         for (index in indexed) {
-            if (total + reserve <= limit && directory.usableSpace - reserve >= 256L * 1024 * 1024) break
+            if (fileCount <= 2048 && total + reserve <= limit && directory.usableSpace - reserve >= 256L * 1024 * 1024) break
             val key = index.nameWithoutExtension
             val entry = entries[key]
             if (entry != null && synchronized(entry) { entry.users > 0 }) continue
             val bytes = stored(index)
             val data = File(directory, "$key.bytes")
-            if (data.delete() || !data.exists()) { index.delete(); entries.remove(key); total -= bytes }
+            if (data.delete() || !data.exists()) { index.delete(); entries.remove(key); total -= bytes; fileCount-- }
         }
         receivedBytes.set(total)
+        // Entry objects are merely handles; inactive persisted indexes can be reopened lazily.
+        if (entries.size > 512) entries.entries.sortedBy { it.value.metadata.lastModified() }.forEach { (key, entry) ->
+            if (entries.size > 512 && synchronized(entry) { entry.users == 0 }) entries.remove(key, entry)
+        }
     }
     companion object {
         private val stores = ConcurrentHashMap<String, PlaybackRangeStore>()

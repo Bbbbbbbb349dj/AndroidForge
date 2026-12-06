@@ -34,3 +34,10 @@ propagate errors instead of false EOF. Log sink strips URL paths and credential
 fields. Provider credential refresh no longer handles decoder errors. Corrected
 47707925644 compiler failure (missing mutableIntStateOf import) using the already
 imported mutableStateOf API. No tests/benchmarks executed; release rebuild needed.
+
+Build policy correction: user requested implementation first, one final APK build.
+Cancelled47709184701; no replacement build started. Further source work closes
+shared-flight priority inversion, native retry preference/position loss, diagnostics-
+only memory sampling, stale codec outcomes, orphan sparse-cache storage and
+post-start recovery deadlines. This stage is uncompiled and untested. Do not start
+intermediate APK builds or claim100% correctness from source inspection.

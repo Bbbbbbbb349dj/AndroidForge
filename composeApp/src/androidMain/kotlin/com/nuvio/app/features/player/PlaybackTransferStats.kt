@@ -19,6 +19,7 @@ internal object PlaybackTransferStats {
     val retries = AtomicLong()
     val transferredBytes = AtomicLong()
     @Volatile var rangeLatencyMs = 0L; private set
+    @Volatile private var rangeLatencyObserved = false
     @Volatile var headersTtfbMs: Long? = null; private set
     @Volatile var effectiveBytesPerSecond: Long? = null; private set
     @Volatile var smoothedBytesPerSecond: Long? = null; private set
@@ -32,10 +33,24 @@ internal object PlaybackTransferStats {
     @Volatile var bufferMs = 0L
     @Volatile var memoryLow = false; private set
     private var context: Context? = null
+    @Volatile private var currentDefaultNetwork: Network? = null
+    @Volatile private var memorySampleAt = -1L
+    @Volatile private var freeSystemBytes: Long? = null
+    fun refreshMemoryState() {
+        val now = SystemClock.elapsedRealtime()
+        if (memorySampleAt >= 0 && now - memorySampleAt < 2_000) return
+        val manager = context?.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
+        val memory = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
+        memoryLow = memory.lowMemory
+        freeSystemBytes = memory.availMem
+        memorySampleAt = now
+    }
     private val events = ArrayDeque<JSONObject>()
     @Synchronized fun initialize(context: Context) {
         if (this.context != null) return
         this.context = context.applicationContext
+        refreshMemoryState()
         val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         if (Build.VERSION.SDK_INT >= 29) {
             thermalStatus = power.currentThermalStatus
@@ -43,9 +58,15 @@ internal object PlaybackTransferStats {
         }
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         if (Build.VERSION.SDK_INT >= 24) try {
+            currentDefaultNetwork = manager?.activeNetwork
             manager?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { networkChanged() }
-                override fun onLost(network: Network) { networkChanged() }
+                override fun onAvailable(network: Network) {
+                    if (network != currentDefaultNetwork) { currentDefaultNetwork = network; networkChanged() }
+                }
+                override fun onLost(network: Network) {
+                    // Android may deliver the old network's loss after the replacement's arrival.
+                    if (network == currentDefaultNetwork) { currentDefaultNetwork = null; networkChanged() }
+                }
             })
         } catch (_: SecurityException) { event("network_observer_unavailable") }
     }
@@ -56,13 +77,15 @@ internal object PlaybackTransferStats {
         effectiveBytesPerSecond = null
         headersTtfbMs = null
         rangeLatencyMs = 0L
+        rangeLatencyObserved = false
+        dnsMs = null; connectMs = null; tlsMs = null
         event("network_changed")
     }
     @Synchronized fun sample(bytes: Long, durationMs: Long, headerMs: Long, range: Boolean, dns: Long, connect: Long, tls: Long) {
         transferredBytes.addAndGet(bytes)
         if (headerMs >= 0) headersTtfbMs = headerMs
         dnsMs = dns; connectMs = connect; tlsMs = tls
-        if (range && headerMs >= 0) rangeLatencyMs = headerMs
+        if (range && headerMs >= 0) { rangeLatencyMs = headerMs; rangeLatencyObserved = true }
         if (bytes > 0 && durationMs > 0) {
             val rate = bytes * 1000L / durationMs
             effectiveBytesPerSecond = rate
@@ -78,20 +101,18 @@ internal object PlaybackTransferStats {
     }
     @Synchronized fun append(json: String, startup: PlaybackStartupSnapshot? = null): String {
         val info = try { JSONObject(json) } catch (_: Exception) { JSONObject() }
-        val memory = ActivityManager.MemoryInfo()
-        (context?.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.getMemoryInfo(memory)
-        memoryLow = memory.lowMemory
+        refreshMemoryState()
         val runtime = Runtime.getRuntime()
         val diagnostic = JSONObject()
             .put("scope", "process transport counters; stage and frame belong to current session")
             .put("codec_capability_queries", codecQuerySummary ?: JSONObject.NULL)
-            .put("scheduler", MediaRequestScheduler.snapshot()).put("range_header_latency_ms", rangeLatencyMs)
+            .put("scheduler", MediaRequestScheduler.snapshot()).put("range_header_latency_ms", if (rangeLatencyObserved) rangeLatencyMs else JSONObject.NULL)
             .put("cache_hits", cacheHits.get()).put("cache_bytes", cacheBytes.get())
             .put("network_bytes", transferredBytes.get()).put("prefetch_failures", prefetchFailures.get())
             .put("retries", retries.get()).put("thermal_status", if (Build.VERSION.SDK_INT >= 29) thermalStatus else JSONObject.NULL)
             .put("buffer_ms", bufferMs).put("dropped_frames", droppedFrames)
             .put("java_heap_bytes", runtime.totalMemory() - runtime.freeMemory())
-            .put("free_system_memory_bytes", memory.availMem).put("memory_low", memoryLow)
+            .put("free_system_memory_bytes", freeSystemBytes ?: JSONObject.NULL).put("memory_low", if (freeSystemBytes == null) JSONObject.NULL else memoryLow)
             .put("media_bitrate_bps", mediaBitrate ?: JSONObject.NULL)
             .put("headers_ttfb_ms", headersTtfbMs ?: JSONObject.NULL)
             .put("effective_body_bytes_per_second", effectiveBytesPerSecond ?: JSONObject.NULL)
