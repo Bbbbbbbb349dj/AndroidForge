@@ -31,14 +31,14 @@
     {
       "id": 3,
       "description": "Reproduce supplied evidence: A successful H264/AAC decoder init ~45ms yet first\n   frame ~7s; B 2.61GB MKV tail range ~60KB takes17.2s and first frame24.85s;\n   C tiny404/HTML response misclassified as unsupported container; D 113\u2013115\n   subtitle entries, duplicate/large HLS inspection, metadata/recommendation/addon/\n   seek-preview work; E bandwidth estimate must not hide range latency. Determine\n   actual causes; never classify all failures as codec faults.",
-      "status": "IN_PROGRESS",
+      "status": "BLOCKED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
       ]
     },
     {
@@ -551,7 +551,7 @@
     {
       "id": 28,
       "description": "Reproducible legal/local fixtures and controlled server slow headers/body/\n    tailranges/invalidranges/missinglength/truncation/200HTML/403/429/502/redirects/\n    disconnects/stalls/cancellation/tail-index/large virtual files. Unit/integration/\n    instrumentation: AVC Baseline/Main/High, AAC stereo+multi, MP4/MKV/fMP4/HLS/\n    supportedDASH,480/720/1080p,unsupported/corrupt/local/downloads/seeks/rapidseeks/\n    track switches/background/PiP/rotation/recreation/network/release. Do not disable\n    existing tests to make builds succeed.",
-      "status": "IN_PROGRESS",
+      "status": "BLOCKED",
       "source_files": [
         "qa/generate_playback_fixtures.py",
         "qa/media_fixture_server.py",
@@ -564,33 +564,33 @@
       "verification_command": "python3 -m unittest discover -s qa -p 'test_*.py' -v; python3 qa/generate_playback_fixtures.py --ffmpeg <local executable>; python3 qa/measure_fixture_transport.py --samples 3 --tail-delay-ms 17000 --output docs/audit/playback-fixture-transport.json",
       "test_outcome": "23/23 Python guards/server tests pass; actual FFmpeg seek hashes match; controlled transport3samples complete. Android player/device regression fixture execution pending.",
       "limitations": [
-        "Execution/repeated audits suspended by latest user instruction. Historical evidence is not current playback verification."
+        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
       ]
     },
     {
       "id": 29,
       "description": "Regression A staged compatible1080p startup; B tail-index with17sdelay, prove\n    sequential start OR improved index retrieval OR bounded accurate mandatory-index\n    recovery; C tinyHTML rejects before decoder, accurate reason, cleanup/no hang.",
-      "status": "NOT_STARTED",
+      "status": "BLOCKED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Execution/repeated audits suspended by latest user instruction. Historical evidence is not current playback verification."
+        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
       ]
     },
     {
       "id": 30,
       "description": "Controlled identical before/after repeated fixtures, median/p95/max: local\n    ~<1s and healthy remote~1\u20133s where achievable, real firstframe, no duplicate\n    in-flight/cache-range/unboundedretry/obsolete requests/leaks/unhandled covered\n    errors/unexplained regressions. Targets are NOT measured results; report misses.",
-      "status": "NOT_STARTED",
+      "status": "BLOCKED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Execution/repeated audits suspended by latest user instruction. Historical evidence is not current playback verification."
+        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
       ]
     },
     {
@@ -635,27 +635,27 @@
     {
       "id": 34,
       "description": "Independently review complete diff and integration/settings/permissions/native/\n    dependencies/ARM64/API36/release/lifecycle/cache/thread/cancel/resource/local+\n    download/provider functionality. Fix reproducible failures; don't remove working\n    features to bypass failures. CloudStream extensions independent of player.",
-      "status": "NOT_STARTED",
+      "status": "BLOCKED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Execution/repeated audits suspended by latest user instruction. Historical evidence is not current playback verification."
+        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
       ]
     },
     {
       "id": 35,
       "description": "Deliver actual complete source+ZIP/signedARM64APK/link/SHA/branch+commit/\n    manifest/changedfiles/architecture/before-after measurements/buildlogs/test+\n    regressionresults/compatibilityreport/limitations/MotoG85 device instructions.\n    Preserve applicationID and authorised signing compatibility; prove signer use,\n    state upgrade implications if original key unavailable; verify artifact existence.",
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Final release-only compilation, signing/ABI packaging and publication pending. No runtime or performance verification."
       ]
     },
     {
@@ -683,11 +683,9 @@
     }
   ],
   "current_build": {
-    "source_sha": "57721648a9f892a1800ceda76062e3862cdbc5d3",
-    "run": 47709184701,
-    "outcome": "cancelled on explicit user instruction before completion",
+    "outcome": "Final production integration prepared for release-only compilation",
     "tests": "not run per user instruction",
-    "latest_worktree": "additional production integration committed next; not compiled",
-    "build_policy": "Finish remaining production work before one final APK build; no intermediate APK builds"
+    "build_policy": "One final release build after production work; no optional tests or intermediate APK builds",
+    "previous_cancelled_run": 47709184701
   }
 }

@@ -41,3 +41,9 @@ shared-flight priority inversion, native retry preference/position loss, diagnos
 only memory sampling, stale codec outcomes, orphan sparse-cache storage and
 post-start recovery deadlines. This stage is uncompiled and untested. Do not start
 intermediate APK builds or claim100% correctness from source inspection.
+
+Production integration stage closed: secondary audio attaches only after native
+FILE_LOADED; audio capability queries include channel count and sample rate.
+Final release-only compilation/packaging is next; no tests, benchmarks, duplicate
+push-trigger builds or additional architecture audits. Source manifests/limitations
+will ship with the APK. Production functionality is unverified, never100%-certified.

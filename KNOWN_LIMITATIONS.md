@@ -23,5 +23,11 @@
 - Stage deadline controls, bounded renderer-liveness recovery and libmpv AV-sync
   recovery are now connected but untested. Some platform engines do not expose
   independent A/V presentation clocks; unknown timing metrics are not inferred.
-- Historical test failures/results are not current validation. The source and
-  fixture tools exist but cannot substitute for actual playback testing.
+- Historical test failures/results are not current validation. Requirements3,28–30,
+  and34 involve reproduction, testing, benchmarks or repeat review and are BLOCKED
+  by the explicit instruction not to execute those activities. They are not marked
+  verified or silently waived. Production functionality is IMPLEMENTED_UNVERIFIED.
+- Native decoder/renderer timing callbacks differ by engine. No fabricated physical
+  link capacity, per-frame platform A/V clock or libmpv presentation timestamp is
+  reported. Original subtitle/chapter metadata is retained alongside prepared A/V;
+  MP4 export is not advertised as an archival copy of every source track.

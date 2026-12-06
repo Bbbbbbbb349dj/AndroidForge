@@ -1664,7 +1664,7 @@ jobs:
         python3 scripts/verify_vlc_native.py "$APK" --forbid-retired-engines
         cp "$APK" output/Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk
         sha256sum output/*.apk > output/SHA256SUMS.txt
-        cp docs/upstream/INTEGRATION_STATUS.md output/INTEGRATION_STATUS.md
+        cp IMPLEMENTATION_MANIFEST.json IMPLEMENTATION_STATUS.md KNOWN_LIMITATIONS.md output/
         git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.32-source.zip
         printf 'Source: %s\nVersion: 1.32 (320)\nPackage: com.nuvio.enhanced\nTests: not run per user instruction\nDevice verification: not run\n' "$GITHUB_SHA" > output/BUILD.txt
     - name: Publish packaging diagnostics

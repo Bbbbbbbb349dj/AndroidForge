@@ -2630,6 +2630,7 @@ private class NuvioLibmpvView(
     private var activeNativeCacheBytes = 0
     private var currentSourceUrl: String? = null
     private var currentSourceAudioUrl: String? = null
+    private var pendingAudioSource: String? = null
     private var currentRequestHeaders: Map<String, String> = emptyMap()
     private var currentExternalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList()
     @Volatile
@@ -2799,15 +2800,16 @@ private class NuvioLibmpvView(
             if (Uri.parse(url).scheme !in setOf("http", "https")) return url.toMpvSource()
             return NativePlaybackHttpBridge(context, url, currentRequestHeaders, nativeProgress).also { nativeBridges.add(it) }.url
         }
+        pendingAudioSource = currentSourceAudioUrl?.takeIf { it.isNotBlank() }?.let(::commonSource)
         mpv.command("loadfile", commonSource(sourceUrl), "replace")
-        currentSourceAudioUrl?.takeIf { it.isNotBlank() }?.let { sourceAudioUrl ->
-            mpv.command("audio-add", commonSource(sourceAudioUrl), "auto")
-        }
         setPausedNow(!playWhenReady)
     }
 
     fun attachStartupSubtitles() {
         executeMpv {
+            // loadfile is asynchronous; audio-add requires the replacement file to be loaded.
+            pendingAudioSource?.let { mpv.command("audio-add", it, "auto") }
+            pendingAudioSource = null
             currentExternalSubtitles.filter { it.url.isLocalSubtitleUri() }.forEachIndexed { index, subtitle ->
                 val flag = if (index == 0) "auto" else "cached"
                 mpv.command("sub-add", subtitle.url.toMpvSource(), flag, subtitle.name ?: subtitle.language, subtitle.language)

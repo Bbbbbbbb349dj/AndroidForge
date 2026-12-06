@@ -33,6 +33,8 @@ internal class PlaybackCodecRegistry private constructor(context: Context) {
             if (format.height > 0) setInteger(MediaFormat.KEY_HEIGHT, format.height)
             if (format.frameRate > 0) setFloat(MediaFormat.KEY_FRAME_RATE, format.frameRate)
             if (format.bitrate > 0) setInteger(MediaFormat.KEY_BIT_RATE, format.bitrate)
+            if (format.sampleRate > 0) setInteger(MediaFormat.KEY_SAMPLE_RATE, format.sampleRate)
+            if (format.channelCount > 0) setInteger(MediaFormat.KEY_CHANNEL_COUNT, format.channelCount)
             androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getCodecProfileAndLevel(format)?.let {
                 setInteger(MediaFormat.KEY_PROFILE, it.first)
                 setInteger(MediaFormat.KEY_LEVEL, it.second)
