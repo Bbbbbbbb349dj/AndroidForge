@@ -27,6 +27,28 @@ class MatroskaStartupPlanTest {
         assertNull(MatroskaStartupPlan.inspect(head(cues = 50), 6_000_000_000L))
         assertNull(MatroskaStartupPlan.inspect(head(), 4_000_000_000L))
     }
+    @Test fun metadataProbeAcceptsTheFullTwelveByteSegmentHeader() {
+        val segmentSize = 6_000_000_000L - 12L
+        val fileHead = byteArrayOf(0x18, 0x53, 0x80.toByte(), 0x67, 1) +
+            ByteArray(7) { i -> (segmentSize ushr ((6 - i) * 8)).toByte() } + head().copyOfRange(5, 256)
+        var cursor = 0
+        val metadata = readMatroskaStartupHead { output, offset, length ->
+            fileHead.copyInto(output, offset, cursor, cursor + length)
+            cursor += length
+        }!!
+        assertEquals(5_000_000_012L, MatroskaStartupPlan.inspect(metadata, 6_000_000_000L)!!.cuesPosition)
+    }
+    @Test fun metadataProbeStopsBeforeAnyClusterPayload() {
+        val fileHead = head()
+        var cursor = 0
+        val metadata = readMatroskaStartupHead { output, offset, length ->
+            fileHead.copyInto(output, offset, cursor, cursor + length)
+            cursor += length
+        }!!
+        val plan = MatroskaStartupPlan.inspect(metadata, 6_000_000_000L)!!
+        val cluster = MatroskaChapterParser.readElement(metadata, plan.firstCluster)!!
+        assertEquals(cluster.dataOffset.toInt(), cursor)
+    }
     @Test fun malformedAndUnknownLayoutDoesNotEnableDeferral() {
         assertNull(MatroskaStartupPlan.inspect(byteArrayOf(0), 6_000_000_000L))
         assertNull(MatroskaStartupPlan.inspect(head(cues = Long.MAX_VALUE), Long.MAX_VALUE))

@@ -91,11 +91,10 @@ internal class DeferredMatroskaExtractor(
         input.resetPeekPosition()
         // No validator, unknown length, local/non-HTTP, or unusual layout: preserve original path.
         if (etag == null || uri.scheme !in setOf("http", "https") || input.length <= HEAD_BYTES) return true
-        val head = ByteArray(HEAD_BYTES)
-        try { input.peekFully(head, 0, head.size) }
-        catch (truncated: EOFException) { return true }
+        val head = try { readMatroskaStartupHead { bytes, offset, size -> input.peekFully(bytes, offset, size) } }
+        catch (truncated: EOFException) { null }
         finally { input.resetPeekPosition() }
-        val candidate = MatroskaStartupPlan.inspect(head, input.length) ?: return true
+        val candidate = head?.let { MatroskaStartupPlan.inspect(it, input.length) } ?: return true
         delegate.release()
         delegate = create(MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
         plan = candidate

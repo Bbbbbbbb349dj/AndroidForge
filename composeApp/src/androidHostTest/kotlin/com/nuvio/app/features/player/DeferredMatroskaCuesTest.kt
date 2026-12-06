@@ -103,12 +103,12 @@ class DeferredMatroskaCuesTest {
         val gate = MatroskaIndexGate()
         try {
             Reader(factory, uri).use { reader ->
+                val start = System.nanoTime()
                 reader.open()
                 val extractor = DeferredMatroskaExtractor({ flags -> MatroskaExtractor(flags) }, uri,
                     reader.source.responseHeaders, factory, gate)
                 try {
                     val output = Output()
-                    val start = System.nanoTime()
                     assertTrue(extractor.sniff(reader.input))
                     reader.input.resetPeekPosition()
                     extractor.init(output)
@@ -128,7 +128,7 @@ class DeferredMatroskaCuesTest {
                     output.firstVideoUs = null
                     reader.sample(extractor, output)
                     assertTrue(requireNotNull(output.firstVideoUs) >= point.timeUs)
-                    println("MKV extractor fixture: baselineSamplesMs=$baselineMs deferredSamplesMs=$updatedMs cuePosition=${point.position}; NOT first-frame timing")
+                    println("MKV extractor fixture: baselineSamplesMs=$baselineMs deferredSamplesMs=$updatedMs window=open-through-first-sample cuePosition=${point.position}; NOT first-frame timing")
                 } finally { extractor.release() }
             }
         } finally { gate.close() }

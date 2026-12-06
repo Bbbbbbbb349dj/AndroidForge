@@ -126,3 +126,17 @@ Follow-up:run47694623914 finished **FAILURE**, Android lint **PASS**. Latest
 complete host+lint rerun **47696141876 atf920fe4 is IN_PROGRESS** (includes all
 new test changes). Recovery **47696144450** is retrieving7d5bb61 per-case XML;
 results not yet read. Do not conflate the successful recovery job with passing QA.
+
+MKV functional checkpoint fe42ab7: Android compile47697564798 PASS; complete host
+47697564961 =2538tests/2485pass/53fail, lintPASS. Recovered XML confirms PASS:
+DeferredMatroskaCues1, startup-plan3, HTTP integration8, cache identity4, call-scope3,
+loader-policy4; zero skipped/errors in these suites. Actual delayed-tail test
+restores the same seek point as the baseline and reads video after that seek.
+Its diagnostic logged17120ms baseline vs3ms deferred **sample-readiness**, NOT a
+rendered frame. Audit found the deferred timer excluded initial HTTP open; fixed
+to use identical open-through-first-sample windows before any comparison claim.
+The metadata probe also now stops at the first Cluster header (887bytes on the
+actual sparse fixture) instead of waiting on64KB including media. Local common
+checks23/23PASS, source/server/report guards26/26PASS; updated Android rerun pending.
+Neither the original7.04s/24.85s rendered-startup equivalents nor Moto performance
+have been verified. No new requirement is declared complete from these results.

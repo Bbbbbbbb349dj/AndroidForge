@@ -35,3 +35,47 @@ internal data class MatroskaStartupPlan(val firstCluster: Long, val cuesPosition
         }
     }
 }
+
+
+/** Peeks metadata only. A fixed64KB peek can itself wait on slow first-cluster media bytes. */
+internal fun readMatroskaStartupHead(read: (ByteArray, Int, Int) -> Unit): ByteArray? {
+    val buffer = ByteArray(64 * 1024)
+    var available = 0
+    fun ensure(end: Int): Boolean {
+        if (end !in 0..buffer.size) return false
+        if (end > available) {
+            read(buffer, available, end - available)
+            available = end
+        }
+        return true
+    }
+    fun elementAt(position: Int): MatroskaChapterParser.Element? {
+        for (headerBytes in 1..12) {
+            if (!ensure(position + headerBytes)) return null
+            MatroskaChapterParser.readElement(buffer, position.toLong(), available)?.let { return it }
+        }
+        return null
+    }
+    var position = 0
+    var segmentFound = false
+    for (attempt in 0 until 8) {
+        val element = elementAt(position) ?: return null
+        if (element.id == MatroskaChapterParser.ID_SEGMENT) {
+            position = element.dataOffset.toInt()
+            segmentFound = true
+            break
+        }
+        val end = element.end?.takeIf { it <= buffer.size && it > position }?.toInt() ?: return null
+        if (!ensure(end)) return null
+        position = end
+    }
+    if (!segmentFound) return null
+    for (attempt in 0 until 2048) {
+        val element = elementAt(position) ?: return null
+        if (element.id == MatroskaChapterParser.ID_CLUSTER) return buffer.copyOf(available)
+        val end = element.end?.takeIf { it <= buffer.size && it > position }?.toInt() ?: return null
+        if (!ensure(end)) return null
+        position = end
+    }
+    return null
+}

@@ -136,7 +136,7 @@
         "MediaResponseValidationIntegrationTest.finalResourceIdentityComesFromTheActualOpenedDataSource"
       ],
       "verification_command": "qa/run_protocol_checks.py; complete unfiltered Android host suite; compile workflow47697564798",
-      "test_outcome": "fe42ab7 Android compile PASS. Common21/21PASS locally against real JRE21/Kotlin2.3; actual sparse header plan resolves Cues4999999932. Full host2538tests/53fail, new deferred fixture test not in failure list; exact XML/metrics recovery pending. Redirect observation refinement pending Android compile/run. Sample-readiness is not first-frame timing.",
+      "test_outcome": "fe42ab7 Android compile PASS47697564798; full host2538tests/53fail,lintPASS. Recovered XML: deferred extractor fixture1/1PASS and real indexed seek matches baseline. Diagnostic17120ms vs3ms used unequal sample-readiness windows; corrected measurement to include HTTP open on both paths; rerun pending. Metadata-only887byte probe verified on actual sparse fixture locally, common23/23PASS. No rendered-first-frame or Moto result; not requirement acceptance.",
       "limitations": [
         "Not complete requirement acceptance: no actual rendered-frame before/after or Moto measurements.",
         "Only known Info+Tracks-before-Cluster tail-Cues layouts with a strong ETag are deferred.",

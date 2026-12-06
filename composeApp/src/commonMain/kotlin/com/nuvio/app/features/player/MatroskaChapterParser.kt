@@ -124,16 +124,16 @@ internal object MatroskaChapterParser {
     }
 
     /** The element header at [offset] of [bytes], or null when it does not fit or is malformed. */
-    fun readElement(bytes: ByteArray, offset: Long): Element? {
-        if (offset < 0L || offset >= bytes.size) return null
+    fun readElement(bytes: ByteArray, offset: Long, validLength: Int = bytes.size): Element? {
+        if (validLength !in 0..bytes.size || offset < 0L || offset >= validLength) return null
         val start = offset.toInt()
         val idLength = vintLength(bytes[start].toInt() and 0xFF) ?: return null
-        if (idLength > 4 || start + idLength >= bytes.size) return null
+        if (idLength > 4 || start + idLength >= validLength) return null
         var id = 0L
         for (i in 0 until idLength) id = (id shl 8) or (bytes[start + i].toLong() and 0xFFL)
         val sizeStart = start + idLength
         val sizeLength = vintLength(bytes[sizeStart].toInt() and 0xFF) ?: return null
-        if (sizeStart + sizeLength > bytes.size) return null
+        if (sizeStart + sizeLength > validLength) return null
         var size = (bytes[sizeStart].toInt() and (0xFF ushr sizeLength)).toLong()
         for (i in 1 until sizeLength) size = (size shl 8) or (bytes[sizeStart + i].toLong() and 0xFFL)
         val unknown = size == (1L shl (7 * sizeLength)) - 1L
