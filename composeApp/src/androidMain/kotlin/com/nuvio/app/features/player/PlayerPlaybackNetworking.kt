@@ -7,6 +7,8 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import com.nuvio.app.core.network.IPv4FirstDns
 import com.nuvio.app.core.network.NetworkErrorInterceptor
+import java.net.HttpURLConnection
+import java.net.URL
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -122,6 +124,31 @@ internal object PlayerPlaybackNetworking {
             context,
             createHttpDataSourceFactory(defaultHeaders, useLongReadTimeout, startupProgress = startupProgress, callScope = callScope),
         )
+    }
+
+    // Legacy connection-construction compatibility; no playback consumer uses this path.
+    fun openConnection(
+        url: String,
+        headers: Map<String, String>,
+        method: String,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        range: String? = null,
+    ): HttpURLConnection {
+        val mergedHeaders = withDefaultUserAgent(headers)
+        return (URL(url).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = connectTimeoutMs
+            readTimeout = readTimeoutMs
+            requestMethod = method
+            setRequestProperty("User-Agent", mergedHeaders.headerValue("User-Agent") ?: DEFAULT_USER_AGENT)
+            mergedHeaders.forEach { (key, value) ->
+                if (key.equals("Range", ignoreCase = true)) return@forEach
+                if (key.equals("User-Agent", ignoreCase = true)) return@forEach
+                setRequestProperty(key, value)
+            }
+            range?.let { setRequestProperty("Range", it) }
+        }
     }
 
     private fun sanitizeHeaders(headers: Map<String, String>): Map<String, String> =
