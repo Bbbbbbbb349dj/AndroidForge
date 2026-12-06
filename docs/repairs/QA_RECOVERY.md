@@ -1,8 +1,11 @@
 # QA recovery: Original UI and batch source discovery
 
-Status: source changes only. Not compiled, tested or installed. No replacement APK
-has been published for these changes. The user's report that v1.30 is broken is
-not contradicted by that release's successful compilation.
+Current status: the v1.31 candidate compiles/signs/packages successfully and Android
+lint passes. The unfiltered Android host suite executes 2,522 tests with 66 failures;
+this is not a verified stable release. Device testing is still outstanding. See
+`docs/audit/REPOSITORY_QA.md` and `docs/releases/1.31-qa-candidate.md` for current
+build evidence and limitations. The earlier source-only notes below are historical.
+The user's report that v1.30 is broken is not contradicted by compilation.
 
 ## Changes
 
