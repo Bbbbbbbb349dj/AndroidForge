@@ -85,7 +85,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nuvio.enhanced"
+        applicationId = if (providers.gradleProperty("nuvio.cinematicCandidate").orNull == "true") "com.nuvio.enhanced.cinematic" else "com.nuvio.enhanced"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode
@@ -175,7 +175,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "../composeApp/proguard-rules.pro",
             )
-            if (releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
+            if (providers.gradleProperty("nuvio.cinematicCandidate").orNull == "true") {
+                signingConfig = signingConfigs.getByName("debug")
+            } else if (releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
                 signingConfig = signingConfigs.getByName("debug")
