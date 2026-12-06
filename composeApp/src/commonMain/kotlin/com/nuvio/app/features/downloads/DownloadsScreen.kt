@@ -20,6 +20,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.produceState
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.foundation.rememberScrollState
@@ -129,6 +138,9 @@ fun DownloadsScreen(
     val localState by LocalFolderVideosPlatform.state.collectAsStateWithLifecycle()
     var viewFilter by rememberSaveable { mutableStateOf("all") }
     var queueExpanded by rememberSaveable { mutableStateOf(false) }
+    remember { DownloadsSettingsRepository.ensureLoaded() }
+    val offlineLayout by DownloadsSettingsRepository.offlineLayout.collectAsStateWithLifecycle()
+    val episodeGrid by DownloadsSettingsRepository.episodeGrid.collectAsStateWithLifecycle()
     var selectedLocalFolderUri by rememberSaveable { mutableStateOf<String?>(null) }
     val visibleLocalVideos = remember(localState.videos, selectedLocalFolderUri) {
         if (selectedLocalFolderUri == null) localState.videos
@@ -281,6 +293,7 @@ fun DownloadsScreen(
                 onOpenLocalSeries = { series -> selectedLocalSeriesKey = series.key },
                 onPlayLocalVideo = playLocalVideo,
                 speeds = speeds,
+                offlineLayout = offlineLayout,
                 queueExpanded = queueExpanded,
                 onToggleQueue = { queueExpanded = !queueExpanded },
                 watchStatusOf = watchStatusOf,
@@ -295,6 +308,7 @@ fun DownloadsScreen(
                 episodes = uiState.items
                     .filter { it.isEpisode && it.parentMetaId == showId }
                     .sortedForSeriesDownloads(),
+                episodeGrid = episodeGrid,
                 speeds = speeds,
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
@@ -344,6 +358,7 @@ private fun LazyListScope.downloadsRootContent(
     onOpenLocalSeries: (LocalSeriesGroup) -> Unit,
     onPlayLocalVideo: (LocalVideoFileItem) -> Unit,
     speeds: Map<String, Long>,
+    offlineLayout: OfflineContentLayout,
     queueExpanded: Boolean,
     onToggleQueue: () -> Unit,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
@@ -454,21 +469,51 @@ private fun LazyListScope.downloadsRootContent(
         item(key = "downloaded_header") {
             SectionHeader(title = stringResource(Res.string.downloads_section_downloaded))
         }
-        items(items = entries, key = { it.key }) { entry ->
-            when (entry) {
-                is DownloadedEntry.Movie -> DownloadedMovieRow(
-                    item = entry.item,
-                    watchStatus = watchStatusOf(entry.item),
-                    onPlay = { onPlay(entry.item) },
-                    onOpenActions = { onOpenActions(entry.item) },
-                )
-                is DownloadedEntry.Show -> DownloadedShowRow(
-                    cover = entry.episodes.first(),
-                    episodeCount = entry.episodes.size,
-                    sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
-                    downloadingCount = entry.downloadingCount,
-                    onOpen = { onOpenShow(entry.episodes.first()) },
-                )
+        if (offlineLayout == OfflineContentLayout.COMPACT) {
+            items(items = entries, key = { it.key }) { entry ->
+                when (entry) {
+                    is DownloadedEntry.Movie -> DownloadedMovieRow(
+                        item = entry.item,
+                        watchStatus = watchStatusOf(entry.item),
+                        onPlay = { onPlay(entry.item) },
+                        onOpenActions = { onOpenActions(entry.item) },
+                    )
+                    is DownloadedEntry.Show -> DownloadedShowRow(
+                        cover = entry.episodes.first(),
+                        episodeCount = entry.episodes.size,
+                        sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
+                        downloadingCount = entry.downloadingCount,
+                        onOpen = { onOpenShow(entry.episodes.first()) },
+                    )
+                }
+            }
+        } else {
+            val columns = if (offlineLayout == OfflineContentLayout.POSTERS) 2 else 1
+            items(entries.chunked(columns), key = { group -> "offline-art:" + group.joinToString("|") { it.key } }) { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    group.forEach { entry ->
+                        Box(Modifier.weight(1f)) {
+                            val cover = when (entry) {
+                                is DownloadedEntry.Movie -> entry.item
+                                is DownloadedEntry.Show -> entry.episodes.first()
+                            }
+                            val detail = when (entry) {
+                                is DownloadedEntry.Movie -> formatBytes(entry.item.sizeOnDiskBytes)
+                                is DownloadedEntry.Show -> "${entry.episodes.size} episodes · ${formatBytes(entry.episodes.sumOf { it.sizeOnDiskBytes })}"
+                            }
+                            OfflineArtworkCard(
+                                item = cover, title = cover.title, detail = detail,
+                                poster = offlineLayout == OfflineContentLayout.POSTERS,
+                                onOpen = { when (entry) {
+                                    is DownloadedEntry.Movie -> onPlay(entry.item)
+                                    is DownloadedEntry.Show -> onOpenShow(entry.episodes.first())
+                                } },
+                                onActions = if (entry is DownloadedEntry.Movie) ({ onOpenActions(entry.item) }) else null,
+                            )
+                        }
+                    }
+                    repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
@@ -476,8 +521,14 @@ private fun LazyListScope.downloadsRootContent(
     item(key = "queue_spacing") { Spacer(Modifier.height(32.dp)) }
     item(key = "queue_summary") {
         val tokens = MaterialTheme.nuvio
-        val hasDownloading = activeItems.any { it.status == DownloadStatus.Downloading }
-        val hasPaused = activeItems.any { it.status == DownloadStatus.Paused }
+        val hasDownloading = activeItems.any { it.isActive }
+        val hasPaused = activeItems.any { it.isResumable }
+        val storage by produceState(DeviceStorageStats(0L, 0L)) {
+            while (true) {
+                value = withContext(Dispatchers.Default) { DownloadsStoragePlatform.getDeviceStorageStats() }
+                delay(10_000)
+            }
+        }
         val combinedSpeed = activeItems.filter { it.status == DownloadStatus.Downloading }
             .sumOf { speeds[it.id] ?: 0L }
         Surface(shape = RoundedCornerShape(18.dp), color = tokens.colors.surfaceCard) {
@@ -490,7 +541,7 @@ private fun LazyListScope.downloadsRootContent(
                 Column(Modifier.weight(1f)) {
                     Text("Download queue", style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary)
                     Text(
-                        "${activeItems.size} tasks · ${formatBytes(combinedSpeed)}/s · ${formatBytes(items.sumOf { it.sizeOnDiskBytes })} stored",
+                        "${activeItems.size} tasks · ${formatBytes(combinedSpeed)}/s" + if (storage.totalBytes > 0) " · ${formatBytes(storage.freeBytes)} free" else "",
                         style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary,
                     )
                 }
@@ -529,6 +580,7 @@ private fun LazyListScope.downloadsRootContent(
 
 private fun LazyListScope.downloadsShowContent(
     episodes: List<DownloadItem>,
+    episodeGrid: Boolean,
     speeds: Map<String, Long>,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
     onPlay: (DownloadItem) -> Unit,
@@ -552,6 +604,28 @@ private fun LazyListScope.downloadsShowContent(
         )
     }
 
+    item(key = "offline-show-hero") {
+        val cover = episodes.first()
+        val completed = episodes.filter { it.isPlayable }
+        val next = completed.firstOrNull { !watchStatusOf(it).isWatched } ?: completed.firstOrNull()
+        OfflineArtworkCard(
+            item = cover,
+            title = cover.title,
+            detail = "${completed.size} downloaded episodes",
+            poster = false,
+            onOpen = { next?.let(onPlay) },
+            onActions = null,
+            artwork = cover.background ?: cover.poster ?: cover.episodeThumbnail,
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.TextButton(onClick = { DownloadsSettingsRepository.setEpisodeGrid(!episodeGrid) }) {
+                Text(if (episodeGrid) "List view" else "Grid view")
+            }
+            Spacer(Modifier.weight(1f))
+            if (next != null) androidx.compose.material3.TextButton(onClick = { onPlay(next) }) { Text("Play next") }
+        }
+    }
+
     episodes
         .groupBy { it.seasonNumber ?: 0 }
         .toList()
@@ -570,25 +644,84 @@ private fun LazyListScope.downloadsShowContent(
                     ).joinToString(DownloadTextSeparator),
                 )
             }
-            items(items = seasonEpisodes, key = { it.id }) { item ->
-                if (item.status == DownloadStatus.Completed) {
-                    DownloadedEpisodeRow(
-                        item = item,
-                        watchStatus = watchStatusOf(item),
-                        onPlay = { onPlay(item) },
-                        onOpenActions = { onOpenActions(item) },
-                    )
-                } else {
-                    ActiveDownloadRow(
-                        item = item,
-                        speedBytesPerSecond = speeds[item.id],
-                        inShowPage = true,
-                        onToggle = item::toggleTransfer,
-                        onOpenActions = { onOpenActions(item) },
-                    )
+            if (!episodeGrid) {
+                items(items = seasonEpisodes, key = { it.id }) { item ->
+                    if (item.status == DownloadStatus.Completed) {
+                        DownloadedEpisodeRow(
+                            item = item,
+                            watchStatus = watchStatusOf(item),
+                            onPlay = { onPlay(item) },
+                            onOpenActions = { onOpenActions(item) },
+                        )
+                    } else {
+                        ActiveDownloadRow(
+                            item = item,
+                            speedBytesPerSecond = speeds[item.id],
+                            inShowPage = true,
+                            onToggle = item::toggleTransfer,
+                            onOpenActions = { onOpenActions(item) },
+                        )
+                    }
+                }
+            } else {
+                val completed = seasonEpisodes.filter { it.status == DownloadStatus.Completed }
+                items(completed.chunked(2), key = { group -> "offline-episode:" + group.joinToString("|") { it.id } }) { group ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        group.forEach { episode ->
+                            Box(Modifier.weight(1f)) {
+                                OfflineArtworkCard(
+                                    item = episode, title = episode.episodeDisplayTitle(),
+                                    detail = formatBytes(episode.sizeOnDiskBytes), poster = false,
+                                    onOpen = { onPlay(episode) }, onActions = { onOpenActions(episode) },
+                                    artwork = episode.landscapeArtwork(),
+                                )
+                            }
+                        }
+                        if (group.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                items(seasonEpisodes.filter { it.status != DownloadStatus.Completed }, key = { it.id }) { item ->
+                    ActiveDownloadRow(item, speeds[item.id], true, item::toggleTransfer) { onOpenActions(item) }
                 }
             }
         }
+}
+
+@Composable
+private fun OfflineArtworkCard(
+    item: DownloadItem,
+    title: String,
+    detail: String,
+    poster: Boolean,
+    onOpen: () -> Unit,
+    onActions: (() -> Unit)?,
+    artwork: String? = if (poster) item.posterArtwork() else item.background ?: item.poster ?: item.episodeThumbnail,
+) {
+    val tokens = MaterialTheme.nuvio
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        .background(tokens.colors.surfaceCard).combinedClickable(onClick = onOpen, onLongClick = onActions)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (poster) 2f / 3f else 16f / 9f)
+            .background(tokens.colors.surfaceCard), contentAlignment = Alignment.Center) {
+            if (artwork.isNullOrBlank()) {
+                Icon(Icons.Rounded.Movie, contentDescription = null, tint = tokens.colors.textMuted)
+            } else {
+                AsyncImage(model = artwork, contentDescription = null,
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, color = tokens.colors.textPrimary)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+            }
+            if (onActions != null) {
+                androidx.compose.material3.IconButton(onClick = onActions, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Rounded.Settings, contentDescription = "Download actions", tint = tokens.colors.textMuted)
+                }
+            }
+        }
+    }
 }
 
 @Composable

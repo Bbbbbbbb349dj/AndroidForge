@@ -59,6 +59,33 @@ internal fun LazyListScope.downloadsSettingsContent(
 ) {
     item {
         remember { DownloadsSettingsRepository.ensureLoaded() }
+        val offlineLayout by DownloadsSettingsRepository.offlineLayout.collectAsStateWithLifecycle()
+        val episodeGrid by DownloadsSettingsRepository.episodeGrid.collectAsStateWithLifecycle()
+        SettingsSection(title = "Offline appearance", isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = "Downloaded content layout",
+                    description = when (offlineLayout) {
+                        com.nuvio.app.features.downloads.OfflineContentLayout.COMPACT -> "Compact list"
+                        com.nuvio.app.features.downloads.OfflineContentLayout.CINEMATIC -> "Cinematic backdrops"
+                        com.nuvio.app.features.downloads.OfflineContentLayout.POSTERS -> "Poster grid"
+                    },
+                    isTablet = isTablet,
+                    onClick = {
+                        val choices = com.nuvio.app.features.downloads.OfflineContentLayout.entries
+                        DownloadsSettingsRepository.setOfflineLayout(choices[(offlineLayout.ordinal + 1) % choices.size])
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Episode thumbnail grid",
+                    description = "Use two-column episode artwork instead of a list",
+                    checked = episodeGrid,
+                    isTablet = isTablet,
+                    onCheckedChange = DownloadsSettingsRepository::setEpisodeGrid,
+                )
+            }
+        }
         val downloadLocationUri by DownloadsSettingsRepository.downloadLocationUri.collectAsStateWithLifecycle()
         val allowMobileData by DownloadsSettingsRepository.allowMobileDataDownloads.collectAsStateWithLifecycle()
         val showDownloadButton by DownloadsSettingsRepository.showDownloadButton.collectAsStateWithLifecycle()

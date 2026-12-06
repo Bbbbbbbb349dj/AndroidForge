@@ -125,7 +125,7 @@ internal fun DownloadedShowRow(
     val tokens = MaterialTheme.nuvio
     DownloadRow(
         artwork = {
-            DownloadThumbnail(imageUrl = cover.landscapeArtwork())
+            DownloadThumbnail(imageUrl = cover.background ?: cover.poster ?: cover.episodeThumbnail)
         },
         title = cover.title,
         subtitle = listOf(

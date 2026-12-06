@@ -42,6 +42,9 @@ data class LibraryDisplaySettingsUiState(
     val viewMode: LibraryViewMode = LibraryViewMode.Saved,
     val selectedSectionKey: String? = null,
     val selectedType: String? = null,
+    val cinematicCovers: Boolean = true,
+    val cinematicCoverColumns: Int = 2,
+    val cinematicTitleColumns: Int = 3,
 )
 
 /** Which collection the Library tab shows. */
@@ -116,6 +119,24 @@ object LibraryDisplaySettingsRepository {
         ensureLoaded()
         if (_uiState.value.selectedType == type) return
         _uiState.value = _uiState.value.copy(selectedType = type)
+        persist()
+    }
+
+    fun setCinematicCovers(enabled: Boolean) {
+        ensureLoaded()
+        _uiState.value = _uiState.value.copy(cinematicCovers = enabled)
+        persist()
+    }
+
+    fun setCinematicCoverColumns(columns: Int) {
+        ensureLoaded()
+        _uiState.value = _uiState.value.copy(cinematicCoverColumns = columns.coerceIn(1, 2))
+        persist()
+    }
+
+    fun setCinematicTitleColumns(columns: Int) {
+        ensureLoaded()
+        _uiState.value = _uiState.value.copy(cinematicTitleColumns = columns.coerceIn(2, 4))
         persist()
     }
 
@@ -371,6 +392,9 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
             viewMode = state.viewMode.name,
             selectedSectionKey = state.selectedSectionKey,
             selectedType = state.selectedType,
+            cinematicCovers = state.cinematicCovers,
+            cinematicCoverColumns = state.cinematicCoverColumns,
+            cinematicTitleColumns = state.cinematicTitleColumns,
         ),
     )
 
@@ -397,6 +421,9 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
             ?: LibraryViewMode.Saved,
         selectedSectionKey = stored?.selectedSectionKey,
         selectedType = stored?.selectedType,
+        cinematicCovers = stored?.cinematicCovers ?: true,
+        cinematicCoverColumns = stored?.cinematicCoverColumns?.coerceIn(1, 2) ?: 2,
+        cinematicTitleColumns = stored?.cinematicTitleColumns?.coerceIn(2, 4) ?: 3,
     )
 }
 
@@ -438,6 +465,9 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("view_mode") val viewMode: String? = null,
     @SerialName("selected_section_key") val selectedSectionKey: String? = null,
     @SerialName("selected_type") val selectedType: String? = null,
+    @SerialName("cinematic_covers") val cinematicCovers: Boolean = true,
+    @SerialName("cinematic_cover_columns") val cinematicCoverColumns: Int = 2,
+    @SerialName("cinematic_title_columns") val cinematicTitleColumns: Int = 3,
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =

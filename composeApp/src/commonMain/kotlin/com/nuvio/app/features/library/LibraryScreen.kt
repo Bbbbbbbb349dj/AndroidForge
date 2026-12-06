@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -251,6 +252,7 @@ fun LibraryScreen(
     }
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
     var showSortFilterSheet by rememberSaveable { mutableStateOf(false) }
+    var showCinematicPreferences by rememberSaveable { mutableStateOf(false) }
     val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
     val releaseCalendarCacheKey = remember(uiState.items) {
         LibraryReleaseCalendarCache.cacheKeyFor(uiState.items)
@@ -556,6 +558,9 @@ fun LibraryScreen(
                 ) {
                     if (sourceMode == LibraryViewMode.Saved) {
                         LibraryListManagementButton()
+                        IconButton(onClick = { showCinematicPreferences = true }) {
+                            Icon(Icons.Rounded.Settings, contentDescription = "Library appearance", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
                             LibraryLayoutMode.VERTICAL
                         } else {
@@ -696,8 +701,8 @@ fun LibraryScreen(
             val density = LocalDensity.current
             val windowShortSide = with(density) { minOf(windowSize.width, windowSize.height).toDp() }
             val isLandscape = maxWidth > maxHeight
-            val gridColumns = remember(isLandscape, windowShortSide) {
-                libraryGridColumnCount(
+            val gridColumns = remember(isLandscape, windowShortSide, displaySettings.cinematicTitleColumns) {
+                if (!isLandscape && windowShortSide < 600.dp) displaySettings.cinematicTitleColumns else libraryGridColumnCount(
                     isLandscape = isLandscape,
                     isTablet = windowShortSide >= 600.dp,
                 )
@@ -860,8 +865,8 @@ fun LibraryScreen(
                                         )
                                     }
                                 } else {
-                                    if (savedSearchQuery.isBlank()) {
-                                        cinematicLibraryCovers(librarySectionsDisplay, onOpen = { section ->
+                                    if (savedSearchQuery.isBlank() && displaySettings.cinematicCovers) {
+                                        cinematicLibraryCovers(librarySectionsDisplay, columns = displaySettings.cinematicCoverColumns, onOpen = { section ->
                                             if (uiState.sourceMode == LibrarySourceMode.LOCAL && LocalLibraryCategory.fromKey(section.type) != null) {
                                                 selectedLocalCategoryKey = section.type
                                             } else {
@@ -996,6 +1001,37 @@ fun LibraryScreen(
                 )
             }
         }
+    }
+
+    if (showCinematicPreferences) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCinematicPreferences = false },
+            title = { Text("Library appearance") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Collection covers", Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = displaySettings.cinematicCovers,
+                            onCheckedChange = LibraryDisplaySettingsRepository::setCinematicCovers)
+                    }
+                    Text("Collection cover columns")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 2).forEach { columns ->
+                            androidx.compose.material3.FilterChip(selected = columns == displaySettings.cinematicCoverColumns,
+                                onClick = { LibraryDisplaySettingsRepository.setCinematicCoverColumns(columns) }, label = { Text(columns.toString()) })
+                        }
+                    }
+                    Text("Title grid columns")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(2, 3, 4).forEach { columns ->
+                            androidx.compose.material3.FilterChip(selected = columns == displaySettings.cinematicTitleColumns,
+                                onClick = { LibraryDisplaySettingsRepository.setCinematicTitleColumns(columns) }, label = { Text(columns.toString()) })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCinematicPreferences = false }) { Text("Done") } },
+        )
     }
 
     LibrarySortFilterBottomSheet(
@@ -2333,11 +2369,12 @@ private fun LibraryCalendarGlyph(
 
 private fun LazyListScope.cinematicLibraryCovers(
     sections: List<LibraryDisplaySection>,
+    columns: Int,
     onOpen: (LibrarySection) -> Unit,
 ) {
     val covers = sections.filter { it.source != null }
     if (covers.isEmpty()) return
-    items(covers.chunked(2), key = { pair -> "cinematic-covers:" + pair.joinToString(":") { it.type } }) { pair ->
+    items(covers.chunked(columns), key = { pair -> "cinematic-covers:" + pair.joinToString(":") { it.type } }) { pair ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             pair.forEach { section ->
@@ -2348,7 +2385,7 @@ private fun LazyListScope.cinematicLibraryCovers(
                     Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(tokens.colors.surfaceCard)
                         .clickable { onOpen(source) },
                 ) {
-                    Box(Modifier.fillMaxWidth().height(100.dp)) {
+                    Box(Modifier.fillMaxWidth().height(if (columns == 1) 150.dp else 100.dp)) {
                         AsyncImage(model = artwork?.banner ?: artwork?.poster, contentDescription = null,
                             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .5f)))))
@@ -2363,7 +2400,7 @@ private fun LazyListScope.cinematicLibraryCovers(
                     }
                 }
             }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
+            repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

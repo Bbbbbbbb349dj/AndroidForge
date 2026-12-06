@@ -10,7 +10,28 @@ import kotlinx.coroutines.flow.asStateFlow
  * current device is fine using mobile data for downloads, and where downloads are saved,
  * are inherently per-device facts, not per-profile ones.
  */
+enum class OfflineContentLayout { COMPACT, CINEMATIC, POSTERS }
+
 object DownloadsSettingsRepository {
+    private const val OFFLINE_LAYOUT_KEY = "offline_content_layout"
+    private const val EPISODE_GRID_KEY = "offline_episode_grid"
+    private val _offlineLayout = MutableStateFlow(OfflineContentLayout.COMPACT)
+    val offlineLayout: StateFlow<OfflineContentLayout> = _offlineLayout.asStateFlow()
+    private val _episodeGrid = MutableStateFlow(true)
+    val episodeGrid: StateFlow<Boolean> = _episodeGrid.asStateFlow()
+
+    fun setOfflineLayout(layout: OfflineContentLayout) {
+        ensureLoaded()
+        _offlineLayout.value = layout
+        DownloadsSettingsStorage.saveString(OFFLINE_LAYOUT_KEY, layout.name)
+    }
+
+    fun setEpisodeGrid(enabled: Boolean) {
+        ensureLoaded()
+        _episodeGrid.value = enabled
+        DownloadsSettingsStorage.saveString(EPISODE_GRID_KEY, enabled.toString())
+    }
+
     private const val PREFERRED_RESOLUTION_KEY = "preferred_download_resolution"
     private const val BACKGROUND_DOWNLOADS_KEY = "ios_background_downloads"
     private const val SMART_ENABLED_KEY = "smart_downloads_enabled"
@@ -51,6 +72,8 @@ object DownloadsSettingsRepository {
     fun ensureLoaded() {
         if (hasLoaded) return
         hasLoaded = true
+        _offlineLayout.value = OfflineContentLayout.entries.firstOrNull { it.name == DownloadsSettingsStorage.loadString(OFFLINE_LAYOUT_KEY) } ?: OfflineContentLayout.COMPACT
+        _episodeGrid.value = DownloadsSettingsStorage.loadString(EPISODE_GRID_KEY)?.let { it == "true" } ?: true
         _allowMobileDataDownloads.value = DownloadsSettingsStorage.loadAllowMobileDataDownloads() ?: false
         _showDownloadButton.value = DownloadsSettingsStorage.loadShowDownloadButton() ?: true
         _preferredResolution.value = DownloadPreferredResolution.fromStorage(DownloadsSettingsStorage.loadString(PREFERRED_RESOLUTION_KEY))
