@@ -71,6 +71,10 @@ internal suspend fun PlaybackException.toDisplayMessage(): String {
         }
     }
 
+    findCause<MediaResponseException>()?.let { sourceFailure ->
+        return "${sourceFailure.message} [$errorCodeName]"
+    }
+
     // The provider returned something that is not video, such as an error page.
     if (findCause<UnrecognizedInputFormatException>() != null) {
         return getString(Res.string.player_error_source_invalid_content, errorCodeName)

@@ -59,3 +59,28 @@ PlaybackBuffering/LivePlayback/PlaybackReopenRecovery; features/downloads/Androi
 workers/schedulers; metadata/details/home repositories; subtitle caches/controllers;
 MPV/native networking and engine packaging; diagnostics and settings. These are not
 all line-reviewed. The per-requirement manifest records remaining scope.
+
+## Implemented media response boundary
+`PlayerPlaybackNetworking.playbackHttpClient` now installs
+`MediaResponseValidationInterceptor`: after final redirect and before OkHttpDataSource
+returns bytes to the extractor/cache. Common `MediaResponseValidation` uses Long
+positions, validates 206 Content-Range and lengths, refuses a 200 nonzero range and
+an oversized/unknown-length bounded 200 response (no whole-file index fallback).
+At offset zero only, up to 512 bytes are peeked non-destructively to reject confirmed
+HTML/JSON/XML errors independently of declared MIME. Unknown legitimate formats,
+HLS/DASH/TTML/ASS/VTT/SRT remain for their actual parsers. Body EOF checks distinguish
+truncation; genuine HTTP errors remain Media3 HTTP errors. `PlaybackErrorMessages`
+exposes source-validation failures without presenting them as codec failures.
+
+A network interceptor rejects HTTPS downgrades and removes Authorization,
+Proxy-Authorization and Cookie on cross-origin media redirects. Normal TLS trust
+and same-origin provider headers remain intact. The legacy HttpURLConnection and
+YouTube-specific paths have NOT yet been unified; the new checks do not constitute
+completion of request5/7/11 across all engines.
+
+`PlaybackNetworkEvents` reports actual per-call DNS, connect(includingTLS), TLS,
+request-to-response-header latency, body-consumption interval/bytes and total time
+with connection reuse/protocol and opaque IDs. Body rate includes consumer stalls;
+it is not a pure link-capacity estimate. Header TTFB is not asserted to be first
+video-byte latency. Failed-attempt phase accounting and first-body-byte timing
+still need expansion. No signed URL/header/body content is emitted by these events.

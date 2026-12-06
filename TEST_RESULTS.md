@@ -15,3 +15,9 @@ not functional playback acceptance. New tests and CI results are appended here.
 - `git diff --check`: PASS at this checkpoint.
 - Android host compilation/full host suite/lint still pending. Local `java` and
   Android SDK are absent; GitHub Actions will supply those tools.
+
+## HTTP validation implementation (pending Kotlin execution)
+Added common 64-bit range validation tests and MockWebServer/Robolectric integration
+cases on the actual Media3 factory for HTML-with-200 rejection, bounded replay of
+sniff bytes, wrong-MIME acceptance, >4GB ranges, ignored-range rejection, preserving
+HTTP404, and cross-origin Cookie isolation. These tests are **not yet run**.

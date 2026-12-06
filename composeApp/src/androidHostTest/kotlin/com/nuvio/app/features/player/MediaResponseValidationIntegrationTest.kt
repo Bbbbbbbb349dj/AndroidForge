@@ -1,0 +1,88 @@
+package com.nuvio.app.features.player
+
+import android.app.Application
+import android.net.Uri
+import androidx.media3.datasource.DataSpec
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.IOException
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class MediaResponseValidationIntegrationTest {
+    private val client = OkHttpClient.Builder().addInterceptor(MediaResponseValidationInterceptor()).build()
+
+    @Test fun htmlWithSuccessStatusIsRejectedOnActualMedia3Path() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type", "video/mp4").setBody("<!DOCTYPE html><html>404 Not Found</html>"))
+            val source = PlayerPlaybackNetworking.createHttpDataSourceFactory().createDataSource()
+            try {
+                val error = assertFailsWith<IOException> { source.open(DataSpec(Uri.parse(server.url("/video").toString()))) }
+                var cause: Throwable? = error
+                while (cause != null && cause !is MediaResponseException) cause = cause.cause
+                assertEquals(MediaResponseFailure.INVALID_CONTENT, (cause as? MediaResponseException)?.failure)
+            } finally { source.close() }
+        }
+    }
+
+    @Test fun sniffedBytesAreNotConsumedAndWrongMimeIsAccepted() {
+        MockWebServer().use { server ->
+            val bytes = byteArrayOf(0x1a, 0x45, 0xdf.toByte(), 0xa3.toByte(), 0, 1, 2, 3)
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody(okio.Buffer().write(bytes)))
+            client.newCall(Request.Builder().url(server.url("/mkv")).build()).execute().use {
+                assertContentEquals(bytes, it.body!!.bytes())
+            }
+        }
+    }
+
+    @Test fun ignoredNonzeroRangeFailsBeforeReturningBody() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("wrong bytes"))
+            val error = assertFailsWith<MediaResponseException> {
+                client.newCall(Request.Builder().url(server.url("/index")).header("Range", "bytes=5000000000-5000000010").build()).execute()
+            }
+            assertEquals(MediaResponseFailure.INVALID_RANGE, error.failure)
+        }
+    }
+
+    @Test fun validTailRangeDoesNotSniffArbitraryIndexBytesAsHtml() {
+        MockWebServer().use { server ->
+            val bytes = "<html>".toByteArray()
+            server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 5000000000-5000000005/5000000006").setBody("<html>"))
+            client.newCall(Request.Builder().url(server.url("/index")).header("Range", "bytes=5000000000-").build()).execute().use {
+                assertContentEquals(bytes, it.body!!.bytes())
+            }
+        }
+    }
+
+    @Test fun actualHttp404IsPreservedForStatusSpecificRecovery() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(404).setBody("<html>Not found</html>"))
+            client.newCall(Request.Builder().url(server.url("/gone")).build()).execute().use {
+                assertEquals(404, it.code)
+            }
+        }
+    }
+
+    @Test fun cookiesDoNotLeakAcrossRedirectOrigins() {
+        MockWebServer().use { origin ->
+            MockWebServer().use { cdn ->
+                origin.enqueue(MockResponse().setResponseCode(302).setHeader("Location", cdn.url("/target")))
+                cdn.enqueue(MockResponse().setBody("media"))
+                PlayerPlaybackNetworking.playbackHttpClient.newCall(Request.Builder().url(origin.url("/start")).header("Cookie", "secret=value").build()).execute().close()
+                assertEquals("secret=value", origin.takeRequest().getHeader("Cookie"))
+                assertNull(cdn.takeRequest().getHeader("Cookie"))
+            }
+        }
+    }
+}

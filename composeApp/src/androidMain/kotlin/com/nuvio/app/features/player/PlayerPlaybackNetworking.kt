@@ -24,12 +24,31 @@ internal object PlayerPlaybackNetworking {
     internal val playbackHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .dns(IPv4FirstDns())
+            .eventListenerFactory { PlaybackNetworkEvents() }
             .connectTimeout(25, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
+            .addInterceptor(MediaResponseValidationInterceptor())
+            .addNetworkInterceptor { chain ->
+                val request = chain.request()
+                val origin = chain.call().request().url
+                if (origin.isHttps && !request.url.isHttps) {
+                    throw MediaResponseException(MediaResponseFailure.UNSAFE_REDIRECT, "HTTPS media redirected to insecure HTTP")
+                }
+                val sameOrigin = request.url.scheme == origin.scheme &&
+                    request.url.host == origin.host && request.url.port == origin.port
+                // OkHttp strips Authorization on redirect, but provider-supplied Cookie also
+                // needs origin isolation. Referer/Origin are retained for CDN compatibility.
+                val safeRequest = if (sameOrigin) request else request.newBuilder()
+                    .removeHeader("Authorization")
+                    .removeHeader("Proxy-Authorization")
+                    .removeHeader("Cookie")
+                    .build()
+                chain.proceed(safeRequest)
+            }
             .addInterceptor(NetworkErrorInterceptor())
             .addInterceptor(SentryNetworkBreadcrumbInterceptor())
             .build()
