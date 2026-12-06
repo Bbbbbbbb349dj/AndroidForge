@@ -454,22 +454,6 @@ private fun ExoPlayerSurface(
         resolvedMediaItem.isLocalFileSource()
     }
 
-    val extractorsFactory = remember(sourceUrl, liveStream) {
-        DefaultExtractorsFactory()
-            .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or liveTsExtractorFlags(liveStream))
-            .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
-            .let { factory -> // AutoSync hook: no observation while disabled.
-                AutoSyncPreferencesRepository.ensureLoaded()
-                if (AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) {
-                    AudioSyncFallback.initialize(context)
-                    val audioDelegate = if (AudioSyncSettings.fallbackEnabled.value) {
-                        AudioSyncTaps.wrapExtractors(factory, sourceUrl)
-                    } else factory
-                    AutoSyncExtractorsFactory(audioDelegate, sourceUrl)
-                } else factory
-            }
-            .let { factory -> aiostreamsAss?.extractors(factory) ?: factory }
-    }
     val drm = remember(sourceUrl) { PlaybackDrmRegistry.forUrl(sourceUrl) }
     val drmSessionManagerProvider = remember(drm, sanitizedSourceHeaders) {
         drm?.exoDrmSessionManagerProvider(sanitizedSourceHeaders)
@@ -524,6 +508,28 @@ private fun ExoPlayerSurface(
         ).countingNetworkBytes(networkBytesRead, startupProgress)
     }
 
+    val matroskaIndexGate = remember(startupProgress) {
+        if (!liveStream && !isLocalFileSource && !useYoutubeChunkedPlayback && (initialPositionMs ?: 0L) <= 0L)
+            MatroskaIndexGate() else null
+    }
+    DisposableEffect(matroskaIndexGate) { onDispose { matroskaIndexGate?.close() } }
+    val extractorsFactory = remember(sourceUrl, liveStream, dataSourceFactory, matroskaIndexGate) {
+        DefaultExtractorsFactory()
+            .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or liveTsExtractorFlags(liveStream))
+            .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
+            .let { factory -> // AutoSync hook: no observation while disabled.
+                AutoSyncPreferencesRepository.ensureLoaded()
+                if (AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) {
+                    AudioSyncFallback.initialize(context)
+                    val audioDelegate = if (AudioSyncSettings.fallbackEnabled.value) {
+                        AudioSyncTaps.wrapExtractors(factory, sourceUrl)
+                    } else factory
+                    AutoSyncExtractorsFactory(audioDelegate, sourceUrl)
+                } else factory
+            }
+            .let { factory -> aiostreamsAss?.extractors(factory) ?: factory }
+            .withDeferredMatroskaCues(dataSourceFactory, matroskaIndexGate, Uri.parse(sourceUrl))
+    }
     LaunchedEffect(playerSourceKey) {
         InAppLogger.info(
             "ExoPlayer/Android",
@@ -736,6 +742,8 @@ private fun ExoPlayerSurface(
                 extractorsFactory = extractorsFactory,
                 renderersFactory = renderersFactory,
                 audioDelayUsProvider = audioDelayUs::get,
+                matroskaIndexGate = matroskaIndexGate,
+                requestUri = Uri.parse(sourceUrl),
             ).also { builtPlayer ->
                 builtPlayer.getAssHandlerCompat()?.applyAssFontScaleCompat(
                     playerSettings.assSubtitleStyle.assScale.toFloat(),
@@ -1202,6 +1210,7 @@ private fun ExoPlayerSurface(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying && exoPlayer.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) {
                     startupProgress.audioStarted()
+                    matroskaIndexGate?.playbackEstablished()
                 } else if (isPlaying && startupProgress.snapshot().playbackEstablished) {
                     startupProgress.stage(PlaybackStartupStage.PLAYING)
                 }
@@ -1218,6 +1227,7 @@ private fun ExoPlayerSurface(
 
             override fun onRenderedFirstFrame() {
                 startupProgress.firstFrame()
+                matroskaIndexGate?.playbackEstablished()
                 UsenetPlayback.onFirstFrame(sourceUrl)
                 InAppLogger.info(
                     "ExoPlayer/Android",
@@ -1461,6 +1471,7 @@ private fun ExoPlayerSurface(
                 override fun releaseForExit() {
                     startupProgress.stage(PlaybackStartupStage.CANCELLED)
                     playbackCallScope.close()
+                    matroskaIndexGate?.close()
                     sidecarController.stopSidecarAddonSubtitle(clearView = true)
                     exoPlayer.stop()
                     exoPlayer.clearMediaItems()
@@ -1518,6 +1529,7 @@ private fun ExoPlayerSurface(
                 }
 
                 override fun abortStartup() {
+                    matroskaIndexGate?.cancelActive()
                     // stop() cancels Media3 loaders; cancel the scoped calls as well so a blocked
                     // synchronous HTTP read does not wait for the socket read timeout.
                     startupProgress.stage(PlaybackStartupStage.FAILED)

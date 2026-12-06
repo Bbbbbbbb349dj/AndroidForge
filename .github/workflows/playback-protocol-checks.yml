@@ -11,6 +11,10 @@ on:
       - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PlaybackStartupProgressTest.kt
       - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStallResume.kt
       - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PlaybackStallResumeTest.kt
+      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MatroskaStartupPlan.kt
+      - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/MatroskaStartupPlanTest.kt
+      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MatroskaChapterParser.kt
+      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerChapter.kt
       - qa/run_protocol_checks.py
       - .github/workflows/playback-protocol-checks.yml
 permissions:

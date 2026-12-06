@@ -36,12 +36,17 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
     extractorsFactory: ExtractorsFactory = DefaultExtractorsFactory(),
     renderersFactory: RenderersFactory = DefaultRenderersFactory(context),
     audioDelayUsProvider: () -> Long = { 0L },
+    matroskaIndexGate: MatroskaIndexGate? = null,
+    requestUri: android.net.Uri? = null,
 ): ExoPlayer {
     val assHandler = AssHandler()
     val assSubtitleParserFactory = CompatAssSubtitleParserFactory(assHandler)
     val assExtractorsFactory = extractorsFactory.withAssMkvSupportCompat(
         subtitleParserFactory = assSubtitleParserFactory,
-        assHandler = assHandler
+        assHandler = assHandler,
+        dataSourceFactory = dataSourceFactory,
+        gate = matroskaIndexGate,
+        requestUri = requestUri,
     )
 
     val mediaSourceFactory = DefaultMediaSourceFactory(
@@ -140,17 +145,27 @@ private class CompatAssSubtitleParserFactory(
 @OptIn(UnstableApi::class)
 private fun ExtractorsFactory.withAssMkvSupportCompat(
     subtitleParserFactory: SubtitleParser.Factory,
-    assHandler: AssHandler
+    assHandler: AssHandler,
+    dataSourceFactory: DataSource.Factory,
+    gate: MatroskaIndexGate?,
+    requestUri: android.net.Uri?,
 ): ExtractorsFactory {
-    return ExtractorsFactory {
-        val extractors = createExtractors()
+    val base = this
+    fun wrap(extractors: Array<androidx.media3.extractor.Extractor>, uri: android.net.Uri?, headers: Map<String, List<String>>): Array<androidx.media3.extractor.Extractor> {
         extractors.forEachIndexed { index, extractor ->
-            if (extractor.underlyingImplementation is MatroskaExtractor) {
-                extractors[index] = extractor.replaceInnermostExtractor(
-                    AssMatroskaExtractor(subtitleParserFactory, assHandler),
-                )
+            if (extractor.underlyingImplementation is MatroskaExtractor || extractor.underlyingImplementation is DeferredMatroskaExtractor) {
+                val replacement = if (gate != null && uri != null) DeferredMatroskaExtractor(
+                    { flags -> AssMatroskaExtractor(subtitleParserFactory, assHandler, flags) },
+                    uri, headers, dataSourceFactory, gate, requestUri ?: uri,
+                ) else AssMatroskaExtractor(subtitleParserFactory, assHandler)
+                extractors[index] = extractor.replaceInnermostExtractor(replacement)
             }
         }
-        extractors
+        return extractors
+    }
+    return object : ExtractorsFactory {
+        override fun createExtractors() = wrap(base.createExtractors(), null, emptyMap())
+        override fun createExtractors(uri: android.net.Uri, responseHeaders: Map<String, List<String>>) =
+            wrap(base.createExtractors(uri, responseHeaders), uri, responseHeaders)
     }
 }

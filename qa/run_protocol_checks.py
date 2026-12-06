@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = Path('com/nuvio/app/features/player')
-CASES = ('MediaResponseValidation', 'PlaybackStartupProgress', 'PlaybackStallResume')
+CASES = ('MediaResponseValidation', 'PlaybackStartupProgress', 'PlaybackStallResume', 'MatroskaStartupPlan')
 
 
 def main():
@@ -25,7 +25,8 @@ def main():
     classpath = os.pathsep.join(map(str, jars))
     with tempfile.TemporaryDirectory(prefix='protocol-checks-') as directory:
         work = Path(directory)
-        sources = []
+        sources = [ROOT / 'composeApp/src/commonMain/kotlin' / BASE / f'{name}.kt'
+                   for name in ('MatroskaChapterParser', 'PlayerChapter')]
         calls = []
         for case in CASES:
             sources.append(ROOT / 'composeApp/src/commonMain/kotlin' / BASE / f'{case}.kt')

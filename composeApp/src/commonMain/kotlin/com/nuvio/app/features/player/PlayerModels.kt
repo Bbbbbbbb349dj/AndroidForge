@@ -341,11 +341,6 @@ data class AnimeEnhancementStatus(
     val outputHeight: Int,
 )
 
-data class PlayerChapter(
-    val title: String,
-    val startMs: Long,
-)
-
 /** A decoded video frame shown while the user drags the playback timeline. */
 data class PlayerSeekPreview(
     val positionMs: Long,

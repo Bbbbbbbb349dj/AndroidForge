@@ -39,6 +39,7 @@ internal object MatroskaChapterParser {
         val segmentDataStart: Long,
         val seekHeadPosition: Long?,
         val chaptersPosition: Long?,
+        val segmentEnd: Long? = null,
     )
 
     /** Where the SeekHead and Chapters start, from the head of the file. Null when not Matroska. */
@@ -67,7 +68,7 @@ internal object MatroskaChapterParser {
             if (chapters != null) break
             position = element.end ?: break
         }
-        return TopLevelLayout(segmentDataStart, seekHead, chapters)
+        return TopLevelLayout(segmentDataStart, seekHead, chapters, segment.end)
     }
 
     /** Element id to its position relative to the Segment payload, from a whole SeekHead element. */

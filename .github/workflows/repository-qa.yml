@@ -62,6 +62,8 @@ jobs:
             python3 -m unittest discover -s tests -p "$test" -v
           done
           python3 -m unittest discover -s tests -p test_latest_player_batch_fixes.py -k runtime_wiring -v
+      - name: Install fixture generator runtime (synthetic media only)
+        run: python3 -m pip install imageio-ffmpeg==0.8.2
       - name: Run complete Android host suite without historical include filters
         if: ${{ !cancelled() }}
         id: host

@@ -141,7 +141,11 @@ def main():
     parser.add_argument('--large-size', type=int, default=5_000_000_000)
     args = parser.parse_args()
     if not args.ffmpeg:
-        parser.error('--ffmpeg is required when FFmpeg is not on PATH')
+        try:
+            import imageio_ffmpeg
+            args.ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        except ImportError:
+            parser.error('--ffmpeg is required; alternatively install imageio-ffmpeg==0.8.2')
     args.output.mkdir(parents=True, exist_ok=True)
     def run(*flags):
         subprocess.run([args.ffmpeg, '-hide_banner', '-loglevel', 'error', '-y', *map(str, flags)], check=True)
