@@ -36,6 +36,24 @@ for method in exoPlayerScreenSurvivesStartupAndReentry libmpvPlayerScreenSurvive
   adb logcat -d -b all > "playback-renderer-evidence/logcat-$method.txt"
   adb exec-out run-as com.nuviodebug.com cat shared_prefs/nuvio_local_crash_diagnostics.xml > "playback-renderer-evidence/crash-$method.xml" 2>/dev/null || true
 done
+# Expose the all-engine screen outcome before the longer rendering benchmarks finish.
+if [[ -n "${GH_TOKEN:-}" && -n "${GITHUB_REPOSITORY:-}" ]]; then
+  SCREEN_FAILED="$screen_failed" python3 - <<'PY_CHECK'
+import json, os
+from pathlib import Path
+root = Path('playback-renderer-evidence')
+parts = []
+for pattern in ('screen-*.txt', 'crash-*.xml'):
+    for path in sorted(root.glob(pattern)):
+        parts.append(path.name + '\n' + path.read_text(errors='replace')[:6500])
+payload = dict(name='player-screen-startup-evidence', head_sha=os.environ['GITHUB_SHA'],
+               status='completed', conclusion='failure' if os.environ['SCREEN_FAILED'] == '1' else 'success',
+               output=dict(title='Complete PlayerScreen lifecycle only; not rendered-frame certification',
+                           summary=('```text\n' + '\n'.join(parts))[:55000] + '\n```'))
+(root / 'early-screen-result.json').write_text(json.dumps(payload))
+PY_CHECK
+  gh api "repos/$GITHUB_REPOSITORY/check-runs" --input playback-renderer-evidence/early-screen-result.json >/dev/null || true
+fi
 adb shell am instrument -w -r \
   -e class com.nuvio.android.PlaybackStartupFixtureTest \
   -e fixture_url http://127.0.0.1:8088 \
