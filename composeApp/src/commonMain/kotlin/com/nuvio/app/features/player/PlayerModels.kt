@@ -161,6 +161,7 @@ enum class AndroidPlaybackEngine(
     Auto("Auto"),
     ExoPlayer("Nuvio (ExoPlayer)"),
     Libmpv("libmpv"),
+    AndroidNative("Android native"),
 }
 
 enum class AndroidLibmpvVideoOutput(

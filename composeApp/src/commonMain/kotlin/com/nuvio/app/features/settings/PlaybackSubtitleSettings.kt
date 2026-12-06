@@ -148,7 +148,7 @@ internal fun PlaybackSubtitleSettings(
                 enabled = subtitleRenderingEnabled,
                 onStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
             )
-            val showLibassSettings = !isIos && settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
+            val showLibassSettings = !isIos && settings.androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer)
             if (showLibassSettings) {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(

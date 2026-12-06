@@ -3948,4 +3948,5 @@
     <string name="player_startup_decoder">Initializing decoder…</string>
     <string name="player_startup_waiting_frame">Waiting for first frame…</string>
     <string name="player_startup_recovering">Recovering playback…</string>
+    <string name="settings_playback_engine_android_native_description">Independent Android native decoder and renderer. Uses the shared byte pipeline for progressive media; protected/adaptive media and rich subtitles use the primary renderer.</string>
 </resources>

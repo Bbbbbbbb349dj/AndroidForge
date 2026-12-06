@@ -103,7 +103,7 @@ internal fun PlaybackAudioSettings(
         if (!isIos) {
             // The downmix runs in the app's FFmpeg decoder, which ExoPlayer only prefers with that decoder priority.
             val downmixAvailable = !settings.externalPlayerEnabled &&
-                settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv &&
+                settings.androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer) &&
                 settings.decoderPriority == 2
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_downmix_section),

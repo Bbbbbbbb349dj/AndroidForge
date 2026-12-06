@@ -3,7 +3,14 @@ package com.nuvio.app.features.player
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
+enum class CompatibilityPreparationMode { REMUX, AUDIO, VIDEO }
+
 interface PlayerEngineController {
+    val supportsCompatibilityPreparation: Boolean get() = false
+    /** False explicitly means unsupported/busy; callers must not present an enabled success. */
+    fun prepareCompatibilityCopy(mode: CompatibilityPreparationMode): Boolean = false
+    fun cancelCompatibilityPreparation(): Boolean = false
+
     val playbackEngine: AndroidPlaybackEngine? get() = null
     val supportsNightMode: Boolean get() = true
     fun play()

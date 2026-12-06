@@ -28,7 +28,7 @@ internal fun visiblePlaybackSections(
     p2pVisible: Boolean,
 ): List<PlaybackSection> = PlaybackSection.entries.filter { section ->
     when (section) {
-        PlaybackSection.Buffer -> !ios && engine != AndroidPlaybackEngine.Libmpv
+        PlaybackSection.Buffer -> !ios && engine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer)
         PlaybackSection.P2p -> p2pVisible
         else -> true
     }

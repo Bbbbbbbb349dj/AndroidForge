@@ -22,7 +22,7 @@ internal fun PlaybackBufferSettings(
     isTablet: Boolean,
     settings: PlayerSettingsUiState,
 ) {
-    val exoOptionsEnabled = !settings.externalPlayerEnabled && settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
+    val exoOptionsEnabled = !settings.externalPlayerEnabled && settings.androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer)
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
             title = stringResource(Res.string.settings_playback_page_buffer),

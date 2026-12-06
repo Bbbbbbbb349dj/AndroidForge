@@ -1,42 +1,52 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.network.MediaPriority
+import com.nuvio.app.core.network.MediaRequestContext
+import com.nuvio.app.core.network.MediaRequestScheduler
 import okhttp3.Call
+import java.util.concurrent.atomic.AtomicLong
 
-/** Cancels only this playback session; shared HTTP pools and unrelated playback stay alive. */
-internal class PlaybackCallScope {
+/** One owner for calls, prefetch workers, native bridges and other session-owned work. */
+internal class PlaybackCallScope(val priority: MediaPriority = MediaPriority.MEDIA, startup: Boolean = false) {
+    val owner = ids.incrementAndGet()
     private val calls = mutableSetOf<Call>()
+    private val cancellations = mutableSetOf<() -> Unit>()
     private var closed = false
     private var accepting = true
-
+    init { if (startup) MediaRequestScheduler.starting(owner) }
+    fun playing() = MediaRequestScheduler.playing(owner)
+    fun buffer(millis: Long) = MediaRequestScheduler.buffer(owner, millis)
     fun register(call: Call) = synchronized(this) {
         if (closed || !accepting) call.cancel() else calls.add(call)
         Unit
     }
-
     fun finished(call: Call) = synchronized(this) { calls.remove(call); Unit }
-
-    fun cancelActive() {
-        val active = synchronized(this) {
+    fun onCancel(action: () -> Unit): AutoCloseable {
+        synchronized(this) {
+            if (closed || !accepting) action() else cancellations.add(action)
+        }
+        return AutoCloseable { synchronized(this) { cancellations.remove(action) } }
+    }
+    fun cancelActive() = cancel(permanent = false)
+    fun close() = cancel(permanent = true)
+    private fun cancel(permanent: Boolean) {
+        val work = synchronized(this) {
+            if (permanent) closed = true
             accepting = false
-            calls.toList().also { calls.clear() }
+            val work = calls.toList() to cancellations.toList()
+            calls.clear()
+            cancellations.clear()
+            work
         }
-        active.forEach(Call::cancel)
+        MediaRequestScheduler.finished(owner)
+        work.first.forEach(Call::cancel)
+        work.second.forEach { it() }
     }
-
-    /** Only an explicit retry can accept new calls; disposal cannot be undone. */
-    fun resume() = synchronized(this) {
-        if (!closed) accepting = true
+    fun resume(startup: Boolean = false) = synchronized(this) {
+        if (!closed) { accepting = true; if (startup) MediaRequestScheduler.starting(owner) }
     }
-
-    fun close() {
-        val active = synchronized(this) {
-            closed = true
-            calls.toList().also { calls.clear() }
-        }
-        active.forEach(Call::cancel)
+    fun factory(upstream: Call.Factory, priority: MediaPriority = this.priority): Call.Factory = Call.Factory { request ->
+        upstream.newCall(request.newBuilder().tag(MediaRequestContext::class.java, MediaRequestContext(owner, priority)).build()).also(::register)
     }
-
-    fun factory(upstream: Call.Factory): Call.Factory = Call.Factory { request ->
-        upstream.newCall(request).also(::register)
-    }
+    private companion object { val ids = AtomicLong() }
 }

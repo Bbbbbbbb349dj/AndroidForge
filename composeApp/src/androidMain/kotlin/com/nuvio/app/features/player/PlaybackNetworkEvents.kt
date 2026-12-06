@@ -55,13 +55,14 @@ internal class PlaybackNetworkEvents(private val onFinished: (Call) -> Unit = {}
         bytes += byteCount
         bodyMs += now() - bodyStarted
     }
-    override fun callEnd(call: Call) { onFinished(call); report("complete") }
+    override fun callEnd(call: Call) { onFinished(call); report("complete", call) }
     override fun callFailed(call: Call, ioe: IOException) {
         onFinished(call)
         // No exception message: transport exceptions can contain signed URLs or credentials.
-        report("failed:${ioe.javaClass.simpleName}")
+        report("failed:${ioe.javaClass.simpleName}", call)
     }
-    private fun report(outcome: String) {
+    private fun report(outcome: String, call: Call) {
+        PlaybackTransferStats.sample(bytes, bodyMs, headersTtfbMs, call.request().header("Range") != null, dnsMs, connectMs, tlsMs)
         val total = (now() - started).coerceAtLeast(0L)
         val bodyKbps = if (bodyMs > 0L) bytes.toDouble() * 8.0 / bodyMs else 0.0
         InAppLogger.info("Player/NetworkTiming", "request=$id outcome=$outcome protocol=$protocol " +

@@ -35,6 +35,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Nuvio Enhanced settings, so Copy last crash report in Advanced
         // > Diagnostics can show them. Without this, no report is saved.
         CrashDiagnostics.initialize(this)
+        com.nuvio.app.features.player.PlaybackTransferStats.initialize(this)
         // The removed application updater registered no jobs/alarms/work requests.
         // Drop only its legacy data; extension updates and media downloads are unrelated.
         deleteSharedPreferences("nuvio_updater")

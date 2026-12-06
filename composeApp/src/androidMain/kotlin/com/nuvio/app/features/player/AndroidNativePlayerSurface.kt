@@ -1,0 +1,319 @@
+package com.nuvio.app.features.player
+
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.os.Build
+import android.os.SystemClock
+import android.view.Surface
+import android.view.TextureView
+import android.graphics.SurfaceTexture
+import android.graphics.Matrix
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Independent Android NuPlayer/Stagefright backend. No bundled/keyed native SDK. */
+@Composable
+internal fun AndroidNativePlayerSurface(
+    sourceUrl: String,
+    headers: Map<String, String>,
+    initialPositionMs: Long?,
+    playWhenReady: Boolean,
+    resizeMode: PlayerResizeMode,
+    modifier: Modifier,
+    onControllerReady: (PlayerEngineController) -> Unit,
+    onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
+    onError: (String?) -> Unit,
+    onRequiresPrimaryRenderer: (positionMs: Long, externalSubtitle: String?) -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current
+    var attempt by remember(sourceUrl) { mutableIntStateOf(0) }
+    var resumeMs by remember(sourceUrl) { mutableLongStateOf(initialPositionMs ?: 0L) }
+    key(sourceUrl, attempt) {
+        val player = remember { MediaPlayer() }
+        val progress = remember { PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime) }
+        val data = remember { PlaybackMediaDataSource(context, sourceUrl, headers, com.nuvio.app.core.network.MediaPriority.MEDIA, progress) }
+        val disposed = remember { AtomicBoolean() }
+        var prepared by remember { mutableStateOf(false) }
+        var desiredPlay by remember { mutableStateOf(playWhenReady) }
+        var playing by remember { mutableStateOf(false) }
+        var ended by remember { mutableStateOf(false) }
+        var buffering by remember { mutableStateOf(true) }
+        var bufferedPercent by remember { mutableIntStateOf(0) }
+        var text by remember { mutableStateOf<String?>(null) }
+        var subtitleDelay by remember { mutableIntStateOf(0) }
+        var volume by remember { mutableFloatStateOf(1f) }
+        var muted by remember { mutableStateOf(false) }
+        var playbackSpeed by remember { mutableFloatStateOf(1f) }
+        var applyPreparedPreferences by remember { mutableStateOf<(() -> Unit)?>(null) }
+        var lifecyclePaused by remember { mutableStateOf(false) }
+        var nativeSurface by remember { mutableStateOf<Surface?>(null) }
+        var texture by remember { mutableStateOf<TextureView?>(null) }
+        val snapshotSink by rememberUpdatedState(onSnapshot)
+        val errorSink by rememberUpdatedState(onError)
+        val fallback by rememberUpdatedState(onRequiresPrimaryRenderer)
+        fun position(): Long = if (prepared && !disposed.get()) runCatching { player.currentPosition.toLong() }.getOrDefault(resumeMs) else resumeMs
+        fun tracks(type: Int): List<Pair<Int, MediaPlayer.TrackInfo>> = if (prepared && !disposed.get()) runCatching {
+            player.trackInfo.mapIndexedNotNull { index, track -> (index to track).takeIf { track.trackType == type } }
+        }.getOrDefault(emptyList()) else emptyList()
+        fun release() {
+            if (!disposed.compareAndSet(false, true)) return
+            progress.stage(PlaybackStartupStage.CANCELLED)
+            data.cancel()
+            prepared = false
+            playing = false
+            player.release()
+            data.close()
+            nativeSurface?.release()
+        }
+        fun updateTransform() {
+            if (disposed.get()) return
+            val view = texture ?: return
+            val width = player.videoWidth
+            val height = player.videoHeight
+            if (width <= 0 || height <= 0 || view.width <= 0 || view.height <= 0) return
+            val horizontal = view.width.toFloat() / width
+            val vertical = view.height.toFloat() / height
+            val scale = if (resizeMode == PlayerResizeMode.Zoom) maxOf(horizontal, vertical) else minOf(horizontal, vertical)
+            val matrix = Matrix()
+            if (resizeMode != PlayerResizeMode.Fill) matrix.setScale(width * scale / view.width, height * scale / view.height, view.width / 2f, view.height / 2f)
+            view.setTransform(matrix)
+        }
+        DisposableEffect(player) {
+            player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            player.setOnPreparedListener {
+                if (!disposed.get()) {
+                    prepared = true
+                    progress.tracks()
+                    val complexText = player.trackInfo.any { track ->
+                        val mime = runCatching { track.format?.getString(android.media.MediaFormat.KEY_MIME) }.getOrNull().orEmpty()
+                        mime.contains("ssa", true) || mime.contains("ass", true) || mime.contains("pgs", true) || mime.contains("vobsub", true)
+                    }
+                    if (complexText) { fallback(resumeMs, null); return@setOnPreparedListener }
+                    if (resumeMs > 0) {
+                        if (Build.VERSION.SDK_INT >= 26) player.seekTo(resumeMs, MediaPlayer.SEEK_CLOSEST_SYNC) else player.seekTo(resumeMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                    }
+                    buffering = false
+                    progress.stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME)
+                    applyPreparedPreferences?.invoke()
+                    if (desiredPlay && !lifecyclePaused) player.start()
+                    updateTransform()
+                    errorSink(null)
+                }
+            }
+            player.setOnInfoListener { _, what, _ ->
+                when (what) {
+                    MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START -> { progress.firstFrame(); data.playing() }
+                    MediaPlayer.MEDIA_INFO_BUFFERING_START -> { buffering = true; progress.stage(PlaybackStartupStage.BUFFERING) }
+                    MediaPlayer.MEDIA_INFO_BUFFERING_END -> { buffering = false }
+                }
+                false
+            }
+            player.setOnBufferingUpdateListener { _, percent -> bufferedPercent = percent }
+            player.setOnCompletionListener { playing = false; ended = true; progress.stage(PlaybackStartupStage.COMPLETED) }
+            player.setOnSeekCompleteListener { if (playing) progress.stage(PlaybackStartupStage.PLAYING) }
+            player.setOnTimedTextListener { _, cue -> text = cue?.text }
+            player.setOnVideoSizeChangedListener { _, _, _ -> updateTransform() }
+            player.setOnErrorListener { _, what, extra ->
+                if (!disposed.get()) {
+                    resumeMs = position()
+                    prepared = false
+                    playing = false
+                    buffering = false
+                    progress.stage(PlaybackStartupStage.FAILED)
+                    data.cancel()
+                    if (extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED) fallback(position(), null)
+                    else errorSink("Android native playback failed (media=$what, detail=$extra)")
+                }
+                true
+            }
+            onDispose { release() }
+        }
+        LaunchedEffect(player) {
+            try {
+                progress.stage(PlaybackStartupStage.CONNECTING)
+                player.setDataSource(data)
+                if (!disposed.get()) { progress.stage(PlaybackStartupStage.READING_MEDIA_HEADER); player.prepareAsync() }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
+            } catch (error: Exception) {
+                if (!disposed.get()) {
+                    progress.stage(PlaybackStartupStage.FAILED)
+                    buffering = false
+                    data.cancel()
+                    errorSink("Android native source opening failed: ${error.javaClass.simpleName}")
+                }
+            }
+        }
+        LaunchedEffect(player, playWhenReady) {
+            desiredPlay = playWhenReady
+            if (prepared && !disposed.get()) { if (playWhenReady && !lifecyclePaused) player.start() else player.pause() }
+        }
+        LaunchedEffect(player, resizeMode) { if (prepared) updateTransform() }
+        DisposableEffect(player, lifecycle) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP && prepared && !disposed.get()) {
+                    val activity = context as? android.app.Activity
+                    if (Build.VERSION.SDK_INT < 26 || activity?.isInPictureInPictureMode != true) { lifecyclePaused = true; player.pause() }
+                } else if (event == Lifecycle.Event.ON_START && lifecyclePaused) {
+                    lifecyclePaused = false
+                    if (prepared && desiredPlay && !disposed.get()) player.start()
+                }
+            }
+            lifecycle.lifecycle.addObserver(observer)
+            onDispose { lifecycle.lifecycle.removeObserver(observer) }
+        }
+        LaunchedEffect(player) {
+            val controller = object : PlayerEngineController {
+                private var audioLanguages = emptyList<String>()
+                private var subtitlePreferences: (() -> Unit)? = null
+                private var subtitleStyle = SubtitleStyleState.DEFAULT
+                fun reapplyPreferences() {
+                    if (!disposed.get()) player.setVolume(if (muted) 0f else volume, if (muted) 0f else volume)
+                    if (playbackSpeed != 1f) player.playbackParams = player.playbackParams.setSpeed(playbackSpeed)
+                    applyAudioLanguagePreferences(audioLanguages)
+                    subtitlePreferences?.invoke()
+                    applySubtitleStyle(subtitleStyle)
+                }
+                override val playbackEngine = AndroidPlaybackEngine.AndroidNative
+                override val supportsNightMode = false
+                override fun play() { desiredPlay = true; if (prepared && !disposed.get() && !lifecyclePaused) player.start() }
+                override fun pause() { desiredPlay = false; if (prepared && !disposed.get()) player.pause() }
+                override fun seekTo(positionMs: Long) {
+                    resumeMs = positionMs.coerceAtLeast(0)
+                    progress.stage(PlaybackStartupStage.SEEKING)
+                    if (prepared) {
+                        if (Build.VERSION.SDK_INT >= 26) player.seekTo(resumeMs, MediaPlayer.SEEK_CLOSEST_SYNC) else player.seekTo(resumeMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                    }
+                }
+                override fun seekBy(offsetMs: Long) = seekTo((position() + offsetMs).coerceAtLeast(0))
+                override fun retry() { resumeMs = position(); attempt++ }
+                override fun abortStartup() { data.cancel(); if (prepared) player.stop(); prepared = false; progress.stage(PlaybackStartupStage.FAILED) }
+                override fun releaseForExit() = release()
+                override fun startupProgress() = progress.snapshot()
+                override fun startupDeadline() = progress.deadline()
+                override fun setPlaybackSpeed(speed: Float) {
+                    playbackSpeed = speed.coerceIn(.25f, 4f)
+                    if (prepared && !disposed.get()) {
+                        player.playbackParams = player.playbackParams.setSpeed(playbackSpeed)
+                        if (!desiredPlay || lifecyclePaused) player.pause()
+                    }
+                }
+                override fun getAudioTracks(): List<AudioTrack> = tracks(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO).map { (index, track) ->
+                    AudioTrack(index, index.toString(), track.language ?: "Audio ${index + 1}", track.language, index == player.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO))
+                }
+                override fun getSubtitleTracks(): List<SubtitleTrack> =
+                    (tracks(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT) + tracks(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE)).map { (index, track) ->
+                        SubtitleTrack(index, index.toString(), track.language ?: "Subtitle ${index + 1}", track.language,
+                            index == player.getSelectedTrack(track.trackType))
+                    }
+                override fun applyAudioLanguagePreferences(languages: List<String>) {
+                    audioLanguages = languages
+                    getAudioTracks().firstOrNull { track -> languages.any { it.equals(track.language, true) } }?.let { player.selectTrack(it.index) }
+                }
+                override fun currentPlayerVolume() = PlayerAudioLevel(volume, muted)
+                override fun setPlayerVolume(level: Float): PlayerAudioLevel {
+                    volume = level.coerceIn(0f, 1f)
+                    if (!disposed.get()) player.setVolume(if (muted) 0f else volume, if (muted) 0f else volume)
+                    return currentPlayerVolume()
+                }
+                override fun setMuted(mute: Boolean) {
+                    muted = mute
+                    if (!disposed.get()) player.setVolume(if (muted) 0f else volume, if (muted) 0f else volume)
+                }
+                override fun applySubtitlePreferences(preferredLanguage: String, secondaryPreferredLanguage: String?, useForcedSubtitles: Boolean,
+                    autoSelectionApplied: Boolean, hasActiveSubtitle: Boolean, useCustomSubtitles: Boolean) {
+                    subtitlePreferences = { applySubtitlePreferences(preferredLanguage, secondaryPreferredLanguage, useForcedSubtitles, autoSelectionApplied, hasActiveSubtitle, useCustomSubtitles) }
+                    if (!secondaryPreferredLanguage.isNullOrBlank() || useCustomSubtitles) { fallback(position(), null); return }
+                    if (autoSelectionApplied || hasActiveSubtitle || !prepared) return
+                    if (preferredLanguage.lowercase() in setOf("none", "off", "disabled")) { clearExternalSubtitle(); return }
+                    getSubtitleTracks().firstOrNull { it.language.equals(preferredLanguage, true) }?.let { player.selectTrack(it.index) }
+                }
+                override fun selectAudioTrack(index: Int) { if (prepared && index >= 0) player.selectTrack(index) }
+                override fun selectSubtitleTrack(index: Int) { if (index < 0) clearExternalSubtitle() else if (prepared) player.selectTrack(index) }
+                override fun setSubtitleUri(url: String) {
+                    // Rich sidecars keep the primary renderer's formatting/delay/appearance support.
+                    fallback(position(), url)
+                }
+                override fun clearExternalSubtitle() {
+                    if (!prepared) return
+                    listOf(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE, MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT).forEach { type ->
+                        player.getSelectedTrack(type).takeIf { it >= 0 }?.let { player.deselectTrack(it) }
+                    }
+                    text = null
+                }
+                override fun clearExternalSubtitleAndSelect(trackIndex: Int) { clearExternalSubtitle(); selectSubtitleTrack(trackIndex) }
+                override fun setSubtitleDelayMs(delayMs: Int) {
+                    subtitleDelay = delayMs
+                    if (delayMs != 0) fallback(position(), null) // Preserve delayed embedded/sidecar rendering via primary engine.
+                }
+                override fun applySubtitleStyle(style: SubtitleStyleState) {
+                    subtitleStyle = style
+                    if (style != SubtitleStyleState.DEFAULT && prepared) fallback(position(), null)
+                }
+            }
+            applyPreparedPreferences = controller::reapplyPreferences
+            onControllerReady(controller)
+            if (prepared) controller.reapplyPreferences()
+            while (isActive && !disposed.get()) {
+                if (disposed.get()) break
+                val at = position()
+                val duration = if (prepared) player.duration.toLong().coerceAtLeast(0) else 0
+                playing = prepared && player.isPlaying
+                if (playing && player.videoWidth == 0 && at > 0) { progress.audioStarted(); data.playing() }
+                val info = org.json.JSONObject().put("engine", "Android native (NuPlayer/Stagefright)")
+                    .put("videoWidth", if (prepared) player.videoWidth else 0).put("videoHeight", if (prepared) player.videoHeight else 0)
+                    .put("decoder_selection", "platform-selected; exact decoder not exposed on all Android versions")
+                if (Build.VERSION.SDK_INT >= 26 && prepared) {
+                    val metrics = player.metrics
+                    metrics?.getString("android.media.mediaplayer.video.codec")?.let { info.put("videoCodec", it) }
+                    metrics?.getString("android.media.mediaplayer.audio.codec")?.let { info.put("audioCodec", it) }
+                }
+                val snapshot = PlayerPlaybackSnapshot(startupProgress = progress.snapshot(), seekable = prepared && duration > 0,
+                    isLoading = !prepared || buffering, isOpening = !prepared, isPlaying = playing, isEnded = ended,
+                    durationMs = duration, positionMs = at, bufferedPositionMs = maxOf(at, duration * bufferedPercent / 100), playbackSpeed = playbackSpeed,
+                    videoWidth = if (prepared) player.videoWidth else 0, videoHeight = if (prepared) player.videoHeight else 0,
+                    mediaInfoJson = PlaybackTransferStats.append(info.toString(), progress.snapshot()))
+                if (!disposed.get()) snapshotSink(snapshot)
+                delay(250)
+            }
+        }
+        Box(modifier) {
+            AndroidView(modifier = Modifier.fillMaxSize(), factory = { viewContext ->
+                TextureView(viewContext).apply {
+                    texture = this
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
+                            nativeSurface?.release()
+                            nativeSurface = Surface(surfaceTexture)
+                            if (!disposed.get()) player.setSurface(nativeSurface)
+                            if (prepared) updateTransform()
+                        }
+                        override fun onSurfaceTextureSizeChanged(surfaceTexture: SurfaceTexture, width: Int, height: Int) { if (prepared) updateTransform() }
+                        override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                            if (!disposed.get()) player.setSurface(null)
+                            nativeSurface?.release(); nativeSurface = null
+                            return true
+                        }
+                        override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) {
+                            if (prepared && progress.snapshot().firstFrameAtMs == null) { progress.firstFrame(); data.playing() }
+                        }
+                    }
+                }
+            })
+            text?.let { Text(it, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter)) }
+        }
+    }
+}

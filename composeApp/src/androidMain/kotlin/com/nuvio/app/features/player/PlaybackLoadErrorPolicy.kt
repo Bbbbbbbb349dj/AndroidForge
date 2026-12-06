@@ -40,9 +40,11 @@ internal class PlaybackLoadErrorPolicy(
         return exponentialDelay(loadErrorInfo.errorCount)
     }
 
-    private fun exponentialDelay(errorCount: Int): Long =
-        (1_000L * (1L shl (errorCount - 1).coerceIn(0, 4)) + jitterMillis().coerceIn(0L, 250L))
+    private fun exponentialDelay(errorCount: Int): Long {
+        PlaybackTransferStats.retries.incrementAndGet()
+        return (1_000L * (1L shl (errorCount - 1).coerceIn(0, 4)) + jitterMillis().coerceIn(0L, 250L))
             .coerceAtMost(MAX_RETRY_DELAY_MS)
+    }
 
     companion object {
         const val MAX_RETRIES = 2

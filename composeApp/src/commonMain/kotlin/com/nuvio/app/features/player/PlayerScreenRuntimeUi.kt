@@ -1286,6 +1286,14 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         showStreamInfoModal = showStreamInfoModal,
         mediaInfoJson = snapshotMediaInfoJson,
         onStreamInfoModalDismissed = { showStreamInfoModal = false },
+        onPrepareCompatibilityCopy = playerController?.takeIf { it.supportsCompatibilityPreparation }?.let { controller ->
+            { mode: CompatibilityPreparationMode ->
+                if (!controller.prepareCompatibilityCopy(mode)) com.nuvio.app.core.ui.NuvioToastController.show("Compatibility preparation is already running or unavailable")
+            }
+        },
+        onCancelPreparation = playerController?.takeIf { it.supportsCompatibilityPreparation }?.let { controller ->
+            { controller.cancelCompatibilityPreparation(); Unit }
+        },
     )
 
     if (showUserRatingSheet) {

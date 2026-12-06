@@ -61,6 +61,8 @@ internal fun PlaybackInfoModal(
     selectedQualityIsAuto: Boolean = false,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onPrepareCompatibilityCopy: ((CompatibilityPreparationMode) -> Unit)? = null,
+    onCancelPreparation: (() -> Unit)? = null,
 ) {
     val parsed = remember(mediaInfoJson) {
         runCatching { Json.parseToJsonElement(mediaInfoJson).jsonObject }
@@ -147,6 +149,21 @@ internal fun PlaybackInfoModal(
                         }
 
                         HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                        if (onPrepareCompatibilityCopy != null) {
+                            Text("Offline compatibility preparation (local device; not real-time). The original is kept. Export uses primary A/V; external subtitles remain available.",
+                                color = Color.White.copy(alpha = .7f), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CompatibilityPreparationMode.entries.forEach { mode ->
+                                    Text(mode.name.lowercase(), color = Color.White, modifier = Modifier
+                                        .clickable { onPrepareCompatibilityCopy(mode) }.padding(vertical = 8.dp))
+                                }
+                                onCancelPreparation?.let { cancel -> Text("Cancel", color = Color.White, modifier = Modifier.clickable(onClick = cancel).padding(vertical = 8.dp)) }
+                            }
+                            parsed?.stringValue("preparation")?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, color = Color.White, fontSize = 12.sp)
+                            }
+                        }
+
 
                         if (parsed == null && !hasSelectedQuality) {
                             Box(
@@ -186,7 +203,17 @@ private fun PlaybackInfoContent(
     selectedQualityIsAuto: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     Column(modifier = modifier) {
+        parsed?.get("diagnostics")?.let { diagnostic ->
+            SectionHeader(title = "Playback diagnostics")
+            diagnostic.jsonObject.forEach { (key, value) ->
+                if (key != "events") InfoRow(label = key.replace('_', ' '), value = value.toString().trim('"'))
+            }
+            Text("Copy sanitized diagnostics", color = Color.White, modifier = Modifier
+                .clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(diagnostic.toString())) }
+                .padding(vertical = 12.dp))
+        }
         selectedQualityVariant?.let { variant ->
             SectionHeader(title = "Selected Quality")
 

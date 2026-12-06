@@ -133,6 +133,7 @@ internal object PlayerQualityResolver {
                 httpGetTextWithHeaders(url = normalizedUrl, headers = requestHeaders)
             }
         }.onFailure { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
             log.w(error) { "Failed to fetch HLS master playlist for quality detection" }
             InAppLogger.warn(
                 "Player/Quality",
@@ -144,6 +145,9 @@ internal object PlayerQualityResolver {
             errorMessage = "Unable to inspect HLS quality variants.",
         )
 
+        if (playlistText.length > 1024 * 1024 || !playlistText.trimStart().startsWith("#EXTM3U")) {
+            return PlayerQualitySelectionState(sourceUrl = normalizedUrl, errorMessage = "Invalid or oversized HLS playlist.")
+        }
         if (!playlistText.contains("#EXT-X-STREAM-INF", ignoreCase = true)) {
             InAppLogger.debug(
                 "Player/Quality",

@@ -39,7 +39,7 @@ internal fun isProgressivePlaybackSource(
 internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
     localFileSource: Boolean = false,
     memorySafeBufferEnabled: Boolean = false,
-): DefaultLoadControl {
+): androidx.media3.exoplayer.LoadControl {
     val heapLimitBytes = PlaybackMemoryInfo.javaHeapBufferLimitMb() * MB
     val builder = DefaultLoadControl.Builder()
     when {
@@ -82,8 +82,8 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
         exoNativeMemoryEnabled -> builder
             .setBackBuffer(10_000, true)
             .setBufferDurationsMs(
+                20_000,
                 120_000,
-                600_000,
                 PlaybackStartupPolicy.startBufferMs,
                 PlaybackStartupPolicy.networkRebufferMs,
             )
@@ -91,13 +91,16 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
         else -> builder
             .setBackBuffer(10_000, true)
             .setBufferDurationsMs(
-                DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                50_000,
+                15_000,
+                120_000,
                 PlaybackStartupPolicy.startBufferMs,
                 PlaybackStartupPolicy.networkRebufferMs,
             )
+            .setTargetBufferBytes(minOf(128L * MB, heapLimitBytes).toInt())
+            .setPrioritizeTimeOverSizeThresholds(false)
     }
-    return builder.build()
+    val configured = builder.build()
+    return if (customPlaybackBuffersEnabled || memorySafeBufferEnabled) configured else PlaybackAdaptiveLoadControl(configured, localFileSource)
 }
 
 private fun PlayerSettingsUiState.nativeReadAheadBytes(): Long = when {
@@ -112,17 +115,18 @@ internal fun DataSource.Factory.withPlaybackBuffering(
     settings: PlayerSettingsUiState,
     bufferedUrls: Set<String>,
     defaultRequestHeaders: Map<String, String> = emptyMap(),
+    callScope: PlaybackCallScope? = null,
 ): DataSource.Factory {
     if (bufferedUrls.isEmpty() || (!settings.vodDiskCacheEnabled && !settings.exoNativeMemoryEnabled)) return this
     val plainFactory = this
     val cacheDirectory = context.cacheDir
     var bufferedFactory: DataSource.Factory = plainFactory
     if (settings.vodDiskCacheEnabled) {
-        bufferedFactory = CacheDataSource.Factory()
-            .setCache(PlaybackDiskCache.get(context, settings))
-            .setUpstreamDataSourceFactory(plainFactory)
-            .setCacheKeyFactory { spec -> playbackCacheIdentity(spec, defaultRequestHeaders) }
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val rangeStore = PlaybackRangeStore.get(context, settings.vodDiskCacheSizeMb)
+        bufferedFactory = DataSource.Factory {
+            VersionedRangeDataSource(plainFactory, rangeStore, defaultRequestHeaders,
+                callScope ?: PlaybackCallScope(), allowPrefetch = callScope?.priority == com.nuvio.app.core.network.MediaPriority.MEDIA)
+        }
     }
     val readAheadBytes = settings.nativeReadAheadBytes()
     if (readAheadBytes > 0L) {

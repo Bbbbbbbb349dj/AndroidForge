@@ -1,119 +1,62 @@
+@file:OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.network.MediaPriority
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.InputStream
-import java.net.HttpURLConnection
+import okhttp3.Request
+import java.io.EOFException
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
-/**
- * Calculates the OpenSubtitles file hash for a video stream.
- *
- * Algorithm: `hash = fileSize + sum(first 64 KB as longs LE) + sum(last 64 KB as longs LE)`
- *
- * @see <a href="https://trac.opensubtitles.org/projects/opensubtitles/wiki/HashSourceCodes">
- *     OpenSubtitles hash algorithm</a>
- */
+/** Exact OpenSubtitles 64KiB head/tail hash, through the pooled validated/cancellable transport. */
 internal object OpenSubtitlesHasher {
-
-    private const val CHUNK_SIZE = 65536L // 64 KB
-    private const val LONG_SIZE = 8
-    private const val CONNECT_TIMEOUT_MS = 5_000
-    private const val READ_TIMEOUT_MS = 5_000
-
+    private const val CHUNK_SIZE = 65536L
     data class Result(val hash: String, val fileSize: Long)
-
-    suspend fun compute(
-        url: String,
-        headers: Map<String, String>,
-    ): Result? = withContext(Dispatchers.IO) {
+    suspend fun compute(url: String, headers: Map<String, String>): Result? = withContext(Dispatchers.IO) {
+        val scope = PlaybackCallScope(MediaPriority.SELECTED_SUBTITLE)
+        val cancellation = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause -> if (cause != null) scope.close() }
+        val client = PlayerPlaybackNetworking.playbackHttpClient.newBuilder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).build()
+        val factory = scope.factory(client)
+        fun request() = Request.Builder().url(url).apply { headers.forEach { (name, value) -> if (!name.equals("Range", true)) header(name, value) } }.header("Accept-Encoding", "identity")
         try {
-            val fileSize = getContentLength(url, headers) ?: return@withContext null
-            if (fileSize < CHUNK_SIZE * 2) return@withContext null
-
-            val headSum = readChunkSum(url, headers, offset = 0, length = CHUNK_SIZE)
-                ?: return@withContext null
-            val tailSum = readChunkSum(url, headers, offset = fileSize - CHUNK_SIZE, length = CHUNK_SIZE)
-                ?: return@withContext null
-
-            Result(
-                hash = "%016x".format(fileSize + headSum + tailSum),
-                fileSize = fileSize,
-            )
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun getContentLength(url: String, headers: Map<String, String>): Long? {
-        val connection = PlayerPlaybackNetworking.openConnection(
-            url = url,
-            headers = headers,
-            method = "HEAD",
-            connectTimeoutMs = CONNECT_TIMEOUT_MS,
-            readTimeoutMs = READ_TIMEOUT_MS,
-        )
-        return try {
-            val code = connection.responseCode
-            if (code !in 200..299) return null
-            val acceptRanges = connection.getHeaderField("Accept-Ranges")
-            if (acceptRanges.equals("none", ignoreCase = true)) return null
-            val len = connection.getHeaderField("Content-Length")?.toLongOrNull()
-                ?: connection.contentLengthLong.takeIf { it >= 0L }
-            if (len != null && len > 0) len else null
-        } catch (_: Exception) {
-            null
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    /**
-     * Reads exactly [length] bytes from a range request and returns the LE-long sum,
-     * or `null` when the server did not honour the range, the read was short, or an
-     * I/O error occurred.
-     */
-    private fun readChunkSum(
-        url: String,
-        headers: Map<String, String>,
-        offset: Long,
-        length: Long,
-    ): Long? {
-        val connection = PlayerPlaybackNetworking.openConnection(
-            url = url,
-            headers = headers,
-            method = "GET",
-            connectTimeoutMs = CONNECT_TIMEOUT_MS,
-            readTimeoutMs = READ_TIMEOUT_MS,
-            range = "bytes=$offset-${offset + length - 1}",
-        )
-        return try {
-            val code = connection.responseCode
-            if (code != 206) return null
-            val stream: InputStream = connection.inputStream ?: return null
-            val buf = ByteArray(LONG_SIZE)
-            var sum = 0L
-            var consumed = 0L
-            while (consumed < length) {
-                var read = 0
-                while (read < LONG_SIZE) {
-                    val n = stream.read(buf, read, LONG_SIZE - read)
-                    if (n < 0) return null // short read
-                    read += n
+            val head = factory.newCall(request().head().build())
+            val identity = try {
+                head.execute().use {
+                    if (!it.isSuccessful) return@withContext null
+                    val length = it.header("Content-Length")?.toLongOrNull()?.takeIf { length -> length >= CHUNK_SIZE * 2 } ?: return@withContext null
+                    val etag = it.header("ETag")?.takeIf { value -> value.startsWith('"') && value.endsWith('"') } ?: return@withContext null
+                    Triple(length, etag, it.request.url)
                 }
-                sum += buf.toLongLE()
-                consumed += LONG_SIZE
+            } finally { scope.finished(head) }
+            fun sum(offset: Long): Long {
+                val call = factory.newCall(request().header("Range", "bytes=$offset-${offset + CHUNK_SIZE - 1}").header("If-Match", identity.second).build())
+                try {
+                    call.execute().use { response ->
+                        val range = MediaResponseValidation.parseContentRange(response.header("Content-Range"))
+                        if (response.code != 206 || range == null || range.start != offset || range.end != offset + CHUNK_SIZE - 1 || range.total != identity.first || response.header("ETag") != identity.second || response.request.url != identity.third) throw IOException("Subtitle hash resource changed")
+                        val source = response.body?.source() ?: throw EOFException("Missing subtitle hash body")
+                        var sum = 0L
+                        repeat((CHUNK_SIZE / 8).toInt()) { sum += source.readLongLe() }
+                        return sum
+                    }
+                } finally { scope.finished(call) }
             }
-            sum
-        } catch (_: Exception) {
+            Result("%016x".format(identity.first + sum(0) + sum(identity.first - CHUNK_SIZE)), identity.first)
+        } catch (cancelled: CancellationException) { throw cancelled
+        } catch (_: IOException) {
+            currentCoroutineContext().ensureActive()
+            PlaybackTransferStats.event("subtitle_hash_unavailable")
             null
-        } finally {
-            connection.disconnect()
-        }
+        } finally { cancellation?.dispose(); scope.close() }
     }
-
     internal fun ByteArray.toLongLE(): Long {
-        var v = 0L
-        for (i in 0 until LONG_SIZE) v = v or ((this[i].toLong() and 0xFF) shl (i * 8))
-        return v
+        var value = 0L
+        for (i in 0 until 8) value = value or ((this[i].toLong() and 255) shl (i * 8))
+        return value
     }
 }

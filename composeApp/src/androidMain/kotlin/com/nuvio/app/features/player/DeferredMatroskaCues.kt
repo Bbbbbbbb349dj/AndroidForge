@@ -92,7 +92,7 @@ internal class DeferredMatroskaExtractor(
     private var length = C.LENGTH_UNSET.toLong()
     private var output: ExtractorOutput? = null
     private val released = AtomicBoolean(false)
-    private val indexCalls = PlaybackCallScope()
+    private val indexCalls = PlaybackCallScope(com.nuvio.app.core.network.MediaPriority.INITIALIZATION)
     private val indexCancelled = AtomicBoolean(false)
     private val indexReady = AtomicBoolean(false)
     private var indexRequested = false

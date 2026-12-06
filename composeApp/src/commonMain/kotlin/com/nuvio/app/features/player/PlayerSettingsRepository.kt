@@ -85,7 +85,7 @@ data class PlayerSettingsUiState(
     val androidAudioPassthroughEnabled: Boolean = false,
     val exoNativeMemoryEnabled: Boolean = false,
     val customPlaybackBuffersEnabled: Boolean = false,
-    val vodDiskCacheEnabled: Boolean = false,
+    val vodDiskCacheEnabled: Boolean = true,
     val vodDiskCacheAutoSize: Boolean = true,
     val playbackMinBufferSeconds: Int = 50,
     val playbackMaxBufferSeconds: Int = 50,
@@ -223,7 +223,7 @@ object PlayerSettingsRepository {
     private var androidAudioPassthroughEnabled = false
     private var exoNativeMemoryEnabled = false
     private var customPlaybackBuffersEnabled = false
-    private var vodDiskCacheEnabled = false
+    private var vodDiskCacheEnabled = true
     private var vodDiskCacheAutoSize = true
     private var playbackMinBufferSeconds = 50
     private var playbackMaxBufferSeconds = 50
@@ -351,7 +351,7 @@ object PlayerSettingsRepository {
         androidAudioPassthroughEnabled = false
         exoNativeMemoryEnabled = false
         customPlaybackBuffersEnabled = false
-        vodDiskCacheEnabled = false
+        vodDiskCacheEnabled = true
         vodDiskCacheAutoSize = true
         playbackMinBufferSeconds = 50
         playbackMaxBufferSeconds = 50
@@ -513,7 +513,7 @@ object PlayerSettingsRepository {
         androidAudioPassthroughEnabled = PlayerSettingsStorage.loadAndroidAudioPassthroughEnabled() ?: false
         exoNativeMemoryEnabled = PlayerSettingsStorage.loadExoNativeMemoryEnabled() ?: false
         customPlaybackBuffersEnabled = PlayerSettingsStorage.loadCustomPlaybackBuffersEnabled() ?: false
-        vodDiskCacheEnabled = PlayerSettingsStorage.loadVodDiskCacheEnabled() ?: false
+        vodDiskCacheEnabled = PlayerSettingsStorage.loadVodDiskCacheEnabled() ?: true
         vodDiskCacheAutoSize = PlayerSettingsStorage.loadVodDiskCacheAutoSize() ?: true
         playbackMinBufferSeconds = PlayerSettingsStorage.loadPlaybackMinBufferSeconds() ?: 50
         playbackMaxBufferSeconds = PlayerSettingsStorage.loadPlaybackMaxBufferSeconds() ?: 50
@@ -1254,10 +1254,11 @@ object PlayerSettingsRepository {
 
     fun setVodDiskCacheSizeMb(value: Int) {
         ensureLoaded()
-        if (vodDiskCacheSizeMb == value) return
-        vodDiskCacheSizeMb = value
+        val bounded = value.coerceIn(2048, 5120)
+        if (vodDiskCacheSizeMb == bounded) return
+        vodDiskCacheSizeMb = bounded
         publish()
-        PlayerSettingsStorage.saveVodDiskCacheSizeMb(value)
+        PlayerSettingsStorage.saveVodDiskCacheSizeMb(bounded)
     }
 
     fun setStreamAutoPlayMode(mode: StreamAutoPlayMode) {

@@ -8,8 +8,6 @@ import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import com.nuvio.app.core.network.IPv4FirstDns
 import com.nuvio.app.core.network.NetworkErrorInterceptor
 import okhttp3.OkHttpClient
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.TimeUnit
 
 internal object PlayerPlaybackNetworking {
@@ -22,7 +20,7 @@ internal object PlayerPlaybackNetworking {
     )
 
     internal val playbackHttpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        com.nuvio.app.core.network.SharedOkHttpClient.base.newBuilder()
             .dns(IPv4FirstDns())
             .eventListenerFactory { PlaybackNetworkEvents() }
             .connectTimeout(25, TimeUnit.SECONDS)
@@ -75,14 +73,15 @@ internal object PlayerPlaybackNetworking {
         callScope: PlaybackCallScope? = null,
     ): DataSource.Factory {
         val requestHeaders = sanitizeHeaders(defaultHeaders)
+        val resolvedScope = callScope ?: PlaybackCallScope()
         val transport = if (useLongReadTimeout) loopbackPlaybackHttpClient else playbackHttpClient
-        val baseClient = if (startupProgress != null || callScope != null) transport.newBuilder()
-            .eventListenerFactory { PlaybackNetworkEvents { call -> callScope?.finished(call) } }
+        val baseClient = transport.newBuilder()
+            .eventListenerFactory { PlaybackNetworkEvents { call -> resolvedScope.finished(call) } }
             .addNetworkInterceptor { chain ->
                 val response = chain.proceed(chain.request())
                 startupProgress?.stage(PlaybackStartupStage.VALIDATING_RESPONSE)
                 response
-            }.build() else transport
+            }.build()
         val client = requestHeaders.headerValue("Authorization")?.let { authorization ->
             baseClient.newBuilder()
                 .addNetworkInterceptor { chain ->
@@ -104,7 +103,7 @@ internal object PlayerPlaybackNetworking {
                 .build()
         } ?: baseClient
 
-        return OkHttpDataSource.Factory(callScope?.factory(client) ?: client).apply {
+        return OkHttpDataSource.Factory(resolvedScope.factory(client)).apply {
             setDefaultRequestProperties(requestHeaders)
             if (requestHeaders.headerValue("User-Agent") == null) {
                 setUserAgent(DEFAULT_USER_AGENT)
@@ -116,35 +115,13 @@ internal object PlayerPlaybackNetworking {
         context: Context,
         defaultHeaders: Map<String, String> = emptyMap(),
         useLongReadTimeout: Boolean = false,
+        callScope: PlaybackCallScope? = null,
+        startupProgress: PlaybackStartupProgress? = null,
     ): DataSource.Factory {
         return DefaultDataSource.Factory(
             context,
-            createHttpDataSourceFactory(defaultHeaders, useLongReadTimeout),
+            createHttpDataSourceFactory(defaultHeaders, useLongReadTimeout, startupProgress = startupProgress, callScope = callScope),
         )
-    }
-
-    fun openConnection(
-        url: String,
-        headers: Map<String, String>,
-        method: String,
-        connectTimeoutMs: Int,
-        readTimeoutMs: Int,
-        range: String? = null,
-    ): HttpURLConnection {
-        val mergedHeaders = withDefaultUserAgent(headers)
-        return (URL(url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = connectTimeoutMs
-            readTimeout = readTimeoutMs
-            requestMethod = method
-            setRequestProperty("User-Agent", mergedHeaders.headerValue("User-Agent") ?: DEFAULT_USER_AGENT)
-            mergedHeaders.forEach { (key, value) ->
-                if (key.equals("Range", ignoreCase = true)) return@forEach
-                if (key.equals("User-Agent", ignoreCase = true)) return@forEach
-                setRequestProperty(key, value)
-            }
-            range?.let { setRequestProperty("Range", it) }
-        }
     }
 
     private fun sanitizeHeaders(headers: Map<String, String>): Map<String, String> =

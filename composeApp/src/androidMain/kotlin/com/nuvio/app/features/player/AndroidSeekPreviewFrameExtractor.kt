@@ -13,10 +13,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 internal class AndroidSeekPreviewFrameExtractor(
     private val sourceUrl: String,
     private val requestHeaders: Map<String, String>,
+    private val context: android.content.Context,
 ) {
+    private val active = java.util.concurrent.atomic.AtomicReference<PlaybackMediaDataSource?>()
+    private val generation = java.util.concurrent.atomic.AtomicLong()
+    fun cancel() { generation.incrementAndGet(); active.getAndSet(null)?.cancel() }
+    fun release() { cancel(); synchronized(previewCache) { previewCache.evictAll() } }
     private val previewCache = LruCache<Long, PlayerSeekPreview>(18)
 
-    fun extract(positionMs: Long): PlayerSeekPreview? {
+    @Synchronized fun extract(positionMs: Long): PlayerSeekPreview? {
+        val requestGeneration = generation.get()
         val normalizedPositionMs = positionMs.coerceAtLeast(0L).let { (it / 1_000L) * 1_000L }
         synchronized(previewCache) {
             previewCache.get(normalizedPositionMs)?.let { return it }
@@ -25,11 +31,10 @@ internal class AndroidSeekPreviewFrameExtractor(
         val preview = runCatching {
             val retriever = MediaMetadataRetriever()
             try {
-                if (requestHeaders.isEmpty()) {
-                    retriever.setDataSource(sourceUrl)
-                } else {
-                    retriever.setDataSource(sourceUrl, requestHeaders)
-                }
+                val source = PlaybackMediaDataSource(context, sourceUrl, requestHeaders, com.nuvio.app.core.network.MediaPriority.PREVIEW)
+                active.set(source)
+                if (generation.get() != requestGeneration) { source.close(); return@runCatching null }
+                retriever.setDataSource(source)
                 val sourceFrame = retriever.getFrameAtTime(
                     normalizedPositionMs * 1_000L,
                     MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
@@ -43,16 +48,17 @@ internal class AndroidSeekPreviewFrameExtractor(
                     image = scaledFrame.asImageBitmap(),
                 )
             } finally {
+                active.getAndSet(null)?.close()
                 retriever.release()
             }
         }.getOrNull()
 
-        if (preview != null) {
+        if (preview != null && generation.get() == requestGeneration) {
             synchronized(previewCache) {
                 previewCache.put(normalizedPositionMs, preview)
             }
         }
-        return preview
+        return preview.takeIf { generation.get() == requestGeneration }
     }
 }
 

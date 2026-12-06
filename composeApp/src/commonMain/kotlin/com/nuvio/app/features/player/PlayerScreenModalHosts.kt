@@ -127,6 +127,8 @@ internal fun PlayerScreenModalHosts(
     showStreamInfoModal: Boolean,
     mediaInfoJson: String,
     onStreamInfoModalDismissed: () -> Unit,
+    onPrepareCompatibilityCopy: ((CompatibilityPreparationMode) -> Unit)? = null,
+    onCancelPreparation: (() -> Unit)? = null,
 ) {
     if (pendingP2pSwitch != null) {
         P2pConsentDialog(
@@ -312,6 +314,8 @@ internal fun PlayerScreenModalHosts(
         selectedQualityVariant = selectedQualityVariant,
         selectedQualityIsAuto = selectedQualityIsAuto,
         onDismiss = onStreamInfoModalDismissed,
+        onPrepareCompatibilityCopy = onPrepareCompatibilityCopy,
+        onCancelPreparation = onCancelPreparation,
     )
 }
 

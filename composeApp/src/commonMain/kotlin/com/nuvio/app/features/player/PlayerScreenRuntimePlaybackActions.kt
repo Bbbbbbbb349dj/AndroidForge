@@ -546,7 +546,8 @@ internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
     get() = when (this) {
         AndroidPlaybackEngine.Auto -> AndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.ExoPlayer -> AndroidPlaybackEngine.Libmpv
-        AndroidPlaybackEngine.Libmpv -> AndroidPlaybackEngine.ExoPlayer
+        AndroidPlaybackEngine.Libmpv -> AndroidPlaybackEngine.AndroidNative
+        AndroidPlaybackEngine.AndroidNative -> AndroidPlaybackEngine.ExoPlayer
     }
 
 internal fun PlayerScreenRuntime.switchPlaybackEngine() {

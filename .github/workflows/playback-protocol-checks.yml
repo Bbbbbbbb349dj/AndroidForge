@@ -2,21 +2,7 @@ name: Playback protocol and state checks
 # Standalone execution supplements the unfiltered Android host suite.
 on:
   workflow_dispatch:
-  push:
-    branches: [arena/3ce57ebf-androidforge]
-    paths:
-      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MediaResponseValidation.kt
-      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStartupProgress.kt
-      - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/MediaResponseValidationTest.kt
-      - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PlaybackStartupProgressTest.kt
-      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStallResume.kt
-      - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PlaybackStallResumeTest.kt
-      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MatroskaStartupPlan.kt
-      - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/MatroskaStartupPlanTest.kt
-      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MatroskaChapterParser.kt
-      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerChapter.kt
-      - qa/run_protocol_checks.py
-      - .github/workflows/playback-protocol-checks.yml
+
 permissions:
   contents: read
   checks: write
