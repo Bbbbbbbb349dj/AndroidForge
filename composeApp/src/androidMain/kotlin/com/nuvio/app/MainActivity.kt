@@ -90,7 +90,6 @@ import com.nuvio.app.features.wetrakr.PlatformWeTrakrSyncStorage
 import com.nuvio.app.features.simkl.SimklAuthStorage
 import com.nuvio.app.features.simkl.SimklSyncStorage
 import com.nuvio.app.features.tmdb.TmdbSettingsStorage
-import com.nuvio.app.features.updater.AndroidAppUpdaterPlatform
 import com.nuvio.app.features.usenet.UsenetPlatform
 import com.nuvio.app.features.watched.WatchedStorage
 import com.nuvio.app.features.streams.SmartStreamSettingsStorage
@@ -224,7 +223,6 @@ open class MainActivity : AppCompatActivity() {
         NuvioEnhancedBackupFileBridge.bindActivity(this)
         LiveTvStorage.initialize(applicationContext)
         DnsOverHttpsSettingsStorage.initialize(applicationContext)
-        AndroidAppUpdaterPlatform.initialize(applicationContext)
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)

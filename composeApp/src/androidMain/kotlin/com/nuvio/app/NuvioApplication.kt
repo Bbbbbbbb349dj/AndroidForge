@@ -35,8 +35,16 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Nuvio Enhanced settings, so Copy last crash report in Advanced
         // > Diagnostics can show them. Without this, no report is saved.
         CrashDiagnostics.initialize(this)
+        // The removed application updater registered no jobs/alarms/work requests.
+        // Drop only its legacy data; extension updates and media downloads are unrelated.
+        deleteSharedPreferences("nuvio_updater")
+        kotlin.concurrent.thread(name = "retired-release-cache-cleanup", isDaemon = true) {
+            val retiredCache = java.io.File(cacheDir, "updates")
+            if (retiredCache.exists() && !retiredCache.deleteRecursively()) {
+                android.util.Log.w("StorageMigration", "Could not remove retired release cache")
+            }
+        }
         DnsPlatform.initialize(this)
-        com.nuvio.app.features.updater.AndroidAppUpdaterPlatform.initialize(this)
         com.nuvio.app.features.settings.NuvioEnhancedSettingsStorage.initialize(this)
         com.nuvio.app.features.cloudstream.CloudStreamPlatformStorage.initialize(this)
         com.nuvio.app.features.cloudstream.CloudStreamPlatformRuntime.initialize(this)

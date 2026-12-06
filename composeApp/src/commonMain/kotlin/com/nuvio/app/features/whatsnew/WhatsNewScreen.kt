@@ -11,23 +11,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,62 +32,25 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
-import com.nuvio.app.core.build.AppVersionConfig
-import com.nuvio.app.core.ui.NuvioLoadingIndicator
-import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
-import kotlin.time.Clock
-import com.nuvio.app.features.updater.AppUpdaterPlatform
-import com.nuvio.app.features.updater.UpdateChannel
-import com.nuvio.app.features.updater.UpdatePreferences
-import com.nuvio.app.features.updater.VersionUtils
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_page_whats_new
-import nuvio.composeapp.generated.resources.updates_channel_beta
-import nuvio.composeapp.generated.resources.updates_channel_stable
 import nuvio.composeapp.generated.resources.whats_new_category_features
 import nuvio.composeapp.generated.resources.whats_new_category_fixes
 import nuvio.composeapp.generated.resources.whats_new_category_localization
 import nuvio.composeapp.generated.resources.whats_new_category_other
 import nuvio.composeapp.generated.resources.whats_new_category_performance
-import nuvio.composeapp.generated.resources.whats_new_channel_format
 import nuvio.composeapp.generated.resources.whats_new_hide_changes
-import nuvio.composeapp.generated.resources.whats_new_last_checked_days
-import nuvio.composeapp.generated.resources.whats_new_last_checked_day
-import nuvio.composeapp.generated.resources.whats_new_last_checked_hour
-import nuvio.composeapp.generated.resources.whats_new_last_checked_minute
-import nuvio.composeapp.generated.resources.whats_new_last_checked_hours
-import nuvio.composeapp.generated.resources.whats_new_last_checked_just_now
-import nuvio.composeapp.generated.resources.whats_new_last_checked_minutes
-import nuvio.composeapp.generated.resources.whats_new_last_checked_week
-import nuvio.composeapp.generated.resources.whats_new_last_checked_weeks
-import nuvio.composeapp.generated.resources.whats_new_last_checked_month
-import nuvio.composeapp.generated.resources.whats_new_last_checked_months
-import nuvio.composeapp.generated.resources.whats_new_last_checked_year
-import nuvio.composeapp.generated.resources.whats_new_last_checked_years
-import nuvio.composeapp.generated.resources.whats_new_load_failed
 import nuvio.composeapp.generated.resources.whats_new_no_release_notes
 import nuvio.composeapp.generated.resources.whats_new_contributor_credit
 import nuvio.composeapp.generated.resources.whats_new_open_github
-import nuvio.composeapp.generated.resources.whats_new_refresh
 import nuvio.composeapp.generated.resources.whats_new_release_format
 import nuvio.composeapp.generated.resources.whats_new_show_all_changes
-import nuvio.composeapp.generated.resources.whats_new_status_current_ahead
-import nuvio.composeapp.generated.resources.whats_new_status_current_ahead_all
-import nuvio.composeapp.generated.resources.whats_new_status_newer_releases_available
-import nuvio.composeapp.generated.resources.whats_new_status_update_available
-import nuvio.composeapp.generated.resources.whats_new_status_unknown
-import nuvio.composeapp.generated.resources.whats_new_status_updates_available
-import nuvio.composeapp.generated.resources.whats_new_status_up_to_date
-import nuvio.composeapp.generated.resources.whats_new_status_up_to_date_all
-import nuvio.composeapp.generated.resources.whats_new_unavailable
-import nuvio.composeapp.generated.resources.whats_new_refresh_failed_cached
 import org.jetbrains.compose.resources.stringResource
 
 private const val PREVIEW_NOTE_CHAR_LIMIT = 420
@@ -109,177 +66,29 @@ private val NOTE_CATEGORY_ORDER = listOf(
 
 @Composable
 fun WhatsNewSettingsScreen(onBack: () -> Unit) {
-    val releaseChannelsEnabled = AppUpdaterPlatform.isSupported
-    val selectedChannel by UpdatePreferences.shared.channel.collectAsStateWithLifecycle()
-    val channel = if (releaseChannelsEnabled) selectedChannel else UpdateChannel.BETA
-    var state by remember { mutableStateOf<LoadState>(LoadState.Loading) }
-    var refreshKey by rememberSaveable { mutableIntStateOf(0) }
-    var lastHandledRefreshKey by rememberSaveable { mutableIntStateOf(0) }
-    var isRefreshing by remember { mutableStateOf(false) }
-    var loadedChannel by remember { mutableStateOf<UpdateChannel?>(null) }
-
-    LaunchedEffect(channel, refreshKey) {
-        val forceRefresh = refreshKey != 0 && refreshKey != lastHandledRefreshKey
-        lastHandledRefreshKey = refreshKey
-        val preserveContent = state is LoadState.Content && loadedChannel == channel
-        if (!preserveContent) state = LoadState.Loading
-        isRefreshing = true
-        try {
-            val result = WhatsNewRepository.load(
-                channel = channel,
-                currentVersion = AppVersionConfig.VERSION_NAME,
-                forceRefresh = forceRefresh,
-                matchBaseVersion = !releaseChannelsEnabled,
-            )
-            state = result.fold(
-                onSuccess = LoadState::Content,
-                onFailure = { LoadState.Error },
-            )
-            loadedChannel = channel
-        } finally {
-            isRefreshing = false
-        }
-    }
-
-    val channelLabel = stringResource(
-        when (channel) {
-            UpdateChannel.STABLE -> Res.string.updates_channel_stable
-            UpdateChannel.BETA -> Res.string.updates_channel_beta
-        },
-    )
-    val buildChannel = if (
-        !releaseChannelsEnabled || VersionUtils.isPrerelease(AppVersionConfig.VERSION_NAME)
-    ) {
-        UpdateChannel.BETA
-    } else {
-        UpdateChannel.STABLE
-    }
-    val buildChannelLabel = if (releaseChannelsEnabled) {
-        stringResource(
-            when (buildChannel) {
-                UpdateChannel.STABLE -> Res.string.updates_channel_stable
-                UpdateChannel.BETA -> Res.string.updates_channel_beta
-            },
-        )
-    } else {
-        null
-    }
-
+    val snapshot = remember { WhatsNewRepository.load().snapshot }
     NuvioScreen {
         stickyHeader {
             NuvioScreenHeader(
                 title = stringResource(Res.string.compose_settings_page_whats_new),
                 onBack = onBack,
-                actions = {
-                    if (isRefreshing) {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(NuvioTokens.Icon.md),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.nuvio.colors.textPrimary,
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = { refreshKey++ }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = stringResource(Res.string.whats_new_refresh),
-                                tint = MaterialTheme.nuvio.colors.textPrimary,
-                            )
-                        }
-                    }
-                },
             )
         }
-
-        when (val value = state) {
-            LoadState.Loading -> item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    NuvioLoadingIndicator()
-                }
-            }
-
-            LoadState.Error -> {
-                item {
-                    CurrentVersionCard(
-                        version = AppVersionConfig.VERSION_NAME,
-                        buildChannelLabel = buildChannelLabel,
-                        viewingChannelLabel = channelLabel,
-                        showViewingChannel = false,
-                        lastCheckedLabel = stringResource(Res.string.whats_new_load_failed),
-                        status = stringResource(Res.string.whats_new_unavailable),
-                    )
-                }
-                item(key = "unified-whats-new-box-error") {
-                    UnifiedWhatsNewBox()
-                }
-            }
-
-            is LoadState.Content -> {
-                val snapshot = value.content.snapshot
-
-                item {
-                    CurrentVersionCard(
-                        version = snapshot.currentVersion,
-                        buildChannelLabel = buildChannelLabel,
-                        viewingChannelLabel = channelLabel,
-                        showViewingChannel = false,
-                        lastCheckedLabel = lastCheckedLabel(value.content.fetchedAtMillis),
-                        status = versionStatus(
-                            snapshot = snapshot,
-                            channelLabel = null,
-                            buildChannel = buildChannel,
-                        ),
-                    )
-                }
-
-                if (value.content.isStale && !isRefreshing) {
-                    item {
-                        Text(
-                            text = stringResource(Res.string.whats_new_refresh_failed_cached),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.nuvio.colors.textMuted,
-                            modifier = Modifier.padding(horizontal = NuvioTokens.Space.s4),
-                        )
-                    }
-                }
-
-                item(key = "unified-whats-new-box") {
-                    UnifiedWhatsNewBox(
-                        releases = snapshot.releases,
-                    )
-                }
-            }
+        item {
+            CurrentVersionCard(version = snapshot.currentVersion)
         }
-
+        item(key = "unified-whats-new-box") {
+            UnifiedWhatsNewBox(releases = snapshot.releases)
+        }
         item(key = "whats-new-bottom-spacer") {
             Spacer(modifier = Modifier.size(80.dp))
         }
     }
 }
 
-private sealed interface LoadState {
-    data object Loading : LoadState
-    data object Error : LoadState
-    data class Content(val content: WhatsNewContent) : LoadState
-}
-
 @Composable
 private fun CurrentVersionCard(
     version: String,
-    buildChannelLabel: String?,
-    viewingChannelLabel: String,
-    showViewingChannel: Boolean,
-    lastCheckedLabel: String,
-    status: String,
 ) {
     NuvioSurfaceCard {
         Column(
@@ -305,156 +114,11 @@ private fun CurrentVersionCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (buildChannelLabel != null) {
-                    Text(
-                        text = buildChannelLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.nuvio.colors.textSecondary,
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
-            ) {
-                Text(
-                    text = status,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.nuvio.colors.textSecondary,
-                )
-                if (showViewingChannel) {
-                    Text(
-                        text = stringResource(
-                            Res.string.whats_new_channel_format,
-                            viewingChannelLabel,
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.nuvio.colors.textMuted,
-                    )
-                }
-                Text(
-                    text = lastCheckedLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.nuvio.colors.textMuted,
-                )
             }
         }
     }
 }
 
-@Composable
-private fun versionStatus(
-    snapshot: WhatsNewSnapshot,
-    channelLabel: String?,
-    buildChannel: UpdateChannel,
-): String {
-    val latest = snapshot.releases.firstOrNull()
-        ?: return stringResource(Res.string.whats_new_status_unknown)
-
-    val latestIsNewer = VersionUtils.isRemoteNewer(latest.version, snapshot.currentVersion)
-    val currentIsNewer = VersionUtils.isRemoteNewer(snapshot.currentVersion, latest.version)
-    val betaBuildMatchesDisplayedRelease =
-        buildChannel == UpdateChannel.BETA &&
-            VersionUtils.isPrerelease(latest.version) &&
-            VersionUtils.isSameBaseVersion(latest.version, snapshot.currentVersion)
-
-    return when {
-        betaBuildMatchesDisplayedRelease -> if (channelLabel != null) {
-            stringResource(Res.string.whats_new_status_up_to_date, channelLabel)
-        } else {
-            stringResource(Res.string.whats_new_status_up_to_date_all)
-        }
-        latestIsNewer && snapshot.hasCompleteSinceVersion -> {
-            val count = snapshot.sinceYourVersion.size.coerceAtLeast(1)
-            if (count == 1) {
-                stringResource(Res.string.whats_new_status_update_available)
-            } else {
-                stringResource(Res.string.whats_new_status_updates_available, count)
-            }
-        }
-        latestIsNewer -> stringResource(Res.string.whats_new_status_newer_releases_available)
-        currentIsNewer -> if (channelLabel != null) {
-            stringResource(Res.string.whats_new_status_current_ahead, channelLabel)
-        } else {
-            stringResource(Res.string.whats_new_status_current_ahead_all)
-        }
-        VersionUtils.parse(snapshot.currentVersion) != null &&
-            VersionUtils.parse(latest.version) != null -> if (channelLabel != null) {
-                stringResource(Res.string.whats_new_status_up_to_date, channelLabel)
-            } else {
-                stringResource(Res.string.whats_new_status_up_to_date_all)
-            }
-        else -> stringResource(Res.string.whats_new_status_unknown)
-    }
-}
-
-@Composable
-private fun lastCheckedLabel(fetchedAtMillis: Long): String {
-    val age = calculateLastCheckedAge(
-        fetchedAtMillis = fetchedAtMillis,
-        nowMillis = Clock.System.now().toEpochMilliseconds(),
-    )
-
-    return when (age.unit) {
-        LastCheckedUnit.JUST_NOW ->
-            stringResource(Res.string.whats_new_last_checked_just_now)
-        LastCheckedUnit.MINUTE ->
-            stringResource(
-                if (age.amount == 1L) {
-                    Res.string.whats_new_last_checked_minute
-                } else {
-                    Res.string.whats_new_last_checked_minutes
-                },
-                age.amount,
-            )
-        LastCheckedUnit.HOUR ->
-            stringResource(
-                if (age.amount == 1L) {
-                    Res.string.whats_new_last_checked_hour
-                } else {
-                    Res.string.whats_new_last_checked_hours
-                },
-                age.amount,
-            )
-        LastCheckedUnit.DAY ->
-            stringResource(
-                if (age.amount == 1L) {
-                    Res.string.whats_new_last_checked_day
-                } else {
-                    Res.string.whats_new_last_checked_days
-                },
-                age.amount,
-            )
-        LastCheckedUnit.WEEK ->
-            stringResource(
-                if (age.amount == 1L) {
-                    Res.string.whats_new_last_checked_week
-                } else {
-                    Res.string.whats_new_last_checked_weeks
-                },
-                age.amount,
-            )
-        LastCheckedUnit.MONTH ->
-            stringResource(
-                if (age.amount == 1L) {
-                    Res.string.whats_new_last_checked_month
-                } else {
-                    Res.string.whats_new_last_checked_months
-                },
-                age.amount,
-            )
-        LastCheckedUnit.YEAR ->
-            stringResource(
-                if (age.amount == 1L) {
-                    Res.string.whats_new_last_checked_year
-                } else {
-                    Res.string.whats_new_last_checked_years
-                },
-                age.amount,
-            )
-    }
-}
 @Composable
 private fun UnifiedWhatsNewBox(
     modifier: Modifier = Modifier,

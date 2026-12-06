@@ -1,4 +1,4 @@
-package com.nuvio.app.features.updater
+package com.nuvio.app.core.version
 
 internal data class SemanticVersion(
     val major: Long,

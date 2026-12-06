@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material3.MaterialTheme
@@ -27,11 +26,7 @@ import nuvio.composeapp.generated.resources.compose_settings_page_licenses_attri
 import nuvio.composeapp.generated.resources.compose_settings_page_privacy_policy
 import nuvio.composeapp.generated.resources.compose_settings_page_supporters_contributors
 import nuvio.composeapp.generated.resources.compose_settings_root_about_section
-import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_description
-import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_title
 import nuvio.composeapp.generated.resources.compose_settings_root_privacy_policy_description
-import nuvio.composeapp.generated.resources.updates_debug_test_description
-import nuvio.composeapp.generated.resources.updates_debug_test_title
 import org.jetbrains.compose.resources.stringResource
 
 private const val PRIVACY_POLICY_URL = "https://nuvio.tv/privacy-policy"
@@ -40,8 +35,6 @@ internal fun LazyListScope.aboutSettingsContent(
     isTablet: Boolean,
     onSupportersContributorsClick: () -> Unit,
     onLicensesAttributionsClick: () -> Unit,
-    onCheckForUpdatesClick: (() -> Unit)?,
-    onTestUpdateBannerClick: (() -> Unit)?,
     showSupportersContributorsPage: Boolean,
     onWhatsNewClick: (() -> Unit)? = null,
 ) {
@@ -87,28 +80,6 @@ internal fun LazyListScope.aboutSettingsContent(
                     isTablet = isTablet,
                     onClick = onLicensesAttributionsClick,
                 )
-                if (onCheckForUpdatesClick != null) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    UpdateChannelSettingsRow(isTablet = isTablet)
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_root_check_updates_title),
-                        description = stringResource(Res.string.compose_settings_root_check_updates_description),
-                        icon = Icons.Rounded.NewReleases,
-                        isTablet = isTablet,
-                        onClick = onCheckForUpdatesClick,
-                    )
-                }
-                if (onTestUpdateBannerClick != null) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.updates_debug_test_title),
-                        description = stringResource(Res.string.updates_debug_test_description),
-                        icon = Icons.Default.BugReport,
-                        isTablet = isTablet,
-                        onClick = onTestUpdateBannerClick,
-                    )
-                }
             }
         }
     }

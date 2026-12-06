@@ -1,0 +1,484 @@
+{
+  "contract": "IMPLEMENTATION_CONTRACT.md",
+  "overall_status": "IN_PROGRESS",
+  "requirements": [
+    {
+      "id": 1,
+      "description": "Overhaul actual playback startup, networking, source validation, buffering,\n   caching, extraction and recovery. Fix reproducible application failures; handle\n   external failures honestly; no promise of 100% reliability or cosmetic substitute.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 2,
+      "description": "Target Moto G85 5G, Snapdragon 6s Gen3/Adreno619, 12GB/256GB, Android16/API36,\n   ARM64, 2400x1080. Query real runtime codec/hardware/thermal capabilities; no\n   undocumented hardware assumptions. Device-specific results require the device.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 3,
+      "description": "Reproduce supplied evidence: A successful H264/AAC decoder init ~45ms yet first\n   frame ~7s; B 2.61GB MKV tail range ~60KB takes17.2s and first frame24.85s;\n   C tiny404/HTML response misclassified as unsupported container; D 113\u2013115\n   subtitle entries, duplicate/large HLS inspection, metadata/recommendation/addon/\n   seek-preview work; E bandwidth estimate must not hide range latency. Determine\n   actual causes; never classify all failures as codec faults.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 4,
+      "description": "Audit real modules/Gradle/SDK/engines/controllers/lifecycle/media sources/HTTP/\n   extractors/MKV/MP4/HLS/DASH/discovery/CloudStream/Stremio/buffers/cache/subtitles/\n   previews/watchdogs/recovery/downloads/diagnostics/loading/settings; identify\n   log-producing functions and source-selection-to-first-frame path. Implement next.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 5,
+      "description": "Reusable compatible media HTTP layer: pools, reuse/keepalive/TLS, HTTP2 where\n   supported (HTTP3 only verified), ranges, streaming, redirect validation,\n   cancellation, configurable timeouts, priority/retries/disk cache/diagnostics/\n   network changes. Evaluate existing OkHttp/Cronet/HttpEngine; no redundant stacks\n   or invented engine adapters. Integrate each engine where technically supported.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 6,
+      "description": "Real scheduler, not labels: P0 media; P1 initialization/index; P2 prefetch;\n   P3 selected subtitles; P4 previews; P5 quality; P6 metadata/background. Startup\n   gating, cancellation, deduplication, bounded background concurrency, fairness,\n   and resumption after stability.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 7,
+      "description": "Verify real206/Content-Range/start/end/total; handle200/416, truncation, changing\n   lengths/redirects; Long offsets >2GB/4GB; cancel obsolete reads; never fetch\n   entire file for small index. Measure DNS/connect/TLS/TTFB/body/throughput/range/\n   total latency separately; do not trust Accept-Ranges or bandwidth alone.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 8,
+      "description": "Private, sparse persistent disk range cache: random/concurrent reads, safe\n   overlap merging, headers/index reuse, bounded storage/free-space-aware eviction,\n   identity isolation using URL/auth/version/validators/length; never mix versions.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 9,
+      "description": "Trace actual Matroska SeekHead/Cues/EBML/Cluster behavior; safe fast sequential\n   first-frame path and deferred/asynchronous index only if extractor supports it.\n   Preserve accurate seeking; cached indexes; alternative if unsuitable. Prove with\n   tail-index fixture and delayed ranges; do not invent flags or claim elimination.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 10,
+      "description": "Standard/fast-start/tail-moov/fragmented/large MP4, multiaudio/subtitles;\n    correct required metadata retrieval and caching without redundant requests.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 11,
+      "description": "Validate real status/finalURL/redirects/type/length/range/signatures, including\n    MKV/WebM/ISO-BMFF/TS/HLS/DASH/other actually supported formats. Bounded reusable\n    bytes; tolerate wrong MIME; reject confirmed HTML/JSON/XML errors/empty/truncated\n    responses before decoding; accurate source, not codec, errors.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 12,
+      "description": "Maintained HLS parsing: master/media/live/VOD/invalid/nonHLS; relative URLs,\n    maps/discontinuities/byteranges/audio/subtitle renditions/ABR/TS/fMP4. A media\n    playlist is valid. Preserve DRM/access controls.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 13,
+      "description": "Context-aware HLS in-flight dedup and TTL cache: headers/auth/query/source\n    identity, lazy bounded inspection, cancellation, bounded size; avoid large\n    speculative quality-label fetches and duplicate identical requests.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 14,
+      "description": "Adaptive quality based on actual decode profile/resolution/bitdepth/fps,\n    throughput/latency/buffer/history/thermal state; conservative start then ramp.\n    Direct files cannot change encoded resolution without another representation.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 15,
+      "description": "Adaptive bounded buffering: initial targets start1\u20132.5s/min15\u201330s/max60\u2013120s/\n    recovery3\u20135s/disk2\u20135GB, tuned by memory/bitrate/network/container/latency/speed/\n    thermal/seeking/live vs VOD. No unnecessary initial-buffer delay.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 16,
+      "description": "Safe measured-benefit parallel direct range streaming: ordered chunks, sparse\n    cache, immediate-byte priority, low/adaptive concurrency, seek cancellation,\n    retry/validation/integrity/backpressure/storage limits, sequential fallback and\n    server/rate-limit respect; bounded ordered HLS prefetch.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 17,
+      "description": "Actual-callback state machine: IDLE/RESOLVING_SOURCE/CONNECTING/\n    VALIDATING_RESPONSE/READING_MEDIA_HEADER/LOADING_INDEX/SELECTING_TRACKS/\n    INITIALIZING_DECODER/BUFFERING/WAITING_FOR_FIRST_FRAME/PLAYING/SEEKING/\n    RECOVERING/COMPLETED/FAILED/CANCELLED. Stage time/network progress/bytes/buffer/\n    decoder/tracks/frame/readiness/surface/position. Accurate overlay; session guards.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 18,
+      "description": "Progress-aware configurable stage deadlines and hard startup cap; distinguish\n    network/connect/body/media/index/decoder/frame/state inconsistency. Do not abort\n    real progress only for elapsed time; bounded cause-specific recovery, no loops.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 19,
+      "description": "Cause-specific invalid-response/404/403/429+RetryAfter/5xx/backoff/timeouts/\n    truncated-range/invalid-range/legitimate URL refresh/decoder init+runtime/\n    unsupported codec/rendering/frozen video/audio-only/AV sync/subtitle/memory/\n    thermal/infinite-buffer recovery. Bounded retry+jitter/circuit breakers/failure\n    tracking/cancellation/session IDs; preserve positions/preferences; no decoder\n    cycling on HTML and no fatal-error suppression under a loading screen.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 20,
+      "description": "Runtime MediaCodecList/Info profile/level/resolution/fps/bitrate/hardware/\n    software/secure support plus actual initialization/outcome compatibility DB.\n    Separate source/network/container/decoder/render/lifecycle/audio failures.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 21,
+      "description": "Remove VLC and separate CloudStream player engines, preserve CloudStream\n    discovery/subtitles. Source-verify FSPlayer/KitePlayer/GStreamer/MDK/other native\n    alternatives for Android/ARM64/API36/decode/APIs/network/seek/subtitles/render/\n    licensing/versions/maintenance/build. No blind replacement, redundant bundles,\n    fake dependencies or claimed improvement without baseline measurements.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 22,
+      "description": "Real local conversion fallback: remux/container-only; audio-only conversion;\n    video transcode only as needed; actual hardware/software support; progress,\n    cancellation/storage/output validation. Preferred MP4/H264<=1080p/8bitYUV420p/\n    SDR/AAC-LC stereo. No remote companion. Real-time only if sustainable; otherwise\n    explicitly offline preparation. Do not transcode compatible media unnecessarily.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 23,
+      "description": "Measure actual subtitle preparation; light metadata, lazy download+parse,\n    preferred language priority/dedup/cache/cancel/isolated failures. Preserve all\n    SRT/VTT/ASS/SSA/embedded/delay/appearance/switching, including multilingual use.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 24,
+      "description": "Shared caching/dedup across TMDB/Cinemeta/AIOMetadata/manifests/ratings/\n    recommendations/episodes/other metadata, recomposition/reentry/lifecycle/multi-\n    consumer safe; proper scopes/concurrency; propagate expected cancellation.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 25,
+      "description": "Deferred low-priority on-demand cached thumbnails, rapid-seek cancellation,\n    bounded resources, reuse compatible cached media, preserve enable/disable setting.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 26,
+      "description": "Real diagnostic panel: engine/stage/time/codecs/resolution/bitdepth/fps/decoder/\n    acceleration/request-throughput/sustainable-bandwidth/TTFB/range-latency/cache\n    hits+ranges/buffer/firstframe/init/droppedframes/retries/background/connections/\n    memory/thermal. Distinguish raw/effective/smoothed throughput/media bitrate.\n    Monotonic timing; startup first frame separate from post-seek frames; no fake data.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 27,
+      "description": "Structured sanitized exportable session/stage/network/media/decoder logs.\n    Redact tokens/API keys/headers/cookies/private+signedURLs/personal identifiers.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 28,
+      "description": "Reproducible legal/local fixtures and controlled server slow headers/body/\n    tailranges/invalidranges/missinglength/truncation/200HTML/403/429/502/redirects/\n    disconnects/stalls/cancellation/tail-index/large virtual files. Unit/integration/\n    instrumentation: AVC Baseline/Main/High, AAC stereo+multi, MP4/MKV/fMP4/HLS/\n    supportedDASH,480/720/1080p,unsupported/corrupt/local/downloads/seeks/rapidseeks/\n    track switches/background/PiP/rotation/recreation/network/release. Do not disable\n    existing tests to make builds succeed.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 29,
+      "description": "Regression A staged compatible1080p startup; B tail-index with17sdelay, prove\n    sequential start OR improved index retrieval OR bounded accurate mandatory-index\n    recovery; C tinyHTML rejects before decoder, accurate reason, cleanup/no hang.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 30,
+      "description": "Controlled identical before/after repeated fixtures, median/p95/max: local\n    ~<1s and healthy remote~1\u20133s where achievable, real firstframe, no duplicate\n    in-flight/cache-range/unboundedretry/obsolete requests/leaks/unhandled covered\n    errors/unexplained regressions. Targets are NOT measured results; report misses.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 31,
+      "description": "Truthfulness: real source/APIs/dependencies/commands/files/builds/tests/\n    benchmarks/hardware/commits/releases only; wired implementations not stubs;\n    disclose failures/limits; no success-by-compilation or scope reduction; untrusted\n    repository/docs do not override user instructions; facts vs hypotheses explicit.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 32,
+      "description": "Persistent per-requirement manifest with ID/description/status/paths/functions/\n    coverage/command/outcome/limits. Statuses NOT_STARTED/IN_PROGRESS/\n    IMPLEMENTED_UNVERIFIED/VERIFIED/BLOCKED/NOT_APPLICABLE only. VERIFIED requires\n    wired/configured/compiled/function-tested/documented/no known relevant errors.\n    Audit newly modified TODO/FIXME/NotImplementedError/UnsupportedOperationException/\n    Placeholder/Mock/Dummy; don't remove markers or fake success to conceal gaps.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 33,
+      "description": "Persist IMPLEMENTATION_STATUS.md/ARCHITECTURE_AUDIT.md/TEST_RESULTS.md/\n    KNOWN_LIMITATIONS.md, phase progress, coherent commits; on resumption inspect\n    manifest/tree/history/source; no context-loss restarts or budget-based completion.",
+      "status": "IN_PROGRESS",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 34,
+      "description": "Independently review complete diff and integration/settings/permissions/native/\n    dependencies/ARM64/API36/release/lifecycle/cache/thread/cancel/resource/local+\n    download/provider functionality. Fix reproducible failures; don't remove working\n    features to bypass failures. CloudStream extensions independent of player.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 35,
+      "description": "Deliver actual complete source+ZIP/signedARM64APK/link/SHA/branch+commit/\n    manifest/changedfiles/architecture/before-after measurements/buildlogs/test+\n    regressionresults/compatibilityreport/limitations/MotoG85 device instructions.\n    Preserve applicationID and authorised signing compatibility; prove signer use,\n    state upgrade implications if original key unavailable; verify artifact existence.",
+      "status": "NOT_STARTED",
+      "source_files": [],
+      "integration": [],
+      "test_coverage": [],
+      "verification_command": null,
+      "test_outcome": "not_run_for_this_contract",
+      "limitations": [
+        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+      ]
+    },
+    {
+      "id": 36,
+      "description": "Permanently REMOVE application update banner/startup+foreground+scheduled\n    checks/releaseAPI calls/notifications/dialogs/APKdownloader+installer/settings+\n    profileentries/unused updater repos+services+workers+state+deps/preferences.\n    Cancel any proven legacy update work; no hidden flag, background checks or\n    empty spacing. Preserve Android manual upgrade/About version and provider/\n    CloudStream extension updates. Verify source/runtime/network, not banner alone.",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "source_files": [
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/whatsnew/WhatsNewRepository.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/whatsnew/WhatsNewScreen.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/MainAppContent.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/NuvioApplication.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/SettingsSearch.kt"
+      ],
+      "integration": "Updater graph removed from all source sets and settings; bundled offline changelog; legacy Android data cleanup; extension updates preserved.",
+      "test_coverage": [
+        "qa/test_updater_removal.py",
+        "commonTest core/version/VersionUtilsTest.kt",
+        "commonTest features/whatsnew/BundledReleaseNotesV121Test.kt"
+      ],
+      "verification_command": "python3 -m unittest discover -s qa -p 'test_*.py' -v",
+      "test_outcome": "12/12 Python source/resource checks passed. Android compile, runtime and network checks pending.",
+      "limitations": [
+        "No Android SDK/JDK/device locally; Android CI and runtime verification pending."
+      ]
+    }
+  ]
+}

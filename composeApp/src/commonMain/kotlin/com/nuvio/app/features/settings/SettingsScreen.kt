@@ -156,8 +156,6 @@ fun SettingsScreen(
     onAccountClick: () -> Unit = {},
     onLicensesAttributionsClick: () -> Unit = {},
     onWhatsNewClick: () -> Unit = {},
-    onCheckForUpdatesClick: (() -> Unit)? = null,
-    onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
@@ -482,8 +480,6 @@ fun SettingsScreen(
                         onPosterClick = onPosterClick,
                         onLicensesAttributionsClick = openLicensesAttributions,
                         onWhatsNewClick = openWhatsNew,
-                        onCheckForUpdatesClick = onCheckForUpdatesClick,
-                        onTestUpdateBannerClick = onTestUpdateBannerClick,
                         onCollectionsClick = onCollectionsClick,
                         onWatchPartyClick = onWatchPartyClick,
                     )
@@ -567,8 +563,6 @@ fun SettingsScreen(
                         onAccountClick = openAccount,
                         onLicensesAttributionsClick = openLicensesAttributions,
                         onWhatsNewClick = openWhatsNew,
-                        onCheckForUpdatesClick = onCheckForUpdatesClick,
-                        onTestUpdateBannerClick = onTestUpdateBannerClick,
                         onCollectionsClick = onCollectionsClick,
                         onWatchPartyClick = onWatchPartyClick,
                     )
@@ -658,8 +652,6 @@ private fun MobileSettingsScreen(
     onAccountClick: () -> Unit = {},
     onLicensesAttributionsClick: () -> Unit = {},
     onWhatsNewClick: () -> Unit = {},
-    onCheckForUpdatesClick: (() -> Unit)? = null,
-    onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
@@ -711,7 +703,6 @@ private fun MobileSettingsScreen(
                 }
                 SettingsSearchTarget.Collections -> onCollectionsClick()
                 SettingsSearchTarget.SwitchProfile -> onSwitchProfile?.invoke()
-                SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
             }
         }
 
@@ -762,7 +753,6 @@ private fun MobileSettingsScreen(
                                 personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
                                 liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                                 switchProfileAvailable = onSwitchProfile != null,
-                                checkForUpdatesAvailable = onCheckForUpdatesClick != null,
                             )
                         },
                         isTablet = false,
@@ -786,8 +776,6 @@ private fun MobileSettingsScreen(
                             onSupportersContributorsClick = { onPageChange(SettingsPage.SupportersContributors) },
                             onLicensesAttributionsClick = onLicensesAttributionsClick,
                             onWhatsNewClick = onWhatsNewClick,
-                            onCheckForUpdatesClick = onCheckForUpdatesClick,
-                            onTestUpdateBannerClick = onTestUpdateBannerClick,
                             onAccountClick = onAccountClick,
                             onSwitchProfileClick = if (onSwitchProfile != null) {
                                 { onPageChange(SettingsPage.Profile) }
@@ -816,8 +804,6 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     onSupportersContributorsClick = { onPageChange(SettingsPage.SupportersContributors) },
                     onLicensesAttributionsClick = onLicensesAttributionsClick,
-                    onCheckForUpdatesClick = onCheckForUpdatesClick,
-                    onTestUpdateBannerClick = onTestUpdateBannerClick,
                     showSupportersContributorsPage = true,
                 )
                 SettingsPage.LicensesAttributions -> licensesAttributionsContent(
@@ -1106,8 +1092,6 @@ private fun TabletSettingsScreen(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onLicensesAttributionsClick: () -> Unit = {},
     onWhatsNewClick: () -> Unit = {},
-    onCheckForUpdatesClick: (() -> Unit)? = null,
-    onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
@@ -1195,7 +1179,6 @@ private fun TabletSettingsScreen(
                     }
                     SettingsSearchTarget.Collections -> onCollectionsClick()
                     SettingsSearchTarget.SwitchProfile -> onSwitchProfile?.invoke()
-                    SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
                 }
             }
 
@@ -1273,7 +1256,6 @@ private fun TabletSettingsScreen(
                                     personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
                                     liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                                     switchProfileAvailable = onSwitchProfile != null,
-                                    checkForUpdatesAvailable = onCheckForUpdatesClick != null,
                                 )
                             },
                             isTablet = true,
@@ -1297,8 +1279,6 @@ private fun TabletSettingsScreen(
                                 onSupportersContributorsClick = { openInlinePage(SettingsPage.SupportersContributors) },
                                 onLicensesAttributionsClick = { openInlinePage(SettingsPage.LicensesAttributions) },
                                 onWhatsNewClick = { openInlinePage(SettingsPage.WhatsNew) },
-                                onCheckForUpdatesClick = onCheckForUpdatesClick,
-                                onTestUpdateBannerClick = onTestUpdateBannerClick,
                                 onAccountClick = { openInlinePage(SettingsPage.Account) },
                                 onSwitchProfileClick = if (onSwitchProfile != null) {
                                     { openInlinePage(SettingsPage.Profile) }
@@ -1331,8 +1311,6 @@ private fun TabletSettingsScreen(
                         isTablet = true,
                         onSupportersContributorsClick = { onPageChange(SettingsPage.SupportersContributors) },
                         onLicensesAttributionsClick = onLicensesAttributionsClick,
-                        onCheckForUpdatesClick = onCheckForUpdatesClick,
-                        onTestUpdateBannerClick = onTestUpdateBannerClick,
                         showSupportersContributorsPage = true,
                     )
                     SettingsPage.LicensesAttributions -> licensesAttributionsContent(

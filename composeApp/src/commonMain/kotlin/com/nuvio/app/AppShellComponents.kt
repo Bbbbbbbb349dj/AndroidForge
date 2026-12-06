@@ -180,8 +180,6 @@ internal data class AppTabActions(
     val onAccountSettingsClick: () -> Unit = {},
     val onLicensesAttributionsSettingsClick: () -> Unit = {},
     val onWhatsNewSettingsClick: () -> Unit = {},
-    val onCheckForUpdatesClick: (() -> Unit)? = null,
-    val onTestUpdateBannerClick: (() -> Unit)? = null,
     val onCollectionsSettingsClick: () -> Unit = {},
     val onWatchPartySettingsClick: () -> Unit = {},
     val onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
@@ -286,8 +284,6 @@ internal fun AppTabHost(
                     onAccountClick = actions.onAccountSettingsClick,
                     onLicensesAttributionsClick = actions.onLicensesAttributionsSettingsClick,
                     onWhatsNewClick = actions.onWhatsNewSettingsClick,
-                    onCheckForUpdatesClick = actions.onCheckForUpdatesClick,
-                    onTestUpdateBannerClick = actions.onTestUpdateBannerClick,
                     onCollectionsClick = actions.onCollectionsSettingsClick,
                     onWatchPartyClick = actions.onWatchPartySettingsClick,
                 )

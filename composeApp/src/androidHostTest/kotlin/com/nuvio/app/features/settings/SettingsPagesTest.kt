@@ -218,7 +218,6 @@ class SettingsPagesTest {
                     personalMediaAddonCopyEnabled = true,
                     liquidGlassNativeTabBarSupported = true,
                     switchProfileAvailable = true,
-                    checkForUpdatesAvailable = true,
                 )
             }
         }

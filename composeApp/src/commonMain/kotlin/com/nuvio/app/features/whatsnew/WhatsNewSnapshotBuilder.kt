@@ -1,6 +1,6 @@
 package com.nuvio.app.features.whatsnew
 
-import com.nuvio.app.features.updater.VersionUtils
+import com.nuvio.app.core.version.VersionUtils
 
 private val conventionalCommitPattern = Regex(
     """^(feat|fix|perf|refactor|docs|test|ci|build|chore|revert|i18n)(?:\(([^)]*)\))?(?:!)?(?::\s*|\s+).+$""",
