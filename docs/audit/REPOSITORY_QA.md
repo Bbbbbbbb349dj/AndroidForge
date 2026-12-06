@@ -150,3 +150,18 @@ Obtain the JUnit failure traces, distinguish contract changes from regressions,
 and retain the failing evidence. Full per-line semantic review and device testing
 remain unfinished. A latest-source signed build is running as 47612527407; no
 passing host-suite/device claim accompanies it.
+
+Recovered JUnit XML confirms **2,456 passed / 66 failed / 0 skipped / 0 errors**
+from 2,522 executed tests on the signed candidate's exact source. Android lint
+passed again on that same source. Full failure names/messages and initial triage
+are saved in `docs/audit/HOST_FAILURES.json`; do not discard them or count superseded
+contracts as fixed before replacing them with current-contract regression tests.
+
+Candidate build 47612527407 succeeded, source
+`27e357d9cbee0604e9fafb061e156691af59cf3c`, signed ARM64 version 1.31 (310),
+125,095,943 bytes, SHA-256
+`fa7ef2f471e678c019bc31b3358cf3ec535a265c1a6ccb68fd85f02970fa1341`.
+A draft **prerelease** is being populated, not promoted to stable. The audit is
+unfinished. In particular, the failures involving download lifecycle/subtitle
+caching, seek-preview release, subtitle restore, CloudStream year verification,
+settings-search targets and updater channel state need contextual debugging.
