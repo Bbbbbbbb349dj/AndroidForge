@@ -140,3 +140,23 @@ actual sparse fixture) instead of waiting on64KB including media. Local common
 checks23/23PASS, source/server/report guards26/26PASS; updated Android rerun pending.
 Neither the original7.04s/24.85s rendered-startup equivalents nor Moto performance
 have been verified. No new requirement is declared complete from these results.
+
+
+## Post-accountability continuation — index-only cancellation (pending Android evidence)
+
+Frozen engineering report: `docs/audit/accountability/REPORT.md` at03b4ea1.
+Published in f3a66ed; workflow registration ef107bc starts actual renderer run47701919183.
+Initial workflow_dispatch404 was resolved with a scoped branch push trigger.
+
+New production change: standard and legacy ASS deferred index extractors receive
+an independently cancellable HTTP call scope, sharing the existing transport pool
+and response/header/cache wrappers but not P0 media calls or media startup progress.
+Gate abort/disposal/release closes actual calls; explicit retry can resume a gate,
+not a disposed gate. Index data source is closed even if open throws. New
+`MatroskaIndexGateTest` exercises a real blocked >4GB Media3 range request and
+checks unrelated playback media still opens/reads, plus queued/late/retry behavior.
+These new Android-host tests are **not run yet**. No completion/performance claim.
+
+Executed locally: `python3 -m unittest discover -s qa -p 'test_*.py' -v`:30 PASS;
+`JAVA_HOME=... KOTLIN_HOME=... python3 qa/run_protocol_checks.py`:24 actual
+production-common tests PASS; `git diff --check`:PASS. Neither compiles Android.

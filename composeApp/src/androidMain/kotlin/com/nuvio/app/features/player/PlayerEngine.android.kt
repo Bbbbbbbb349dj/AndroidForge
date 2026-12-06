@@ -509,6 +509,26 @@ private fun ExoPlayerSurface(
         ).observingResourceIdentity(resourceIdentity).countingNetworkBytes(networkBytesRead, startupProgress)
     }
 
+    // A separate call scope is created per deferred index. Reuse the same pooled HTTP
+    // stack and response/header/cache wrappers, but never cancel P0 media while stopping
+    // a blocked tail-index request. Index reads must not advance the media startup clock.
+    val indexDataSourceFactory: (PlaybackCallScope) -> DataSource.Factory = remember(dataSourceFactory) {
+        { indexCalls ->
+            PlatformPlaybackDataSourceFactory.create(
+                context = context,
+                defaultRequestHeaders = sanitizedSourceHeaders,
+                defaultResponseHeaders = sanitizedSourceResponseHeaders,
+                useYoutubeChunkedPlayback = false,
+                useLongReadTimeout = isLoopbackPlaybackSource(sourceUrl),
+                callScope = indexCalls,
+            ).withPlaybackBuffering(
+                context = context,
+                settings = playerSettings,
+                defaultRequestHeaders = sanitizedSourceHeaders,
+                bufferedUrls = setOf(sourceUrl),
+            ).countingNetworkBytes(networkBytesRead)
+        }
+    }
     val matroskaIndexGate = remember(startupProgress) {
         if (!liveStream && !isLocalFileSource && !useYoutubeChunkedPlayback && (initialPositionMs ?: 0L) <= 0L)
             MatroskaIndexGate() else null
@@ -529,7 +549,7 @@ private fun ExoPlayerSurface(
                 } else factory
             }
             .let { factory -> aiostreamsAss?.extractors(factory) ?: factory }
-            .withDeferredMatroskaCues(dataSourceFactory, matroskaIndexGate, Uri.parse(sourceUrl), resourceIdentity)
+            .withDeferredMatroskaCues(indexDataSourceFactory, matroskaIndexGate, Uri.parse(sourceUrl), resourceIdentity)
     }
     LaunchedEffect(playerSourceKey) {
         InAppLogger.info(
@@ -740,6 +760,7 @@ private fun ExoPlayerSurface(
             playerBuilder.buildWithAssSupportCompat(
                 context = context,
                 dataSourceFactory = dataSourceFactory,
+                indexDataSourceFactory = indexDataSourceFactory,
                 extractorsFactory = extractorsFactory,
                 renderersFactory = renderersFactory,
                 audioDelayUsProvider = audioDelayUs::get,
@@ -1551,6 +1572,7 @@ private fun ExoPlayerSurface(
                     exoPlayer.stop()
                     playbackCallScope.cancelActive()
                     playbackCallScope.resume()
+                    matroskaIndexGate?.resume()
                     exoPlayer.seekTo(resumePosition)
                     exoPlayer.prepare()
                     exoPlayer.playWhenReady = true

@@ -106,7 +106,7 @@ class DeferredMatroskaCuesTest {
                 val start = System.nanoTime()
                 reader.open()
                 val extractor = DeferredMatroskaExtractor({ flags -> MatroskaExtractor(flags) }, uri,
-                    reader.source.responseHeaders, factory, gate)
+                    reader.source.responseHeaders, { calls -> PlayerPlaybackNetworking.createHttpDataSourceFactory(callScope = calls) }, gate)
                 try {
                     val output = Output()
                     assertTrue(extractor.sniff(reader.input))

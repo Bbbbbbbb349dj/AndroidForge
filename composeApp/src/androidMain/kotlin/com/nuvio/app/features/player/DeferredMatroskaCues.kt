@@ -32,25 +32,37 @@ internal class MatroskaIndexGate : AutoCloseable {
     private val executor = Executors.newSingleThreadExecutor { work -> Thread(work, "mkv-cues").apply { isDaemon = true } }
     private val pending = mutableListOf<() -> Unit>()
     private val jobs = mutableListOf<Future<*>>()
+    private val cancellations = mutableListOf<() -> Unit>()
     private var playing = false
     private var closed = false
+    private var accepting = true
 
-    @Synchronized fun register(work: () -> Unit) {
-        if (closed) return
+    @Synchronized fun register(cancel: () -> Unit = {}, work: () -> Unit) {
+        if (closed || !accepting) { cancel(); return }
+        cancellations.add(cancel)
         if (playing) jobs.add(executor.submit(Runnable(work))) else pending.add(work)
     }
 
     @Synchronized fun playbackEstablished() {
-        if (closed || playing) return
+        if (closed || !accepting || playing) return
         playing = true
         pending.forEach { jobs.add(executor.submit(Runnable(it))) }
         pending.clear()
     }
 
     @Synchronized fun cancelActive() {
+        accepting = false
         pending.clear()
+        // Interrupting a Future alone does not reliably unblock socket IO. Cancel the
+        // actual index-only OkHttp calls before joining/shutting down their executor.
+        cancellations.forEach { it() }
+        cancellations.clear()
         jobs.forEach { it.cancel(true) }
         jobs.clear()
+    }
+
+    @Synchronized fun resume() {
+        if (!closed) { accepting = true; playing = false }
     }
 
     @Synchronized override fun close() {
@@ -70,7 +82,7 @@ internal class DeferredMatroskaExtractor(
     private val create: (Int) -> Extractor,
     private val uri: Uri,
     private val responseHeaders: Map<String, List<String>>,
-    private val indexSource: DataSource.Factory,
+    private val indexSource: (PlaybackCallScope) -> DataSource.Factory,
     private val gate: MatroskaIndexGate,
     private val requestUri: Uri = uri,
     private val resolvedUri: Uri = uri,
@@ -80,6 +92,8 @@ internal class DeferredMatroskaExtractor(
     private var length = C.LENGTH_UNSET.toLong()
     private var output: ExtractorOutput? = null
     private val released = AtomicBoolean(false)
+    private val indexCalls = PlaybackCallScope()
+    private val indexCancelled = AtomicBoolean(false)
     private val indexReady = AtomicBoolean(false)
     private var indexRequested = false
     private var hasRead = false
@@ -113,7 +127,7 @@ internal class DeferredMatroskaExtractor(
                     if (!indexReady.get()) output.seekMap(SeekMap.Unseekable(seekMap.durationUs, layout.firstCluster))
                     if (!indexRequested) {
                         indexRequested = true
-                        gate.register { loadIndex() }
+                        gate.register(cancel = { indexCancelled.set(true); indexCalls.close() }) { loadIndex() }
                     }
                 }
             }
@@ -122,9 +136,8 @@ internal class DeferredMatroskaExtractor(
 
     private fun loadIndex() {
         val extractor = MatroskaExtractor(DefaultSubtitleParserFactory(), 0)
-        val source = indexSource.createDataSource()
+        val source = indexSource(indexCalls).createDataSource()
         var remaining = MAX_INDEX_BYTES
-        var opened = false
         var resultMap: ChunkIndex? = null
         try {
             extractor.init(object : ExtractorOutput {
@@ -141,7 +154,6 @@ internal class DeferredMatroskaExtractor(
                 val spec = DataSpec.Builder().setUri(requestUri).setPosition(position).setLength(requested)
                     .setHttpRequestHeaders(mapOf("If-Match" to requireNotNull(etag))).build()
                 source.open(spec)
-                opened = true
                 val actualEtag = source.responseHeaders.entries.firstOrNull { it.key.equals("ETag", true) }?.value?.firstOrNull()
                 if (actualEtag != etag || source.uri != resolvedUri) throw IOException("Matroska resource identity changed")
                 val reader = DataReader { buffer, offset, size ->
@@ -158,7 +170,6 @@ internal class DeferredMatroskaExtractor(
                     result = extractor.read(input, seek)
                 }
                 source.close()
-                opened = false
                 val map = resultMap
                 if (map != null) {
                     if (map.offsets.isEmpty() || map.offsets.any { it < 0L || it >= length } ||
@@ -166,7 +177,7 @@ internal class DeferredMatroskaExtractor(
                         throw IOException("Invalid Matroska Cues map")
                     }
                     synchronized(this) {
-                        if (!released.get()) {
+                        if (!released.get() && !indexCancelled.get()) {
                             indexReady.set(true)
                             output?.seekMap(map)
                         }
@@ -182,7 +193,8 @@ internal class DeferredMatroskaExtractor(
             // decoder retry. Original startup without deferral would have waited on this same IO.
             if (!released.get()) InAppLogger.warn("Player/MatroskaIndex", "Deferred index unavailable type=${error.javaClass.simpleName}")
         } finally {
-            if (opened) runCatching { source.close() }
+            runCatching { source.close() }
+            indexCalls.close()
             extractor.release()
         }
     }
@@ -193,7 +205,7 @@ internal class DeferredMatroskaExtractor(
     }
 
     private fun checkActive() {
-        if (released.get() || Thread.currentThread().isInterrupted) throw InterruptedIOException("Matroska index cancelled")
+        if (released.get() || indexCancelled.get() || Thread.currentThread().isInterrupted) throw InterruptedIOException("Matroska index cancelled")
     }
 
     override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
@@ -210,7 +222,13 @@ internal class DeferredMatroskaExtractor(
         }
         delegate.seek(position, timeUs)
     }
-    @Synchronized override fun release() { released.set(true); output = null; delegate.release() }
+    @Synchronized override fun release() {
+        released.set(true)
+        indexCancelled.set(true)
+        indexCalls.close()
+        output = null
+        delegate.release()
+    }
     // This wrapper is itself the replacement unit, so renderer-specific factories can replace both
     // delegates together without silently dropping ASS handling from just the sequential delegate.
     override fun getUnderlyingImplementation(): Extractor = this
@@ -223,7 +241,7 @@ internal class DeferredMatroskaExtractor(
 }
 
 internal fun ExtractorsFactory.withDeferredMatroskaCues(
-    indexSource: DataSource.Factory,
+    indexSource: (PlaybackCallScope) -> DataSource.Factory,
     gate: MatroskaIndexGate?,
     requestUri: Uri? = null,
     identity: PlaybackResourceIdentity? = null,

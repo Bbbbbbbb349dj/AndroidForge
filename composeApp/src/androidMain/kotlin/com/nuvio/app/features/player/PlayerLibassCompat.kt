@@ -33,6 +33,7 @@ private val assFontScaleByHandler = Collections.synchronizedMap(WeakHashMap<AssH
 internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
     context: Context,
     dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context),
+    indexDataSourceFactory: (PlaybackCallScope) -> DataSource.Factory = { dataSourceFactory },
     extractorsFactory: ExtractorsFactory = DefaultExtractorsFactory(),
     renderersFactory: RenderersFactory = DefaultRenderersFactory(context),
     audioDelayUsProvider: () -> Long = { 0L },
@@ -45,7 +46,7 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
     val assExtractorsFactory = extractorsFactory.withAssMkvSupportCompat(
         subtitleParserFactory = assSubtitleParserFactory,
         assHandler = assHandler,
-        dataSourceFactory = dataSourceFactory,
+        indexDataSourceFactory = indexDataSourceFactory,
         gate = matroskaIndexGate,
         requestUri = requestUri,
         resourceIdentity = resourceIdentity,
@@ -148,7 +149,7 @@ private class CompatAssSubtitleParserFactory(
 private fun ExtractorsFactory.withAssMkvSupportCompat(
     subtitleParserFactory: SubtitleParser.Factory,
     assHandler: AssHandler,
-    dataSourceFactory: DataSource.Factory,
+    indexDataSourceFactory: (PlaybackCallScope) -> DataSource.Factory,
     gate: MatroskaIndexGate?,
     requestUri: android.net.Uri?,
     resourceIdentity: PlaybackResourceIdentity?,
@@ -159,7 +160,7 @@ private fun ExtractorsFactory.withAssMkvSupportCompat(
             if (extractor.underlyingImplementation is MatroskaExtractor || extractor.underlyingImplementation is DeferredMatroskaExtractor) {
                 val replacement = if (gate != null && uri != null) DeferredMatroskaExtractor(
                     { flags -> AssMatroskaExtractor(subtitleParserFactory, assHandler, flags) },
-                    uri, headers, dataSourceFactory, gate, requestUri ?: uri, resourceIdentity?.resolvedUri(uri) ?: uri,
+                    uri, headers, indexDataSourceFactory, gate, requestUri ?: uri, resourceIdentity?.resolvedUri(uri) ?: uri,
                 ) else AssMatroskaExtractor(subtitleParserFactory, assHandler)
                 extractors[index] = extractor.replaceInnermostExtractor(replacement)
             }

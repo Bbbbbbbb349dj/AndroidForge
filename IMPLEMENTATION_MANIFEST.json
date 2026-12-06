@@ -129,14 +129,15 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerLibassCompat.kt"
       ],
-      "integration": "Conservative strongly versioned tail-Cues layout selects sequential extractor, starts separate bundled Cues extractor only on actual renderer/audio-playing callback, publishes real ChunkIndex through the existing ProgressiveMediaPeriod seek-map refresh. Original path retained for unknown/unvalidated layouts, initial resume and aiostreams ASS read-back path. Session-observed final URI validates redirects while requests retain original credential origin.",
+      "integration": "Conservative strongly versioned tail-Cues layout selects sequential extractor, starts separate bundled Cues extractor only on actual renderer/audio-playing callback, publishes real ChunkIndex through the existing ProgressiveMediaPeriod seek-map refresh. Original path retained for unknown/unvalidated layouts, initial resume and aiostreams ASS read-back path. Session-observed final URI validates redirects while requests retain original credential origin. Deferred indexes now own an independently cancellable PlaybackCallScope with the same pooled HTTP/header/cache wrappers, on both standard and legacy ASS extractors. Gate abort/disposal and extractor release close actual calls, not only executor Futures; only explicit retry resumes an aborted gate.",
       "test_coverage": [
         "MatroskaStartupPlanTest",
         "DeferredMatroskaCuesTest (actual 5GB sparse HTTP fixture with injected17s tail, first samples and subsequent real indexed seek)",
-        "MediaResponseValidationIntegrationTest.finalResourceIdentityComesFromTheActualOpenedDataSource"
+        "MediaResponseValidationIntegrationTest.finalResourceIdentityComesFromTheActualOpenedDataSource",
+        "MatroskaIndexGateTest (actual blocked Media3 range cancellation, queued disposal, late registration and explicit retry; execution pending)"
       ],
       "verification_command": "qa/run_protocol_checks.py; complete unfiltered Android host suite; compile workflow47697564798",
-      "test_outcome": "fe42ab7 Android compile PASS47697564798; full host2538tests/53fail,lintPASS. Recovered XML: deferred extractor fixture1/1PASS and real indexed seek matches baseline. Diagnostic17120ms vs3ms used unequal sample-readiness windows; corrected measurement to include HTTP open on both paths; rerun pending. Metadata-only887byte probe verified on actual sparse fixture locally, common23/23PASS. No rendered-first-frame or Moto result; not requirement acceptance.",
+      "test_outcome": "fe42ab7 Android compile PASS47697564798; full host2538tests/53fail,lintPASS. Recovered XML: deferred extractor fixture1/1PASS and real indexed seek matches baseline. Diagnostic17120ms vs3ms used unequal sample-readiness windows; corrected measurement to include HTTP open on both paths; rerun pending. Metadata-only887byte probe verified on actual sparse fixture locally, common23/23PASS. No rendered-first-frame or Moto result; not requirement acceptance. Post-accountability changes:30 Python and24 production-common checks PASS; index-only IO cancellation Android host compile/tests pending. Renderer workflow47701919183 is running at prior ef107bc; no results yet.",
       "limitations": [
         "Not complete requirement acceptance: no actual rendered-frame before/after or Moto measurements.",
         "Only known Info+Tracks-before-Cluster tail-Cues layouts with a strong ETag are deferred.",
