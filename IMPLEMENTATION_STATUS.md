@@ -46,3 +46,21 @@ is bypassed. Auto now keeps the original adaptive master. Added Media3 Tracks
 runtime-support mapping test and common Auto regression. Removed codec-name-only
 AV1 software/hardware claims. Other-engine bounded HLS inspection/dedup, thermal-
 informed ABR, full capability DB and runtime integration evidence remain open.
+
+### Req17/18 — callback progress and existing-watchdog integration
+Added atomic session-scoped startup snapshots, actual transfer/response/tracks/
+decoder/first-frame/ready/buffering/seek/end/cancel callbacks, byte progress and
+stage labels in the existing opening overlay. Folded progress-aware startup idle
+limits and90s hard cap into the existing stall watchdog (no second watchdog).
+One same-source retry restarts actual reads while preserving current position;
+obsolete source controllers are ignored. Audio-only playback is not reported as
+having a video first frame. Cancellation is terminal against late callbacks.
+Six virtual-clock common tests added; not yet executed at this checkpoint.
+Index-internal callbacks, resolving-source stage, full per-stage settings, cross-
+engine support and device validation remain incomplete. Status IN_PROGRESS.
+
+### Actual error reporting integration correction
+Independent call-site inspection found `PlaybackErrorMessages.toDisplayMessage`
+previously had no callers. The real Exo terminal-error report now calls it;
+validated source errors bypass MIME probing/reopening and are not decoder errors.
+The existence of a helper was not counted as integration evidence.

@@ -12,7 +12,7 @@ MainAppContent.kt builds PlayerLaunch, stores it in PlayerLaunchStore, navigates
 PlayerRoute. features/player/PlayerScreenRuntimeSourceActions.kt resolves source
 preparation. PlayerScreenRuntimeUi.kt renders PlatformPlayerSurface via the active
 source identity/controller. androidMain features/player/PlayerEngine.android.kt
-selects Exo/MPV/VLC/separate CloudStream today (last two are required to be removed).
+selects Exo/MPV. Embedded VLC and the separate CloudStream engine were removed in99d704d.
 ExoPlayerSurface builds PlaybackMediaItems, PlatformPlaybackDataSourceFactory,
 track selector, extractors, DefaultMediaSourceFactory, load control, player/surface.
 Player/Analytics callbacks update snapshots and report readiness/first frame/errors.

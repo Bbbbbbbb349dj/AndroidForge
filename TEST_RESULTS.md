@@ -42,3 +42,13 @@ HTTP404, and cross-origin Cookie isolation. These tests are **not yet run**.
   and presence of libmpv; retained every other assertion and reran runtime_wiring:
   PASS locally. Tests were not filtered/disabled to hide this conflict.
 - Local signer4/install-gate3/ELF3/Original-UI3 tests: 13/13 PASS.
+
+## Standalone common test execution path
+Added `qa/run_protocol_checks.py` plus `playback-protocol-checks.yml` to run every
+annotated method in the actual common range-validator/state-progress tests against
+unmodified production classes. Only test annotations are removed for CLI invocation;
+no Android substitutes or logic copies. This supplements, not replaces, the full
+Android host suite. Standalone Kotlin2.3.0 archive hash was obtained from the
+GitHub release asset metadata: ea16ab1cab29d419bf41b60ecc0e305d449fa661d9c05fbcc5b2a6672505456a.
+Local installation attempt could not follow GitHub release-assets redirect (EOF),
+so local JRE/compiler remain absent; do not infer tests ran from script creation.

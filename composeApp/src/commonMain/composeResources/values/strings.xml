@@ -3940,4 +3940,12 @@
     <string name="settings_playback_toolbar_placement_arrow">Arrow</string>
     <string name="settings_playback_toolbar_placement_off">Off</string>
     <string name="subtitle_customize_ass">Customize ASS/SSA styling</string>
+    <string name="player_startup_connecting">Connecting to media server…</string>
+    <string name="player_startup_validating">Validating media response…</string>
+    <string name="player_startup_reading_header">Reading media header…</string>
+    <string name="player_startup_loading_index">Loading seek index…</string>
+    <string name="player_startup_selecting_tracks">Selecting media tracks…</string>
+    <string name="player_startup_decoder">Initializing decoder…</string>
+    <string name="player_startup_waiting_frame">Waiting for first frame…</string>
+    <string name="player_startup_recovering">Recovering playback…</string>
 </resources>

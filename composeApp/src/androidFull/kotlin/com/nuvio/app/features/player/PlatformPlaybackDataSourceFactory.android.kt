@@ -14,6 +14,7 @@ internal object PlatformPlaybackDataSourceFactory {
         useYoutubeChunkedPlayback: Boolean,
         useLongReadTimeout: Boolean = false,
         externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList(),
+        startupProgress: PlaybackStartupProgress? = null,
     ): DataSource.Factory {
         InAppLogger.info(
             "Player/Network",
@@ -29,6 +30,7 @@ internal object PlatformPlaybackDataSourceFactory {
             PlayerPlaybackNetworking.createHttpDataSourceFactory(
                 defaultRequestHeaders,
                 useLongReadTimeout,
+                startupProgress,
             )
         }
         val subtitleHeaderFactory = SubtitleRequestHeaderDataSourceFactory(

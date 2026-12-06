@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.auth.findCause
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 
@@ -142,6 +144,8 @@ import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "NuvioPlayer"
 private const val PLAYER_DIAGNOSTIC_TAG = "NuvioPlayerDiag"
+
+private val playbackSessionIds = AtomicLong()
 
 private class PlaybackDiagnostics {
     var prepareStartedAtMs: Long = 0L
@@ -470,6 +474,12 @@ private fun ExoPlayerSurface(
     val drmSessionManagerProvider = remember(drm, sanitizedSourceHeaders) {
         drm?.exoDrmSessionManagerProvider(sanitizedSourceHeaders)
     }
+    val startupProgress = remember(playerSourceKey) {
+        PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime)
+    }
+    DisposableEffect(startupProgress) {
+        onDispose { startupProgress.stage(PlaybackStartupStage.CANCELLED) }
+    }
     val networkBytesRead = remember(playerSourceKey) { AtomicLong(0L) }
     val networkSpeedSampler = remember(playerSourceKey) { ByteRateSampler() }
     val dataSourceFactory = remember(
@@ -488,6 +498,7 @@ private fun ExoPlayerSurface(
             useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
             useLongReadTimeout = isLoopbackPlaybackSource(sourceUrl),
             externalSubtitles = externalSubtitles,
+            startupProgress = startupProgress,
         ).let { factory ->
             if (resolvedMediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8) HlsParameterSetInitDataSource.Factory(factory) else factory
         }.withPlaybackBuffering(
@@ -502,7 +513,7 @@ private fun ExoPlayerSurface(
                     }
                     .toSet()
             },
-        ).countingNetworkBytes(networkBytesRead)
+        ).countingNetworkBytes(networkBytesRead, startupProgress)
     }
 
     LaunchedEffect(playerSourceKey) {
@@ -809,7 +820,7 @@ private fun ExoPlayerSurface(
                 discExtraPlaying = session.isExtraPlaying, discFeaturePositionMs = session.featurePositionMs,
             )
         } ?: snapshot
-        latestOnSnapshot.value(discSnapshot.copy(animeEnhancement = animeStatus))
+        latestOnSnapshot.value(discSnapshot.copy(animeEnhancement = animeStatus, startupProgress = startupProgress.snapshot()))
         nowPlayingController.syncPlayback(discSnapshot)
     }
 
@@ -896,6 +907,7 @@ private fun ExoPlayerSurface(
         )
         UsenetPlayback.markStartup(sourceUrl, "prepare")
         exoPlayer.setPlaybackMediaItem(mediaItem, requestedStartPositionMs)
+        startupProgress.stage(PlaybackStartupStage.CONNECTING)
         exoPlayer.prepare()
         if (fallbackStartPositionMs == null) {
             initialPositionRequestKey?.let { key ->
@@ -1037,7 +1049,11 @@ private fun ExoPlayerSurface(
                 "Playback error code=${error.errorCodeName} message=${error.localizedMessage ?: error.message ?: "unknown"} " +
                     "cause=${error.cause?.let(InAppLogger::throwableSummary) ?: "none"}",
             )
-            latestOnError.value(error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) })
+            startupProgress.stage(PlaybackStartupStage.FAILED)
+            coroutineScope.launch {
+                val message = error.toDisplayMessage()
+                if (startupProgress.snapshot().stage != PlaybackStartupStage.CANCELLED) latestOnError.value(message)
+            }
         }
 
         fun handleSourceError(error: PlaybackException, isSourceError: Boolean) {
@@ -1093,6 +1109,10 @@ private fun ExoPlayerSurface(
                     error,
                 )
 
+                if (error.findCause<MediaResponseException>() != null) {
+                    reportPlayerError(error)
+                    return
+                }
                 if (stallSession.onFailure(error.toPlaybackSourceFailure(), exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration.coerceAtLeast(0L))) {
                     pendingAudioTrackSelection.clear()
                     exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let { pendingAudioTrackSelection.add(it) }
@@ -1146,7 +1166,12 @@ private fun ExoPlayerSurface(
                 if (playbackState == Player.STATE_ENDED && bluraySession?.isExtraPlaying == true &&
                     returnToDiscFeature("extra ended")
                 ) return
-                if (playbackState == Player.STATE_READY) {
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> startupProgress.stage(PlaybackStartupStage.BUFFERING)
+                    Player.STATE_READY -> startupProgress.stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME)
+                    Player.STATE_ENDED -> startupProgress.stage(PlaybackStartupStage.COMPLETED)
+                }
+                if (playbackState == Player.STATE_READY && !startupProgress.snapshot().terminal) {
                     fallbackStartPositionMs = null
                     stallSession.onReady()
                     UsenetPlayback.markStartup(sourceUrl, "player_ready")
@@ -1163,6 +1188,11 @@ private fun ExoPlayerSurface(
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && exoPlayer.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) {
+                    startupProgress.audioStarted()
+                } else if (isPlaying && startupProgress.snapshot().playbackEstablished) {
+                    startupProgress.stage(PlaybackStartupStage.PLAYING)
+                }
                 InAppLogger.debug("ExoPlayer/Android", "isPlaying=$isPlaying")
                 Log.i(
                     PLAYER_DIAGNOSTIC_TAG,
@@ -1175,6 +1205,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onRenderedFirstFrame() {
+                startupProgress.firstFrame()
                 UsenetPlayback.onFirstFrame(sourceUrl)
                 InAppLogger.info(
                     "ExoPlayer/Android",
@@ -1219,6 +1250,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                if (!tracks.isEmpty) startupProgress.tracks()
                 if (!tracks.isEmpty) UsenetPlayback.markStartup(sourceUrl, "tracks_known")
                 Log.d(TAG, "onTracksChanged: ${tracks.groups.size} groups total")
                 InAppLogger.info("ExoPlayer/Android", "tracksChanged groups=${tracks.groups.size}")
@@ -1263,6 +1295,7 @@ private fun ExoPlayerSurface(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
+                startupProgress.decoder()
                 initializedVideoDecoderName = decoderName
                 InAppLogger.info(
                     "ExoPlayer/Android",
@@ -1277,6 +1310,7 @@ private fun ExoPlayerSurface(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
+                startupProgress.decoder()
                 initializedAudioDecoderName = decoderName
                 InAppLogger.info(
                     "ExoPlayer/Android",
@@ -1441,6 +1475,7 @@ private fun ExoPlayerSurface(
                         "ExoPlayer/Android",
                         "control seekTo fromMs=${exoPlayer.currentPosition.coerceAtLeast(0L)} targetMs=$targetMs",
                     )
+                    startupProgress.stage(PlaybackStartupStage.SEEKING)
                     exoPlayer.seekTo(targetMs)
                 }
 
@@ -1448,6 +1483,7 @@ private fun ExoPlayerSurface(
                     val currentMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                     val targetMs = (currentMs + offsetMs).coerceAtLeast(0L)
                     InAppLogger.info("ExoPlayer/Android", "control seekBy offsetMs=$offsetMs fromMs=$currentMs targetMs=$targetMs")
+                    startupProgress.stage(PlaybackStartupStage.SEEKING)
                     exoPlayer.seekTo(targetMs)
                 }
 
@@ -1467,8 +1503,14 @@ private fun ExoPlayerSurface(
                     }
                 }
 
+                override fun startupProgress(): PlaybackStartupSnapshot = startupProgress.snapshot()
+                override fun startupDeadline(): PlaybackStartupDeadline? = startupProgress.deadline()
                 override fun retry() {
+                    startupProgress.retry()
                     InAppLogger.info("ExoPlayer/Android", "control retry positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)}")
+                    val resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    exoPlayer.stop()
+                    exoPlayer.seekTo(resumePosition)
                     exoPlayer.prepare()
                     exoPlayer.playWhenReady = true
                 }

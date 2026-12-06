@@ -63,7 +63,7 @@ class LatestFixesTest(unittest.TestCase):
         self.assertIn('animeEnhancementStatus = playbackSnapshot.animeEnhancement', runtime)
         android = (ROOT / 'composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt').read_text()
         self.assertIn('builtPlayer.setVideoEffects(', android)
-        self.assertIn('discSnapshot.copy(animeEnhancement = animeStatus)', android)
+        self.assertIn('discSnapshot.copy(animeEnhancement = animeStatus, startupProgress = startupProgress.snapshot())', android)
         current = (COMMON / 'settings/PlaybackPlayerSettings.kt').read_text()
         self.assertIn('availablePlaybackEngines(', current)
         self.assertNotIn('AndroidPlaybackEngine.CloudStream', current)

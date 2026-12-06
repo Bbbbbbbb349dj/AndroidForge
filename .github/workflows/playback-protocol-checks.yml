@@ -1,0 +1,47 @@
+name: Playback protocol and state checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/3ce57ebf-androidforge]
+    paths:
+      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MediaResponseValidation.kt
+      - composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStartupProgress.kt
+      - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/MediaResponseValidationTest.kt
+      - composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PlaybackStartupProgressTest.kt
+      - qa/run_protocol_checks.py
+      - .github/workflows/playback-protocol-checks.yml
+permissions:
+  contents: read
+  checks: write
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Install checksum-pinned standalone Kotlin compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.3.0 --repo JetBrains/kotlin --pattern kotlin-compiler-2.3.0.zip --dir "$RUNNER_TEMP"
+          echo 'ea16ab1cab29d419bf41b60ecc0e305d449fa661d9c05fbcc5b2a6672505456a  '"$RUNNER_TEMP/kotlin-compiler-2.3.0.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/kotlin-compiler-2.3.0.zip" -d "$RUNNER_TEMP/protocol-kotlin"
+          echo "KOTLIN_HOME=$RUNNER_TEMP/protocol-kotlin/kotlinc" >> "$GITHUB_ENV"
+      - name: Execute actual common production tests without Maven or Android substitutes
+        run: |
+          set -o pipefail
+          python3 qa/run_protocol_checks.py 2>&1 | tee protocol-checks.log
+      - name: Publish actual execution output
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const text = fs.existsSync('protocol-checks.log') ? fs.readFileSync('protocol-checks.log', 'utf8') : 'Tests did not execute; inspect tool setup failure.';
+            await github.rest.checks.create({...context.repo, head_sha: context.sha,
+              name: 'playback-protocol-test-output', status: 'completed', conclusion: 'neutral',
+              output: {title: 'Common protocol/state execution evidence; not Android integration', summary: 'Actual test output, including failures', text: '```text\n' + text.slice(-55000) + '\n```'}});

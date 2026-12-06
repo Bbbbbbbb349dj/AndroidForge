@@ -297,6 +297,7 @@ internal data class PlaybackKey(
 )
 
 data class PlayerPlaybackSnapshot(
+    val startupProgress: PlaybackStartupSnapshot? = null,
     val isLoading: Boolean = true,
     /** The engine is still opening the source and has not read its tracks yet. */
     val isOpening: Boolean = isLoading,

@@ -293,14 +293,34 @@ internal fun PlayerScreenRuntime.BindSourceFallbackStallWatchdog() {
         var lastBufferedMs = playbackSnapshot.bufferedPositionMs
         var lastProgressAt = timeSource.markNow()
         var retriedSameSource = false
+        var lastBytesRead = 0L
         while (true) {
             delay(STALL_POLL_INTERVAL)
             val snapshot = playbackSnapshot
-            // Buffering progress (e.g. slow CloudStream HLS start) is NOT a stall — only a
+            if (!isControllerOnActivePlayback()) {
+                lastProgressAt = timeSource.markNow()
+                continue
+            }
+            val startup = playerController?.startupProgress()
+            val deadline = playerController?.startupDeadline()
+            if (deadline != null && shouldPlay && errorMessage == null && sourceFallbackStatus == null) {
+                if (!deadline.hardCap && !retriedSameSource) {
+                    retriedSameSource = true
+                    playerController?.retry()
+                } else {
+                    playerController?.pause()
+                    showErrorUnlessSourceFallback(deadline.message)
+                }
+                lastProgressAt = timeSource.markNow()
+                continue
+            }
+            val bytesAdvanced = startup != null && startup.bytesRead > lastBytesRead
+            lastBytesRead = startup?.bytesRead ?: 0L
+            // Buffering progress (e.g. slow HLS start) is NOT a stall — only a
             // frozen position with a frozen buffer counts, so working streams are never swapped.
             val bufferAdvanced = snapshot.bufferedPositionMs > lastBufferedMs
             lastBufferedMs = snapshot.bufferedPositionMs
-            if (snapshot.positionMs != lastPositionMs || bufferAdvanced) {
+            if (snapshot.positionMs != lastPositionMs || bufferAdvanced || bytesAdvanced) {
                 lastPositionMs = snapshot.positionMs
                 lastProgressAt = timeSource.markNow()
                 continue

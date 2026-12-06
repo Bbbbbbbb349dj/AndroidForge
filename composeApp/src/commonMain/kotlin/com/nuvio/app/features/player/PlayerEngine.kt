@@ -14,6 +14,8 @@ interface PlayerEngineController {
         onResult(null)
     }
     fun retry()
+    fun startupProgress(): PlaybackStartupSnapshot? = null
+    fun startupDeadline(): PlaybackStartupDeadline? = null
     fun isPictureInPictureSupported(): Boolean = false
     fun startPictureInPicture() {}
     fun setVideoZoom(scale: Float) {}

@@ -84,13 +84,20 @@
       "id": 7,
       "description": "Verify real206/Content-Range/start/end/total; handle200/416, truncation, changing\n   lengths/redirects; Long offsets >2GB/4GB; cancel obsolete reads; never fetch\n   entire file for small index. Measure DNS/connect/TLS/TTFB/body/throughput/range/\n   total latency separately; do not trust Accept-Ranges or bandwidth alone.",
       "status": "IN_PROGRESS",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "source_files": [
+        "androidMain/features/player/MediaResponseValidationInterceptor.kt",
+        "commonMain/features/player/MediaResponseValidation.kt",
+        "androidMain/features/player/PlaybackNetworkEvents.kt"
+      ],
+      "integration": "Actual pooled Media3 HTTP interceptor and phase event listener; other legacy/native paths remain open.",
+      "test_coverage": [
+        "MediaResponseValidationTest",
+        "MediaResponseValidationIntegrationTest"
+      ],
+      "verification_command": "Full Android host suite; standalone common protocol workflow",
+      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Partial implementation only; requirement is not verified."
       ]
     },
     {
@@ -136,52 +143,74 @@
       "id": 11,
       "description": "Validate real status/finalURL/redirects/type/length/range/signatures, including\n    MKV/WebM/ISO-BMFF/TS/HLS/DASH/other actually supported formats. Bounded reusable\n    bytes; tolerate wrong MIME; reject confirmed HTML/JSON/XML errors/empty/truncated\n    responses before decoding; accurate source, not codec, errors.",
       "status": "IN_PROGRESS",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "source_files": [
+        "androidMain/features/player/MediaResponseValidationInterceptor.kt",
+        "androidMain/features/player/PlaybackErrorMessages.kt",
+        "androidMain/features/player/PlayerEngine.android.kt"
+      ],
+      "integration": "Offset-zero bounded nonconsuming error-document check and actual terminal error reporting; no codec cycling for diagnosed source errors.",
+      "test_coverage": [
+        "MediaResponseValidationTest",
+        "MediaResponseValidationIntegrationTest"
+      ],
+      "verification_command": "Full Android host suite; standalone common protocol workflow",
+      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Partial implementation only; requirement is not verified."
       ]
     },
     {
       "id": 12,
       "description": "Maintained HLS parsing: master/media/live/VOD/invalid/nonHLS; relative URLs,\n    maps/discontinuities/byteranges/audio/subtitle renditions/ABR/TS/fMP4. A media\n    playlist is valid. Preserve DRM/access controls.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "androidMain/features/player/ExoNativeVideoQuality.kt",
+        "commonMain/features/player/PlayerScreenRuntimeUi.kt"
+      ],
+      "integration": "Exo uses maintained native parser and actual track overrides; other engines still use older inspection.",
+      "test_coverage": [
+        "ExoNativeVideoQualityTest",
+        "PlayerQualityAutoTest"
+      ],
+      "verification_command": "Full Android host suite; standalone common protocol workflow",
+      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Partial implementation only; requirement is not verified."
       ]
     },
     {
       "id": 13,
       "description": "Context-aware HLS in-flight dedup and TTL cache: headers/auth/query/source\n    identity, lazy bounded inspection, cancellation, bounded size; avoid large\n    speculative quality-label fetches and duplicate identical requests.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "commonMain/features/player/PlayerScreenRuntimeUi.kt"
+      ],
+      "integration": "Bypasses duplicate inspection for actual native-track controllers; cross-engine in-flight dedup/TTL not implemented.",
+      "test_coverage": [
+        "ExoNativeVideoQualityTest"
+      ],
+      "verification_command": "Full Android host suite; standalone common protocol workflow",
+      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Partial implementation only; requirement is not verified."
       ]
     },
     {
       "id": 14,
       "description": "Adaptive quality based on actual decode profile/resolution/bitdepth/fps,\n    throughput/latency/buffer/history/thermal state; conservative start then ramp.\n    Direct files cannot change encoded resolution without another representation.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "androidMain/features/player/ExoNativeVideoQuality.kt",
+        "commonMain/features/player/PlayerQualitySelector.kt"
+      ],
+      "integration": "Actual runtime track support replaces codec-name AV1 assumption; full hardware/thermal ABR remains open.",
+      "test_coverage": [
+        "ExoNativeVideoQualityTest"
+      ],
+      "verification_command": "Full Android host suite; standalone common protocol workflow",
+      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Partial implementation only; requirement is not verified."
       ]
     },
     {
@@ -213,27 +242,39 @@
     {
       "id": 17,
       "description": "Actual-callback state machine: IDLE/RESOLVING_SOURCE/CONNECTING/\n    VALIDATING_RESPONSE/READING_MEDIA_HEADER/LOADING_INDEX/SELECTING_TRACKS/\n    INITIALIZING_DECODER/BUFFERING/WAITING_FOR_FIRST_FRAME/PLAYING/SEEKING/\n    RECOVERING/COMPLETED/FAILED/CANCELLED. Stage time/network progress/bytes/buffer/\n    decoder/tracks/frame/readiness/surface/position. Accurate overlay; session guards.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "commonMain/features/player/PlaybackStartupProgress.kt",
+        "androidMain/features/player/PlayerEngine.android.kt",
+        "androidMain/features/player/NetworkByteCounting.android.kt",
+        "commonMain/features/player/PlayerLoadingStatus.kt"
+      ],
+      "integration": "Callback/byte driven session snapshots; overlay connected; resolver/index and other engines not wired.",
+      "test_coverage": [
+        "PlaybackStartupProgressTest"
+      ],
+      "verification_command": "Full Android host suite; standalone common protocol workflow",
+      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Partial implementation only; requirement is not verified."
       ]
     },
     {
       "id": 18,
       "description": "Progress-aware configurable stage deadlines and hard startup cap; distinguish\n    network/connect/body/media/index/decoder/frame/state inconsistency. Do not abort\n    real progress only for elapsed time; bounded cause-specific recovery, no loops.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "commonMain/features/player/PlaybackStartupProgress.kt",
+        "commonMain/features/player/PlayerScreenRuntimeSourceFallback.kt"
+      ],
+      "integration": "Existing single watchdog consumes progress-aware stage limits and hard cap, one same-source retry; full configuration/cause-specific policy incomplete.",
+      "test_coverage": [
+        "PlaybackStartupProgressTest"
+      ],
+      "verification_command": "Full Android host suite; standalone common protocol workflow",
+      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Partial implementation only; requirement is not verified."
       ]
     },
     {
