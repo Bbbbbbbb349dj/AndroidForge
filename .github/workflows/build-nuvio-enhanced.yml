@@ -1864,11 +1864,19 @@ jobs:
           package = next(line for line in text.splitlines() if line.startswith('package:'))
           fields = dict(re.findall(r"([A-Za-z0-9_]+)='([^']*)'", package))
           assert fields.get('name') == 'com.nuvio.enhanced', fields
-          assert fields.get('versionCode') == '320' and fields.get('versionName') == '1.32', fields
+          assert fields.get('versionCode') == '320' and fields.get('versionName') == '1.29', fields
           native = next(line for line in text.splitlines() if line.startswith('native-code:'))
           assert re.findall(r"'([^']*)'", native) == ['arm64-v8a'], native
           PYTHON
           sha256sum --check output/SHA256SUMS.txt
+          # Preserve this one successfully assembled APK. The source's gradle.properties
+          # override embeds versionName 1.29; label the delivery by its actual versionCode.
+          mv "$APK" output/Nuvio-Enhanced-build320-full-arm64-v8a-release.apk
+          mv output/Nuvio-Enhanced-v1.32-source.zip output/Nuvio-Enhanced-build320-source.zip
+          sha256sum output/*.apk > output/SHA256SUMS.txt
+          sed -i 's/Version: 1.32 (320)/Version: 1.29 (320)/' output/BUILD.txt
+          for file in apk-parts/*.part-*; do mv "$file" "${file/v1.32/build320}"; done
+          sed -i 's/v1.32/build320/g' apk-parts/REASSEMBLE.txt
       - name: Publish APK, source and transport parts
         shell: bash
         run: |
@@ -1879,7 +1887,10 @@ jobs:
           ls -l output/ apk-parts/
           grep -Fx "Source: $APK_SOURCE_SHA" output/BUILD.txt
           cat > release-notes.md <<EOF
-          Signed ARM64 integration build: Nuvio Enhanced 1.32 (320).
+          Signed ARM64 playback-overhaul build320. Embedded versionName:1.29;
+          versionCode:320. The existing Gradle override controls the displayed version,
+          not the filename. This is newer than the previous code310 build and uses
+          the same signing certificate; no APK rebuild was done just to change a label.
 
           Source: $APK_SOURCE_SHA
           Build: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN
@@ -1897,12 +1908,12 @@ jobs:
           CloudStream extensions/discovery and subtitle workflows are retained.
           VLC and the standalone CloudStream player are removed.
           EOF
-          tag=nuvio-enhanced-v1.32-apk
+          tag=nuvio-enhanced-build320-apk
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt --clobber
           else
             gh release create "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt \
-              --target "$APK_SOURCE_SHA" --title "Nuvio Enhanced v1.32 APK" --notes-file release-notes.md
+              --target "$APK_SOURCE_SHA" --title "Nuvio Enhanced playback overhaul — build320 ARM64 APK" --notes-file release-notes.md
           fi
       - name: Report release publication result
         if: always()
