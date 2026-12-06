@@ -110,7 +110,7 @@ object SubtitleRepository {
         val requests = addonSubtitleRequests(type, videoId, extras)
         if (requests.isEmpty()) {
             _isLoading.value = false
-            _error.value = "No subtitle lookup is available for this ID. Use Search English subtitles by title."
+            _error.value = "No subtitle lookup is available for this ID. Use Search internet subtitles by title."
             return
         }
 

@@ -20,7 +20,7 @@ internal fun InternetSubtitleSearchButton(
     onSubtitleSelected: (AddonSubtitle) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text("Search English subtitles") }
+    TextButton(onClick = { open = true }) { Text("Search internet subtitles") }
     if (!open) return
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf(initialTitle) }
@@ -30,10 +30,10 @@ internal fun InternetSubtitleSearchButton(
     var subtitles by remember { mutableStateOf<List<AddonSubtitle>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    DialogSurface(onDismissRequest = { open = false }, title = "English internet subtitles") {
+    DialogSurface(onDismissRequest = { open = false }, title = "Internet subtitles") {
         Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Search a movie or series, then select its title. Includes built-in title and English subtitle lookup; no addon installation required. Works with local videos too.")
+            Text("Search a movie or series, then select its title. Includes built-in title and subtitle lookup; installed addons can provide additional languages. Works with local videos too.")
             OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Title") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !loading)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -73,8 +73,7 @@ internal fun InternetSubtitleSearchButton(
                                     message = "Enable an addon that provides internet subtitles in Addons, then retry."
                                 } else {
                                     subtitles = loadAddonSubtitles(requests).distinctBy { it.url }
-                                        .filter { isEnglishSubtitle(it.language, it.label) }
-                                    if (subtitles.isEmpty()) message = "No English subtitles returned. Check the episode numbers or try another enabled subtitle addon."
+                                    if (subtitles.isEmpty()) message = "No subtitles returned. Check the episode numbers or try another enabled subtitle addon."
                                 }
                             } catch (cancelled: CancellationException) { throw cancelled
                             } catch (_: Exception) { message = "Could not load subtitles for this title. Check the connection, metadata match and enabled addons."

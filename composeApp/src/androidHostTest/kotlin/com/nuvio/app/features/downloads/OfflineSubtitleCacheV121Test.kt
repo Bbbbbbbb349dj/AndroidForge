@@ -35,5 +35,25 @@ class OfflineSubtitleCacheV121Test {
         }
     }
 
+    @Test
+    fun hindiAndJapaneseSelectionsRemainAvailableOffline(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            val video = temporary.newFile("multilingual.mkv").toURI().toString()
+            val tracks = listOf("hi" to "नमस्ते", "ja" to "こんにちは")
+            for ((language, text) in tracks) {
+                val body = "1\n00:00:01,000 --> 00:00:02,000\n$text\n"
+                server.enqueue(MockResponse().setBody(body))
+                val subtitle = com.nuvio.app.features.player.AddonSubtitle(
+                    language, server.url("/$language.srt").toString(), language, text,
+                )
+                val local = DownloadSubtitles.cacheSelected(video, subtitle)
+                assertEquals(body, File(URI(local)).readText())
+                assertEquals(local, DownloadSubtitles.cacheSelected(video, subtitle))
+            }
+            assertEquals(2, server.requestCount)
+            assertEquals(setOf("hi", "ja"), DownloadSubtitles.localSubtitles(video).map { it.language }.toSet())
+        }
+    }
+
     private val srt = "1\n00:00:01,000 --> 00:00:02,000\nHello\n"
 }

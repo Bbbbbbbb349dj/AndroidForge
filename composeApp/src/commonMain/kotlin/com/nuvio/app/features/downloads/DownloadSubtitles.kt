@@ -25,8 +25,9 @@ internal object DownloadSubtitles {
         val contentKey = item.videoId.takeIf { it.isNotBlank() } ?: item.fileName
         val manifest = readManifest(storage).takeIf { it.contentKey == null || it.contentKey == contentKey }
             ?: SubtitleManifest()
-        val saved = manifest.tracks.filter { com.nuvio.app.features.player.isEnglishSubtitle(it.language, it.name) && storage.localFileUri(it.fileName) != null }.toMutableList()
-        if (manifest.complete && saved.size == manifest.tracks.size) return@withContext
+        val saved = manifest.tracks.filter { storage.localFileUri(it.fileName) != null }.toMutableList()
+        // Revisit manifests sealed by the retired English-only policy without discarding saved tracks.
+        if (manifest.complete && manifest.languagePolicyVersion >= 2 && saved.size == manifest.tracks.size) return@withContext
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
         val requests = (item.subtitleRequests + listOfNotNull(com.nuvio.app.features.player.builtInEnglishSubtitleRequest(item.contentType, item.videoId))).distinctBy { it.url }
         val addonSubtitles = loadAddonSubtitles(requests).map {
@@ -34,7 +35,6 @@ internal object DownloadSubtitles {
         }
         val pending = (item.sourceSubtitles + addonSubtitles)
             .distinctBy { it.url }
-            .filter { com.nuvio.app.features.player.isEnglishSubtitle(it.language, it.name) }
             .filter { subtitle ->
                 (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true)) &&
                     saved.none { it.sourceUrl == subtitle.url }
@@ -80,7 +80,7 @@ internal object DownloadSubtitles {
         }
         currentCoroutineContext().ensureActive()
         // Nuvio Enhanced: only seal the manifest when nothing failed, so later runs
-        // retry tracks that could not be fetched (e.g. a transient English-track failure).
+        // retry tracks that could not be fetched (e.g. a transient track failure).
         // An empty addon response may be a timeout, not a permanent absence of subtitles.
         val allFetched = failedCount == 0 && (requests.isEmpty() || addonSubtitles.isNotEmpty())
         runCatching {
@@ -89,6 +89,7 @@ internal object DownloadSubtitles {
                 json.encodeToString(
                     SubtitleManifest(
                         complete = allFetched,
+                        languagePolicyVersion = 2,
                         contentKey = contentKey,
                         tracks = saved,
                     ),
@@ -103,7 +104,6 @@ internal object DownloadSubtitles {
     /** Save the user-selected track once; later playback reads it with no network. */
     suspend fun cacheSelected(localVideoUri: String, subtitle: com.nuvio.app.features.player.AddonSubtitle): String =
         withContext(Dispatchers.IO) {
-            require(com.nuvio.app.features.player.isEnglishSubtitle(subtitle.language, subtitle.label)) { "Only English subtitles are enabled" }
             selectedTrackMutex.lock()
             try {
                 val storage = DownloadSubtitleStorage(localVideoUri)
@@ -130,7 +130,7 @@ internal object DownloadSubtitles {
         // Nuvio Enhanced: content:// SAF URIs are supported by DownloadSubtitleStorage too.
         if (!localVideoUri.startsWith("file:") && !localVideoUri.startsWith("content:")) return emptyList()
         val storage = DownloadSubtitleStorage(localVideoUri)
-        return readManifest(storage).tracks.filter { com.nuvio.app.features.player.isEnglishSubtitle(it.language, it.name) }.mapNotNull { track ->
+        return readManifest(storage).tracks.mapNotNull { track ->
             val uri = storage.localFileUri(track.fileName) ?: return@mapNotNull null
             StreamSubtitle(url = uri, language = track.language, name = track.name)
         }
@@ -144,6 +144,7 @@ internal object DownloadSubtitles {
 
 @Serializable
 private data class SubtitleManifest(
+    val languagePolicyVersion: Int = 1,
     val complete: Boolean = false,
     /** Logical content identity (videoId, falling back to the download file name). */
     val contentKey: String? = null,
