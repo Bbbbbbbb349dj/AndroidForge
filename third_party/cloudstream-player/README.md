@@ -1,3 +1,9 @@
+> Current playback-overhaul status: the separate CloudStream player engine was
+> removed in commit99d704d. Provider/extension/subtitle discovery and retained
+> subtitle-parser/style utilities remain. The engine-integration descriptions
+> below are historical, not the current architecture. GPL notices are retained
+> for code still present. See IMPLEMENTATION_STATUS.md and ARCHITECTURE_AUDIT.md.
+
 # Embedded CloudStream player source
 
 Upstream: https://github.com/recloudstream/cloudstream

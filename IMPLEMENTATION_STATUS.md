@@ -64,3 +64,30 @@ Independent call-site inspection found `PlaybackErrorMessages.toDisplayMessage`
 previously had no callers. The real Exo terminal-error report now calls it;
 validated source errors bypass MIME probing/reopening and are not decoder errors.
 The existence of a helper was not counted as integration evidence.
+
+### Executed validation checkpoints
+- Actual Android main compile succeeded atf3e0a74 (run47692730923): updater and
+  engine removal, response validation, timing callbacks and native quality.
+- Actual Android main compile succeeded at2d0c6d5 (run47693393199): additionally
+  callback-progress/watchdog/overlay integration. This is not runtime acceptance.
+- Common production protocol/state tests:14/14 passed on2d0c6d5,
+  run47693383658. Later range/retry changes require a rerun.
+- Unfiltered Android host QA onf3e0a74:2513 executed,60 failed, lint passed;
+  run47692730878. Failures are not waived. XML-detail reconciliation pending.
+- Generated real legal media plus5GB sparse MKV with64-bit tail index. FFmpeg
+  decoded identical1s-seek frame hashes across ordinary and sparse containers.
+  Controlled local HTTP measurements reproduce17s tail latency while body transfer
+  remains sub-millisecond; see docs/audit/PLAYBACK_FIXTURES.md. No Android startup
+  improvement is claimed from this server-only experiment.
+
+### Req8/19 — additional partial implementation
+Cache keys now isolate query/auth/default+per-request headers using an opaque SHA256
+resource identity shared across byte ranges; legacy URL-only spans are retired.
+**Strong-validator/version-safe cache reuse is NOT implemented yet.** Existing
+cache size/free-space policy is not the full requested2–5GB adaptive policy.
+Bounded loader backoff/jitter and Retry-After handling are wired to actual normal/
+DRM/split/libass factories and live's non-zap recovery; invalid content/ranges and
+permanent VOD HTTP failures are not retried. Lifetime source reopens are capped
+at2 even if READY callbacks repeat. New policy/cache tests await Android execution.
+Host circuit breakers, complete cause-specific/session recovery, priority scheduler
+and conversion remain unfinished.

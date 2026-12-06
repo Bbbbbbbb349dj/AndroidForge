@@ -35,7 +35,7 @@ internal object MediaResponseValidation {
         val start = request?.groupValues?.get(1)?.toLongOrNull()
         val endText = request?.groupValues?.get(2).orEmpty()
         val end = endText.takeIf { it.isNotEmpty() }?.toLongOrNull()
-        if (request != null && (start == null || (endText.isNotEmpty() && end == null) || (end != null && start != null && end < start))) {
+        if (request != null && (start == null || (endText.isNotEmpty() && end == null) || (end != null && end < start))) {
             return "Invalid or overflowing requested byte range"
         }
         if (request != null && !contentEncoding.isNullOrBlank() && !contentEncoding.equals("identity", true)) {
@@ -47,6 +47,9 @@ internal object MediaResponseValidation {
             if (end != null && actual.end > end) return "Content-Range exceeds requested bytes"
             if (end != null && actual.total != null && actual.end != minOf(end, actual.total - 1L)) {
                 return "Content-Range does not cover requested bytes"
+            }
+            if (end == null && actual.total != null && actual.end != actual.total - 1L) {
+                return "Open-ended response does not cover remaining resource"
             }
             if (contentLength != null && contentLength != actual.length) return "Content-Length disagrees with Content-Range"
         } else if (request != null) {
@@ -65,8 +68,8 @@ internal object MediaResponseValidation {
         val text = prefix.decodeToString().trimStart('\uFEFF', ' ', '\t', '\r', '\n').lowercase()
         if (text.startsWith("<!doctype html") || text.startsWith("<html") ||
             text.startsWith("<head") || text.startsWith("<body")) return "HTML response instead of media"
-        if (text.startsWith("<error") || text.startsWith("<errors") ||
-            (text.startsWith("<?xml") && Regex("<(?:[a-z0-9_-]+:)?error(?:[ >])").containsMatchIn(text))) {
+        val xmlRoot = if (text.startsWith("<?xml")) text.substringAfter("?>", "").trimStart() else text
+        if (Regex("^<(?:[a-z0-9_-]+:)?errors?(?:[\\s>])").containsMatchIn(xmlRoot)) {
             return "XML error response instead of media"
         }
         // Valid MPD and TTML are XML. HLS, VTT, SRT and ASS must not be rejected as text.

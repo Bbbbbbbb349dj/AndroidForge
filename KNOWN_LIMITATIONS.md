@@ -10,3 +10,19 @@
   actual regressions without hiding either. No before/after latency figures exist.
 - Do not claim deferred MKV Cues, parallel media downloading, automatic conversion,
   full engine removal or adaptive controls until real code/API/fixture evidence exists.
+
+## Current verified boundaries / remaining mandatory work
+The updater/engine removals, validation/native-quality and startup-tracker code
+have compiled at the checkpoints in TEST_RESULTS.md. Only narrow common/source/
+server tests have functional evidence; the full host suite remains60failures.
+No overall requirement is promoted to VERIFIED on compile-only evidence.
+
+Open: actual P0–P6 scheduler; unified all-engine/probe/preview HTTP; validator-safe
+persistent cache; Cues/MP4 index optimization preserving seek accuracy; fully bounded
+cross-engine HLS inspection/dedup; runtime codec-profile+thermal ABR/database;
+adaptive disk/memory buffers; measured parallel ranges/prefetch; resolver/index/
+all-engine state integration and settings; circuit breakers/comprehensive recovery;
+real Android local remux/audio/video conversion; metadata/subtitle/preview priority
+integration; full diagnostics export/audit; all regression repairs and repeated
+Android/device before/after tests; independent36-item acceptance and signed APK/
+source ZIP delivery. The new fixtures/tools are not substitutes for those changes.

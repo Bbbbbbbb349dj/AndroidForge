@@ -46,6 +46,11 @@ class MediaResponseValidationTest {
         assertNull(MediaResponseValidation.rangeProblem("bytes=0-9", 206, "bytes 0-9/10", 10, "identity"))
     }
 
+    @Test fun anOpenEnded206CannotSilentlyEndBeforeTheKnownResourceEnd() {
+        assertNotNull(problem("bytes=100-", 206, "bytes 100-199/300", 100))
+        assertNull(problem("bytes=100-", 206, "bytes 100-299/300", 200))
+    }
+
     @Test fun errorStatusesRemainHttpErrorsIncludingRange416() {
         for (status in listOf(401, 403, 404, 410, 416, 429, 500, 503)) {
             assertNull(problem("bytes=100-", status, null, 20))
@@ -63,6 +68,7 @@ class MediaResponseValidationTest {
     @Test fun realMediaPlaylistsAndSubtitlesAreNotClassifiedByMimeOrTextAlone() {
         for (text in listOf("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nsegment.ts",
             "<?xml version=\"1.0\"?><MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\">",
+            "<?xml version=\"1.0\"?><MPD><SupplementalProperty><Error>not a root error</Error></SupplementalProperty></MPD>",
             "<tt xmlns=\"http://www.w3.org/ns/ttml\">", "WEBVTT\n\n00:00.000 --> 00:01.000\nHello",
             "[Script Info]\nScriptType: v4.00+", "1\n00:00:00,000 --> 00:00:01,000\nHello")) {
             assertNull(MediaResponseValidation.errorDocument(text.encodeToByteArray()), text)

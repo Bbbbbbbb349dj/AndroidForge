@@ -85,9 +85,9 @@
       "description": "Verify real206/Content-Range/start/end/total; handle200/416, truncation, changing\n   lengths/redirects; Long offsets >2GB/4GB; cancel obsolete reads; never fetch\n   entire file for small index. Measure DNS/connect/TLS/TTFB/body/throughput/range/\n   total latency separately; do not trust Accept-Ranges or bandwidth alone.",
       "status": "IN_PROGRESS",
       "source_files": [
-        "androidMain/features/player/MediaResponseValidationInterceptor.kt",
-        "commonMain/features/player/MediaResponseValidation.kt",
-        "androidMain/features/player/PlaybackNetworkEvents.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/MediaResponseValidationInterceptor.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/MediaResponseValidation.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackNetworkEvents.kt"
       ],
       "integration": "Actual pooled Media3 HTTP interceptor and phase event listener; other legacy/native paths remain open.",
       "test_coverage": [
@@ -95,7 +95,7 @@
         "MediaResponseValidationIntegrationTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -103,10 +103,15 @@
     {
       "id": 8,
       "description": "Private, sparse persistent disk range cache: random/concurrent reads, safe\n   overlap merging, headers/index reuse, bounded storage/free-space-aware eviction,\n   identity isolation using URL/auth/version/validators/length; never mix versions.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCacheIdentity.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackBuffering.android.kt"
+      ],
+      "integration": "Actual CacheDataSource key factory includes URL/query/auth/header context. Old URL-only cache retired. Resource version/validators and full storage policy NOT implemented.",
+      "test_coverage": [
+        "PlaybackCacheIdentityTest.kt"
+      ],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
@@ -144,9 +149,9 @@
       "description": "Validate real status/finalURL/redirects/type/length/range/signatures, including\n    MKV/WebM/ISO-BMFF/TS/HLS/DASH/other actually supported formats. Bounded reusable\n    bytes; tolerate wrong MIME; reject confirmed HTML/JSON/XML errors/empty/truncated\n    responses before decoding; accurate source, not codec, errors.",
       "status": "IN_PROGRESS",
       "source_files": [
-        "androidMain/features/player/MediaResponseValidationInterceptor.kt",
-        "androidMain/features/player/PlaybackErrorMessages.kt",
-        "androidMain/features/player/PlayerEngine.android.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/MediaResponseValidationInterceptor.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackErrorMessages.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
       ],
       "integration": "Offset-zero bounded nonconsuming error-document check and actual terminal error reporting; no codec cycling for diagnosed source errors.",
       "test_coverage": [
@@ -154,7 +159,7 @@
         "MediaResponseValidationIntegrationTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -164,8 +169,8 @@
       "description": "Maintained HLS parsing: master/media/live/VOD/invalid/nonHLS; relative URLs,\n    maps/discontinuities/byteranges/audio/subtitle renditions/ABR/TS/fMP4. A media\n    playlist is valid. Preserve DRM/access controls.",
       "status": "IN_PROGRESS",
       "source_files": [
-        "androidMain/features/player/ExoNativeVideoQuality.kt",
-        "commonMain/features/player/PlayerScreenRuntimeUi.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/ExoNativeVideoQuality.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt"
       ],
       "integration": "Exo uses maintained native parser and actual track overrides; other engines still use older inspection.",
       "test_coverage": [
@@ -173,7 +178,7 @@
         "PlayerQualityAutoTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -183,14 +188,14 @@
       "description": "Context-aware HLS in-flight dedup and TTL cache: headers/auth/query/source\n    identity, lazy bounded inspection, cancellation, bounded size; avoid large\n    speculative quality-label fetches and duplicate identical requests.",
       "status": "IN_PROGRESS",
       "source_files": [
-        "commonMain/features/player/PlayerScreenRuntimeUi.kt"
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeUi.kt"
       ],
       "integration": "Bypasses duplicate inspection for actual native-track controllers; cross-engine in-flight dedup/TTL not implemented.",
       "test_coverage": [
         "ExoNativeVideoQualityTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -200,15 +205,15 @@
       "description": "Adaptive quality based on actual decode profile/resolution/bitdepth/fps,\n    throughput/latency/buffer/history/thermal state; conservative start then ramp.\n    Direct files cannot change encoded resolution without another representation.",
       "status": "IN_PROGRESS",
       "source_files": [
-        "androidMain/features/player/ExoNativeVideoQuality.kt",
-        "commonMain/features/player/PlayerQualitySelector.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/ExoNativeVideoQuality.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerQualitySelector.kt"
       ],
       "integration": "Actual runtime track support replaces codec-name AV1 assumption; full hardware/thermal ABR remains open.",
       "test_coverage": [
         "ExoNativeVideoQualityTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -244,17 +249,17 @@
       "description": "Actual-callback state machine: IDLE/RESOLVING_SOURCE/CONNECTING/\n    VALIDATING_RESPONSE/READING_MEDIA_HEADER/LOADING_INDEX/SELECTING_TRACKS/\n    INITIALIZING_DECODER/BUFFERING/WAITING_FOR_FIRST_FRAME/PLAYING/SEEKING/\n    RECOVERING/COMPLETED/FAILED/CANCELLED. Stage time/network progress/bytes/buffer/\n    decoder/tracks/frame/readiness/surface/position. Accurate overlay; session guards.",
       "status": "IN_PROGRESS",
       "source_files": [
-        "commonMain/features/player/PlaybackStartupProgress.kt",
-        "androidMain/features/player/PlayerEngine.android.kt",
-        "androidMain/features/player/NetworkByteCounting.android.kt",
-        "commonMain/features/player/PlayerLoadingStatus.kt"
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStartupProgress.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/NetworkByteCounting.android.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerLoadingStatus.kt"
       ],
       "integration": "Callback/byte driven session snapshots; overlay connected; resolver/index and other engines not wired.",
       "test_coverage": [
         "PlaybackStartupProgressTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -264,15 +269,15 @@
       "description": "Progress-aware configurable stage deadlines and hard startup cap; distinguish\n    network/connect/body/media/index/decoder/frame/state inconsistency. Do not abort\n    real progress only for elapsed time; bounded cause-specific recovery, no loops.",
       "status": "IN_PROGRESS",
       "source_files": [
-        "commonMain/features/player/PlaybackStartupProgress.kt",
-        "commonMain/features/player/PlayerScreenRuntimeSourceFallback.kt"
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStartupProgress.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerScreenRuntimeSourceFallback.kt"
       ],
       "integration": "Existing single watchdog consumes progress-aware stage limits and hard cap, one same-source retry; full configuration/cause-specific policy incomplete.",
       "test_coverage": [
         "PlaybackStartupProgressTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Kotlin execution pending. Local Python guards pass; no physical runtime evidence.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]
@@ -280,10 +285,16 @@
     {
       "id": 19,
       "description": "Cause-specific invalid-response/404/403/429+RetryAfter/5xx/backoff/timeouts/\n    truncated-range/invalid-range/legitimate URL refresh/decoder init+runtime/\n    unsupported codec/rendering/frozen video/audio-only/AV sync/subtitle/memory/\n    thermal/infinite-buffer recovery. Bounded retry+jitter/circuit breakers/failure\n    tracking/cancellation/session IDs; preserve positions/preferences; no decoder\n    cycling on HTML and no fatal-error suppression under a loading screen.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackLoadErrorPolicy.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStallResume.kt"
+      ],
+      "integration": "Bounded policy wired to normal/DRM/split/libass/live factories and total reopen budget. Circuit breakers/full recovery matrix incomplete.",
+      "test_coverage": [
+        "PlaybackLoadErrorPolicyTest.kt",
+        "PlaybackStallResumeTest.kt"
+      ],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
@@ -408,11 +419,17 @@
       "id": 28,
       "description": "Reproducible legal/local fixtures and controlled server slow headers/body/\n    tailranges/invalidranges/missinglength/truncation/200HTML/403/429/502/redirects/\n    disconnects/stalls/cancellation/tail-index/large virtual files. Unit/integration/\n    instrumentation: AVC Baseline/Main/High, AAC stereo+multi, MP4/MKV/fMP4/HLS/\n    supportedDASH,480/720/1080p,unsupported/corrupt/local/downloads/seeks/rapidseeks/\n    track switches/background/PiP/rotation/recreation/network/release. Do not disable\n    existing tests to make builds succeed.",
       "status": "IN_PROGRESS",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "source_files": [
+        "qa/generate_playback_fixtures.py",
+        "qa/media_fixture_server.py",
+        "qa/measure_fixture_transport.py"
+      ],
+      "integration": "Legal synthetic1080p MP4/MKV/HLS and5GB sparse tail-Cues fixture; controlled206/416/delay/false200/truncation/version cases.",
+      "test_coverage": [
+        "qa/test_media_fixture_server.py"
+      ],
+      "verification_command": "python3 -m unittest discover -s qa -p 'test_*.py' -v; python3 qa/generate_playback_fixtures.py --ffmpeg <local executable>; python3 qa/measure_fixture_transport.py --samples 3 --tail-delay-ms 17000 --output docs/audit/playback-fixture-transport.json",
+      "test_outcome": "23/23 Python guards/server tests pass; actual FFmpeg seek hashes match; controlled transport3samples complete. Android player/device regression fixture execution pending.",
       "limitations": [
         "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
       ]

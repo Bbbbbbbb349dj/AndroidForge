@@ -1,4 +1,4 @@
-"""Run all methods in two pure common test classes against their unmodified production code.
+"""Run all methods in pure common test classes against their unmodified production code.
 
 No Android stand-ins: only kotlin.test.Test annotations are removed for a CLI runner,
 which invokes every annotated method on a fresh instance. Full Android/Gradle host
@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = Path('com/nuvio/app/features/player')
-CASES = ('MediaResponseValidation', 'PlaybackStartupProgress')
+CASES = ('MediaResponseValidation', 'PlaybackStartupProgress', 'PlaybackStallResume')
 
 
 def main():

@@ -52,3 +52,19 @@ Android host suite. Standalone Kotlin2.3.0 archive hash was obtained from the
 GitHub release asset metadata: ea16ab1cab29d419bf41b60ecc0e305d449fa661d9c05fbcc5b2a6672505456a.
 Local installation attempt could not follow GitHub release-assets redirect (EOF),
 so local JRE/compiler remain absent; do not infer tests ran from script creation.
+
+## Executed results after initial CI429 blocker
+- `:composeApp:compileAndroidMain` run47692730923, sourcef3e0a74: PASS (5m6s).
+- Same compile command run47693393199, source2d0c6d5: PASS. Covers startup tracker
+  integration but not subsequent uncommitted retry/cache refinements.
+- Protocol run47693383658, source2d0c6d5: **14/14 actual Kotlin common tests PASS**.
+- Full host QA47692730878/sourcef3e0a74: **2513tests,60failures**; Android lint PASS.
+  Detailed failure XML still must be reconciled with baseline66; no runtime parity
+  conclusion follows from fewer tests/failures after retiring updater tests.
+- Local `python3 -m unittest discover -s qa -p 'test_*.py' -v`:23/23 PASS, including
+  eight real controlled HTTP/64-bit/truncation/version/delay/server tests.
+- Native ELF/APK verifier tests:5/5 PASS (two new APK-level tests). Existing signer,
+  install-gate and Original-UI tests previously passed and remain enabled.
+- Controlled media generation/FFmpeg seek hashes and3-sample transport measurements:
+  PASS as recorded in docs/audit/playback-fixtures.json and playback-fixture-transport.json.
+  These are neither physical-device nor Android before/after benchmarks.
