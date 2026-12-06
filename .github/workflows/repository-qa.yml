@@ -121,7 +121,7 @@ jobs:
           gh api "repos/$GH_REPO/actions/runs/$RECOVER_RUN/jobs" > prior-jobs.json 2>>recovery-error.txt
           JOB=$(python3 -c 'import json; j=json.load(open("prior-jobs.json")); print(next(x["id"] for x in j["jobs"] if x["name"]=="host-and-lint"))')
           [[ "$JOB" =~ ^[0-9]+$ ]]
-          gh api "repos/$GH_REPO/actions/jobs/$JOB/logs" > recovered-qa.log 2>>recovery-error.txt
+          gh api --allow-escape-sequences "repos/$GH_REPO/actions/jobs/$JOB/logs" > recovered-qa.log 2>>recovery-error.txt
       - uses: actions/github-script@v7
         if: always()
         with:
