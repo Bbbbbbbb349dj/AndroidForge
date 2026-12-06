@@ -32,3 +32,13 @@ HTTP404, and cross-origin Cookie isolation. These tests are **not yet run**.
   before generating Gradle logs; they are not current-source compiler results.
   Historical archive reconstruction is now gated to explicit workflow dispatch
   rather than starting on every source push. No test include filters were added.
+
+## CI blockers found, not waived
+- Compile run47692491816 on99d704d failed resolving dependencies before Kotlin:
+  Maven Central returned HTTP429 for Compose Gradle plugin1.13.0-beta01, disabling
+  that repository and cascading to re2j1.8. No Kotlin compile result exists from it.
+- QA47692492565 hit an obsolete Python assertion requiring the now-rejected
+  CloudStream engine. Replaced that assertion with absence of both retired engines
+  and presence of libmpv; retained every other assertion and reran runtime_wiring:
+  PASS locally. Tests were not filtered/disabled to hide this conflict.
+- Local signer4/install-gate3/ELF3/Original-UI3 tests: 13/13 PASS.

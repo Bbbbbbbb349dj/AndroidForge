@@ -39,3 +39,10 @@ Updated engine tests enforce the current contract rather than the retired VLC
 selection requirement. Local source/resource guards: 15/15 pass. Source/API/license
 review of alternative engines and Android compile/runtime verification remain;
 requirement21 is IN_PROGRESS, not completed by removal alone.
+
+### Req12/13/14 — native quality path
+Actual ExoPlayer track selection is implemented, and its secondary HLS master GET
+is bypassed. Auto now keeps the original adaptive master. Added Media3 Tracks
+runtime-support mapping test and common Auto regression. Removed codec-name-only
+AV1 software/hardware claims. Other-engine bounded HLS inspection/dedup, thermal-
+informed ABR, full capability DB and runtime integration evidence remain open.

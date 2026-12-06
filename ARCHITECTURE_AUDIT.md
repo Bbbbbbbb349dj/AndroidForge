@@ -84,3 +84,23 @@ with connection reuse/protocol and opaque IDs. Body rate includes consumer stall
 it is not a pure link-capacity estimate. Header TTFB is not asserted to be first
 video-byte latency. Failed-attempt phase accounting and first-body-byte timing
 still need expansion. No signed URL/header/body content is emitted by these events.
+
+## Native adaptive quality reuse (implementation, execution pending)
+Inspection found that `PlayerEngineController.getVideoQualities/selectVideoQuality`
+had defaults but **no real engine overrides**. Implemented Media3 runtime-supported
+track enumeration and real `TrackSelectionOverride` selection on the prepared
+player in `ExoNativeVideoQuality.kt`, wired through the actual Exo controller.
+`refreshTracks` already maps native tracks into the existing panel; the HLS quality
+effect now skips its duplicate HTTP inspection when the active controller supports
+native track selection. Thus Android Exo HLS/DASH retain the maintained Media3
+parser, renditions and native ABR, instead of rewriting the master for labels.
+`playbackUrlFor(Auto)` retains the adaptive source rather than a recommended variant.
+Removed the `AV1 => software` guess and highest-resolution recommendation from
+common metadata-only inspection. Native support comes from Media3 Tracks.Group's
+runtime support, not an assumption about the Moto SoC. Full per-profile hardware/
+thermal capability database and cross-engine cache/dedup remain unfinished.
+
+Source API checked against androidx/media tag1.8.0:
+`libraries/common/.../Tracks.java` (`Group.isTrackSupported/getTrackFormat`, constructor)
+and `libraries/exoplayer_hls/.../HlsPlaylistParser.java` (Apache2.0).
+No new player dependency/parser fork was introduced.

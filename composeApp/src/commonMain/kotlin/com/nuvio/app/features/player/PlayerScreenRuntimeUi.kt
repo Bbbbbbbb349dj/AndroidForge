@@ -192,6 +192,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 isControllerOnActivePlayback() &&
                     (playbackSnapshot.isPlaying || (!playbackSnapshot.isLoading && playbackSnapshot.durationMs > 0L))
             }.first { it }
+            if (playerController?.supportsNativeVideoQualitySelection == true) {
+                // Native HLS/DASH parsing has already obtained the master and its renditions.
+                // Reuse actual supported tracks rather than re-fetching/re-writing that playlist.
+                playerQualityState = PlayerQualitySelectionState(sourceUrl = resolvingSourceUrl)
+                refreshTracks()
+                return@LaunchedEffect
+            }
             val resolved = runCatching {
                 kotlinx.coroutines.withTimeout(5_000L) {
                     PlayerQualityResolver.resolve(

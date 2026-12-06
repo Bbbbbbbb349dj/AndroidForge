@@ -168,7 +168,7 @@ internal fun PlayerScreenRuntime.refreshTracks() {
     if (nativeQualities.size > 1) {
         playerQualityState = PlayerQualitySelectionState(sourceUrl = activeSourceUrl, variants = nativeQualities.map {
             PlayerQualityVariant("native:${it.id}", it.height?.let { height -> "${height}p" }.orEmpty(),
-                it.width, it.height, it.bandwidth, it.codec, null, activeSourceUrl, activeSourceUrl)
+                it.width, it.height, it.bandwidth, it.codec, null, activeSourceUrl, activeSourceUrl, runtimeSupported = true)
         })
     } else if (playerQualityState.variants.any { it.id.startsWith("native:") }) {
         playerQualityState = PlayerQualitySelectionState(sourceUrl = activeSourceUrl)

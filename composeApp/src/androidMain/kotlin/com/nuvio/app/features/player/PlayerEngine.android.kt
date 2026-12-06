@@ -1521,6 +1521,10 @@ private fun ExoPlayerSurface(
                     )
                 }
 
+                override val supportsNativeVideoQualitySelection: Boolean get() = true
+                override fun getVideoQualities(): List<PlayerVideoQuality> = exoPlayer.currentTracks.nativeVideoQualities()
+                override fun selectVideoQuality(id: String?): Boolean = exoPlayer.selectNativeVideoQuality(id)
+
                 override fun getAudioTracks(): List<AudioTrack> =
                     audioTrackCache.tracks(exoPlayer, context)
 

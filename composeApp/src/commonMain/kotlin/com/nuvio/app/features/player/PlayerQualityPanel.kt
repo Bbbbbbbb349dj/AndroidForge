@@ -188,7 +188,7 @@ internal fun PlayerQualityPanel(
                                             title = variant.qualityName,
                                             subtitle = variant.displayLabel.removePrefix(variant.qualityName).trimStart(' ', '·'),
                                             isSelected = selectedQualityId == variant.id,
-                                            hasWarning = !variant.isLikelyHardwareDecodable,
+                                            hasWarning = variant.runtimeSupported == false,
                                             onClick = { onQualitySelected(variant.id) },
                                         )
                                     }

@@ -20,12 +20,11 @@ data class PlayerQualityVariant(
     val audioGroupId: String?,
     val absoluteUri: String,
     val playbackUrl: String,
+    /** Null for metadata-only inspection; never infer hardware support from codec name. */
+    val runtimeSupported: Boolean? = null,
 ) {
     val isAv1: Boolean
         get() = codecs.split(',').any { codec -> codec.trim().startsWith("av01", ignoreCase = true) }
-
-    val isLikelyHardwareDecodable: Boolean
-        get() = !isAv1
 
     val sortHeight: Int
         get() = height ?: name.filter { it.isDigit() }.toIntOrNull() ?: 0
@@ -35,7 +34,7 @@ data class PlayerQualityVariant(
             append(qualityName)
             codecLabel.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
             bandwidthLabel.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
-            if (!isLikelyHardwareDecodable) append(" · Software decode")
+            if (runtimeSupported == false) append(" · Unsupported on this device")
         }
 
     val qualityName: String
@@ -90,7 +89,9 @@ data class PlayerQualitySelectionState(
         }
 
     fun playbackUrlFor(selectedVariantId: String?): String? =
-        selectedVariantFor(selectedVariantId)?.playbackUrl ?: sourceUrl.takeIf { it.isNotBlank() }
+        if (selectedVariantId.isNullOrBlank() || selectedVariantId == PlayerQualityAutoId) {
+            sourceUrl.takeIf { it.isNotBlank() }
+        } else selectedVariantFor(selectedVariantId)?.playbackUrl ?: sourceUrl.takeIf { it.isNotBlank() }
 
     fun labelFor(selectedVariantId: String?, forButton: Boolean = false): String? {
         val selected = selectedVariantFor(selectedVariantId)
@@ -189,28 +190,22 @@ internal object PlayerQualityResolver {
             )
         }
 
-        val recommended = chooseRecommendedVariant(variants)
         log.i {
-            "Detected HLS qualities count=${variants.size} recommended=${recommended?.displayLabel.orEmpty()} url=${redactUrl(normalizedUrl)}"
+            "Detected HLS qualities count=${variants.size} url=${redactUrl(normalizedUrl)}"
         }
         InAppLogger.info(
             "Player/Quality",
-            "detected HLS qualities count=${variants.size} recommended=${recommended?.qualityName.orEmpty()} " +
+            "detected HLS qualities count=${variants.size} " +
                 "variants=${variants.joinToString(separator = ",") { it.qualityName }} " +
                 "url=${InAppLogger.redactUrl(normalizedUrl)}",
         )
         return PlayerQualitySelectionState(
             sourceUrl = normalizedUrl,
             variants = variants,
-            recommendedVariantId = recommended?.id,
         )
     }
 
-    private fun chooseRecommendedVariant(variants: List<PlayerQualityVariant>): PlayerQualityVariant? {
-        val compatible = variants.filter { it.isLikelyHardwareDecodable }
-        val pool = compatible.ifEmpty { variants }
-        return pool.maxWithOrNull(compareBy<PlayerQualityVariant> { it.sortHeight }.thenBy { it.bandwidth ?: 0L })
-    }
+
 }
 
 private data class HlsMasterPlaylist(

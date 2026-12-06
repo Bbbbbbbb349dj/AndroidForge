@@ -63,6 +63,7 @@ jobs:
           done
           python3 -m unittest discover -s tests -p test_latest_player_batch_fixes.py -k runtime_wiring -v
       - name: Run complete Android host suite without historical include filters
+        if: ${{ !cancelled() }}
         id: host
         run: |
           set -o pipefail

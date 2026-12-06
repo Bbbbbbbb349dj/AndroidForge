@@ -32,6 +32,8 @@ interface PlayerEngineController {
         isMuted = false,
     )
     fun setMuted(muted: Boolean) {}
+    /** True only when the prepared engine exposes real track overrides (no inspection GET needed). */
+    val supportsNativeVideoQualitySelection: Boolean get() = false
     fun getVideoQualities(): List<PlayerVideoQuality> = emptyList()
     fun selectVideoQuality(id: String?): Boolean = false
     fun getAudioTracks(): List<AudioTrack>
