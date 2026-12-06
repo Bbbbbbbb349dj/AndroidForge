@@ -1,5 +1,14 @@
 # Playback integration — in progress, not final delivery
 
+## Active crash investigation
+
+Build320 is reported to crash immediately across all engines/titles on Android16.
+Testing is now authorized, reversing the earlier instruction quoted below. There
+is no verified all-engine crash fix or corrected release yet. Current host evidence:
+2546 executed,56 failures (47715858136); focused protocol/state tests passed
+(47715474584). Android16 full-screen instrumentation is being repaired/run.
+The remaining content below records earlier implementation/delivery history.
+
 Latest user direction: implement production functionality, skip tests/benchmarks/
 repeated audits, then compile and package a release ARM64 APK. Implemented behavior
 may be `IMPLEMENTED_UNVERIFIED`; compilation does not establish playback quality.

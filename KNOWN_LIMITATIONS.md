@@ -1,9 +1,13 @@
 # Current implementation boundaries
 
-- Latest production source is functionally integrated but untested. Verification
-  requirements have been explicitly deferred by the user; no all36 verification
-  or device/performance claim is made. Full release compilation and packaging
-  succeeded at8158b8a; publication completed in run47713195276.
+- **Build320 has a user-reported critical regression:** every playback engine
+  immediately crashes on Android16, regardless of title. Root cause has not yet
+  been reproduced or fixed. Do not treat the published APK as playback-verified.
+- Testing is now explicitly authorized. The first full host run executed2545 tests
+  with57 failures; the next executed2546 with56 failures. The latter includes the
+  passing Hindi/Japanese offline-cache regression and real deferred-MKV fixture.
+  Focused protocol/state Gradle tests passed in47715474584. Android16 runtime
+  reproduction is still pending; earlier attempts failed test-harness compilation.
 - Build320 and its exact source ZIP are published on GitHub Release
   `nuvio-enhanced-build320-apk`. APK signature v2/v3, same prior signer, package,
   ARM64 ABI, versionCode320, checksum and16KiB ELF alignment were checked.
@@ -11,9 +15,6 @@
 - The existing `gradle.properties` override makes the APK display versionName1.29,
   despite xcconfig marketing1.32. The delivery is named build320 (newer than
   code310), not falsely labeled versionName1.32; no cosmetic APK rebuild was done.
-- No tests, benchmarks, device runs or repeated audits are being executed, per the
-  latest user instruction. No Moto G85/Android16 playback certification or measured
-  performance/reliability claim is made.
 - Native MediaPlayer handles progressive eligible sources; unsupported adaptive,
   DRM or rich-subtitle cases route to Exo. libmpv progressive/HLS uses shared IO;
   DASH now rewrites native addressing into shared IO as well. Provider-specific

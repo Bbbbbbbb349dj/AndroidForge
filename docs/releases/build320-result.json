@@ -16,9 +16,9 @@
   "signer_sha256": "2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328",
   "compile": "full release succeeded",
   "packaging": "ARM64 native ELF >=16KiB alignment passed; APK v2/v3 signature, same signer, application ID, versionCode, ABI and SHA256 verified",
-  "tests": "not run per user instruction",
+  "tests": "Not run at publication under the earlier instruction. Testing is now authorized; investigation runs do not certify this APK.",
   "device_installation": "not run",
-  "runtime_status": "functionally implemented but untested",
-  "version_note": "Existing gradle.properties version-name override embeds1.29 despite xcconfig marketing1.32. Published by actual code320 instead of rebuilding a working APK for a cosmetic label.",
-  "source_note": "Source ZIP is the exact compiled commit; later commits only adjust publication automation and delivery records."
+  "runtime_status": "USER_REPORTED_CRITICAL_REGRESSION: immediate all-engine/all-title playback crashes on Android16; no verified fix yet",
+  "version_note": "Existing gradle.properties version-name override embeds1.29 despite xcconfig marketing1.32. Published by actual code320 instead of rebuilding the published APK for a cosmetic label.",
+  "source_note": "Source ZIP is the exact compiled commit. Current branch now includes crash-investigation tests and later fixes; those are not included in this APK/source ZIP."
 }
