@@ -6,6 +6,11 @@ name: Build Nuvio Enhanced APK
 on:
   workflow_dispatch:
     inputs:
+      publish_delivery_records:
+        description: "Upload final delivery records only; no APK download, assembly or tests"
+        required: false
+        type: boolean
+        default: false
       audit_interface_only:
         description: "Run source/preservation checks and host regressions only; no APK assembly or publication"
         required: false
@@ -234,7 +239,7 @@ jobs:
 
   build-nuvio-apk:
     name: Build Nuvio Enhanced v1.25 Signed APK
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.compiler_log_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_delivery_records != true && inputs.compiler_log_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -1949,3 +1954,17 @@ jobs:
                 output: {title: job.name, summary: 'Prior failure details only. No APK build or tests.',
                   text: '```text\n' + text.slice(0, 52000) + '\n```'}});
             }
+
+  publish-delivery-records:
+    if: ${{ inputs.publish_delivery_records == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload small final delivery records only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload nuvio-enhanced-build320-apk \
+            IMPLEMENTATION_MANIFEST.json IMPLEMENTATION_STATUS.md KNOWN_LIMITATIONS.md \
+            docs/releases/build320-result.json --clobber
