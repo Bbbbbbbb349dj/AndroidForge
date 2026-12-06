@@ -1,5 +1,12 @@
 name: Controlled Android playback renderer fixtures
 on:
+  push:
+    branches:
+      - arena/3ce57ebf-androidforge
+    paths:
+      - .github/workflows/playback-renderer-fixtures.yml
+      - androidApp/src/androidTest/kotlin/com/nuvio/android/PlaybackStartupFixtureTest.kt
+      - scripts/run_playback_renderer_fixtures.sh
   workflow_dispatch:
 permissions:
   contents: read
