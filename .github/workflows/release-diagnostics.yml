@@ -1,0 +1,32 @@
+name: Recover release compiler diagnostics (no build)
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Failed release run to read; no compilation or tests
+        required: true
+        type: string
+permissions:
+  actions: read
+  checks: write
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const id = context.payload.inputs.run_id;
+            if (!/^[0-9]+$/.test(id)) throw new Error('Invalid run id');
+            const run = await github.rest.actions.getWorkflowRun({...context.repo, run_id: Number(id)});
+            if (run.data.head_branch !== 'arena/3ce57ebf-androidforge') throw new Error('Unexpected branch');
+            const jobs = await github.rest.actions.listJobsForWorkflowRun({...context.repo, run_id: Number(id)});
+            for (const job of jobs.data.jobs.filter(j => j.conclusion === 'failure')) {
+              const log = await github.rest.actions.downloadJobLogsForWorkflowRun({...context.repo, job_id: job.id});
+              const text = typeof log.data === 'string' ? log.data : Buffer.from(log.data).toString('utf8');
+              await github.rest.checks.create({...context.repo, head_sha: context.sha,
+                name: 'Recovered release failure details', status: 'completed', conclusion: 'neutral',
+                output: {title: job.name, summary: 'Prior failure details only. No APK build or tests.',
+                  text: '```text\n' + text.slice(0, 52000) + '\n```'}});
+            }
