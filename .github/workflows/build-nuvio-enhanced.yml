@@ -1856,8 +1856,18 @@ jobs:
           grep -Fx 'Number of signers: 1' output/SIGNATURE.txt
           grep -qi 'certificate SHA-256 digest: 2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328' output/SIGNATURE.txt
           "$(dirname "$SIGNER")/aapt" dump badging "$APK" > output/INSTALL_METADATA.txt
-          grep -Eq "package: name='com.nuvio.enhanced' versionCode='320' versionName='1.32'" output/INSTALL_METADATA.txt
-          grep -Fx "native-code: 'arm64-v8a'" output/INSTALL_METADATA.txt
+          python3 - <<'PYTHON'
+          import re
+          from pathlib import Path
+          text = Path('output/INSTALL_METADATA.txt').read_text()
+          print(text)
+          package = next(line for line in text.splitlines() if line.startswith('package:'))
+          fields = dict(re.findall(r"([A-Za-z0-9_]+)='([^']*)'", package))
+          assert fields.get('name') == 'com.nuvio.enhanced', fields
+          assert fields.get('versionCode') == '320' and fields.get('versionName') == '1.32', fields
+          native = next(line for line in text.splitlines() if line.startswith('native-code:'))
+          assert re.findall(r"'([^']*)'", native) == ['arm64-v8a'], native
+          PYTHON
           sha256sum --check output/SHA256SUMS.txt
       - name: Publish APK, source and transport parts
         shell: bash
