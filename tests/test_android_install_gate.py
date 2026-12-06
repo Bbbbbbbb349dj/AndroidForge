@@ -12,6 +12,7 @@ class AndroidInstallGateTest(unittest.TestCase):
     def run_gate(self, failure=False, version="220", package="com.nuvio.enhanced.standalone"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            (root / "exact-signed.apk").write_bytes(b"synthetic APK for mocked adb only")
             adb = root / "adb"
             adb.write_text("""#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$ADB_COMMANDS"
@@ -28,11 +29,12 @@ fi
             adb.chmod(0o755)
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                        APK_PATH=str(root / "exact-signed.apk"), PACKAGE_ID=package,
+                       EXPECTED_VERSION_CODE="220",
                        FAIL_INSTALL=str(failure).lower(), TEST_VERSION=version,
                        ADB_COMMANDS=str(root / "commands"), GITHUB_STEP_SUMMARY=str(root / "summary"))
             result = subprocess.run(["bash", str(SCRIPT)], cwd=root, env=env,
                                     capture_output=True, text=True)
-            return result, (root / "commands").read_text(), (root / "summary").exists()
+            return result, ((root / "commands").read_text() if (root / "commands").exists() else ""), (root / "summary").exists()
 
     def test_success_checks_requested_separate_package(self):
         result, commands, summary = self.run_gate()

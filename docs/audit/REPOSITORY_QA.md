@@ -70,3 +70,32 @@ include tests, comments and legitimate uses; they are not a bug count.
 Device-only acceptance remains outstanding: Moto G85 / Android 16, rotation and
 lifecycle, PiP, decoder/DRM, long playback, real extension streams, background
 downloads and visual screenshots. No connected device is available in this sandbox.
+
+## Further local audit results
+
+- All 356 tracked XML and 31 JSON files parse; added a repeatable parser test.
+- Contextual comparison of Original DetailHero with `850b366` found exactly one
+  function-body difference: an added `fillMaxWidth` on the fallback title. Restored
+  the original title sizing, without touching the baseline hashes. All 3 Original
+  preservation checks now pass, including independent Glass Background.
+- Hoisted batch-source quality/episode/whitespace regexes out of per-stream calls;
+  matching semantics and episode-specific URLs are unchanged.
+- Found a recovery handoff bug: credential-refresh cleanup could stop the source
+  search just handed to backup fallback. Cleanup now respects the fallback owner.
+- Restored tracked, small release-verification helpers for signature comparison,
+  exact-APK installation and ARM64 ELF 16KiB load alignment. They fail closed;
+  tests use synthetic subprocess/adb/ELF inputs, **not an installed APK**. Historical
+  patch reconstruction and interface inventory helpers remain unresolved.
+- Corrected a false-success path in the historical Android16 check reporter: seeing
+  adb's `Success` is insufficient if package/version validation or another job step
+  subsequently failed. The public check now also requires overall job success.
+- Updated anime source guards to follow actual `builtPlayer`/`discSnapshot` wiring,
+  preserving the assertions rather than deleting them. The runtime-wiring source
+  guard passes; the extracted-Kotlin harness still needs Java/Kotlin tooling.
+
+The earlier repair APK build **succeeded**:
+https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/47609848980
+Source `5f3e1e3d3b3357185ab1f7e7294f6aa7c91156e5`. It does **not** contain
+subsequent expanded-QA repairs and is not a tested replacement release.
+The complete host-test step in QA run 47610311905 has failed; lint is still
+running at this entry. The failure details must be collected, not dismissed.

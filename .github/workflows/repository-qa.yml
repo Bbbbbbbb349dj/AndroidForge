@@ -47,6 +47,12 @@ jobs:
         run: python3 qa/repository_audit.py --output repository-audit.json
       - name: Current source regression guards
         run: python3 -m unittest discover -s qa -p 'test_*.py' -v
+      - name: Release verification and Original UI regression tests
+        run: |
+          for test in test_verify_apk_signer.py test_android_install_gate.py test_vlc_native.py test_original_ui_preservation.py; do
+            python3 -m unittest discover -s tests -p "$test" -v
+          done
+          python3 -m unittest discover -s tests -p test_latest_player_batch_fixes.py -k runtime_wiring -v
       - name: Run complete Android host suite without historical include filters
         run: |
           set -o pipefail

@@ -1215,7 +1215,9 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
                 showErrorUnlessSourceFallback(message)
             }
         } finally {
-            if (activeSourceUrl == failedUrl && activeVideoId == currentVideoId) {
+            if (activeSourceUrl == failedUrl && activeVideoId == currentVideoId &&
+                sourceFallbackJob?.isActive != true) {
+                // showErrorUnlessSourceFallback may just have handed the search to fallback.
                 PlayerStreamsRepository.stopSourcesLoading()
             }
         }

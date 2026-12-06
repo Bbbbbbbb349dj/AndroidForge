@@ -51,3 +51,8 @@ __pycache__/
 # These are source packages, not Gradle outputs.
 !composeApp/src/**/core/build/
 !composeApp/src/**/core/build/*.kt
+
+# Release verification helpers are reproducible project tooling, not agent-local scripts.
+!scripts/verify_apk_signer.py
+!scripts/verify_android_install.sh
+!scripts/verify_vlc_native.py

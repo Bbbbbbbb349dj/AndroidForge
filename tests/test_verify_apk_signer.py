@@ -21,6 +21,11 @@ class SignerVerificationTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 module.certificate_fingerprints(output)
 
+    def test_failed_signature_verification_is_not_treated_as_a_match(self):
+        with patch.object(module.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "apksigner")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                module.verify_same_signer("apksigner", "old.apk", "new.apk")
+
     def test_compares_both_verified_apks(self):
         def result(value):
             return subprocess.CompletedProcess([], 0, stdout=f"Signer #1 certificate SHA-256 digest: {value * 64}")
