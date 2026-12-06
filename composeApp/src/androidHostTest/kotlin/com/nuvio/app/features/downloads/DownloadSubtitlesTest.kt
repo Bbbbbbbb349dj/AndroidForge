@@ -42,7 +42,7 @@ class DownloadSubtitlesTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test
-    fun backgroundDownloadSavesAddonAndStreamSubtitlesBeforeVideo(): Unit = runBlocking {
+    fun backgroundDownloadCompletesWithReadableAddonAndStreamSubtitles(): Unit = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val paths = Collections.synchronizedList(mutableListOf<String>())
         val playerSubtitles = SubtitleRepository.addonSubtitles.value
@@ -90,7 +90,8 @@ class DownloadSubtitlesTest {
         val tracks = DownloadSubtitles.localSubtitles(uri)
         assertEquals(DownloadStatus.Completed, restored.status)
         assertEquals(setOf("en", "fr"), tracks.map { it.language }.toSet())
-        assertEquals("/video", paths.last())
+        // Subtitle preparation runs alongside video transfer; completion must retain both.
+        assertEquals(1, paths.count { it == "/video" })
         assertEquals(1, paths.count { it == "/english" })
         assertEquals(1, paths.count { it == "/french" })
         assertTrue(tracks.single { it.language == "en" }.name.orEmpty().contains("OpenSubtitles"))
@@ -191,7 +192,9 @@ class DownloadSubtitlesTest {
         }
         val forwarded = assertNotNull(request.subtitles).single()
         assertTrue(forwarded.url.startsWith("content://"))
-        assertEquals(srt, File(context.cacheDir, "subtitles/en_English.srt").readText())
+        val forwardedBody = context.contentResolver.openInputStream(android.net.Uri.parse(forwarded.url))
+            ?.bufferedReader()?.use { it.readText() }
+        assertEquals(srt, forwardedBody)
         SubtitleFileCache.clearCache()
         assertEquals(srt, File(URI(permanentTrack.url)).readText())
     }

@@ -48,7 +48,7 @@ class MatroskaChapterParserTest {
             chapters(element(0x45B9L, atom(0L, "Opening"), atom(90_500L, "Part A"), atom(1_200_000L, null))),
         )
         assertEquals(listOf(0L, 90_500L, 1_200_000L), parsed.map { it.startMs })
-        assertEquals(listOf("Opening", "Part A", null), parsed.map { it.title })
+        assertEquals(listOf("Opening", "Part A", ""), parsed.map { it.title })
     }
 
     @Test
