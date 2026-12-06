@@ -19,6 +19,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -125,6 +128,7 @@ fun DownloadsScreen(
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val localState by LocalFolderVideosPlatform.state.collectAsStateWithLifecycle()
     var viewFilter by rememberSaveable { mutableStateOf("all") }
+    var queueExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedLocalFolderUri by rememberSaveable { mutableStateOf<String?>(null) }
     val visibleLocalVideos = remember(localState.videos, selectedLocalFolderUri) {
         if (selectedLocalFolderUri == null) localState.videos
@@ -277,6 +281,8 @@ fun DownloadsScreen(
                 onOpenLocalSeries = { series -> selectedLocalSeriesKey = series.key },
                 onPlayLocalVideo = playLocalVideo,
                 speeds = speeds,
+                queueExpanded = queueExpanded,
+                onToggleQueue = { queueExpanded = !queueExpanded },
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
                 onOpenShow = { item ->
@@ -338,6 +344,8 @@ private fun LazyListScope.downloadsRootContent(
     onOpenLocalSeries: (LocalSeriesGroup) -> Unit,
     onPlayLocalVideo: (LocalVideoFileItem) -> Unit,
     speeds: Map<String, Long>,
+    queueExpanded: Boolean,
+    onToggleQueue: () -> Unit,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
     onPlay: (DownloadItem) -> Unit,
     onOpenShow: (DownloadItem) -> Unit,
@@ -442,38 +450,6 @@ private fun LazyListScope.downloadsRootContent(
         )
     }
 
-    if (activeItems.isNotEmpty()) {
-        item(key = "active_header") {
-            val hasDownloading = activeItems.any { it.status == DownloadStatus.Downloading }
-            val hasPaused = activeItems.any { it.status == DownloadStatus.Paused }
-            SectionHeader(
-                title = stringResource(Res.string.downloads_section_active),
-                actionText = when {
-                    activeItems.size < 2 -> null
-                    hasDownloading -> stringResource(Res.string.downloads_pause_all)
-                    hasPaused -> stringResource(Res.string.downloads_resume_all)
-                    else -> null
-                },
-                onAction = {
-                    if (hasDownloading) {
-                        DownloadsRepository.pauseActiveDownloads()
-                    } else {
-                        DownloadsRepository.resumePausedDownloads()
-                    }
-                },
-            )
-        }
-        items(items = activeItems, key = { it.id }) { item ->
-            ActiveDownloadRow(
-                item = item,
-                speedBytesPerSecond = speeds[item.id],
-                inShowPage = false,
-                onToggle = item::toggleTransfer,
-                onOpenActions = { onOpenActions(item) },
-            )
-        }
-    }
-
     if (entries.isNotEmpty()) {
         item(key = "downloaded_header") {
             SectionHeader(title = stringResource(Res.string.downloads_section_downloaded))
@@ -497,11 +473,57 @@ private fun LazyListScope.downloadsRootContent(
         }
     }
 
-    item(key = "downloads_device_storage_bar") {
-        DeviceStorageBar(
-            appDownloadsBytes = items.sumOf { it.downloadedBytes },
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-        )
+    item(key = "queue_spacing") { Spacer(Modifier.height(32.dp)) }
+    item(key = "queue_summary") {
+        val tokens = MaterialTheme.nuvio
+        val hasDownloading = activeItems.any { it.status == DownloadStatus.Downloading }
+        val hasPaused = activeItems.any { it.status == DownloadStatus.Paused }
+        val combinedSpeed = activeItems.filter { it.status == DownloadStatus.Downloading }
+            .sumOf { speeds[it.id] ?: 0L }
+        Surface(shape = RoundedCornerShape(18.dp), color = tokens.colors.surfaceCard) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onToggleQueue).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Rounded.Download, contentDescription = null, tint = tokens.colors.accent)
+                Column(Modifier.weight(1f)) {
+                    Text("Download queue", style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary)
+                    Text(
+                        "${activeItems.size} tasks · ${formatBytes(combinedSpeed)}/s · ${formatBytes(items.sumOf { it.sizeOnDiskBytes })} stored",
+                        style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary,
+                    )
+                }
+                if (hasDownloading || hasPaused) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        if (hasDownloading) DownloadsRepository.pauseActiveDownloads()
+                        else DownloadsRepository.resumePausedDownloads()
+                    }) {
+                        Text(stringResource(if (hasDownloading) Res.string.downloads_pause_all else Res.string.downloads_resume_all))
+                    }
+                }
+                Icon(if (queueExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (queueExpanded) "Collapse queue" else "Expand queue",
+                    tint = tokens.colors.textMuted)
+            }
+        }
+    }
+    if (queueExpanded) {
+        items(items = activeItems, key = { it.id }) { item ->
+            ActiveDownloadRow(
+                item = item,
+                speedBytesPerSecond = speeds[item.id],
+                inShowPage = false,
+                onToggle = item::toggleTransfer,
+                onOpenActions = { onOpenActions(item) },
+            )
+        }
+        item(key = "downloads_device_storage_bar") {
+            DeviceStorageBar(
+                appDownloadsBytes = items.sumOf { it.downloadedBytes },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
     }
 }
 

@@ -456,7 +456,8 @@ private fun ProfileActivityDashboard(
             if (onSwitchProfile != null) ProfileHeaderIconButton(Icons.Rounded.People,
                 stringResource(Res.string.profile_insights_switch_profile), onSwitchProfile)
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(accent.copy(alpha = 0.12f)).padding(20.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             ProfileHeroAvatar(profileName, avatarUrl, accent, avatarItem?.bgColor?.let(::parseHexColor) ?: accent, false)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -465,7 +466,11 @@ private fun ProfileActivityDashboard(
                 Text("Your films. Your shows. Your story.", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
             }
         }
-        ProfileWatchTimeRow(stats)
+        Surface(color = colors.surface, shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                ProfileWatchTimeRow(stats)
+            }
+        }
         Text("Your collection", style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
         val entries = listOf(

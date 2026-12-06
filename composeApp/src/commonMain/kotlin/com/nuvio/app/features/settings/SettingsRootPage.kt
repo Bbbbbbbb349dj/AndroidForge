@@ -1,6 +1,10 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,6 +133,29 @@ internal fun LazyListScope.settingsRootContent(
     if (showAccountSection && onSwitchProfileClick != null) {
         item {
             SettingsProfileCard(isTablet = isTablet, onClick = onSwitchProfileClick)
+        }
+    }
+    if (showGeneralSection && !isTablet) {
+        item(key = "cinematic-settings-shortcuts") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val shortcuts = listOf(
+                    Triple(Icons.Rounded.Palette, stringResource(Res.string.compose_settings_page_appearance), onAppearanceClick),
+                    Triple(Icons.Rounded.PlayArrow, stringResource(Res.string.compose_settings_page_playback), onPlaybackClick),
+                    Triple(Icons.Rounded.CloudDownload, stringResource(Res.string.compose_settings_root_downloads_title), onDownloadsClick),
+                )
+                shortcuts.forEach { (icon, label, action) ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.nuvio.colors.surfaceCard).clickable(onClick = action)
+                        .padding(horizontal = 6.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(icon, null, tint = MaterialTheme.nuvio.colors.accent)
+                        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
     }
     if (showAccountSection) {

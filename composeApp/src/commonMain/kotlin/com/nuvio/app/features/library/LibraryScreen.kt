@@ -860,6 +860,15 @@ fun LibraryScreen(
                                         )
                                     }
                                 } else {
+                                    if (savedSearchQuery.isBlank()) {
+                                        cinematicLibraryCovers(librarySectionsDisplay, onOpen = { section ->
+                                            if (uiState.sourceMode == LibrarySourceMode.LOCAL && LocalLibraryCategory.fromKey(section.type) != null) {
+                                                selectedLocalCategoryKey = section.type
+                                            } else {
+                                                onSectionViewAllClick?.invoke(section, effectiveSortOption)
+                                            }
+                                        })
+                                    }
                                     librarySections(
                                         displaySections = librarySectionsDisplay,
                                         releaseInfoFor = releaseInfoFor,
@@ -2321,6 +2330,43 @@ private fun LibraryCalendarGlyph(
     }
 }
 
+
+private fun LazyListScope.cinematicLibraryCovers(
+    sections: List<LibraryDisplaySection>,
+    onOpen: (LibrarySection) -> Unit,
+) {
+    val covers = sections.filter { it.source != null }
+    if (covers.isEmpty()) return
+    items(covers.chunked(2), key = { pair -> "cinematic-covers:" + pair.joinToString(":") { it.type } }) { pair ->
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            pair.forEach { section ->
+                val source = section.source ?: return@forEach
+                val artwork = source.items.firstOrNull { !it.banner.isNullOrBlank() || !it.poster.isNullOrBlank() }
+                val tokens = MaterialTheme.nuvio
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(tokens.colors.surfaceCard)
+                        .clickable { onOpen(source) },
+                ) {
+                    Box(Modifier.fillMaxWidth().height(100.dp)) {
+                        AsyncImage(model = artwork?.banner ?: artwork?.poster, contentDescription = null,
+                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .5f)))))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(localizedLibrarySectionTitle(section.type, section.displayTitle), style = MaterialTheme.typography.titleMedium,
+                                color = tokens.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${source.items.size} titles", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = tokens.colors.textMuted)
+                    }
+                }
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
 
 private fun LazyListScope.librarySections(
     displaySections: List<LibraryDisplaySection>,

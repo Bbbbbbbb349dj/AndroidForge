@@ -96,7 +96,7 @@ internal fun DownloadedMovieRow(
 ) {
     DownloadRow(
         artwork = {
-            DownloadPoster(item = item)
+            DownloadThumbnail(imageUrl = item.landscapeArtwork(), watchProgress = watchStatus.progress)
         },
         title = item.title,
         subtitle = listOf(
@@ -125,7 +125,7 @@ internal fun DownloadedShowRow(
     val tokens = MaterialTheme.nuvio
     DownloadRow(
         artwork = {
-            DownloadPoster(item = cover)
+            DownloadThumbnail(imageUrl = cover.landscapeArtwork())
         },
         title = cover.title,
         subtitle = listOf(
