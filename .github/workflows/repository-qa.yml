@@ -109,6 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - name: Recover QA log on runner and expose diagnostics through GitHub API
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,6 +123,8 @@ jobs:
           JOB=$(python3 -c 'import json; j=json.load(open("prior-jobs.json")); print(next(x["id"] for x in j["jobs"] if x["name"]=="host-and-lint"))')
           [[ "$JOB" =~ ^[0-9]+$ ]]
           gh api --allow-escape-sequences "repos/$GH_REPO/actions/jobs/$JOB/logs" > recovered-qa.log 2>>recovery-error.txt
+          gh run download "$RECOVER_RUN" --name repository-qa-evidence --dir recovered-evidence
+          python3 qa/summarize_test_results.py recovered-evidence --output recovered-host-results.json
       - uses: actions/github-script@v7
         if: always()
         with:
@@ -138,8 +141,32 @@ jobs:
               status: 'completed', conclusion: 'neutral',
               output: {title: 'Recovered QA logs (not a passing check)',
                 summary: 'Run ' + run.id + '\n```text\n' + (selected.join('\n') || lines.slice(-100).join('\n')).slice(0,55000) + '\n```'}});
+      - uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('recovered-host-results.json')) return;
+            const run = JSON.parse(fs.readFileSync('prior-run.json', 'utf8'));
+            const report = JSON.parse(fs.readFileSync('recovered-host-results.json', 'utf8'));
+            const chunks = []; let chunk = '';
+            for (const failure of report.failures) {
+              const text = JSON.stringify(failure, null, 2) + '\n';
+              if (chunk.length + text.length > 45000) { chunks.push(chunk); chunk = ''; }
+              chunk += text;
+            }
+            chunks.push(chunk);
+            for (let i = 0; i < chunks.length; i++) {
+              await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
+                name: 'repository-host-XML-results-' + (i + 1), head_sha: run.head_sha,
+                status: 'completed', conclusion: 'neutral',
+                output: {title: 'Recovered host results (not an acceptance check)',
+                  summary: JSON.stringify({results_present: report.results_present, counts: report.counts}) + '\n```json\n' + chunks[i] + '\n```'}});
+            }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: recovered-repository-qa-log
-          path: recovered-qa.log
+          path: |
+            recovered-qa.log
+            recovered-host-results.json

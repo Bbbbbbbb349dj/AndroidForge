@@ -135,3 +135,18 @@ rerun the same complete suite. The newer signed build 47611072514 succeeded at
 125,095,323 bytes). It predates the profile-ring fix and host-fixture updates;
 it is not represented as a fully tested final APK. Update future packaging metadata
 to point to separate QA results instead of repeating the superseded no-tests request.
+
+## First complete host execution
+
+Run 47612511462 at `27e357d9cbee0604e9fafb061e156691af59cf3c` compiled the
+entire Android host suite with no historical include filters and executed
+**2,522 tests; 66 failed**. This is not a passing regression gate. The source-only
+and release-verification/Original guards passed in that run. Failures span home,
+navigation, download lifecycle/subtitles, player gestures/fallback/subtitle restore,
+settings, CloudStream matching and updates/release-note handling. Some Modern/
+English-only expectations conflict with the user's later requirements; do not
+change production back to rejected behavior just to satisfy those historical tests.
+Obtain the JUnit failure traces, distinguish contract changes from regressions,
+and retain the failing evidence. Full per-line semantic review and device testing
+remain unfinished. A latest-source signed build is running as 47612527407; no
+passing host-suite/device claim accompanies it.
