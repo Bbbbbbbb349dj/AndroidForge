@@ -1,9 +1,11 @@
 import struct
 import sys
 import unittest
+import tempfile
+import zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from verify_vlc_native import verify_elf
+from verify_vlc_native import verify_elf, verify_apk
 
 
 class VlcElfTest(unittest.TestCase):
@@ -33,3 +35,27 @@ class VlcElfTest(unittest.TestCase):
         for data in (self.elf(4096), bytes(128)):
             with self.assertRaises(ValueError):
                 verify_elf(data, "libvlc.so")
+
+
+    def test_apk_checks_arm64_libraries_and_can_reject_retired_engine(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.apk"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("lib/arm64-v8a/libdecoder.so", self.elf(16384))
+            self.assertEqual(1, verify_apk(path, forbid_retired_engines=True))
+            with zipfile.ZipFile(path, "a") as archive:
+                archive.writestr("lib/arm64-v8a/libvlc.so", self.elf(16384))
+            with self.assertRaisesRegex(ValueError, "Removed VLC"):
+                verify_apk(path, forbid_retired_engines=True)
+
+    def test_apk_rejects_bad_alignment_and_missing_arm64(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.apk"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("lib/arm64-v8a/libdecoder.so", self.elf(4096))
+            with self.assertRaises(ValueError):
+                verify_apk(path)
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("lib/x86_64/libdecoder.so", self.elf(16384))
+            with self.assertRaisesRegex(ValueError, "No ARM64"):
+                verify_apk(path)

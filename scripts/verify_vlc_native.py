@@ -51,14 +51,30 @@ def verify_elf(data, name):
         invalid('no PT_LOAD segments')
 
 
+def verify_apk(apk, forbid_retired_engines=False):
+    """Validate every ARM64 library, with optional current-contract VLC exclusion.
+
+    The legacy module name is retained for historical packaging-script imports.
+    This verifies ELF alignment, not decoder performance or Android installation.
+    """
+    with zipfile.ZipFile(apk) as archive:
+        names = [name for name in archive.namelist()
+                 if name.startswith('lib/arm64-v8a/') and name.endswith('.so')]
+        if not names:
+            raise ValueError('No ARM64 native libraries found')
+        if forbid_retired_engines:
+            retired = [name for name in names if 'vlc' in Path(name).name.lower()]
+            if retired:
+                raise ValueError('Removed VLC engine bundled in APK: ' + ', '.join(retired))
+        for name in names:
+            verify_elf(archive.read(name), name)
+        return len(names)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('apk', type=Path)
+    parser.add_argument('--forbid-retired-engines', action='store_true')
     args = parser.parse_args()
-    with zipfile.ZipFile(args.apk) as archive:
-        names = [name for name in archive.namelist() if name.startswith('lib/arm64-v8a/') and name.endswith('.so')]
-        if not names:
-            raise SystemExit('No ARM64 native libraries found')
-        for name in names:
-            verify_elf(archive.read(name), name)
-        print(f'{len(names)} ARM64 native libraries have >=16KiB PT_LOAD alignment')
+    count = verify_apk(args.apk, forbid_retired_engines=args.forbid_retired_engines)
+    print(f'{count} ARM64 native libraries have >=16KiB PT_LOAD alignment')
