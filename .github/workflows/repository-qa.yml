@@ -57,11 +57,13 @@ jobs:
           done
           python3 -m unittest discover -s tests -p test_latest_player_batch_fixes.py -k runtime_wiring -v
       - uses: actions/cache/restore@v4
+        if: ${{ !cancelled() }}
         id: robolectric-sdk
         with:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
           key: robolectric-android14-10818077-i7-verified-v1
       - name: Prefetch and verify the actual Robolectric Android 14 runtime
+        if: ${{ !cancelled() }}
         id: prepare-robolectric
         run: |
           set -euo pipefail
@@ -86,6 +88,7 @@ jobs:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
           key: robolectric-android14-10818077-i7-verified-v1
       - name: Install fixture generator runtime (synthetic media only)
+        if: ${{ !cancelled() }}
         run: python3 -m pip install imageio-ffmpeg==0.8.2
       - name: Run complete Android host suite without historical include filters
         if: ${{ !cancelled() }}
@@ -110,6 +113,33 @@ jobs:
               name: 'repository-host-diagnostics', head_sha: context.sha, status: 'completed',
               conclusion: process.env.HOST_OUTCOME === 'success' ? 'success' : 'failure',
               output: {title: 'Complete Android host suite diagnostics', summary}});
+      - name: Publish test XML failure stacks without waiting for artifact recovery
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const root = 'composeApp/build/test-results';
+            function walk(p) { return fs.existsSync(p) ? fs.readdirSync(p, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(p + '/' + e.name) : [p + '/' + e.name]) : []; }
+            const files = walk(root).filter(p => p.endsWith('.xml'));
+            let chunk = ''; let index = 0;
+            async function publish() {
+              if (!chunk) return;
+              await github.rest.checks.create({...context.repo, head_sha: context.sha,
+                name: 'repository-test-failure-stacks-' + (++index), status: 'completed', conclusion: 'neutral',
+                output: {title: 'Actual failing host tests, not passing evidence', summary: '```xml\n' + chunk + '\n```'}});
+              chunk = '';
+            }
+            for (const path of files) {
+              const xml = fs.readFileSync(path, 'utf8');
+              for (const match of xml.matchAll(/<testcase\b[^>]*>[\s\S]*?<\/testcase>/g)) {
+                if (!/<failure\b|<error\b/.test(match[0])) continue;
+                const text = path + '\n' + match[0].slice(0, 16000) + '\n';
+                if (chunk.length + text.length > 50000) await publish();
+                chunk += text;
+              }
+            }
+            await publish();
       - name: Android lint
         if: ${{ !cancelled() }}
         run: |
