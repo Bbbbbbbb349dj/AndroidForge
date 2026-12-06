@@ -1,5 +1,11 @@
 name: Repository QA
 on:
+  push:
+    branches:
+      - arena/3ce57ebf-androidforge
+    paths:
+      - .github/workflows/repository-qa.yml
+      - qa/**
   workflow_dispatch:
 permissions:
   contents: read
