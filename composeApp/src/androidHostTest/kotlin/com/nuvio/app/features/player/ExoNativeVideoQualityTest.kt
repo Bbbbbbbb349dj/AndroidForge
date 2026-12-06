@@ -1,6 +1,10 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 package com.nuvio.app.features.player
 
+import android.app.Application
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.TrackGroup
@@ -10,6 +14,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class ExoNativeVideoQualityTest {
     @Test fun reportsOnlyRuntimeSupportedVideoFormatsWithoutCodecAssumptions() {
         val av1 = Format.Builder().setId("av1-hw").setSampleMimeType("video/av01").setCodecs("av01.0.08M.08").setWidth(1920).setHeight(1080).setAverageBitrate(4_000_000).build()

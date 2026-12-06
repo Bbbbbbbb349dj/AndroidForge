@@ -68,3 +68,21 @@ so local JRE/compiler remain absent; do not infer tests ran from script creation
 - Controlled media generation/FFmpeg seek hashes and3-sample transport measurements:
   PASS as recorded in docs/audit/playback-fixtures.json and playback-fixture-transport.json.
   These are neither physical-device nor Android before/after benchmarks.
+
+## Failure reconciliation (actual recovered XML)
+Recovery47694626058 succeeded and recovered all60failure traces fromf3e0a74 QA;
+tracked at `docs/audit/PLAYBACK_HOST_FAILURES.json` (2513tests,2453pass,60fail,
+0errors,0skipped). Comparing exact suite+test identities to the prior66failure
+baseline:59 failures persist;7 retired updater tests no longer exist with their
+removed feature; **1 new failure** was ExoNativeVideoQualityTest calling Android
+TextUtils without a Robolectric runner. Added the real Android test runner/config;
+not called fixed until rerun. The reduced failure count is NOT seven app repairs.
+
+Five Modern-UI assertions and the English-only forced-subtitle assertion contradict
+explicit current user requirements. Updated assertions to enforce Original-only
+migration while preserving all unrelated preferences, and English+configured
+secondary-language subtitles. No production UI rollback or test disabling.
+
+Protocol run47694623843 on7d5bb61: **18/18 PASS**, including the new full open-ended
+range check and lifetime reopen budget. Current Android main compile and full
+host suite on7d5bb61 are running; later test-contract fixes are not covered yet.
