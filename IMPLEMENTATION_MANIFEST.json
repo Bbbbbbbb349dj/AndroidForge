@@ -153,13 +153,13 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackErrorMessages.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt"
       ],
-      "integration": "Offset-zero bounded nonconsuming error-document check and actual terminal error reporting; no codec cycling for diagnosed source errors.",
+      "integration": "Offset-zero bounded nonconsuming error-document check and actual terminal error reporting; no codec cycling for diagnosed source errors. Offset-zero prefix peek now has a five-second elapsed deadline, restoring the previous body deadline afterward.",
       "test_coverage": [
         "MediaResponseValidationTest",
         "MediaResponseValidationIntegrationTest"
       ],
       "verification_command": "Full Android host suite; standalone common protocol workflow",
-      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence.",
+      "test_outcome": "Android main compile passed at recorded checkpoints.14/14 common protocol/state tests pass at2d0c6d5; full host suite atf3e0a74 has60failures. Later refinements pending retest; no device evidence. Elapsed-sniff/deadline-restoration transport tests added, not executed yet.",
       "limitations": [
         "Partial implementation only; requirement is not verified."
       ]

@@ -6,17 +6,26 @@ import okhttp3.Call
 internal class PlaybackCallScope {
     private val calls = mutableSetOf<Call>()
     private var closed = false
+    private var accepting = true
 
     fun register(call: Call) = synchronized(this) {
-        if (closed) call.cancel() else calls.add(call)
+        if (closed || !accepting) call.cancel() else calls.add(call)
         Unit
     }
 
     fun finished(call: Call) = synchronized(this) { calls.remove(call); Unit }
 
     fun cancelActive() {
-        val active = synchronized(this) { calls.toList().also { calls.clear() } }
+        val active = synchronized(this) {
+            accepting = false
+            calls.toList().also { calls.clear() }
+        }
         active.forEach(Call::cancel)
+    }
+
+    /** Only an explicit retry can accept new calls; disposal cannot be undone. */
+    fun resume() = synchronized(this) {
+        if (!closed) accepting = true
     }
 
     fun close() {

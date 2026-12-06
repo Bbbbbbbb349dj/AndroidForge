@@ -94,3 +94,10 @@ These Android/Robolectric tests are written, not yet executed. Local source/serv
 QA rerun23/23PASS and native verifier5/5PASS. No new production placeholder,
 unimplemented throw, or fake-success path found in the added-code scan; matches
 for MockWebServer/MockResponse are explicitly controlled real HTTP test fixtures.
+
+Prefix validation now has an elapsed5s deadline in addition to its512byte limit;
+restores any preexisting source deadline before returning the original stream.
+Two actual transport tests added: body delay exceeding injected200ms sniff budget,
+and1024byte media whose second512bytes arrive after the sniff budget but remain
+readable. Execution pending. Scope cancellation additionally rejects new calls
+until explicit retry resumes it; disposal can never be resumed.

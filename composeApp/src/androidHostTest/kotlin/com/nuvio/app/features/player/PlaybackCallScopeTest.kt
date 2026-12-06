@@ -60,6 +60,8 @@ class PlaybackCallScopeTest {
         val late = factory.newCall(request)
         assertTrue(first.isCanceled())
         assertTrue(late.isCanceled())
+        scope.resume()
+        assertTrue(factory.newCall(request).isCanceled())
         assertFalse(PlaybackCallScope().factory(client).newCall(request).isCanceled())
     }
 
@@ -71,6 +73,8 @@ class PlaybackCallScopeTest {
         scope.finished(completed)
         scope.cancelActive()
         assertFalse(completed.isCanceled())
+        assertTrue(factory.newCall(request).isCanceled())
+        scope.resume()
         val retry = factory.newCall(request)
         assertFalse(retry.isCanceled())
         scope.close()

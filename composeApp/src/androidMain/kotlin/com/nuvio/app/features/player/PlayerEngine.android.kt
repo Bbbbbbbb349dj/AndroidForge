@@ -1535,6 +1535,8 @@ private fun ExoPlayerSurface(
                     InAppLogger.info("ExoPlayer/Android", "control retry positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)}")
                     val resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
                     exoPlayer.stop()
+                    playbackCallScope.cancelActive()
+                    playbackCallScope.resume()
                     exoPlayer.seekTo(resumePosition)
                     exoPlayer.prepare()
                     exoPlayer.playWhenReady = true

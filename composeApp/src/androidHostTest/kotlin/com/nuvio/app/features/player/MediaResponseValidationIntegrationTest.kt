@@ -11,6 +11,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -40,6 +42,34 @@ class MediaResponseValidationIntegrationTest {
             val bytes = byteArrayOf(0x1a, 0x45, 0xdf.toByte(), 0xa3.toByte(), 0, 1, 2, 3)
             server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody(okio.Buffer().write(bytes)))
             client.newCall(Request.Builder().url(server.url("/mkv")).build()).execute().use {
+                assertContentEquals(bytes, it.body!!.bytes())
+            }
+        }
+    }
+
+    @Test fun sniffHasAnElapsedDeadlineAndDoesNotWaitForTheOrdinaryReadTimeout() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBodyDelay(3, TimeUnit.SECONDS).setBody("late media"))
+            val bounded = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS)
+                .addInterceptor(MediaResponseValidationInterceptor(sniffTimeoutMillis = 200L)).build()
+            val started = System.nanoTime()
+            assertFailsWith<IOException> {
+                bounded.newCall(Request.Builder().url(server.url("/slow-body")).build()).execute().close()
+            }
+            assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 2_000L)
+        }
+    }
+
+    @Test fun sniffDeadlineIsNotAppliedToTheRestOfTheMediaBody() {
+        MockWebServer().use { server ->
+            // Enough bytes for the bounded sniff arrive immediately, while the rest arrives
+            // after the sniff deadline. Actual streaming must remain readable.
+            val bytes = ByteArray(1024) { 0x42.toByte() }
+            server.enqueue(MockResponse().setBody(okio.Buffer().write(bytes))
+                .throttleBody(512L, 500L, TimeUnit.MILLISECONDS))
+            val bounded = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS)
+                .addInterceptor(MediaResponseValidationInterceptor(sniffTimeoutMillis = 200L)).build()
+            bounded.newCall(Request.Builder().url(server.url("/stream")).build()).execute().use {
                 assertContentEquals(bytes, it.body!!.bytes())
             }
         }
