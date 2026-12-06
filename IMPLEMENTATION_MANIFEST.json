@@ -5,27 +5,27 @@
     {
       "id": 1,
       "description": "Overhaul actual playback startup, networking, source validation, buffering,\n   caching, extraction and recovery. Fix reproducible application failures; handle\n   external failures honestly; no promise of 100% reliability or cosmetic substitute.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionally integrated but untested. No hardware certification, measured latency improvement or reliability claim."
       ]
     },
     {
       "id": 2,
       "description": "Target Moto G85 5G, Snapdragon 6s Gen3/Adreno619, 12GB/256GB, Android16/API36,\n   ARM64, 2400x1080. Query real runtime codec/hardware/thermal capabilities; no\n   undocumented hardware assumptions. Device-specific results require the device.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionally integrated but untested. No hardware certification, measured latency improvement or reliability claim."
       ]
     },
     {
@@ -44,35 +44,37 @@
     {
       "id": 4,
       "description": "Audit real modules/Gradle/SDK/engines/controllers/lifecycle/media sources/HTTP/\n   extractors/MKV/MP4/HLS/DASH/discovery/CloudStream/Stremio/buffers/cache/subtitles/\n   previews/watchdogs/recovery/downloads/diagnostics/loading/settings; identify\n   log-producing functions and source-selection-to-first-frame path. Implement next.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_for_this_contract",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Functionally integrated but untested. No hardware certification, measured latency improvement or reliability claim."
       ]
     },
     {
       "id": 5,
       "description": "Reusable compatible media HTTP layer: pools, reuse/keepalive/TLS, HTTP2 where\n   supported (HTTP3 only verified), ranges, streaming, redirect validation,\n   cancellation, configurable timeouts, priority/retries/disk cache/diagnostics/\n   network changes. Evaluate existing OkHttp/Cronet/HttpEngine; no redundant stacks\n   or invented engine adapters. Integrate each engine where technically supported.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/core/network/SharedOkHttpClient.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerPlaybackNetworking.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackCallScope.kt",
-        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/NativePlaybackHttpBridge.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/NativePlaybackHttpBridge.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/NativeDashManifestRewriter.kt",
+        "composeApp/src/androidFull/kotlin/com/nuvio/app/features/trailer/YoutubeChunkedDataSourceFactory.kt"
       ],
       "integration": [
-        "Exo, native MediaDataSource, progressive/HLS libmpv bridge, indexes, previews and selected-subtitle networking connected. DASH/libmpv and provider-specific third-party transports retain engine-owned IO."
+        "Exo, native MediaDataSource, progressive/HLS libmpv bridge, indexes, previews and selected-subtitle networking connected. DASH/libmpv and provider-specific third-party transports retain engine-owned IO.",
+        "DASH BaseURL/templates/segment URLs and HTTP timing/relocation route through authenticated shared IO; YouTube chunks use playback call ownership and propagate transport failures."
       ],
       "test_coverage": [],
       "verification_command": null,
       "test_outcome": "not_run_per_user_instruction",
       "limitations": [
-        "Functionality not playback-tested; no performance/reliability claim.",
-        "Exo, native MediaDataSource, progressive/HLS libmpv bridge, indexes, previews and selected-subtitle networking connected. DASH/libmpv and provider-specific third-party transports retain engine-owned IO."
+        "Functionally integrated but untested; third-party provider extraction transports are not blindly intercepted. Native DASH feature support remains that of bundled libmpv/FFmpeg; MPD patch/XLink support is not added by URL rewriting."
       ]
     },
     {
@@ -361,7 +363,7 @@
     {
       "id": 19,
       "description": "Cause-specific invalid-response/404/403/429+RetryAfter/5xx/backoff/timeouts/\n    truncated-range/invalid-range/legitimate URL refresh/decoder init+runtime/\n    unsupported codec/rendering/frozen video/audio-only/AV sync/subtitle/memory/\n    thermal/infinite-buffer recovery. Bounded retry+jitter/circuit breakers/failure\n    tracking/cancellation/session IDs; preserve positions/preferences; no decoder\n    cycling on HTML and no fatal-error suppression under a loading screen.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackLoadErrorPolicy.kt",
         "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlaybackStallResume.kt",
@@ -371,7 +373,8 @@
       ],
       "integration": [
         "Bounded Exo load retries, common source refresh/failover, native terminal errors, server Retry-After/circuit-breaker and watchdog connected. Comprehensive frozen-video and AV-divergence recovery still needs integration.",
-        "Frame-processing/TextureView liveness recovery and measured libmpv AV-sync recovery are bounded; old-network calls cancel on network changes."
+        "Frame-processing/TextureView liveness recovery and measured libmpv AV-sync recovery are bounded; old-network calls cancel on network changes.",
+        "Signed-URL refresh only follows observed HTTP401/403/410, not codec/runtime or range errors."
       ],
       "test_coverage": [
         "PlaybackLoadErrorPolicyTest.kt",
@@ -429,7 +432,7 @@
     {
       "id": 22,
       "description": "Real local conversion fallback: remux/container-only; audio-only conversion;\n    video transcode only as needed; actual hardware/software support; progress,\n    cancellation/storage/output validation. Preferred MP4/H264<=1080p/8bitYUV420p/\n    SDR/AAC-LC stereo. No remote companion. Real-time only if sustainable; otherwise\n    explicitly offline preparation. Do not transcode compatible media unnecessarily.",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/LocalCompatibilityPreparation.kt",
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
@@ -525,10 +528,12 @@
       "description": "Structured sanitized exportable session/stage/network/media/decoder logs.\n    Redact tokens/API keys/headers/cookies/private+signedURLs/personal identifiers.",
       "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
-        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackTransferStats.kt"
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackTransferStats.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/core/logging/InAppLogger.kt"
       ],
       "integration": [
-        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed."
+        "Production consumers connected; Android compilation pending latest changes; execution intentionally not performed.",
+        "Log sink sanitizes URL paths/query/userinfo, sensitive header lines, credential fields and emails; Android playback throwable summaries use same sanitizer."
       ],
       "test_coverage": [],
       "verification_command": null,
@@ -672,11 +677,11 @@
     }
   ],
   "current_build": {
-    "source_sha": "e8044c99ebcc26348ba7cbf11d3655a8f957efaf",
-    "run": 47706999605,
-    "compilation": "failed: FFmpeg adapter nullable MIME smart cast; corrected in worktree",
-    "packaging": "previous run bd6532c assembled but rejected unaligned Conscrypt2.5.2; updated to published2.10.0 with 16KB flags",
+    "source_sha": "0f7fc02396ec73d5382b4e24a3d9b6f5e4e5bf01",
+    "run": 47707925644,
+    "compilation": "failed: missing mutableIntStateOf import; switched to existing mutableStateOf",
+    "packaging": "not reached; Conscrypt2.10.0 upgrade still unverified",
     "tests": "not run per user instruction",
-    "latest_worktree": "v1.32 follow-up requires release compilation"
+    "latest_worktree": "follow-up requires release compilation"
   }
 }

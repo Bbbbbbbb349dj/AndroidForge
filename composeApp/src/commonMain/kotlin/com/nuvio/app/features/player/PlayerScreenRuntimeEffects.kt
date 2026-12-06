@@ -1088,6 +1088,9 @@ internal fun PlayerScreenRuntime.removeFailedStreamFromCache() {
  */
 internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String?): Boolean {
     if (ServerStreams.isServerSourceId(activeProviderAddonId)) return retryServerSourceAfterError(message)
+    // Refresh credentials only for an observed access/expiry response, never for a decoder,
+    // renderer, network throughput or malformed-range error on an otherwise signed URL.
+    if (message == null || !Regex("""(?i)\bHTTP\s+(401|403|410)\b""").containsMatchIn(message)) return false
     if (credentialRefreshJob?.isActive == true) return true
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank()) return false

@@ -27,7 +27,8 @@ import org.jetbrains.compose.resources.getString
 @UnstableApi
 class YoutubeChunkedDataSourceFactory(
     private val defaultRequestHeaders: Map<String, String> = emptyMap(),
-    private val chunkSizeBytes: Long = CHUNK_SIZE
+    private val chunkSizeBytes: Long = CHUNK_SIZE,
+    private val sharedUpstreamFactory: DataSource.Factory? = null,
 ) : DataSource.Factory {
 
     companion object {
@@ -36,17 +37,18 @@ class YoutubeChunkedDataSourceFactory(
         private const val CHUNK_SIZE = 10L * 1024 * 1024
     }
 
+    init { require(chunkSizeBytes in 64L * 1024..20L * 1024 * 1024) }
     override fun createDataSource(): DataSource {
         val upstreamFactory = OkHttpDataSource.Factory(trailerHttpClient)
         if (defaultRequestHeaders.isNotEmpty()) {
             upstreamFactory.setDefaultRequestProperties(defaultRequestHeaders)
         }
-        val upstream = upstreamFactory.createDataSource()
+        val upstream = (sharedUpstreamFactory ?: upstreamFactory).createDataSource()
         return YoutubeChunkedDataSource(upstream, chunkSizeBytes)
     }
 
     private class YoutubeChunkedDataSource(
-        private val upstream: HttpDataSource,
+        private val upstream: DataSource,
         private val chunkSize: Long
     ) : DataSource {
 
@@ -65,7 +67,8 @@ class YoutubeChunkedDataSourceFactory(
         override fun open(dataSpec: DataSpec): Long {
             val uri = dataSpec.uri
             val host = uri.host.orEmpty()
-            isYouTubeStream = host.contains("googlevideo.com")
+            isYouTubeStream = host.equals("googlevideo.com", true) || host.endsWith(".googlevideo.com", true)
+            currentUri = uri
 
             if (!isYouTubeStream) {
                 return upstream.open(dataSpec)
@@ -82,17 +85,21 @@ class YoutubeChunkedDataSourceFactory(
             val spec = originalDataSpec ?: throw IllegalStateException(
                 runBlocking { getString(Res.string.player_error_unable_to_play_stream) },
             )
+            if (currentChunkStart < 0 || currentChunkStart > Long.MAX_VALUE - chunkSize) throw java.io.IOException("YouTube chunk offset overflow")
             val end = if (totalContentLength != C.LENGTH_UNSET.toLong()) {
-                minOf(currentChunkStart + chunkSize - 1, currentChunkStart + totalContentLength - 1)
+                currentChunkStart + minOf(chunkSize, totalContentLength) - 1
             } else {
                 currentChunkStart + chunkSize - 1
             }
             currentChunkEnd = end
 
             // Append &range=start-end to the URL (YouTube's own range param, not HTTP Range header)
-            val rangedUri = spec.uri.buildUpon()
-                .appendQueryParameter("range", "$currentChunkStart-$currentChunkEnd")
-                .build()
+            val retainedQuery = spec.uri.encodedQuery.orEmpty().split('&').filter {
+                it.isNotEmpty() && !Uri.decode(it.substringBefore('=')).equals("range", true)
+            }.joinToString("&")
+            val rangedUri = spec.uri.buildUpon().encodedQuery(
+                retainedQuery + (if (retainedQuery.isEmpty()) "" else "&") + "range=$currentChunkStart-$currentChunkEnd"
+            ).build()
 
             val chunkedSpec = spec.buildUpon()
                 .setUri(rangedUri)
@@ -101,7 +108,11 @@ class YoutubeChunkedDataSourceFactory(
                 .build()
 
             bytesReadInChunk = 0
-            upstream.open(chunkedSpec)
+            val receivedLength = upstream.open(chunkedSpec)
+            if (receivedLength > currentChunkEnd - currentChunkStart + 1) {
+                upstream.close()
+                throw java.io.IOException("YouTube server ignored bounded range query")
+            }
             return if (totalContentLength != C.LENGTH_UNSET.toLong()) totalContentLength else C.LENGTH_UNSET.toLong()
         }
 
@@ -118,6 +129,8 @@ class YoutubeChunkedDataSourceFactory(
 
                 // If this chunk returned fewer bytes than requested, the stream is done
                 if (chunkBytesReceived < (currentChunkEnd - currentChunkStart + 1)) {
+                    if (totalContentLength != C.LENGTH_UNSET.toLong() && chunkBytesReceived < totalContentLength)
+                        throw java.io.EOFException("YouTube chunk truncated before requested range completed")
                     return C.RESULT_END_OF_INPUT
                 }
 
@@ -129,13 +142,12 @@ class YoutubeChunkedDataSourceFactory(
                     }
                 }
 
-                return try {
-                    openNextChunk()
-                    upstream.read(buffer, offset, length)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to open next chunk at $currentChunkStart: ${e.message}")
-                    C.RESULT_END_OF_INPUT
-                }
+                openNextChunk()
+                // Count the first read of the new chunk too. A transport error must propagate,
+                // not masquerade as clean EOF (which silently truncated adaptive audio/video).
+                val next = upstream.read(buffer, offset, length)
+                if (next > 0) bytesReadInChunk += next
+                return next
             }
 
             bytesReadInChunk += bytesRead
@@ -143,6 +155,7 @@ class YoutubeChunkedDataSourceFactory(
         }
 
         override fun getUri(): Uri? = upstream.uri ?: currentUri
+        override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
 
         override fun close() {
             upstream.close()

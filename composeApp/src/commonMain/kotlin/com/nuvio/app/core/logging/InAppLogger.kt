@@ -52,7 +52,7 @@ object InAppLogger {
     fun error(tag: String, message: String) = log(InAppLogLevel.Error, tag, message)
 
     fun log(level: InAppLogLevel, tag: String, message: String) {
-        val fullMessage = message.trim()
+        val fullMessage = sanitize(message).trim()
         if (fullMessage.isEmpty()) return
         val trimmedMessage = if (fullMessage.length <= MAX_LOG_MESSAGE_CHARS) {
             fullMessage
@@ -61,7 +61,7 @@ object InAppLogger {
         }
 
         val timestamp = currentInAppLogTimestamp()
-        val safeTag = tag.trim().ifEmpty { "App" }
+        val safeTag = sanitize(tag).trim().ifEmpty { "App" }
         val line = buildString {
             append(timestamp)
             append(" [")
@@ -106,27 +106,27 @@ object InAppLogger {
         log(normalizedLevel, tag, message)
     }
 
+    // Discard the entire path, query and userinfo: credentials can occur in any of them.
     fun redactUrl(url: String?, maxLength: Int = 180): String {
         val raw = url?.trim().orEmpty()
         if (raw.isEmpty()) return "<empty>"
+        val scheme = raw.substringBefore("://", "").lowercase()
+        if (scheme !in setOf("http", "https")) return "<private-resource>"
+        val authority = raw.substringAfter("://").substringBefore('/').substringBefore('?')
+            .substringBefore('#').substringAfterLast('@')
+        return "$scheme://$authority/<redacted>".take(maxLength.coerceAtLeast(0))
+    }
 
-        val withoutQuery = raw.substringBefore('?').substringBefore('#')
-        val schemeSeparator = withoutQuery.indexOf("://")
-        val withoutCredentials = if (schemeSeparator >= 0) {
-            val prefix = withoutQuery.take(schemeSeparator + 3)
-            val rest = withoutQuery.drop(schemeSeparator + 3)
-            val slashIndex = rest.indexOf('/')
-            val authority = if (slashIndex >= 0) rest.take(slashIndex) else rest
-            val path = if (slashIndex >= 0) rest.drop(slashIndex) else ""
-            prefix + authority.substringAfter('@') + path
-        } else {
-            withoutQuery
-        }
-        return if (withoutCredentials.length <= maxLength) {
-            withoutCredentials
-        } else {
-            withoutCredentials.take(maxLength) + "…"
-        }
+    /** Also applied at the log sink, so raw native messages cannot bypass caller redaction. */
+    fun sanitize(message: String): String {
+        var safe = Regex("""(?i)(?:https?|file|content|ftp)://[^\s"'<>]+""")
+            .replace(message) { redactUrl(it.value) }
+        safe = Regex("""(?im)\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=][^\r\n]*""")
+            .replace(safe, "<sensitive-header>")
+        safe = Regex("""(?i)\b(token|api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|signature|sig)\s*[:=]\s*[^\s,;]+""")
+            .replace(safe) { "${it.groupValues[1]}=<redacted>" }
+        safe = Regex("""\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b""").replace(safe, "<email>")
+        return safe
     }
 
     fun headerKeys(headers: Map<String, String>?): String {
@@ -139,7 +139,7 @@ object InAppLogger {
 
     fun throwableSummary(error: Throwable): String {
         val type = error::class.simpleName ?: "Throwable"
-        val message = error.message?.trim().orEmpty()
+        val message = sanitize(error.message?.trim().orEmpty())
         return if (message.isBlank()) type else "$type: $message"
     }
 

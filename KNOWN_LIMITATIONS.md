@@ -1,7 +1,8 @@
 # Current implementation boundaries
 
-- The all36 task is not complete; latest source is functionally integrated but
-  untested, and the newest follow-up has not yet compiled.
+- Latest production source is functionally integrated but untested. Verification
+  requirements have been explicitly deferred by the user; no all36 verification
+  or device/performance claim is made. Latest follow-up needs compilation.
 - Run47705678262 assembled ARM64 release source bd6532c, then failed APK collection.
   A working current APK download has not been published.
 - No tests, benchmarks, device runs or repeated audits are being executed, per the
@@ -9,7 +10,10 @@
   performance/reliability claim is made.
 - Native MediaPlayer handles progressive eligible sources; unsupported adaptive,
   DRM or rich-subtitle cases route to Exo. libmpv progressive/HLS uses shared IO;
-  DASH/provider-specialized transports may still use the engine-owned network path.
+  DASH now rewrites native addressing into shared IO as well. Provider-specific
+  third-party extraction transports are not blindly intercepted. Native MPD
+  patch/XLink support remains limited by bundled libmpv/FFmpeg. XML DTDs/entities,
+  graphs >2MiB or expanded manifests >8MiB are rejected, not silently bypassed.
 - libmpv playback-restart callbacks establish playback, not a video presentation
   timestamp. Unknown first-frame/physical-link-capacity metrics remain unknown.
 - Converter is offline and on-device. Remux copies compressed A/V; AAC/video

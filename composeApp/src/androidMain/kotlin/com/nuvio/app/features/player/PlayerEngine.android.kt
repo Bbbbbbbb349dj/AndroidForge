@@ -410,7 +410,7 @@ private fun ExoPlayerSurface(
     val latestAnimeContent = rememberUpdatedState(animeContent)
     var videoEffectsNeeded by remember(sourceUrl) { mutableStateOf(false) }
     var animeRebuildGeneration by remember(sourceUrl) { mutableStateOf(0) }
-    var rendererRecoveryCount by remember(sourceUrl, sourceHeaders) { mutableIntStateOf(0) }
+    var rendererRecoveryCount by remember(sourceUrl, sourceHeaders) { mutableStateOf(0) }
     val exoVideoEffects = remember(sourceUrl) { ExoVideoEffectsHolder() }
     var attachedAddonSubtitleConfig by remember(sourceUrl) { mutableStateOf<MediaItem.SubtitleConfiguration?>(null) }
     val context = LocalContext.current
@@ -670,6 +670,7 @@ private fun ExoPlayerSurface(
         PreparedPlaybackSources.original(sourceUrl)?.let { original ->
             val factory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
                 .setLoadErrorHandlingPolicy(PlaybackLoadErrorPolicy())
+            aiostreamsAss?.let { factory.setSubtitleParserFactory(it.scripts()) }
             val primary = factory.createMediaSource(videoMediaItem)
             val embedded = androidx.media3.exoplayer.source.FilteringMediaSource(
                 factory.createMediaSource(MediaItem.fromUri(original.uri)), C.TRACK_TYPE_TEXT)
@@ -2769,7 +2770,7 @@ private class NuvioLibmpvView(
         fileLoaded = false
         nativeBridges.forEach { it.close() }; nativeBridges.clear()
         fun commonSource(url: String): String {
-            if (Uri.parse(url).scheme !in setOf("http", "https") || Uri.parse(url).path.orEmpty().endsWith(".mpd", true)) return url.toMpvSource()
+            if (Uri.parse(url).scheme !in setOf("http", "https")) return url.toMpvSource()
             return NativePlaybackHttpBridge(context, url, currentRequestHeaders, nativeProgress).also { nativeBridges.add(it) }.url
         }
         mpv.command("loadfile", commonSource(sourceUrl), "replace")
@@ -5088,7 +5089,7 @@ private fun isLoopbackPlaybackSource(value: String): Boolean = runCatching {
 }.getOrDefault(false)
 
 private fun diagnosticPlayerMessage(value: String?): String =
-    value?.replace('\n', ' ')?.replace('\r', ' ')?.take(160) ?: "none"
+    value?.let(InAppLogger::sanitize)?.replace('\n', ' ')?.replace('\r', ' ')?.take(160) ?: "none"
 
 private fun diagnosticThrowableChain(value: Throwable): String =
     generateSequence(value) { it.cause }

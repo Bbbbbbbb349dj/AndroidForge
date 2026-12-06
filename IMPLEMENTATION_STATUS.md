@@ -26,3 +26,11 @@ routes. Version1.32/code320. Build47706999605 found one FFmpeg MIME smart-cast
 compiler error, fixed. Prior packaging failure identified as unaligned
 Conscrypt2.5.2; dependency upgraded to published2.10.0 (upstream Android16KB flags).
 Latest source still needs release compilation. No tests or benchmarks run.
+
+Production follow-up: DASH addressing now routes through native shared HTTP bridge
+(BaseURL, segment templates, segment URLs, timing and relocation); YouTube chunks
+use the playback call scope, count chunk-boundary bytes, reject ignored ranges and
+propagate errors instead of false EOF. Log sink strips URL paths and credential
+fields. Provider credential refresh no longer handles decoder errors. Corrected
+47707925644 compiler failure (missing mutableIntStateOf import) using the already
+imported mutableStateOf API. No tests/benchmarks executed; release rebuild needed.

@@ -26,7 +26,9 @@ internal object PlatformPlaybackDataSourceFactory {
         )
 
         val networkFactory: DataSource.Factory = if (useYoutubeChunkedPlayback) {
-            YoutubeChunkedDataSourceFactory(defaultRequestHeaders = defaultRequestHeaders)
+            YoutubeChunkedDataSourceFactory(defaultRequestHeaders = defaultRequestHeaders,
+                sharedUpstreamFactory = PlayerPlaybackNetworking.createHttpDataSourceFactory(
+                    defaultRequestHeaders, useLongReadTimeout, startupProgress, callScope))
         } else {
             PlayerPlaybackNetworking.createHttpDataSourceFactory(
                 defaultRequestHeaders,
