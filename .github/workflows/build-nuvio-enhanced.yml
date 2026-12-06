@@ -1665,7 +1665,7 @@ jobs:
         sha256sum output/*.apk > output/SHA256SUMS.txt
         cp docs/upstream/INTEGRATION_STATUS.md output/INTEGRATION_STATUS.md
         git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.31-source.zip
-        printf 'Source: %s\nVersion: 1.31 (310)\nPackage: com.nuvio.enhanced\nOptional tests: not run (user requested build only)\nDevice verification: not run\n' "$GITHUB_SHA" > output/BUILD.txt
+        printf 'Source: %s\nVersion: 1.31 (310)\nPackage: com.nuvio.enhanced\nTests: not run in APK packaging job; see separate Repository QA results\nDevice verification: not run\n' "$GITHUB_SHA" > output/BUILD.txt
     - name: Prepare optional 20 MiB transport parts
       run: |
         mkdir -p apk-parts
@@ -1701,7 +1701,7 @@ jobs:
             package: 'com.nuvio.enhanced', architecture: 'arm64-v8a', size_bytes: bytes.length,
             sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
             artifact_url: process.env.APK_ARTIFACT_URL, optional_parts_artifact: 'Nuvio-Enhanced-v1.31-20MiB-parts',
-            tests: 'not run for this implementation follow-up, as requested', device_verification: 'not run',
+            tests: 'not run in APK packaging job; see separate Repository QA checks', device_verification: 'not run',
             upstream_commit: '56822a42f03e3af34abea3e647403d8d5b0473cd',
             feature_parity: 'source integration candidate; runtime parity not established'};
           await github.rest.checks.create({...context.repo, head_sha: context.sha,
@@ -1843,8 +1843,11 @@ jobs:
           transport chunks, not installable individually; see REASSEMBLE.txt.
           The source ZIP corresponds to the APK commit.
 
-          Tests and device verification were not run, as requested. Compilation and
-          packaging succeeded; full upstream feature parity and runtime behavior are
+          This is a QA repair candidate, not a fully verified stable release.
+          Tests run separately in Repository QA; inspect those checks and
+          docs/audit/REPOSITORY_QA.md for failures and coverage. Device verification
+          has not been performed. Compilation and packaging succeeded;
+          full upstream feature parity and runtime behavior are
           not established. OnePlayer remains deferred; existing playback engines,
           fork providers and Original UI customizations are retained.
           EOF

@@ -125,3 +125,13 @@ color, and null overrides keep the prior alpha/color. Runtime results are pendin
 Latest local discovery: `qa/` **8 passed**; `tests/` **14 passed / 4 errors** out of
 18 discovered methods (remaining errors: historical interface/patch helpers and
 local Java/Kotlin tooling). The broad Python suite is still **not green**.
+
+QA rerun 47611881154 compiled the main Android source, then found four remaining
+host-test compile errors (missing rememberUpdatedState import, two stale Layout
+enum references, and the fake lookup query collection's shape). Fix those and
+rerun the same complete suite. The newer signed build 47611072514 succeeded at
+`1864c7c3a3d30af77d6e13789c67bfa18cb729e0` (APK SHA-256
+`25955370fd7131c9dac89b0698d87e7a8d9bc00e96b75b94a968593bb34efe81`,
+125,095,323 bytes). It predates the profile-ring fix and host-fixture updates;
+it is not represented as a fully tested final APK. Update future packaging metadata
+to point to separate QA results instead of repeating the superseded no-tests request.

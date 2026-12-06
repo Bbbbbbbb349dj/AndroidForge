@@ -32,7 +32,7 @@ internal class FakeServerProvider(
     val failingPlayed = mutableSetOf<String>()
     val failingLibraries = mutableSetOf<String>()
     var titleLookup: (suspend (ServerLibrary, ServerTitleQuery) -> List<ServerIndexEntry>?)? = null
-    val titleQueries = mutableListOf<Pair<ServerLibrary, ServerTitleQuery>>()
+    val titleQueries = mutableListOf<ServerTitleQuery>()
     var indexRequests = 0
     private val lock = SynchronizedObject()
 
@@ -156,7 +156,7 @@ internal class FakeServerProvider(
         library: ServerLibrary,
         query: ServerTitleQuery,
     ): List<ServerIndexEntry>? {
-        titleQueries += library to query
+        titleQueries += query
         return titleLookup?.invoke(library, query)
     }
 

@@ -231,13 +231,13 @@ class SettingsPagesTest {
                 "playback-auto-switch-engine" to SettingsPage.PlaybackPlayer,
                 "playback-libass-render-mode" to SettingsPage.PlaybackSubtitles,
                 "playback-custom-buffers" to SettingsPage.PlaybackBuffer,
-                "liquid-glass" to SettingsPage.Layout,
-                "navigation-bar" to SettingsPage.Layout,
+                "liquid-glass" to SettingsPage.Appearance,
+                "navigation-bar" to SettingsPage.Appearance,
                 "app-icon" to SettingsPage.Appearance,
             ).forEach { (key, page) ->
                 assertEquals(SettingsSearchTarget.Page(page), entries.single { it.key == key }.target)
             }
-            assertEquals("Services", entries.single { it.key == "tracking" }.category)
+            assertEquals("Account", entries.single { it.key == "tracking" }.category)
             PlayerSettingsRepository.setAndroidPlaybackEngine(AndroidPlaybackEngine.Libmpv)
         }
         compose.runOnIdle {
