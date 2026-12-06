@@ -1,5 +1,5 @@
 name: Playback protocol and state checks
-# Standalone execution supplements the unfiltered Android host suite.
+# Focused real-dependency execution supplements the unfiltered Android host suite.
 on:
   workflow_dispatch:
 
@@ -9,22 +9,35 @@ permissions:
 jobs:
   protocol:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: '21'
-      - name: Install checksum-pinned standalone Kotlin compiler
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: protocol-host-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            nuvio-enhanced-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+      - name: Configure real Android toolchain and bounded memory
         run: |
-          gh release download v2.3.0 --repo JetBrains/kotlin --pattern kotlin-compiler-2.3.0.zip --dir "$RUNNER_TEMP"
-          echo 'ea16ab1cab29d419bf41b60ecc0e305d449fa661d9c05fbcc5b2a6672505456a  '"$RUNNER_TEMP/kotlin-compiler-2.3.0.zip" | sha256sum --check
-          unzip -q "$RUNNER_TEMP/kotlin-compiler-2.3.0.zip" -d "$RUNNER_TEMP/protocol-kotlin"
-          echo "KOTLIN_HOME=$RUNNER_TEMP/protocol-kotlin/kotlinc" >> "$GITHUB_ENV"
-      - name: Execute actual common production tests without Maven or Android substitutes
+          chmod +x gradlew
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;3.22.1'
+      - name: Execute actual common production tests with project dependencies
         run: |
           set -o pipefail
           python3 qa/run_protocol_checks.py 2>&1 | tee protocol-checks.log
@@ -38,3 +51,11 @@ jobs:
             await github.rest.checks.create({...context.repo, head_sha: context.sha,
               name: 'playback-protocol-test-output', status: 'completed', conclusion: 'neutral',
               output: {title: 'Common protocol/state execution evidence; not Android integration', summary: 'Actual test output, including failures', text: '```text\n' + text.slice(-55000) + '\n```'}});
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: protocol-test-evidence
+          path: |
+            protocol-checks.log
+            composeApp/build/test-results/
+          retention-days: 14
