@@ -207,15 +207,7 @@ actual fun PlatformPlayerSurface(
         if (castBridge != null) castBridge::onLocalControllerReady else onControllerReady
     val surfaceOnSnapshot: (PlayerPlaybackSnapshot) -> Unit =
         if (castBridge != null) castBridge::onLocalSnapshot else onSnapshot
-    val configuredEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
-    val vlcFallback = if (configuredEngine == AndroidPlaybackEngine.Vlc) vlcSourceFallbackReason(
-        sanitizePlaybackHeaders(sourceHeaders), sanitizePlaybackResponseHeaders(sourceResponseHeaders),
-        !sourceAudioUrl.isNullOrBlank(), useYoutubeChunkedPlayback,
-    ) else null
-    val requestedEngine = if (vlcFallback != null) AndroidPlaybackEngine.ExoPlayer else configuredEngine
-    LaunchedEffect(playerSourceKey, vlcFallback) {
-        vlcFallback?.let { com.nuvio.app.core.ui.NuvioToastController.show(it) }
-    }
+    val requestedEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
     var activeEngine by remember(playerSourceKey, requestedEngine) {
         mutableStateOf(requestedEngine.initialAndroidEngine())
     }
@@ -262,24 +254,6 @@ actual fun PlatformPlayerSurface(
             onSnapshot = surfaceOnSnapshot,
             onError = surfaceOnError,
         )
-        ResolvedAndroidPlaybackEngine.CloudStream -> CloudStreamPlayerSurface(
-            streamType = streamType,
-            sourceUrl = sourceUrl, sourceAudioUrl = sourceAudioUrl, sourceHeaders = sanitizePlaybackHeaders(sourceHeaders),
-            externalSubtitles = externalSubtitles, modifier = modifier,
-            animeContent = animeContent,
-            playWhenReady = playWhenReady && castBridge?.isCasting != true,
-            initialPositionMs = initialPositionMs, initialPositionRequestKey = initialPositionRequestKey,
-            resizeMode = resizeMode, onInitialPositionHandled = onInitialPositionHandled,
-            onControllerReady = surfaceOnControllerReady, onSnapshot = surfaceOnSnapshot, onError = surfaceOnError,
-        )
-        ResolvedAndroidPlaybackEngine.Vlc -> VlcPlayerSurface(
-            sourceUrl = sourceUrl, sourceHeaders = sanitizePlaybackHeaders(sourceHeaders),
-            externalSubtitles = externalSubtitles, modifier = modifier,
-            playWhenReady = playWhenReady && castBridge?.isCasting != true,
-            initialPositionMs = initialPositionMs, initialPositionRequestKey = initialPositionRequestKey,
-            resizeMode = resizeMode, onInitialPositionHandled = onInitialPositionHandled,
-            onControllerReady = surfaceOnControllerReady, onSnapshot = surfaceOnSnapshot, onError = surfaceOnError,
-        )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             LaunchedEffect(initialPositionRequestKey) {
                 initialPositionRequestKey?.let { key ->
@@ -311,10 +285,8 @@ actual fun PlatformPlayerSurface(
 }
 
 private enum class ResolvedAndroidPlaybackEngine {
-    CloudStream,
     ExoPlayer,
     Libmpv,
-    Vlc,
 }
 
 private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybackEngine =
@@ -322,8 +294,6 @@ private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybac
         AndroidPlaybackEngine.Auto,
         AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
-        AndroidPlaybackEngine.Vlc -> ResolvedAndroidPlaybackEngine.Vlc
-        AndroidPlaybackEngine.CloudStream -> ResolvedAndroidPlaybackEngine.CloudStream
     }
 
 @androidx.annotation.OptIn(UnstableApi::class)

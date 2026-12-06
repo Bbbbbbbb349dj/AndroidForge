@@ -491,9 +491,13 @@ object PlayerSettingsRepository {
         assSubtitleStyle = decodeAssSubtitleStyle(PlayerSettingsStorage.loadAssSubtitleStyle())
         streamReuseLastLinkEnabled = PlayerSettingsStorage.loadStreamReuseLastLinkEnabled() ?: false
         streamReuseLastLinkCacheHours = PlayerSettingsStorage.loadStreamReuseLastLinkCacheHours() ?: 24
-        androidPlaybackEngine = PlayerSettingsStorage.loadAndroidPlaybackEngine()
+        val storedEngine = PlayerSettingsStorage.loadAndroidPlaybackEngine()
+        androidPlaybackEngine = storedEngine
             ?.let { runCatching { AndroidPlaybackEngine.valueOf(it) }.getOrNull() }
             ?: AndroidPlaybackEngine.ExoPlayer
+        if (storedEngine != null && storedEngine != androidPlaybackEngine.name) {
+            PlayerSettingsStorage.saveAndroidPlaybackEngine(androidPlaybackEngine.name)
+        }
         autoSwitchPlaybackEngineOnError = PlayerSettingsStorage.loadAutoSwitchPlaybackEngineOnError() ?: true
         androidLibmpvVideoOutput = PlayerSettingsStorage.loadAndroidLibmpvVideoOutput()
             ?.let { runCatching { AndroidLibmpvVideoOutput.valueOf(it) }.getOrNull() }

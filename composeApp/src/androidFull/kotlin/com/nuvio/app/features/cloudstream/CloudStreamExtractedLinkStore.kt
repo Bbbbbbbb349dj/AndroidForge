@@ -4,7 +4,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 
 /** Preserve engine-only metadata (DRM, playlist slices, per-audio headers and interceptor source)
  * across the shared StreamItem adapter. Bounded and short lived: this is not a URL refresh cache.
- * The active CS3IPlayer retains its own link after lookup.
+ * Metadata stays scoped to source credentials; discovery does not select a separate player.
  */
 internal object CloudStreamExtractedLinkStore {
     private data class Entry(val link: ExtractorLink, val at: Long)

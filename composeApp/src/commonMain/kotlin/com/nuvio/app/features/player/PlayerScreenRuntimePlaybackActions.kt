@@ -546,9 +546,7 @@ internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
     get() = when (this) {
         AndroidPlaybackEngine.Auto -> AndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.ExoPlayer -> AndroidPlaybackEngine.Libmpv
-        AndroidPlaybackEngine.Libmpv -> AndroidPlaybackEngine.Vlc
-        AndroidPlaybackEngine.Vlc -> if (com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) AndroidPlaybackEngine.CloudStream else AndroidPlaybackEngine.ExoPlayer
-        AndroidPlaybackEngine.CloudStream -> AndroidPlaybackEngine.ExoPlayer
+        AndroidPlaybackEngine.Libmpv -> AndroidPlaybackEngine.ExoPlayer
     }
 
 internal fun PlayerScreenRuntime.switchPlaybackEngine() {

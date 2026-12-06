@@ -273,12 +273,11 @@ private fun PlaybackEngineDialog(
     onEngineSelected: (AndroidPlaybackEngine) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val engineOrder = availablePlaybackEngines(com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled)
+    val engineOrder = availablePlaybackEngines()
     val descriptions = mapOf(
         AndroidPlaybackEngine.Auto to Res.string.settings_playback_engine_auto_description,
         AndroidPlaybackEngine.ExoPlayer to Res.string.settings_playback_engine_exoplayer_description,
         AndroidPlaybackEngine.Libmpv to Res.string.settings_playback_engine_libmpv_description,
-        AndroidPlaybackEngine.Vlc to Res.string.v123_vlc_description,
     )
 
     DialogSurface(
@@ -293,9 +292,7 @@ private fun PlaybackEngineDialog(
                 val isSelected = engine == selectedEngine
                 DialogOption(
                     text = engine.label,
-                    description = if (engine == AndroidPlaybackEngine.CloudStream) {
-                        "Built-in CloudStream CS3IPlayer. Uses Nuvio controls; no separate app required."
-                    } else stringResource(descriptions.getValue(engine)),
+                    description = stringResource(descriptions.getValue(engine)),
                     selected = isSelected,
                     onClick = { onEngineSelected(engine) },
                 )

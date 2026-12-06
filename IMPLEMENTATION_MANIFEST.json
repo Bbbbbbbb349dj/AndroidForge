@@ -265,14 +265,24 @@
     {
       "id": 21,
       "description": "Remove VLC and separate CloudStream player engines, preserve CloudStream\n    discovery/subtitles. Source-verify FSPlayer/KitePlayer/GStreamer/MDK/other native\n    alternatives for Android/ARM64/API36/decode/APIs/network/seek/subtitles/render/\n    licensing/versions/maintenance/build. No blind replacement, redundant bundles,\n    fake dependencies or claimed improvement without baseline measurements.",
-      "status": "NOT_STARTED",
-      "source_files": [],
-      "integration": [],
-      "test_coverage": [],
-      "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerModels.kt",
+        "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlayerEngine.android.kt",
+        "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerSettingsRepository.kt",
+        "composeApp/build.gradle.kts"
+      ],
+      "integration": "Retired engine surfaces/dependency/upstream CS3IPlayer implementation removed; engine selector/cycle and persisted preferences migrated; extension/subtitle runtime preserved.",
+      "test_coverage": [
+        "qa/test_engine_removal.py",
+        "PlayerStabilityV123Test.kt",
+        "CloudStreamSubtitleRepairTest.kt"
+      ],
+      "verification_command": "python3 -m unittest discover -s qa -p 'test_*.py' -v",
+      "test_outcome": "15/15 Python guards pass. Kotlin/Android execution pending.",
       "limitations": [
-        "Not yet contract-verified. Previous v1.31 QA is baseline evidence, not overhaul verification."
+        "Alternative-engine source/API/license assessment incomplete.",
+        "No physical device playback evidence."
       ]
     },
     {

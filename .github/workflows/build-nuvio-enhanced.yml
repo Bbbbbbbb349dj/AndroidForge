@@ -247,7 +247,7 @@ jobs:
 
   build-nuvio-apk:
     name: Build Nuvio Enhanced v1.25 Signed APK
-    if: ${{ inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
 

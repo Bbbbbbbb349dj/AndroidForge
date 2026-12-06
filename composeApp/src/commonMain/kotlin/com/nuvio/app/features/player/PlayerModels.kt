@@ -160,9 +160,7 @@ enum class AndroidPlaybackEngine(
 ) {
     Auto("Auto"),
     ExoPlayer("Nuvio (ExoPlayer)"),
-    CloudStream("CloudStream (built-in)"),
     Libmpv("libmpv"),
-    Vlc("VLC (built-in)"),
 }
 
 enum class AndroidLibmpvVideoOutput(

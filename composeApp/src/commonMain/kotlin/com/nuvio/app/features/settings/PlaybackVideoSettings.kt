@@ -44,7 +44,7 @@ internal fun PlaybackVideoSettings(
             val exoOptionsEnabled = decoderEnabled && settings.androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer)
             val libmpvOptionsVisible = settings.androidPlaybackEngine in setOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.Libmpv)
             val animeOptionsEnabled = decoderEnabled && settings.androidPlaybackEngine in setOf(
-                AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer, AndroidPlaybackEngine.CloudStream,
+                AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer,
             )
             val libmpvOptionsEnabled = decoderEnabled && libmpvOptionsVisible
             SettingsSection(

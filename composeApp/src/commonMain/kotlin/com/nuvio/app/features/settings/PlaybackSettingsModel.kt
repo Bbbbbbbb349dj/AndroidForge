@@ -77,6 +77,6 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.playbackSettingsOver
     }
 }
 
-/** One capability-gated list for both the current Player page and the older settings dialog. */
-internal fun availablePlaybackEngines(pluginsEnabled: Boolean): List<AndroidPlaybackEngine> =
-    AndroidPlaybackEngine.entries.filter { it != AndroidPlaybackEngine.CloudStream || pluginsEnabled }
+/** Embedded engines only; extension discovery is independent of playback-engine selection. */
+internal fun availablePlaybackEngines(): List<AndroidPlaybackEngine> =
+    AndroidPlaybackEngine.entries.toList()

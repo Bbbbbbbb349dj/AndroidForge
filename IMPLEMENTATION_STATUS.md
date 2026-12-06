@@ -26,3 +26,16 @@ scheduler/Worker/alarm was present to cancel in the inspected implementation.
 Obsolete updater behavior tests are replaced by removal/offline-note guards; pure
 semantic-version tests remain. Status IMPLEMENTED_UNVERIFIED until integrated
 Android compilation and runtime/network evidence are available.
+
+### Req21 — removed embedded engines; alternatives investigation incomplete
+Removed VLC dependency/surface/policy and the separate CloudStream surface,
+CS3IPlayer, live/index/preview implementation and audio renderer. Engine choices
+and the manual cycle now contain Auto/ExoPlayer/libmpv only. Persisted removed
+engine values migrate to ExoPlayer without resetting other preferences. Provider,
+extension and subtitle-discovery runtime remain, including tested subtitle-format
+compatibility utilities. The runtime API AAR was inspected: its classes.jar has
+1113 entries and no `ui/player/` classes, so it does not hide CS3IPlayer.
+Updated engine tests enforce the current contract rather than the retired VLC
+selection requirement. Local source/resource guards: 15/15 pass. Source/API/license
+review of alternative engines and Android compile/runtime verification remain;
+requirement21 is IN_PROGRESS, not completed by removal alone.

@@ -21,3 +21,14 @@ Added common 64-bit range validation tests and MockWebServer/Robolectric integra
 cases on the actual Media3 factory for HTML-with-200 rejection, bounded replay of
 sniff bytes, wrong-MIME acceptance, >4GB ranges, ignored-range rejection, preserving
 HTTP404, and cross-origin Cookie isolation. These tests are **not yet run**.
+
+## Embedded-engine removal checks
+- `python3 -m unittest discover -s qa -p 'test_*.py' -v`: 15/15 PASS.
+- Engine cycle Kotlin tests updated to current Auto/ExoPlayer/libmpv contract;
+  existing multilingual CloudStream subtitle parser tests retained, not filtered.
+- GitHub Repository QA run47692041685 tests updater-removal commitd4702c3 only;
+  still running at this checkpoint. Later network/engine changes are not covered
+  by that run. Automatic historical-archive builds47692041576/47692311115 failed
+  before generating Gradle logs; they are not current-source compiler results.
+  Historical archive reconstruction is now gated to explicit workflow dispatch
+  rather than starting on every source push. No test include filters were added.
