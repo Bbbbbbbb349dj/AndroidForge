@@ -5,11 +5,13 @@
 
 ## Actual evidence
 
-- Full Android source compilation **PASS**: `:composeApp:compileAndroidMain`, distribution `full`, Actions [47808624587](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/47808624587), compile job146592959468.
-- Signed full ARM64 packaging **BLOCKED before assembly** in the same run: “Pinned Recovery signing key is unavailable. Restore the original private backup to trusted CI secrets. No key will be generated.”
-- **No build330 APK exists from this attempt.** No old APK is presented as1.33.
-- No optional automated/unit/integration/regression/device tests or benchmarks were run. No runtime or physical-device certification is claimed.
-- The earlier compiler pass at400f50b also succeeded (run47807590552). The initial compiler's two Kotlin errors were corrected. This is not evidence of runtime correctness.
+- **Signed full ARM64 release built and published** in [run47815130519, Player330 job146615251521](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/47815130519/job/146615251521). New separate-install identity was explicitly authorized after the old Recovery key was confirmed unavailable.
+- **APK:** [Nuvio Player3301.33 /330](https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-v1.33-apk/Nuvio-Player330-v1.33-full-arm64-v8a-release.apk); package `com.nuvio.enhanced.player330`.
+- Compiled production source including separate-package support: `7a3b07d37b32683f4d144ea22730f55beedf358c`. Exact source archive and public checksums are release assets. The production-source identifier above predates the separate-package build support.
+- Signaturev2/v3, package/version/ARM64-only identity, non-debug flag, native ELF16KiB and ZIP16KiB alignment checks **passed**. No runtime/physical-device certification is claimed.
+- No optional automated/unit/integration/regression/device tests or benchmarks were run.
+- Parent run is red because an old1.25 job also launched and failed downloading its historical source, before tests. The dedicated Player330 build/publication job succeeded. Later dispatch guards prevent this unrelated historical path; no APK rebuild was needed.
+- [Delivery record](releases/build330-result.json) records exact bytes/hashes and source. Existing Enhanced320/Recovery321 packages/signers were not changed.
 
 ## Requested19-section checklist
 
@@ -33,8 +35,8 @@
 |14. Preserve playback/network/cache | Unverified preservation | Existing production paths retained; no optional regressions run by instruction. |
 |15. Preserve engines/providers/downloads | Unverified preservation | Existing Exo/mpv/Native, CloudStream/Stremio, queue and conversions retained; no standalone CloudStream/VLC restoration. No end-to-end parity claim. |
 |16. Preserve preferences/PiP/gestures/etc. | Unverified preservation | Existing settings and interaction paths retained. No zero-regression claim. |
-|17. Version | Done in source |1.33 /330. No claim of a packaged APK version. |
-|18. Compile/sign/full ARM64 delivery | Blocked | Full Android source compile passed. Signing gate prevented assembly because the pinned private Recovery key is unavailable. No signed APK, native packaging validation, or device verification for330. |
+|17. Version | Packaged |1.33 /330 verified from the signed APK. |
+|18. Compile/sign/full ARM64 delivery | Delivered, separate identity | Signed full ARM64 APK published under newly authorized `com.nuvio.enhanced.player330`. Signature/package/version/native/ZIP checks passed. Old Recovery upgrade remains impossible without its lost key. No device/runtime verification. |
 |19. Bottom-row background | Source compiled | Transparent default; Solid/Translucent/Frosted fallback; opacity/color/radius/padding, live preview, persistence. Scoped to action row including Download, not seekbar/timestamps/video. Device performance/frost behavior unverified. |
 
 ## Signing and provider requirements
@@ -42,3 +44,7 @@
 The original build320 release key is unavailable. The authorized separate Recovery package is `com.nuvio.enhanced.recovery`; its pinned signer is `84a49db3bf47a5c946365d635307cae91b928b6ae38897fe6cfd1dfdc063c04b`. No replacement identity is permitted. The private backup/recipient key from build321 is absent from this restored workspace; CI also could not restore the signing key. Restore that existing backup into trusted CI (`NUVIO_RECOVERY_KEYSTORE_BASE64`, `NUVIO_RECOVERY_STORE_PASSWORD`), never chat/public source/release assets. Release assembly now rejects missing signing configuration instead of falling back to a debug key.
 
 OpenSubtitles needs a legitimate application API key and account, configured in Playback → Subtitles. Account quotas/expiration apply. The client handles the documented login-selected API host and exposes authentication/rate/download failures; it does not fabricate a working provider. Unknown identity, release or anime mapping yields no automatic result.
+
+## Authorized separate-install delivery update
+
+The user subsequently authorized a separate APK because they do not have the old keys. Player330 uses a new package/key, and does not overwrite either existing app or share their data automatically. The new public signer is pinned in `releases/player330-signer.json`; future CI must refuse replacement if this key is missing. A private offline backup kit was prepared, decrypted, and its certificate matched. Only the public signer is committed; no private recipient key/offline ZIP/keystore/password is public. The CI signing cache was saved, but secret creation was denied403: the user must retain their offline kit for future updates.

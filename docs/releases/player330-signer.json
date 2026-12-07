@@ -1,0 +1,7 @@
+{
+  "sha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "package": "com.nuvio.enhanced.player330",
+  "alias": "player330",
+  "upgrade_from_build320": false,
+  "upgrade_from_recovery321": false
+}
