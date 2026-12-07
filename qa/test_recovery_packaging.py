@@ -36,3 +36,8 @@ class RecoveryPackagingTest(unittest.TestCase):
         self.assertIn("actual == signing['sha256']", publisher)
         self.assertIn('SEPARATE INSTALL: new package/signing identity.', publisher)
         self.assertIn('nuvio-recovery-build${APK_VERSION_CODE}-apk', publisher)
+
+    def test_verifier_reuses_the_label_independent_signer_parser(self):
+        text = (ROOT / '.github/workflows/build-nuvio-enhanced.yml').read_text()
+        self.assertGreaterEqual(text.count('from verify_apk_signer import certificate_fingerprints'), 3)
+        self.assertNotIn("r'Signer #1 certificate SHA-256 digest:", text)
