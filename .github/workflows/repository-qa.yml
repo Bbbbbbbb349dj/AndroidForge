@@ -17,7 +17,7 @@ permissions:
   actions: read
   checks: write
 concurrency:
-  group: repository-qa-${{ github.ref }}-${{ inputs.recover_run || 'tests' }}
+  group: repository-qa-${{ github.ref }}-${{ inputs.recover_run || inputs.recover_playback_run || 'tests' }}
   cancel-in-progress: true
 jobs:
   host-and-lint:
