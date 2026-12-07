@@ -346,7 +346,7 @@ object DownloadsRepository {
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
         if (com.nuvio.app.features.player.isNetworkOffline() || downloadId in skipRefreshInFlight) return
         val age = DownloadsClock.nowEpochMs() - (item.offlineSkip?.checkedAtMs ?: 0)
-        if (!force && item.offlineSkip != null && (item.offlineSkip.segments.isNotEmpty() || age < 86_400_000L)) return
+        if (!force && item.offlineSkip != null && ((item.offlineSkip.segments.isNotEmpty() && (!item.isPlayable || item.offlineSkip.durationMs > 0)) || age < 86_400_000L)) return
         skipRefreshInFlight += downloadId
         scope.launch {
             try {
@@ -375,7 +375,8 @@ object DownloadsRepository {
         if (durationMs <= 0 || segments.isEmpty()) return
         val item = _uiState.value.items.firstOrNull { it.videoId == videoId && (it.localFileUri == sourceUrl || it.sourceUrl == sourceUrl) } ?: return
         val data = OfflineSkipMetadata(item.videoId, item.parentMetaId, item.seasonNumber, item.episodeNumber, item.fileName,
-            durationMs, segments.validOfflineSegments(durationMs), DownloadsClock.nowEpochMs())
+            durationMs, segments.validOfflineSegments(durationMs), DownloadsClock.nowEpochMs(), observedOnSameRelease = true)
+        if (item.offlineSkip?.segments == data.segments && item.offlineSkip.durationMs == durationMs) return
         mutateItem(item.id) { it.copy(offlineSkip = data) }; persist()
     }
 

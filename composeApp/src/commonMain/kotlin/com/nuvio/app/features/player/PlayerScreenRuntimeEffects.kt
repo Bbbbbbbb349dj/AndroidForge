@@ -80,8 +80,6 @@ private fun rememberNetworkCondition(): NetworkCondition {
 @Composable
 internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     val networkCondition = rememberNetworkCondition()
-    val offlineDownloads by com.nuvio.app.features.downloads.DownloadsRepository.uiState.collectAsStateWithLifecycle()
-    val localSkipMetadata = offlineDownloads.items.firstOrNull { it.localFileUri == activeSourceUrl && it.videoId == activeVideoId }?.offlineSkip
     BindAutomaticInternetSubtitles()
     LaunchedEffect(activeProviderAddonId, activeStream?.url, activeVideoId) {
         val addon = activeProviderAddonId?.takeIf { it.startsWith("cloudstream:") } ?: return@LaunchedEffect
@@ -691,6 +689,8 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
 
 @Composable
 private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
+    val offlineDownloads by com.nuvio.app.features.downloads.DownloadsRepository.uiState.collectAsStateWithLifecycle()
+    val localSkipMetadata = offlineDownloads.items.firstOrNull { it.localFileUri == activeSourceUrl && it.videoId == activeVideoId }?.offlineSkip
     val networkCondition = rememberNetworkCondition()
     val shuffleProfile by remember {
         EpisodeShuffleRepository.ensureLoaded()

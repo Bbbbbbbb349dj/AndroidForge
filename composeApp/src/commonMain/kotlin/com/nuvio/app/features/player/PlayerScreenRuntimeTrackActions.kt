@@ -211,6 +211,9 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
 
     val preferredSubtitleTargets = preferredSubtitleTargetsForSettings(playerSettingsUiState)
     val primaryTarget = preferredSubtitleTargets.firstOrNull()
+    if (com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.value.autoEnglishSubtitles &&
+        (primaryTarget == null || primaryTarget == SubtitleLanguageOption.NONE || SubtitleLanguageMatching.matchesLanguageCode(primaryTarget, "en"))) return // coordinated exact-match discovery owns automatic English; no blind addon selection
+
 
     if (preferredSubtitleSelectionApplied) {
         val currentSelectedLang = when {

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,7 +21,7 @@ internal fun BottomControlRowSettings(isTablet: Boolean) {
     SettingsNavigationRow(title = "Bottom Control Row Background", description = settings.bottomRowStyle,
         isTablet = isTablet, onClick = { open = true })
     if (open) com.nuvio.app.core.ui.DialogSurface(onDismissRequest = { open = false }, title = "Bottom Control Row Background") {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Transparent", "Solid", "Translucent", "Frosted Glass").forEach { style ->
                     FilterChip(settings.bottomRowStyle == style, { NuvioEnhancedSettingsRepository.setBottomRowStyle(style) }, label = { Text(style) })

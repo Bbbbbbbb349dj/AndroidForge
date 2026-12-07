@@ -357,6 +357,7 @@ object SkipIntroRepository {
                                 endTime = result.interval.endTime,
                                 type = result.skipType,
                                 provider = "aniskip",
+                                expectedDurationMs = result.episodeLength?.takeIf { it.isFinite() && it > 0 }?.let { (it * 1000).toLong() },
                             )
                         }?.also { result ->
                             InAppLogger.debug("Player/SkipIntro", "AniSkip result mal=$malId e=$episode count=${result.size}")
@@ -611,7 +612,8 @@ internal fun List<AnimeSkipTimestamp>.toAnimeSkipIntervals(baseDuration: Double?
                 Double.MAX_VALUE
             else -> return@mapIndexedNotNull null
         }
-        SkipInterval(startTime = ts.at, endTime = endTime, type = type, provider = "animeskip")
+        SkipInterval(startTime = ts.at, endTime = endTime, type = type, provider = "animeskip",
+            expectedDurationMs = baseDuration?.takeIf { it.isFinite() && it > 0 }?.let { (it * 1000).toLong() })
     }
 }
 

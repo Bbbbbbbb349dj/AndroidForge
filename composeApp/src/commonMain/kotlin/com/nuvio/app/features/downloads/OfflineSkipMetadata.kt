@@ -15,11 +15,15 @@ data class OfflineSkipMetadata(
     val durationMs: Long = 0,
     val segments: List<SkipInterval> = emptyList(),
     val checkedAtMs: Long = 0,
+    val observedOnSameRelease: Boolean = false,
 ) {
     fun forPlayback(item: DownloadItem, actualDurationMs: Long): List<SkipInterval> {
         if (videoId != item.videoId || parentId != item.parentMetaId || season != item.seasonNumber || episode != item.episodeNumber ||
             releaseIdentity != item.fileName || actualDurationMs <= 0 || durationMs <= 0 || kotlin.math.abs(actualDurationMs - durationMs) > 1500) return emptyList()
-        return segments.validOfflineSegments(actualDurationMs)
+        return segments.validOfflineSegments(actualDurationMs).filter { segment ->
+            segment.provider == "chapters" ||
+                segment.expectedDurationMs?.let { kotlin.math.abs(it - actualDurationMs) <= 1500 } == true
+        }
     }
 }
 

@@ -58,10 +58,6 @@ internal suspend fun transferAndroidDownload(
                 transferAdaptiveDownload(item, sink, client, activeCall, onHeaders, onProgress)
                 return@async
             }
-            if (looksLikeHlsUrl(item.sourceUrl)) {
-                transferHlsPlaylistDownload(item, sink, client, activeCall, onHeaders, onProgress)
-                return@async
-            }
 
             val offset = sink.length()
             if (offset < item.downloadedBytes) throw DownloadResumeException(

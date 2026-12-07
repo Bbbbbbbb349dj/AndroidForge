@@ -528,8 +528,9 @@ private fun TimelineRow(
     onRuntimeClick: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val timelineMetrics = PlayerLayoutMetrics.fromWidth(maxWidth)
         Column(Modifier.fillMaxWidth()) {
-            PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, PlayerLayoutMetrics.fromWidth(maxWidth))
+            PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, timelineMetrics)
             PlayerTimeline(chapters = chapters, snapshot = playbackSnapshot, displayedPositionMs = displayedPositionMs,
                 onScrubChange = onScrubChange, onScrubFinished = onScrubFinished)
         }

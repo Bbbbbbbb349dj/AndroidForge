@@ -9,6 +9,7 @@ data class SkipInterval(
     val endTime: Double,
     val type: String,
     val provider: String,
+    val expectedDurationMs: Long? = null,
 )
 
 data class NextEpisodeInfo(
@@ -106,6 +107,7 @@ data class AniSkipResult(
     @SerialName("interval") val interval: AniSkipInterval,
     @SerialName("skipType") val skipType: String,
     @SerialName("skipId") val skipId: String? = null,
+    @SerialName("episodeLength") val episodeLength: Double? = null,
 )
 
 @Serializable
