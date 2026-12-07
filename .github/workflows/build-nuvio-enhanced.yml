@@ -6,6 +6,11 @@ name: Build Nuvio Enhanced APK
 on:
   workflow_dispatch:
     inputs:
+      player330_record_run:
+        description: "Recover ONLY encrypted Player330 signing backup and public delivery records from an existing run; no build/tests"
+        required: false
+        type: string
+        default: ""
       player330_apk:
         description: "Authorized NEW Player330 package/key, separate from both existing apps; build only"
         required: false
@@ -99,10 +104,48 @@ jobs:
       backup_recipient: ${{ inputs.recovery_signing_recipient }}
     secrets: inherit
 
+  player330-backup-record:
+    if: ${{ inputs.player330_record_run != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate original signing run identity
+        id: source
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const id = context.payload.inputs.player330_record_run;
+            if (!/^[0-9]+$/.test(id)) throw new Error('Invalid run');
+            const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: Number(id)});
+            if (run.head_branch !== 'arena/3ce57ebf-androidforge') throw new Error('Unexpected branch');
+            core.setOutput('sha', run.head_sha);
+      - uses: actions/download-artifact@v4
+        with:
+          name: player330-encrypted-signing-backup
+          path: encrypted-backup
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.player330_record_run }}
+      - name: Publish ENCRYPTED bytes and PUBLIC signer only
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const crypto = require('crypto');
+            const cms = fs.readFileSync('encrypted-backup/PLAYER330_SIGNING_BACKUP.cms');
+            const signer = JSON.parse(fs.readFileSync('encrypted-backup/PLAYER330_SIGNING.json', 'utf8'));
+            if (signer.package !== 'com.nuvio.enhanced.player330') throw new Error('Unexpected package');
+            if (cms.length > 30000) throw new Error('Unexpected backup size');
+            const record = {source_sha: '${{ steps.source.outputs.sha }}', source_run: context.payload.inputs.player330_record_run,
+              signer, encrypted_cms_sha256: crypto.createHash('sha256').update(cms).digest('hex'),
+              encrypted_cms_base64: cms.toString('base64')};
+            await github.rest.checks.create({...context.repo, head_sha: context.sha,
+              name: 'Player330 encrypted backup record', status: 'completed', conclusion: 'success',
+              output: {title: 'Encrypted CMS only; no private key/password', summary: 'Recovery transport of encrypted bytes only. No rebuild or tests.', text: JSON.stringify(record)}});
+
   export-nuvio-source:
     name: Export Sanitized Nuvio Enhanced v1.25 Source
     needs: [build-nuvio-apk]
-    if: ${{ always() && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && (inputs.export_source_only == true || contains(github.event.head_commit.message, '[source-export]') || needs.build-nuvio-apk.result == 'success') }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && always() && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && (inputs.export_source_only == true || contains(github.event.head_commit.message, '[source-export]') || needs.build-nuvio-apk.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -261,7 +304,7 @@ jobs:
 
   build-nuvio-apk:
     name: Build Nuvio Enhanced v1.25 Signed APK
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_delivery_records != true && inputs.compiler_log_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && github.event_name == 'workflow_dispatch' && inputs.publish_delivery_records != true && inputs.compiler_log_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -898,7 +941,7 @@ jobs:
 
   validate-standalone-source:
     name: Source and host-test audit (no publication)
-    if: ${{ (inputs.validate_source_only == true || inputs.audit_interface_only == true) && inputs.build_only != true && inputs.compiler_log_run == '' }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && (inputs.validate_source_only == true || inputs.audit_interface_only == true) && inputs.build_only != true && inputs.compiler_log_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -1504,12 +1547,12 @@ jobs:
         git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.28-source.zip
         gh release upload nuvio-enhanced-v1.28-apk output/Nuvio-Enhanced-v1.28-source.zip --clobber
 
-    if: ${{ inputs.audit_interface_only != true && inputs.build_repaired_apk == true }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.audit_interface_only != true && inputs.build_repaired_apk == true }}
 
 
   build-interface-apk:
     name: Build Enhanced integration v1.33 APK (build only)
-    if: ${{ inputs.audit_interface_only != true && inputs.build_interface_apk == true && inputs.publish_interface_run == '' }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk == true && inputs.publish_interface_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:
@@ -1866,7 +1909,7 @@ jobs:
 
   compile-enhanced-merge:
     name: Compile Enhanced source merge (no tests)
-    if: ${{ inputs.validate_source_only == true && inputs.build_only == true }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.validate_source_only == true && inputs.build_only == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -1934,7 +1977,7 @@ jobs:
 
   publish-interface-apk:
     name: Publish existing signed integration APK (no rebuild)
-    if: ${{ inputs.build_interface_apk == true && inputs.publish_interface_run != '' }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.build_interface_apk == true && inputs.publish_interface_run != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -2154,7 +2197,7 @@ jobs:
                 text: '```text\n' + text.slice(-50000) + '\n```'}});
 
   recover-release-diagnostics:
-    if: ${{ inputs.compiler_log_run != '' && inputs.build_interface_apk != true && inputs.validate_source_only != true }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.compiler_log_run != '' && inputs.build_interface_apk != true && inputs.validate_source_only != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -2176,7 +2219,7 @@ jobs:
             }
 
   publish-delivery-records:
-    if: ${{ inputs.publish_delivery_records == true }}
+    if: ${{ inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.publish_delivery_records == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
