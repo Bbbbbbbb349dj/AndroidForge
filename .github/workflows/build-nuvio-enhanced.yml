@@ -2177,7 +2177,15 @@ jobs:
       - name: Upload small final delivery records only
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.output_release_tag }}
         run: |
-          gh release upload nuvio-enhanced-build320-apk \
+          set -euo pipefail
+          tag="${RELEASE_TAG:-nuvio-enhanced-build320-apk}"
+          case "$tag" in
+            nuvio-enhanced-build320-apk) record=docs/releases/build320-result.json ;;
+            nuvio-recovery-build321-apk) record=docs/releases/build321-result.json ;;
+            *) echo 'Unsupported delivery-record target'; exit 1 ;;
+          esac
+          gh release upload "$tag" \
             IMPLEMENTATION_MANIFEST.json IMPLEMENTATION_STATUS.md KNOWN_LIMITATIONS.md \
-            docs/releases/build320-result.json --clobber
+            "$record" --clobber

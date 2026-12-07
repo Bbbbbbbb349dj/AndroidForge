@@ -30,7 +30,7 @@
     },
     {
       "id": 3,
-      "description": "Reproduce supplied evidence: A successful H264/AAC decoder init ~45ms yet first\n   frame ~7s; B 2.61GB MKV tail range ~60KB takes17.2s and first frame24.85s;\n   C tiny404/HTML response misclassified as unsupported container; D 113–115\n   subtitle entries, duplicate/large HLS inspection, metadata/recommendation/addon/\n   seek-preview work; E bandwidth estimate must not hide range latency. Determine\n   actual causes; never classify all failures as codec faults.",
+      "description": "Reproduce supplied evidence: A successful H264/AAC decoder init ~45ms yet first\n   frame ~7s; B 2.61GB MKV tail range ~60KB takes17.2s and first frame24.85s;\n   C tiny404/HTML response misclassified as unsupported container; D 113\u2013115\n   subtitle entries, duplicate/large HLS inspection, metadata/recommendation/addon/\n   seek-preview work; E bandwidth estimate must not hide range latency. Determine\n   actual causes; never classify all failures as codec faults.",
       "status": "IN_PROGRESS",
       "source_files": [],
       "integration": [],
@@ -129,7 +129,7 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackRangeStore.kt"
       ],
       "integration": [
-        "Strong ETag/finalURI/length/auth isolated received-only sparse files, atomic indexes, active-entry eviction protection, 2–5GB auto/manual budget and free-space reserve connected.",
+        "Strong ETag/finalURI/length/auth isolated received-only sparse files, atomic indexes, active-entry eviction protection, 2\u20135GB auto/manual budget and free-space reserve connected.",
         "Crash-orphan sparse files and temporary indexes are reclaimed; persisted objects and in-memory entry handles have independent count bounds."
       ],
       "test_coverage": [
@@ -276,7 +276,7 @@
     },
     {
       "id": 15,
-      "description": "Adaptive bounded buffering: initial targets start1–2.5s/min15–30s/max60–120s/\n    recovery3–5s/disk2–5GB, tuned by memory/bitrate/network/container/latency/speed/\n    thermal/seeking/live vs VOD. No unnecessary initial-buffer delay.",
+      "description": "Adaptive bounded buffering: initial targets start1\u20132.5s/min15\u201330s/max60\u2013120s/\n    recovery3\u20135s/disk2\u20135GB, tuned by memory/bitrate/network/container/latency/speed/\n    thermal/seeking/live vs VOD. No unnecessary initial-buffer delay.",
       "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackAdaptiveLoadControl.kt",
@@ -582,7 +582,7 @@
     },
     {
       "id": 30,
-      "description": "Controlled identical before/after repeated fixtures, median/p95/max: local\n    ~<1s and healthy remote~1–3s where achievable, real firstframe, no duplicate\n    in-flight/cache-range/unboundedretry/obsolete requests/leaks/unhandled covered\n    errors/unexplained regressions. Targets are NOT measured results; report misses.",
+      "description": "Controlled identical before/after repeated fixtures, median/p95/max: local\n    ~<1s and healthy remote~1\u20133s where achievable, real firstframe, no duplicate\n    in-flight/cache-range/unboundedretry/obsolete requests/leaks/unhandled covered\n    errors/unexplained regressions. Targets are NOT measured results; report misses.",
       "status": "IN_PROGRESS",
       "source_files": [],
       "integration": [],
@@ -651,13 +651,13 @@
       "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [],
       "integration": [
-        "Full release ARM64 compilation and packaging succeeded; signature, prior signer identity, manifest ABI/package/versionCode and SHA256 checked; exact matching source ZIP and optional20MiB parts published."
+        "Published separate-install Recovery ARM64 build321 with matching source ZIP, SHA256SUMS, signature and delivery metadata. Original app/data remain separate; new identity explicitly authorized."
       ],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "API36 x86_64 startup/playback fixtures7/7; host2552 tests/45 failures; lintPASS; localQA35/35 and signer parser4/4.",
       "limitations": [
-        "No device installation, playback testing or performance/reliability measurements. Embedded displayed versionName1.29 is the pre-existing Gradle override; actual new versionCode320 is published honestly."
+        "Not an upgrade of com.nuvio.enhanced. No physical ARM64 playback, all-title/provider or zero-crash certification.45 host failures remain. Existing versionName1.29; code321."
       ]
     },
     {
@@ -685,6 +685,64 @@
     }
   ],
   "current_build": {
+    "source_sha": "397227145b78a7cc9292615f2b4f263d3f01fad8",
+    "build_run": 47738261911,
+    "package": "com.nuvio.enhanced.recovery",
+    "version_code": 321,
+    "version_name": "1.29",
+    "apk": "Nuvio-Recovery-build321-full-arm64-v8a-release.apk",
+    "apk_sha256": "8857d81549b250e7e08cd34bbb5f5cd93d503ea789700860cc490c4e421a5c68",
+    "apk_size_bytes": 103471994,
+    "source_zip": "Nuvio-Recovery-build321-source.zip",
+    "source_zip_sha256": "58856ebae4a3dc953d3537b7c54da1c11f2e04431091867010fd37aef51c8175",
+    "signer_sha256": "84a49db3bf47a5c946365d635307cae91b928b6ae38897fe6cfd1dfdc063c04b",
+    "separate_install": true,
+    "api36_startup_run": 47724011327,
+    "api36_tests_passed": 7,
+    "host_run": 47724014117,
+    "host_tests": 2552,
+    "host_failures": 45,
+    "android_lint": "passed",
+    "physical_arm64_playback": "not_verified",
+    "branch": "arena/3ce57ebf-androidforge",
+    "publication_run": 47739695818,
+    "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-recovery-build321-apk",
+    "apk_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-recovery-build321-apk/Nuvio-Recovery-build321-full-arm64-v8a-release.apk",
+    "source_zip_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-recovery-build321-apk/Nuvio-Recovery-build321-source.zip",
+    "architecture": "arm64-v8a",
+    "signing_backup_restore": "PASS: actual CMS decrypted locally; restored certificate SHA256 matches signed APK",
+    "private_key_in_public_release": false,
+    "legacy_plaintext_cache_removed": true
+  },
+  "corrected_build_candidate": {
+    "version_code": 321,
+    "production_source_sha": "73bf52a4fa65834145d723040060968f63547f9b",
+    "api36_run": 47724011327,
+    "api36_result": "PASS:7/7; three full-screen lifecycle tests and four real default-profile engine playback tests. Exo and native require first-frame callback; libmpv requires playback progress, not a fabricated presentation timestamp.",
+    "host_run": 47724014117,
+    "host_result": "2552 tests completed,45 failed. Default-load-control,subtitle restore/cache and controller-delivery regressions pass. Android lint passed.",
+    "release_attempt": 47721200423,
+    "release_state": "PUBLISHED_SEPARATE_RECOVERY",
+    "limitations": [
+      "API36 x86_64 emulator fixture only,not ARM64 physical-device or provider certification.",
+      "45 host failures remain unresolved; no whole-contract or zero-crash claim."
+    ],
+    "recovery_delivery": {
+      "authorized": true,
+      "package": "com.nuvio.enhanced.recovery",
+      "display_name": "Nuvio Enhanced Recovery",
+      "state": "PUBLISHED",
+      "upgrade_from_build320": false,
+      "signing_backup": "CMS AES256-encrypted backup; private recipient key is never included in source,CI inputs or public release.",
+      "apk_source_sha": "397227145b78a7cc9292615f2b4f263d3f01fad8",
+      "signer_sha256": "84a49db3bf47a5c946365d635307cae91b928b6ae38897fe6cfd1dfdc063c04b",
+      "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-recovery-build321-apk",
+      "signing_backup_restore": "PASS: actual CMS decrypted locally; restored certificate SHA256 matches signed APK"
+    },
+    "build_run": 47738261911,
+    "publication_run": 47739695818
+  },
+  "historical_build320": {
     "apk_source_sha": "8158b8ab613b706de90d0a84fedef30c00dc6407",
     "branch": "arena/3ce57ebf-androidforge",
     "build_run": 47711022923,
@@ -704,30 +762,8 @@
     "packaging": "ARM64 native ELF >=16KiB alignment passed; APK v2/v3 signature, same signer, application ID, versionCode, ABI and SHA256 verified",
     "tests": "not run per user instruction",
     "device_installation": "not run",
-    "runtime_status": "functionally implemented but untested",
+    "runtime_status": "KNOWN_BROKEN: reproduced default Media3 LoadControl startup crash; superseded by separate Recovery build321",
     "version_note": "Existing gradle.properties version-name override embeds1.29 despite xcconfig marketing1.32. Published by actual code320 instead of rebuilding a working APK for a cosmetic label.",
     "source_note": "Source ZIP is the exact compiled commit; later commits only adjust publication automation and delivery records."
-  },
-  "corrected_build_candidate": {
-    "version_code": 321,
-    "production_source_sha": "73bf52a4fa65834145d723040060968f63547f9b",
-    "api36_run": 47724011327,
-    "api36_result": "PASS:7/7; three full-screen lifecycle tests and four real default-profile engine playback tests. Exo and native require first-frame callback; libmpv requires playback progress, not a fabricated presentation timestamp.",
-    "host_run": 47724014117,
-    "host_result": "2552 tests completed,45 failed. Default-load-control,subtitle restore/cache and controller-delivery regressions pass. Android lint passed.",
-    "release_attempt": 47721200423,
-    "release_state": "BLOCKED_SIGNING:existing CI-cached release key unavailable; no replacement identity generated and no corrected release APK assembled or published.",
-    "limitations": [
-      "API36 x86_64 emulator fixture only,not ARM64 physical-device or provider certification.",
-      "45 host failures remain unresolved; no whole-contract or zero-crash claim."
-    ],
-    "recovery_delivery": {
-      "authorized": true,
-      "package": "com.nuvio.enhanced.recovery",
-      "display_name": "Nuvio Enhanced Recovery",
-      "state": "CONFIGURED_NOT_YET_BUILT",
-      "upgrade_from_build320": false,
-      "signing_backup": "CMS AES256-encrypted backup; private recipient key is never included in source,CI inputs or public release."
-    }
   }
 }

@@ -1,27 +1,37 @@
-# Playback integration — in progress, not final delivery
+# Recovery build321 delivered — verification remains incomplete
 
-## Active crash investigation
+## Current delivery
 
-The reproduced default Media3 LoadControl crash is fixed by9c32dd4. Deeper API36
-checks then exposed a libmpv UI-thread exception and early controller-delivery loss;
-73bf52a fixes both. Run47724011327 now passes all7 tests:three complete PlayerScreen
-startup/re-entry/lifecycle cases and four default-profile playback cases (Exo remote
-and local,libmpv remote,AndroidNative remote). These are synthetic fixtures on an
-API36 x86_64 emulator,not all-title/provider or physical ARM64 certification.
+- [Signed ARM64 Recovery APK and exact source ZIP](https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-recovery-build321-apk).
+- Build47738261911 and publication47739695818 succeeded. Source commit
+  `397227145b78a7cc9292615f2b4f263d3f01fad8`; embedded version1.29/code321.
+- Package `com.nuvio.enhanced.recovery`, launcher **Nuvio Enhanced Recovery**.
+  Explicitly authorized separate install,NOT an original-app upgrade. Build320 and
+  its data stay untouched; settings/accounts/downloads are not automatically shared.
+- Original signing key remains unavailable. Recovery uses a pinned distinct identity.
+  Actual encrypted CMS backup decrypted locally and the restored certificate matched
+  the APK. Private recovery key never went to CI/Git/public release. Temporary
+  plaintext signing cache deleted after publication; future builds fail closed
+  without the pinned identity. See `docs/releases/build321-result.json`.
 
-Full host47724014117:2552 tests,45 failures; new default-load-control,subtitle
-restore/cache,language and controller-delivery regressions pass. Android lint passed. Python QA30/30; focused protocol/state24/24 previously.
+## Fixes and evidence
 
-**Corrected signed APK blocked:** build321 attempt47721200423 stopped before assembly
-because the original release signing key is absent from CI. Remaining cache inventory
-and153 artifact names contain no signing-key backup. No new identity was generated;
-no build321 release exists. Build320 remains the known-broken published binary.
+The reproduced default Media3 LoadControl callback crash is fixed by9c32dd4.
+73bf52a also fixes libmpv UI-thread publication and early controller delivery.
+API36 x86_64 emulator run47724011327 passes7/7 startup/playback/lifecycle fixtures:
+three full PlayerScreen engine cases and four default-profile playback cases
+(Exo remote/local,libmpv remote,AndroidNative remote).
 
-The user subsequently authorized a **separate-install recovery APK**,not an upgrade.
-Opt-in `nuvio.recoveryApk=true` uses `com.nuvio.enhanced.recovery` and the launcher
-name Nuvio Enhanced Recovery. A new signing identity gets an encrypted offline
-backup; its private recipient key stays out of Git/CI/public artifacts. Packaging
-is configured but not assembled or published at this recording.
+Host run47724014117:2552 tests,2507 passed,45 failed; new targeted regression tests
+pass. Android lint passed. Local source/resource QA35/35; signer parser4/4.
+APK checks:single signer,v2/v3,ARM64-only,package/version,27 native libraries with
+>=16KiB ELF PT_LOAD alignment,and APK+matching-source SHA256. Release asset digests
+match expected binary/source hashes.
+
+**Not certified:** physical ARM64/Moto G85 playback,all titles/providers,whole
+contract acceptance or zero crashes.45 host failures remain unresolved. Do not
+mistake successful assembly/signing for device playback proof. Build320 remains
+known broken; use the Recovery launcher to test the corrections.
 
 The remaining content below is historical implementation/delivery history, not
 current acceptance evidence.
