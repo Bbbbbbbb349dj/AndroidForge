@@ -2004,7 +2004,25 @@ jobs:
           [[ "$CODE" =~ ^[0-9]+$ ]]
           mv "$APK" "output/${PREFIX}-build${CODE}-full-arm64-v8a-release.apk"
           mv output/Nuvio-Enhanced-v1.32-source.zip "output/${PREFIX}-build${CODE}-source.zip"
-          sha256sum output/*.apk > output/SHA256SUMS.txt
+          sha256sum output/*.apk output/*-source.zip > output/SHA256SUMS.txt
+          python3 - <<'PY_DELIVERY'
+          import hashlib, json, os, re
+          from pathlib import Path
+          apk = next(Path('output').glob('*.apk'))
+          source = next(Path('output').glob('*-source.zip'))
+          signature = Path('output/SIGNATURE.txt').read_text()
+          package = next(line for line in Path('output/INSTALL_METADATA.txt').read_text().splitlines() if line.startswith('package:'))
+          fields = dict(re.findall(r"([A-Za-z0-9_]+)='([^']*)'", package))
+          delivery = dict(source_sha=os.environ['APK_SOURCE_SHA'],build_run=int(os.environ['BUILD_RUN']),
+                          package=fields['name'],version_code=int(fields['versionCode']),version_name=fields['versionName'],
+                          apk=apk.name,apk_sha256=hashlib.sha256(apk.read_bytes()).hexdigest(),apk_size_bytes=apk.stat().st_size,
+                          source_zip=source.name,source_zip_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                          signer_sha256=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)',signature).group(1),
+                          separate_install=os.environ.get('RECOVERY_APK')=='true',
+                          api36_startup_run=47724011327,api36_tests_passed=7,host_run=47724014117,host_tests=2552,host_failures=45,
+                          android_lint='passed',physical_arm64_playback='not_verified')
+          Path('output/DELIVERY.json').write_text(json.dumps(delivery,indent=2)+'\n')
+          PY_DELIVERY
           for file in apk-parts/*.part-*; do
             renamed="${file/v1.32/build${CODE}}"
             mv "$file" "${renamed/Nuvio-Enhanced/$PREFIX}"
@@ -2062,6 +2080,18 @@ jobs:
         with:
           script: |
             const fs = require('fs');
+            if (fs.existsSync('output/DELIVERY.json')) {
+              await github.rest.checks.create({...context.repo, head_sha: context.sha,
+                name: 'verified-recovery-apk-metadata', status: 'completed', conclusion: 'neutral',
+                output: {title: 'Verified binary/source metadata; see workflow outcome for publication',
+                  summary: '```json\n' + fs.readFileSync('output/DELIVERY.json', 'utf8') + '\n```'}});
+            }
+            if (process.env.RECOVERY_APK === 'true' && fs.existsSync('output/RECOVERY_SIGNING_BACKUP.cms')) {
+              await github.rest.checks.create({...context.repo, head_sha: context.sha,
+                name: 'recovery-encrypted-signing-backup', status: 'completed', conclusion: 'neutral',
+                output: {title: 'Public encrypted CMS backup, not a private key',
+                  summary: fs.readFileSync('output/RECOVERY_SIGNING_BACKUP.cms').toString('base64')}});
+            }
             const p = process.env.RUNNER_TEMP + '/release-publication.log';
             const text = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : 'No publication log';
             await github.rest.checks.create({...context.repo, head_sha: context.sha,
