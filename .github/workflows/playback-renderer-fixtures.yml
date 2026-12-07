@@ -77,6 +77,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          ram-size: 2048M
+          heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash scripts/run_playback_renderer_fixtures.sh
       - name: Summarize measured median, p95 and maximum without filling missing cases

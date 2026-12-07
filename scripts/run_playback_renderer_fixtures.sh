@@ -15,8 +15,25 @@ trap capture EXIT
 APP=$(find androidApp/build/outputs/apk/full/debug -name '*.apk' -type f | head -1)
 TEST=$(find androidApp/build/outputs/apk/androidTest/full/debug -name '*.apk' -type f | head -1)
 [[ -n "$APP" && -n "$TEST" ]]
-adb install -r "$APP"
-adb install -r "$TEST"
+# sys.boot_completed can precede a stable PackageManager on API36. A streamed
+# install then fails with a system-service broken pipe before tests even start.
+# Bound infrastructure readiness/install retries; never retry a failing test.
+install_fixture_apk() {
+  local apk="$1"
+  for attempt in 1 2 3; do
+    if timeout 120 adb install --no-streaming -r "$apk"; then return 0; fi
+    adb shell getprop sys.boot_completed || true
+    adb shell service check package || true
+    sleep 5
+  done
+  return 1
+}
+for attempt in $(seq 1 15); do
+  if adb shell cmd package path android 2>/dev/null | grep -q '^package:'; then break; fi
+  sleep 2
+done
+install_fixture_apk "$APP"
+install_fixture_apk "$TEST"
 adb shell pm clear com.nuviodebug.com
 AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -1)
 TEST_PACKAGE=$("$AAPT" dump badging "$TEST" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
