@@ -2,14 +2,21 @@
 
 ## Active crash investigation
 
-Build320's Android16 crash was reproduced: Media3's Java-default LoadControl
-callback throws during default Exo construction. Source9c32dd4 forwards the modern
-callbacks explicitly; the three new host regression tests pass. API36 all-engine
-runtime rerun47720423435 is pending after correcting a test-only visibility error.
-Full host47719433116:2549 tests,52 failures; focused protocol/state47715474584:24 pass.
-No corrected signed release yet. New production fixes also restore the configured
-Hindi/Japanese automatic subtitle targets and honor explicit server Retry-After.
-Their full host validation is pending. The earlier no-testing instruction is superseded.
+The reproduced default Media3 LoadControl crash is fixed by9c32dd4. Deeper API36
+checks then exposed a libmpv UI-thread exception and early controller-delivery loss;
+73bf52a fixes both. Run47724011327 now passes all7 tests:three complete PlayerScreen
+startup/re-entry/lifecycle cases and four default-profile playback cases (Exo remote
+and local,libmpv remote,AndroidNative remote). These are synthetic fixtures on an
+API36 x86_64 emulator,not all-title/provider or physical ARM64 certification.
+
+Full host47724014117:2552 tests,45 failures; new default-load-control,subtitle
+restore/cache,language and controller-delivery regressions pass. Lint was still
+running at this recording. Python QA30/30; focused protocol/state24/24 previously.
+
+**Corrected signed APK blocked:** build321 attempt47721200423 stopped before assembly
+because the original release signing key is absent from CI. Remaining cache inventory
+and153 artifact names contain no signing-key backup. No new identity was generated;
+no build321 release exists. Build320 remains the known-broken published binary.
 
 The remaining content below is historical implementation/delivery history, not
 current acceptance evidence.

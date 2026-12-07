@@ -1,13 +1,17 @@
 # Current implementation boundaries
 
-- **Build320 has a reproduced critical Android16 playback regression:** default
-  Exo construction throws `getBackBufferDurationUs not implemented`. Source9c32dd4
-  explicitly forwards Media3 Java-default callbacks; the new host regression passes.
-  All-engine/default-profile API36 runtime verification47720423435 is pending.
-- Testing is explicitly authorized. Full host47719433116 executed2549 tests with
-  52 failures. Focused protocol/state Gradle tests passed in47715474584.
-  Run47717209410 measured24 custom-buffer Exo first-frame samples on API36,
-  but those bypassed the crashing default wrapper and are not all-engine proof.
+- **Build320 remains a known-broken published APK.** The reproduced default Media3
+  callback crash is fixed in9c32dd4;73bf52a also fixes a libmpv wrong-thread UI
+  update and lost early controller delivery. API36 run47724011327 passes7/7
+  startup/lifecycle/default-engine playback tests. No corrected release exists yet.
+- **Build321 signing is blocked:** the original CI-cached release key is missing.
+  Attempt47721200423 stopped before assembly. No new signer was generated. Checked
+  remaining caches and153 artifact names yielded no signing-key backup. Changing
+  signing/app identity requires an explicit delivery decision; do not imply upgrade.
+- Full host47724014117 executed2552 tests with45 failures. New targeted regressions
+  pass; lint was pending at recording. Focused protocol/state47715474584 passed24.
+  Earlier run47717209410 measured24 custom-buffer Exo first-frame samples on API36,
+  not all-engine/device proof. No claim of zero crashes or complete coverage.
 - Build320 and its exact source ZIP are published on GitHub Release
   `nuvio-enhanced-build320-apk`. APK signature v2/v3, same prior signer, package,
   ARM64 ABI, versionCode320, checksum and16KiB ELF alignment were checked.

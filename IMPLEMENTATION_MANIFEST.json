@@ -36,7 +36,7 @@
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "Run47717209410:24 custom-buffer Exo first-frame samples measured on API36 emulator, but full-screen startup failed with getBackBufferDurationUs not implemented. Fix9c32dd4 passed new host regression; all-engine runtime rerun47720423435 pending. Not hardware/provider acceptance.",
+      "test_outcome": "Run47717209410 measured24 custom-buffer Exo first-frame samples. Confirmed default-profile callback crash fixed9c32dd4; libmpv UI-thread/controller-delivery fixes73bf52a. API36 run47724011327 passes7/7 startup/lifecycle/default-engine tests. Physical-device/provider and complete benchmark coverage remain incomplete.",
       "limitations": [
         "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
@@ -562,7 +562,7 @@
         "qa/test_media_fixture_server.py"
       ],
       "verification_command": "python3 -m unittest discover -s qa -p 'test_*.py' -v; python3 qa/generate_playback_fixtures.py --ffmpeg <local executable>; python3 qa/measure_fixture_transport.py --samples 3 --tail-delay-ms 17000 --output docs/audit/playback-fixture-transport.json",
-      "test_outcome": "Local Python30/30; focused Gradle24/24; full host47719433116 executed2549 tests with52 failures. New all-engine/default-profile API36 tests running. Full contract coverage not established.",
+      "test_outcome": "Local Python30/30; focused Gradle24/24; full host47724014117 executed2552 tests with45 failures. API36 run47724011327 passes7/7 tests. Full contract fixture/format/lifecycle matrix not established.",
       "limitations": [
         "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
@@ -575,7 +575,7 @@
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "Run47717209410:24 custom-buffer Exo first-frame samples measured on API36 emulator, but full-screen startup failed with getBackBufferDurationUs not implemented. Fix9c32dd4 passed new host regression; all-engine runtime rerun47720423435 pending. Not hardware/provider acceptance.",
+      "test_outcome": "Run47717209410 measured24 custom-buffer Exo first-frame samples. Confirmed default-profile callback crash fixed9c32dd4; libmpv UI-thread/controller-delivery fixes73bf52a. API36 run47724011327 passes7/7 startup/lifecycle/default-engine tests. Physical-device/provider and complete benchmark coverage remain incomplete.",
       "limitations": [
         "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
@@ -588,7 +588,7 @@
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "Run47717209410:24 custom-buffer Exo first-frame samples measured on API36 emulator, but full-screen startup failed with getBackBufferDurationUs not implemented. Fix9c32dd4 passed new host regression; all-engine runtime rerun47720423435 pending. Not hardware/provider acceptance.",
+      "test_outcome": "Run47717209410 measured24 custom-buffer Exo first-frame samples. Confirmed default-profile callback crash fixed9c32dd4; libmpv UI-thread/controller-delivery fixes73bf52a. API36 run47724011327 passes7/7 startup/lifecycle/default-engine tests. Physical-device/provider and complete benchmark coverage remain incomplete.",
       "limitations": [
         "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
@@ -640,7 +640,7 @@
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "Testing authorized and in progress; full host suite has52 failures. Build320 remains unsafe; corrected signed release not yet produced.",
+      "test_outcome": "Active testing:API36 startup7/7 pass; full host2552/45failures. Release321 signing blocked by missing original key. No physical ARM64 device certification or full-contract acceptance.",
       "limitations": [
         "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
@@ -707,5 +707,19 @@
     "runtime_status": "functionally implemented but untested",
     "version_note": "Existing gradle.properties version-name override embeds1.29 despite xcconfig marketing1.32. Published by actual code320 instead of rebuilding a working APK for a cosmetic label.",
     "source_note": "Source ZIP is the exact compiled commit; later commits only adjust publication automation and delivery records."
+  },
+  "corrected_build_candidate": {
+    "version_code": 321,
+    "production_source_sha": "73bf52a4fa65834145d723040060968f63547f9b",
+    "api36_run": 47724011327,
+    "api36_result": "PASS:7/7; three full-screen lifecycle tests and four real default-profile engine playback tests. Exo and native require first-frame callback; libmpv requires playback progress, not a fabricated presentation timestamp.",
+    "host_run": 47724014117,
+    "host_result": "2552 tests completed,45 failed. Default-load-control,subtitle restore/cache and controller-delivery regressions pass. Lint pending at recording.",
+    "release_attempt": 47721200423,
+    "release_state": "BLOCKED_SIGNING:existing CI-cached release key unavailable; no replacement identity generated and no corrected release APK assembled or published.",
+    "limitations": [
+      "API36 x86_64 emulator fixture only,not ARM64 physical-device or provider certification.",
+      "45 host failures remain unresolved; no whole-contract or zero-crash claim."
+    ]
   }
 }
