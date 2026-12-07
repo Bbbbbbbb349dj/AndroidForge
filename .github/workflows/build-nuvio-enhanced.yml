@@ -886,7 +886,7 @@ jobs:
 
   validate-standalone-source:
     name: Source and host-test audit (no publication)
-    if: ${{ (inputs.validate_source_only == true || inputs.audit_interface_only == true) && inputs.build_only != true }}
+    if: ${{ (inputs.validate_source_only == true || inputs.audit_interface_only == true) && inputs.build_only != true && inputs.compiler_log_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -1778,7 +1778,7 @@ jobs:
           await github.rest.checks.create({...context.repo, head_sha: context.sha,
             name: 'Release packaging diagnostics', status: 'completed', conclusion: 'neutral',
             output: {title: 'Release packaging failure', summary: 'Build-only packaging output; tests not run.',
-              text: '```text\n' + fs.readFileSync(file, 'utf8').split('\n').slice(-100).join('\n').slice(-50000) + '\n```'}});
+              text: '```text\n' + fs.readFileSync(file, 'utf8').split('\n').slice(-60).join('\n').slice(-35000) + '\n' + ['output/SIGNATURE.txt','output/INSTALL_METADATA.txt'].filter(p => fs.existsSync(p)).map(p => p + '\n' + fs.readFileSync(p,'utf8').slice(0,10000)).join('\n') + '\n```'}});
     - name: Prepare optional 20 MiB transport parts
       run: |
         mkdir -p apk-parts
@@ -1786,6 +1786,7 @@ jobs:
         cp output/SHA256SUMS.txt apk-parts/
         printf 'These are binary transport parts, not individually installable APKs.\nLinux/macOS: cat Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk.part-* > Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk\nWindows cmd: copy /b Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk.part-* Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk\nInstall the rejoined APK, not a part.\n' > apk-parts/REASSEMBLE.txt
     - name: Upload signed APK
+      if: ${{ always() && hashFiles('output/*.apk') != '' }}
       id: interface_apk_upload
       uses: actions/upload-artifact@v4
       with:
@@ -2118,7 +2119,7 @@ jobs:
               await github.rest.checks.create({...context.repo, head_sha: context.sha,
                 name: 'Recovered release failure details', status: 'completed', conclusion: 'neutral',
                 output: {title: job.name, summary: 'Prior failure details only. No APK build or tests.',
-                  text: '```text\n' + text.slice(0, 52000) + '\n```'}});
+                  text: '```text\n' + text.slice(-52000) + '\n```'}});
             }
 
   publish-delivery-records:
