@@ -79,10 +79,14 @@ internal fun matchInternetSubtitle(identity: InternetMediaIdentity, attributes: 
     val release = attributes.text("release").orEmpty()
     val videoName = identity.filename.orEmpty().releaseKey()
     val editions = listOf("extended", "directorscut", "theatrical", "unrated", "remastered")
-    if (editions.any { it in release.releaseKey() && it !in videoName }) return emptyList()
+    if (videoName.isNotEmpty() && editions.any { (it in release.releaseKey()) != (it in videoName) }) return emptyList()
     return (attributes["files"] as? JsonArray).orEmpty().mapNotNull { file ->
         val obj = file as? JsonObject ?: return@mapNotNull null
         val name = obj.text("file_name") ?: return@mapNotNull null
+        if (identity.isEpisode) {
+            val numbered = Regex("(?i)s(\\d{1,3})[ ._-]*e(\\d{1,4})").find(name)
+            if (numbered != null && (numbered.groupValues[1].toIntOrNull() != identity.season || numbered.groupValues[2].toIntOrNull() != identity.episode)) return@mapNotNull null
+        }
         val fileId = obj.text("file_id")?.toLongOrNull() ?: return@mapNotNull null
         val exactRelease = videoName.length >= 12 && (name.releaseKey() == videoName || release.releaseKey() == videoName)
         InternetSubtitleCandidate(fileId, name, hashMatch || (stable && exactRelease), attributes["hearing_impaired"]?.jsonPrimitive?.booleanOrNull == true)
@@ -137,8 +141,9 @@ internal fun PlayerScreenRuntime.BindAutomaticInternetSubtitles() {
         internetSubtitleStatus = null
         if (!settings.autoEnglishSubtitles || !initialLoadCompleted || isLiveTvPlayback || isUserExplicitSubtitleSelection || playerController == null) return@LaunchedEffect
         val session = activePlaybackIdentity
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
         delay(1800) // embedded/source callback discovery; never on the video startup critical path
-        fun permitted() = activePlaybackIdentity == session && !isUserExplicitSubtitleSelection &&
+        fun permitted() = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId == profile && activePlaybackIdentity == session && !isUserExplicitSubtitleSelection &&
             NuvioEnhancedSettingsRepository.uiState.value.autoEnglishSubtitles
         val embedded = subtitleTracks.firstOrNull { SubtitleLanguageMatching.matchesLanguageCode(it.language.orEmpty(), "en") && !it.isForced }
         if (embedded != null) {

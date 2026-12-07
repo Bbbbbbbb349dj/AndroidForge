@@ -4,7 +4,7 @@ Base: production playback fixes in73bf52a retained on arena/3ce57ebf-androidforg
 No optional tests, regression tests, benchmarks, device runs, or unrelated test repairs.
 Source implementation is not runtime certification. Final release is not yet delivered.
 
-## Integrated source (compilation pending)
+## Integrated source (compiler result below; final companion/config follow-up pending)
 - [x]16dp timeline/action separation; compact right timestamp above track, left ending time; floating runtime pill removed. Standard/legacy/fold branches.
 - [x]Existing persisted left/right back preference anchors to actual header edges; metadata reserves space.
 - [x]Active-source Download action with existing queue/status/pause/resume; selected URL/headers/provider/audio/subtitles/identity snapshot.
@@ -19,7 +19,8 @@ Source implementation is not runtime certification. Final release is not yet del
 - [x]Missing skip metadata background backfill on connectivity and manual refresh without video redownload.
 - [x]Existing local/downloaded next-episode route retained; subtitles and skip data load on local source switch.
 - [x]Bottom Control Row Background: Transparent/Solid/Translucent/Frosted fallback; opacity/color/radius/padding, live preview, persisted existing profile settings.
-- [ ]Release compilation and packaging.
+- [x]Full Android source compilation at400f50b: Actions47807590552, compileAndroidMain succeeded. No tests run.
+- [ ]Final companion/config follow-up compilation and signed packaging.
 - [ ]Signer restoration and signed release download.
 
 ## Real boundaries / unresolved acceptance
@@ -29,5 +30,5 @@ Source implementation is not runtime certification. Final release is not yet del
 - Unknown anime absolute/season numbering is rejected rather than guessed; missing reliable IDs/release evidence means no automatic subtitle. Correct subtitles may not exist.
 - Automatic synchronization delegates to existing AutoSync and its own eligibility/settings. Not every cut can be aligned. No transcription/translation added.
 - Adaptive offline mux supports finite single-period DASH with a usable index and unambiguous selected representations; finite supported HLS. DRM/live/multi-period/ambiguous representation layouts are rejected. Unsupported mux codecs depend on Android MediaMuxer; no transcoding server.
-- Skip providers often lack release/edition evidence. Local identity/duration/boundaries can be checked, but provider-to-edition accuracy cannot be invented. No arbitrary skip intervals are synthesized.
+- Skip providers often lack release/edition evidence. Offline use requires matched container chapters or a provider duration within1500ms of the actual local file. IntroDB/AniSkip results without duration evidence remain unavailable offline rather than being certified by stamping the current video duration. Provider-to-edition accuracy cannot be invented. No arbitrary skip intervals are synthesized.
 - No runtime or physical-device verification is claimed.

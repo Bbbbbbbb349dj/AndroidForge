@@ -46,3 +46,22 @@ internal suspend fun fetchOfflineSkipMetadata(item: DownloadItem): OfflineSkipMe
 }
 
 internal expect suspend fun offlineVideoDuration(localUri: String): Long
+
+/** Companion data travels with local subtitle exports and survives scheduler restoration. */
+internal fun DownloadItem.restoreOfflineSkipCompanion(): DownloadItem {
+    val uri = localFileUri ?: return this
+    val saved = runCatching {
+        DownloadSubtitleStorage(uri).read("skip.json")?.let {
+            kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<OfflineSkipMetadata>(it)
+        }
+    }.getOrNull() ?: return this
+    if (saved.videoId != videoId || saved.parentId != parentMetaId || saved.releaseIdentity != fileName ||
+        saved.season != seasonNumber || saved.episode != episodeNumber) return this
+    return if (offlineSkip == null || saved.checkedAtMs >= offlineSkip.checkedAtMs) copy(offlineSkip = saved) else this
+}
+
+internal fun DownloadItem.saveOfflineSkipCompanion() {
+    val uri = localFileUri ?: return
+    val data = offlineSkip ?: return
+    runCatching { DownloadSubtitleStorage(uri).write("skip.json", kotlinx.serialization.json.Json.encodeToString(OfflineSkipMetadata.serializer(), data)) }
+}

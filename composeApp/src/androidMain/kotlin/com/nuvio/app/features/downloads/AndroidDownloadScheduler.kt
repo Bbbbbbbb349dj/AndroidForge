@@ -31,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -156,7 +157,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
             reschedule(item.fileName)
             transfer = store.get(item.fileName) ?: transfer
         }
-        return if (item.status == DownloadStatus.Queued) item else transfer.item
+        return (if (item.status == DownloadStatus.Queued) item else transfer.item.copy(
+            offlineSkip = listOfNotNull(item.offlineSkip, transfer.item.offlineSkip).maxByOrNull { it.checkedAtMs }
+        )).restoreOfflineSkipCompanion()
     }
 
     fun reschedule(fileName: String) {
@@ -226,6 +229,18 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 .connectionPool(ConnectionPool())
                 .build()
         } else downloadHttpClient
+        val skipMetadata = CoroutineScope(currentCoroutineContext()).async {
+            try { fetchOfflineSkipMetadata(transfer.item) }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { transfer.item.offlineSkip }
+        }
+        suspend fun completedSkip(mediaUri: String): OfflineSkipMetadata? = try {
+            val duration = offlineVideoDuration(mediaUri)
+            (skipMetadata.await() ?: transfer.item.offlineSkip)?.let { metadata ->
+                metadata.copy(durationMs = duration, segments = metadata.segments.validOfflineSegments(duration))
+            }?.also { metadata ->
+                transfer.item.copy(localFileUri = destination.toURI().toString(), offlineSkip = metadata).saveOfflineSkipCompanion()
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { transfer.item.offlineSkip }
         val subtitles = CoroutineScope(currentCoroutineContext()).launch {
             try {
                 DownloadSubtitles.prepare(transfer.item, destination.toURI().toString())
@@ -273,6 +288,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 )
                 currentCoroutineContext().ensureActive()
                 subtitles.join()
+                val metadata = completedSkip(partialDocument.toString())
                 updateActive(transfer) { current ->
                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
@@ -285,6 +301,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         item = current.item.copy(
                             status = DownloadStatus.Completed,
                             localFileUri = finalUri,
+                            offlineSkip = metadata,
                             downloadedBytes = bytes,
                             totalBytes = bytes,
                             errorMessage = null,
@@ -317,6 +334,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 destination.delete()
                 throw IOException("Final file size does not match the complete transfer; retry to download again")
             }
+            val metadata = completedSkip(destination.toURI().toString())
             val exportedUri = exportFolder?.let { AndroidDownloadExport.copyInto(it, destination).toString() }
             val completed = updateActive(transfer) { current ->
                 if (exportedUri != null) {
@@ -326,6 +344,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 current.copy(item = current.item.copy(
                     status = DownloadStatus.Completed,
                     localFileUri = exportedUri ?: destination.toURI().toString(),
+                    offlineSkip = metadata,
                     downloadedBytes = bytes,
                     totalBytes = bytes,
                     errorMessage = null,
@@ -346,6 +365,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
             retry
         } finally {
             subtitles.cancel()
+            skipMetadata.cancel()
             if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
         }
     }

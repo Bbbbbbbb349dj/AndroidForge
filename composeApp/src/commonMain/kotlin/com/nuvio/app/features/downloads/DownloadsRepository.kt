@@ -348,13 +348,16 @@ object DownloadsRepository {
         val age = DownloadsClock.nowEpochMs() - (item.offlineSkip?.checkedAtMs ?: 0)
         if (!force && item.offlineSkip != null && ((item.offlineSkip.segments.isNotEmpty() && (!item.isPlayable || item.offlineSkip.durationMs > 0)) || age < 86_400_000L)) return
         skipRefreshInFlight += downloadId
+        val refreshProfile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
         scope.launch {
             try {
                 val metadata = fetchOfflineSkipMetadata(item)
                 val duration = item.localFileUri?.let { uri -> runCatching { offlineVideoDuration(uri) }.getOrNull() } ?: item.offlineSkip?.durationMs ?: 0L
+                if (com.nuvio.app.features.profiles.ProfileRepository.activeProfileId != refreshProfile) return@launch
                 mutateItem(downloadId) { current ->
                     if (current.fileName == item.fileName) current.copy(offlineSkip = metadata.copy(durationMs = duration, segments = if (duration > 0) metadata.segments.validOfflineSegments(duration) else metadata.segments)) else current
                 }
+                _uiState.value.items.firstOrNull { it.id == downloadId }?.saveOfflineSkipCompanion()
                 persist()
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (_: Exception) { /* optional metadata never fails video transfer */
@@ -368,6 +371,7 @@ object DownloadsRepository {
             val data = item.offlineSkip ?: OfflineSkipMetadata(item.videoId, item.parentMetaId, item.seasonNumber, item.episodeNumber, item.fileName)
             item.copy(offlineSkip = data.copy(durationMs = durationMs, segments = data.segments.validOfflineSegments(durationMs)))
         }
+        _uiState.value.items.firstOrNull { it.id == downloadId }?.saveOfflineSkipCompanion()
         persist()
     }
 
@@ -377,7 +381,9 @@ object DownloadsRepository {
         val data = OfflineSkipMetadata(item.videoId, item.parentMetaId, item.seasonNumber, item.episodeNumber, item.fileName,
             durationMs, segments.validOfflineSegments(durationMs), DownloadsClock.nowEpochMs(), observedOnSameRelease = true)
         if (item.offlineSkip?.segments == data.segments && item.offlineSkip.durationMs == durationMs) return
-        mutateItem(item.id) { it.copy(offlineSkip = data) }; persist()
+        mutateItem(item.id) { it.copy(offlineSkip = data) }
+        _uiState.value.items.firstOrNull { it.id == item.id }?.saveOfflineSkipCompanion()
+        persist()
     }
 
     private fun updateOfflineMetadata(
@@ -597,7 +603,7 @@ object DownloadsRepository {
             .map { item ->
                 val statusNormalized = DownloadsPlatformDownloader.restoreItem(item)
 
-                val localUriNormalized = normalizeCompletedLocalFileUri(statusNormalized)
+                val localUriNormalized = normalizeCompletedLocalFileUri(statusNormalized).restoreOfflineSkipCompanion()
                 if (localUriNormalized != item) {
                     shouldPersistNormalized = true
                 }

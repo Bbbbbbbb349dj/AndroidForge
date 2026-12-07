@@ -21,7 +21,14 @@ internal actual object InternetSubtitlePlatform {
     private val mutex = Mutex()
     private var lastRequest = 0L
     private val configFile get() = PlaybackPrivateStorage.file(ProfileScopedKey.of("opensubtitles.json"))
-    private val directory get() = PlaybackPrivateStorage.file("subtitle-cache/.keep").parentFile!!
+    private val directory get() = PlaybackPrivateStorage.file("${ProfileScopedKey.of("subtitle-cache")}/.keep").parentFile!!
+    private val hostFile get() = PlaybackPrivateStorage.file(ProfileScopedKey.of("opensubtitles-host.txt"))
+    private var retryNotBefore = 0L
+    private fun apiHost(raw: String): String {
+        val host = raw.removePrefix("https://").trimEnd('/').lowercase()
+        require(host == "api.opensubtitles.com" || (host.endsWith(".opensubtitles.com") && Regex("[a-z0-9.-]+").matches(host))) { "Invalid subtitle API host" }
+        return host
+    }
     actual suspend fun readSubtitle(url: String): String = withContext(Dispatchers.IO) {
         val stream = SubtitleFileCache.openLocalSubtitle(url) ?: throw java.io.IOException("Subtitle file unavailable")
         stream.use { input ->
@@ -41,17 +48,23 @@ internal actual object InternetSubtitlePlatform {
     }
     actual suspend fun login(apiKey: String, username: String, password: String): String {
         require(apiKey.isNotBlank() && username.isNotBlank() && password.isNotBlank())
+        val destination = hostFile
         val request = Request.Builder().url("https://api.opensubtitles.com/api/v1/login")
             .header("Api-Key", apiKey.trim()).header("User-Agent", "NuvioEnhanced v1.33")
             .post(buildJsonObject { put("username", username); put("password", password) }.toString().toRequestBody("application/json".toMediaType())).build()
-        return Json.parseToJsonElement(execute(request)).jsonObject["token"]?.jsonPrimitive?.contentOrNull
-            ?: throw SubtitleProviderUnavailable("OpenSubtitles login failed")
+        val result = Json.parseToJsonElement(execute(request)).jsonObject
+        val token = result["token"]?.jsonPrimitive?.contentOrNull ?: throw SubtitleProviderUnavailable("OpenSubtitles login failed")
+        val host = apiHost(result["base_url"]?.jsonPrimitive?.contentOrNull ?: "api.opensubtitles.com")
+        val atomic = AtomicFile(destination); val out = atomic.startWrite()
+        try { out.write(host.toByteArray()); atomic.finishWrite(out) } catch (e: Throwable) { atomic.failWrite(out); throw e }
+        return token
     }
     actual suspend fun request(path: String, parameters: Map<String, String>, body: String?): String {
         require(path in setOf("subtitles", "download"))
         val (key, token) = configuration()
         if (key.isBlank() || token.isBlank()) throw SubtitleProviderUnavailable("Subtitle provider unavailable · configure OpenSubtitles API key and account in Playback → Subtitles")
-        val url = "https://api.opensubtitles.com/api/v1/$path".toHttpUrl().newBuilder().apply {
+        val host = runCatching { apiHost(hostFile.readText()) }.getOrDefault("api.opensubtitles.com")
+        val url = "https://$host/api/v1/$path".toHttpUrl().newBuilder().apply {
             parameters.forEach { (key, value) -> addQueryParameter(key, value) }
         }.build()
         val request = Request.Builder().url(url).header("Api-Key", key).header("Authorization", "Bearer $token")
@@ -59,6 +72,7 @@ internal actual object InternetSubtitlePlatform {
         return execute(request)
     }
     private suspend fun execute(request: Request): String = mutex.withLock {
+        if (android.os.SystemClock.elapsedRealtime() < retryNotBefore) throw SubtitleProviderUnavailable("Subtitle provider unavailable · rate limit; retry later")
         val wait = 1100 - (android.os.SystemClock.elapsedRealtime() - lastRequest)
         if (wait > 0) delay(wait)
         lastRequest = android.os.SystemClock.elapsedRealtime()
@@ -75,6 +89,8 @@ internal actual object InternetSubtitlePlatform {
                     override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                         val result = runCatching {
                             response.use {
+                                if (it.code == 429) retryNotBefore = android.os.SystemClock.elapsedRealtime() +
+                                    ((it.header("Retry-After")?.toLongOrNull() ?: 60).coerceIn(1, 86400) * 1000)
                                 if (!it.isSuccessful) throw SubtitleProviderUnavailable(when (it.code) {
                                     401, 403 -> "Subtitle provider unavailable · account/API key needs attention"
                                     406, 429 -> "Subtitle provider unavailable · account download/rate limit reached; retry later"
@@ -98,6 +114,7 @@ internal actual object InternetSubtitlePlatform {
     }
     private fun key(identity: InternetMediaIdentity): String = MessageDigest.getInstance("SHA-256").digest(identity.cacheIdentity.toByteArray()).joinToString("") { "%02x".format(it) }
     actual suspend fun cached(identity: InternetMediaIdentity): AddonSubtitle? = withContext(Dispatchers.IO) {
+        val directory = directory
         runCatching {
             val metadata = File(directory, "${key(identity)}.json")
             val obj = Json.parseToJsonElement(metadata.readText()).jsonObject
@@ -111,6 +128,7 @@ internal actual object InternetSubtitlePlatform {
         }.getOrNull()
     }
     actual suspend fun remember(identity: InternetMediaIdentity, subtitle: AddonSubtitle, localUri: String, delayMs: Int) = withContext(Dispatchers.IO) {
+        val directory = directory
         val input = File(URI(localUri)); require(input.length() in 1..8_388_608)
         val body = input.readText(); val cues = PlayerSubtitleCueParser.parse(body, input.name)
         require(cues.isNotEmpty() && cues.all { it.startTimeMs >= 0 && it.endTimeMs > it.startTimeMs })
