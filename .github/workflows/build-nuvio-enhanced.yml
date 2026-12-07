@@ -6,6 +6,11 @@ name: Build Nuvio Enhanced APK
 on:
   workflow_dispatch:
     inputs:
+      player330_apk:
+        description: "Authorized NEW Player330 package/key, separate from both existing apps; build only"
+        required: false
+        type: boolean
+        default: false
       recovery_apk:
         description: "Explicitly authorized separate-install recovery package and new signing identity; NOT an upgrade"
         required: false
@@ -87,6 +92,13 @@ permissions:
   checks: write
 
 jobs:
+  build-player330:
+    if: ${{ inputs.player330_apk == true }}
+    uses: ./.github/workflows/build-player330.yml
+    with:
+      backup_recipient: ${{ inputs.recovery_signing_recipient }}
+    secrets: inherit
+
   export-nuvio-source:
     name: Export Sanitized Nuvio Enhanced v1.25 Source
     needs: [build-nuvio-apk]

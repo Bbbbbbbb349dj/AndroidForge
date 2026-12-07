@@ -1,6 +1,11 @@
 name: Build separately signed Player330 APK
 
 on:
+  workflow_call:
+    inputs:
+      backup_recipient:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       backup_recipient:
