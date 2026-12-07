@@ -2,6 +2,11 @@ name: Repository QA
 on:
   workflow_dispatch:
     inputs:
+      recover_playback_run:
+        description: Existing playback run whose runner logs need recovery, without rebuilding
+        required: false
+        type: string
+        default: ''
       recover_run:
         description: Optional earlier QA run whose logs need recovery (no tests/build)
         required: false
@@ -16,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   host-and-lint:
-    if: ${{ inputs.recover_run == '' }}
+    if: ${{ inputs.recover_run == '' && inputs.recover_playback_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
@@ -233,3 +238,46 @@ jobs:
           path: |
             recovered-qa.log
             recovered-host-results.json
+
+  recover-playback:
+    if: ${{ inputs.recover_playback_run != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Recover actual runner logs and playback evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.recover_playback_run }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          mkdir -p recovered
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > recovered/run.json
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" > recovered/jobs.json
+          JOB=$(python3 -c 'import json; print(next(j["id"] for j in json.load(open("recovered/jobs.json"))["jobs"] if j["name"] == "renderer"))')
+          gh api "repos/$GH_REPO/actions/jobs/$JOB/logs" > recovered/runner.log
+          gh run download "$RUN_ID" --name playback-renderer-evidence --dir recovered/artifact
+      - uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const fs = require('fs');
+            const run = JSON.parse(fs.readFileSync('recovered/run.json', 'utf8'));
+            const log = fs.existsSync('recovered/runner.log') ? fs.readFileSync('recovered/runner.log', 'utf8') : 'Runner log recovery failed';
+            const tail = log.split('\n').slice(-350).join('\n');
+            await github.rest.checks.create({...context.repo, head_sha: run.head_sha,
+              name: 'recovered-playback-runner-log', status: 'completed', conclusion: 'neutral',
+              output: {title: 'Recovered actual runner failure; not playback proof', summary: 'Run ' + run.id + '\n```text\n' + tail.slice(-55000) + '\n```'}});
+            function walk(p) { return fs.existsSync(p) ? fs.readdirSync(p, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(p+'/'+e.name) : [p+'/'+e.name]) : []; }
+            for (const file of walk('recovered/artifact').filter(p => /screen-.*\.txt$|crash-.*\.xml$|pull-errors\.txt$/.test(p))) {
+              await github.rest.checks.create({...context.repo, head_sha: run.head_sha,
+                name: 'recovered-playback-' + file.split('/').pop(), status: 'completed', conclusion: 'neutral',
+                output: {title: file, summary: '```text\n' + fs.readFileSync(file, 'utf8').slice(-55000) + '\n```'}});
+            }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovered-playback-runner-evidence
+          path: recovered/
+          retention-days: 14
