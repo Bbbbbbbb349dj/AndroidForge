@@ -327,7 +327,7 @@ internal suspend fun loadCloudStreamRouteProgressive(
 
     val liveJob = launch {
         CloudStreamLiveLinkHub.observe(providerId, linkData).collect { snap ->
-            emitSources(snap.sources, force = lastEmittedCount == 0 || snap.isComplete)
+            emitSources(snap.sources, force = true) // Subtitle-only callback revisions must not be count-throttled.
         }
     }
 

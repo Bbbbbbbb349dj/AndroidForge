@@ -34,6 +34,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Global handler: captures uncaught crashes anywhere, including
         // Nuvio Enhanced settings, so Copy last crash report in Advanced
         // > Diagnostics can show them. Without this, no report is saved.
+        com.nuvio.app.core.storage.PlaybackPrivateStorage.initialize(this)
         CrashDiagnostics.initialize(this)
         com.nuvio.app.features.player.PlaybackTransferStats.initialize(this)
         // The removed application updater registered no jobs/alarms/work requests.

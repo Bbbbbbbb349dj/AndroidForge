@@ -52,6 +52,10 @@ object DownloadsRepository {
     private fun observeInputs() {
         if (isObservingInputs) return
         isObservingInputs = true
+        com.nuvio.app.core.network.NetworkStatusRepository.uiState
+            .onEach { if (!com.nuvio.app.features.player.isNetworkOffline()) _uiState.value.items.forEach { refreshOfflineSkipMetadata(it.id) } }
+            .launchIn(scope)
+
         var lastAllowMobile: Boolean? = null
         combine(DownloadsSettingsRepository.concurrencyLimits, DownloadsSettingsRepository.allowMobileDataDownloads, DownloadNetworkGuard.transportState) { limits, allowMobile, _ ->
             Triple(limits, allowMobile, isDownloadNetworkAllowed())
@@ -260,7 +264,7 @@ object DownloadsRepository {
         val currentItems = _uiState.value.items.toMutableList()
         replacement?.let { currentItems.removeAll { item -> item.id == it.id } }
         val downloadId = nextDownloadId(now)
-        val fileName = buildFileName(
+        val originalFileName = buildFileName(
             title = title,
             seasonNumber = seasonNumber,
             episodeNumber = episodeNumber,
@@ -270,6 +274,8 @@ object DownloadsRepository {
             downloadId = downloadId,
         )
 
+        val adaptiveMux = stream.behaviorHints.audioUrl != null || stream.streamType in setOf("dash", "hls") || sourceUrl.substringBefore('?').let { it.endsWith(".mpd", true) || it.endsWith(".m3u8", true) }
+        val fileName = if (adaptiveMux) originalFileName.substringBeforeLast('.') + ".mp4" else originalFileName
         val queuedItem = DownloadItem(
             id = downloadId,
             contentType = contentType,
@@ -290,6 +296,16 @@ object DownloadsRepository {
             providerAddonId = stream.addonId,
             bingeGroup = stream.behaviorHints.bingeGroup?.trim()?.takeIf { it.isNotEmpty() },
             sourceUrl = sourceUrl,
+            sourceAudioUrl = stream.behaviorHints.audioUrl,
+            streamFormat = stream.streamType,
+            subtitleIdentity = stream.behaviorHints.subtitleIdentity ?: com.nuvio.app.features.player.InternetMediaIdentity(
+                parentMetaId, parentMetaType, title, imdbId = showMeta?.imdbId ?: parentMetaId.takeIf { it.startsWith("tt") },
+                season = seasonNumber, episode = episodeNumber, episodeTitle = episodeTitle,
+                filename = stream.behaviorHints.filename, size = stream.behaviorHints.videoSize, hash = stream.behaviorHints.videoHash,
+                releaseIdentity = sourceUrl),
+            selectedVideoRepresentation = stream.behaviorHints.selectedVideoRepresentation,
+            selectedVideoHeight = stream.behaviorHints.selectedVideoHeight,
+            selectedAudioLanguage = stream.behaviorHints.selectedAudioLanguage,
             sourceHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
             sourceResponseHeaders = sanitizeResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
             subtitleRequests = addonSubtitleRequests(
@@ -311,6 +327,7 @@ object DownloadsRepository {
         currentItems.add(0, queuedItem)
         publish(currentItems)
         persist()
+        refreshOfflineSkipMetadata(downloadId)
         advanceDownloadQueue()
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: queuedItem
 
@@ -321,6 +338,45 @@ object DownloadsRepository {
         } else {
             DownloadEnqueueResult.Started
         }
+    }
+
+    private val skipRefreshInFlight = mutableSetOf<String>()
+
+    fun refreshOfflineSkipMetadata(downloadId: String, force: Boolean = false) {
+        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
+        if (com.nuvio.app.features.player.isNetworkOffline() || downloadId in skipRefreshInFlight) return
+        val age = DownloadsClock.nowEpochMs() - (item.offlineSkip?.checkedAtMs ?: 0)
+        if (!force && item.offlineSkip != null && (item.offlineSkip.segments.isNotEmpty() || age < 86_400_000L)) return
+        skipRefreshInFlight += downloadId
+        scope.launch {
+            try {
+                val metadata = fetchOfflineSkipMetadata(item)
+                val duration = item.localFileUri?.let { uri -> runCatching { offlineVideoDuration(uri) }.getOrNull() } ?: item.offlineSkip?.durationMs ?: 0L
+                mutateItem(downloadId) { current ->
+                    if (current.fileName == item.fileName) current.copy(offlineSkip = metadata.copy(durationMs = duration, segments = if (duration > 0) metadata.segments.validOfflineSegments(duration) else metadata.segments)) else current
+                }
+                persist()
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (_: Exception) { /* optional metadata never fails video transfer */
+            } finally { skipRefreshInFlight -= downloadId }
+        }
+    }
+
+    internal fun saveOfflineSkipDuration(downloadId: String, durationMs: Long) {
+        if (durationMs <= 0) return
+        mutateItem(downloadId) { item ->
+            val data = item.offlineSkip ?: OfflineSkipMetadata(item.videoId, item.parentMetaId, item.seasonNumber, item.episodeNumber, item.fileName)
+            item.copy(offlineSkip = data.copy(durationMs = durationMs, segments = data.segments.validOfflineSegments(durationMs)))
+        }
+        persist()
+    }
+
+    internal fun saveObservedSkipSegments(sourceUrl: String, videoId: String?, durationMs: Long, segments: List<com.nuvio.app.features.player.skip.SkipInterval>) {
+        if (durationMs <= 0 || segments.isEmpty()) return
+        val item = _uiState.value.items.firstOrNull { it.videoId == videoId && (it.localFileUri == sourceUrl || it.sourceUrl == sourceUrl) } ?: return
+        val data = OfflineSkipMetadata(item.videoId, item.parentMetaId, item.seasonNumber, item.episodeNumber, item.fileName,
+            durationMs, segments.validOfflineSegments(durationMs), DownloadsClock.nowEpochMs())
+        mutateItem(item.id) { it.copy(offlineSkip = data) }; persist()
     }
 
     private fun updateOfflineMetadata(
@@ -619,6 +675,8 @@ object DownloadsRepository {
                             updatedAtEpochMs = DownloadsClock.nowEpochMs(),
                         )
                     }
+                    runCatching { offlineVideoDuration(localFileUri) }.getOrNull()?.let { saveOfflineSkipDuration(item.id, it) }
+                    refreshOfflineSkipMetadata(item.id, force = true)
                     advanceDownloadQueue()
                 }
             },
@@ -907,7 +965,7 @@ private fun String.fileExtensionFromUrl(): String {
 internal fun String.isSupportedDownloadUrl(): Boolean {
     val normalized = trim().lowercase()
     if (normalized.startsWith("magnet:")) return false
-    if (normalized.endsWith(".mpd") || normalized.contains(".mpd?")) return false
+    // Static DASH has a real representation-download + mux path on Android.
     if (normalized.endsWith(".torrent") || normalized.contains(".torrent?")) return false
     return normalized.startsWith("http://") || normalized.startsWith("https://")
 }

@@ -47,6 +47,8 @@ internal fun PlaybackSubtitleSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                AutomaticSubtitleSettings(isTablet)
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_preferred_subtitle_language),
                     description = when (settings.preferredSubtitleLanguage) {

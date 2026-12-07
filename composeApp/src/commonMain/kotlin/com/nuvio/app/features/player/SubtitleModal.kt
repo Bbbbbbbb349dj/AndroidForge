@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.player
 
+import kotlinx.coroutines.launch
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,6 +25,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -98,6 +102,9 @@ fun SubtitleModal(
     searchTitle: String = "",
     supportsAssStyleCustomization: Boolean = false,
 ) {
+    val internetStatus = LocalInternetSubtitleStatus.current
+    val suggestions = LocalInternetSubtitleSuggestions.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val availableTracks = subtitleTracks
     val availableAddons = addonSubtitles
 
@@ -185,6 +192,7 @@ fun SubtitleModal(
         visible = visible,
         onDismiss = onDismiss,
         modifier = modifier,
+        overlayTint = Color(0xFF101216),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -192,20 +200,27 @@ fun SubtitleModal(
             val subtitleRailWidth = (maxWidth - 120.dp).coerceIn(150.dp, 300.dp)
 
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.Top,
             ) {
-                Text(
-                    text = stringResource(Res.string.compose_player_subtitles),
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(Res.string.compose_player_subtitles), color = Color.White,
+                        style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
+                }
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    internetStatus?.let { Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall) }
+                    suggestions.forEach { candidate ->
+                        TextButton(onClick = { scope.launch {
+                            try { val sub = downloadInternetEnglish(candidate); SubtitleRepository.registerSubtitle(sub); onAddonSubtitleSelected(sub) }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (_: Exception) { com.nuvio.app.core.ui.NuvioToastController.show("Subtitle provider unavailable") }
+                        } }) { Text("Manual suggestion · ${candidate.name}") }
+                    }
                     InternetSubtitleSearchButton(initialTitle = searchTitle, onSubtitleSelected = onAddonSubtitleSelected)
                     TextButton(onClick = onFetchAddonSubtitles, enabled = !isLoadingAddonSubtitles) {
                         Text(stringResource(if (isLoadingAddonSubtitles) Res.string.v121_subtitles_fetching else Res.string.v121_subtitles_fetch))

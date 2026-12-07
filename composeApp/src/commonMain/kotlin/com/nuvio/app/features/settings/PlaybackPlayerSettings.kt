@@ -48,6 +48,8 @@ internal fun PlaybackPlayerSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                BottomControlRowSettings(isTablet)
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = "Back arrow on the right",
                     description = if (enhanced.playerBackButtonOnRight) "Player back arrow: top-right" else "Player back arrow: top-left",

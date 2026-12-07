@@ -604,7 +604,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                 }
             } else null,
             onInteraction = { controlsActivityTick += 1 },
-            showPlaybackControls = if (controlsFadingOut) shownBeforeExit[0] else controlsVisible,
+            showPlaybackControls = !showSubtitleModal && (if (controlsFadingOut) shownBeforeExit[0] else controlsVisible),
             onLockToggle = {
                 if (playerControlsLocked) unlockPlayerControls() else lockPlayerControls()
             },
@@ -886,7 +886,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         subtitleDelayMs = subtitleDelayMs,
         playerStatusOverlayEnabled = overlayEnhancedSettings.playerStatusOverlayEnabled,
         initialLoadCompleted = initialLoadCompleted,
-        pausedOverlayVisible = pausedOverlayVisible,
+        pausedOverlayVisible = pausedOverlayVisible && !showSubtitleModal,
         activeSkipInterval = activeSkipInterval,
         skipsToPostCredits = activeSkipInterval?.internalSkipAction(skipIntervals, snapshotDurationMs)?.skipsToPostCredits == true,
         skipIntervalDismissed = skipIntervalDismissed,
@@ -1094,7 +1094,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             attachRuntimeAddonSubtitle(addon, AddonSubtitleAttachment.Selected)
             if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
         },
-        onFetchAddonSubtitles = { fetchAddonSubtitlesForActiveItem() },
+        onFetchAddonSubtitles = { internetSubtitleRefresh++; fetchAddonSubtitlesForActiveItem() },
         onSubtitleStyleChanged = { style ->
             if (isAssSubtitleStyleActive) {
                 PlayerSettingsRepository.setAssSubtitleStyle(style)

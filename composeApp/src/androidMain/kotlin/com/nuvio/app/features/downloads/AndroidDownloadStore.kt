@@ -70,7 +70,7 @@ internal class AndroidDownloadStore(private val directory: File) {
         val file = AtomicFile(recordFile(transfer.item.fileName))
         val output = file.startWrite()
         try {
-            output.write(json.encodeToString(transfer).toByteArray())
+            output.write(com.nuvio.app.core.storage.PlaybackPrivateStorage.encrypt(json.encodeToString(transfer)).toByteArray())
             file.finishWrite(output)
         } catch (error: Throwable) {
             file.failWrite(output)
@@ -85,7 +85,7 @@ internal class AndroidDownloadStore(private val directory: File) {
         .distinct()
         .mapNotNull { file ->
             runCatching {
-                json.decodeFromString<AndroidDownloadTransfer>(AtomicFile(file).readFully().decodeToString())
+                json.decodeFromString<AndroidDownloadTransfer>(com.nuvio.app.core.storage.PlaybackPrivateStorage.decrypt(AtomicFile(file).readFully().decodeToString()))
             }.getOrNull()
         }.associateBy { it.item.fileName }
 

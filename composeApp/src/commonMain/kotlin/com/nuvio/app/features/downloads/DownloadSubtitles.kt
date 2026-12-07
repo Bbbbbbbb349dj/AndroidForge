@@ -33,11 +33,21 @@ internal object DownloadSubtitles {
         val addonSubtitles = loadAddonSubtitles(requests).map {
             StreamSubtitle(url = it.url, language = it.language, name = it.display, headers = it.headers)
         }
-        val pending = (item.sourceSubtitles + addonSubtitles)
+        val internet = try {
+            val identity = item.subtitleIdentity
+            val existingEnglish = (item.sourceSubtitles + addonSubtitles).any { com.nuvio.app.features.player.SubtitleLanguageMatching.matchesLanguageCode(it.language, "en") }
+            if (!existingEnglish && identity != null && com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.value.autoEnglishSubtitles) {
+                val cached = com.nuvio.app.features.player.InternetSubtitlePlatform.cached(identity)
+                val sub = cached ?: com.nuvio.app.features.player.discoverInternetEnglish(identity).firstOrNull { it.highConfidence }
+                    ?.let { com.nuvio.app.features.player.downloadInternetEnglish(it) }
+                listOfNotNull(sub?.let { StreamSubtitle(it.url, it.language, it.label ?: it.display, it.headers, it.addonName.orEmpty(), it.delayMs) })
+            } else emptyList()
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        val pending = (item.sourceSubtitles + internet + addonSubtitles)
             .distinctBy { it.url }
             .filter { subtitle ->
-                (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true)) &&
-                    saved.none { it.sourceUrl == subtitle.url }
+                (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true) || subtitle.url.startsWith("file:") || subtitle.url.startsWith("content:")) &&
+                    saved.none { (it.sourceUrl == subtitle.url || it.sourceUrl == com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray())) || it.sourceUrl == com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()) }
             }
         var failedCount = 0
         for (batch in pending.chunked(4)) {
@@ -48,7 +58,7 @@ internal object DownloadSubtitles {
                         for (attempt in 0..1) {
                             body = try {
                                 withTimeoutOrNull(15_000L) {
-                                    httpGetTextWithHeaders(subtitle.url, subtitle.headers.orEmpty())
+                                    com.nuvio.app.features.player.InternetSubtitlePlatform.readSubtitle(com.nuvio.app.features.player.prepareInternetSubtitle(subtitle.toOfflineAddon()))
                                 }?.takeIf { it.isNotBlank() && PlayerSubtitleCueParser.parse(it, subtitle.url).isNotEmpty() }
                             } catch (error: Exception) {
                                 if (error is CancellationException) throw error
@@ -70,7 +80,7 @@ internal object DownloadSubtitles {
                 val fileName = "${nextFileIndex++}.$extension"
                 try {
                     storage.write(fileName, body)
-                    saved += DownloadedSubtitle(subtitle.url, fileName, subtitle.language, subtitle.name)
+                    saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs)
                     storage.write("manifest.json", json.encodeToString(SubtitleManifest(tracks = saved.toList())))
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
@@ -108,17 +118,17 @@ internal object DownloadSubtitles {
             try {
                 val storage = DownloadSubtitleStorage(localVideoUri)
                 val manifest = readManifest(storage)
-                val existing = manifest.tracks.firstOrNull { it.sourceUrl == subtitle.url }
+                val existing = manifest.tracks.firstOrNull { (it.sourceUrl == subtitle.url || it.sourceUrl == com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray())) }
                 existing?.let { track -> storage.localFileUri(track.fileName)?.let { return@withContext it } }
-                val body = kotlinx.coroutines.withTimeout(15_000L) { httpGetTextWithHeaders(subtitle.url, subtitle.headers) }
+                val body = kotlinx.coroutines.withTimeout(20_000L) { com.nuvio.app.features.player.InternetSubtitlePlatform.readSubtitle(com.nuvio.app.features.player.prepareInternetSubtitle(subtitle)) }
                 require(PlayerSubtitleCueParser.parse(body, subtitle.url).isNotEmpty()) { "Invalid subtitle response" }
                 val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
                 val index = (manifest.tracks.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
                 val fileName = "$index.$extension"
                 storage.write(fileName, body)
-                val saved = DownloadedSubtitle(subtitle.url, fileName, subtitle.language, subtitle.label ?: subtitle.display)
+                val saved = DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.label ?: subtitle.display, subtitle.delayMs)
                 storage.write("manifest.json", json.encodeToString(manifest.copy(
-                    tracks = manifest.tracks.filterNot { it.sourceUrl == subtitle.url } + saved,
+                    tracks = manifest.tracks.filterNot { (it.sourceUrl == subtitle.url || it.sourceUrl == com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray())) } + saved,
                 )))
                 requireNotNull(storage.localFileUri(fileName)) { "Subtitle could not be saved" }
             } finally {
@@ -132,7 +142,7 @@ internal object DownloadSubtitles {
         val storage = DownloadSubtitleStorage(localVideoUri)
         return readManifest(storage).tracks.mapNotNull { track ->
             val uri = storage.localFileUri(track.fileName) ?: return@mapNotNull null
-            StreamSubtitle(url = uri, language = track.language, name = track.name)
+            StreamSubtitle(url = uri, language = track.language, name = track.name, source = "Local cache", delayMs = track.delayMs)
         }
     }
 
@@ -157,6 +167,7 @@ private data class DownloadedSubtitle(
     val fileName: String,
     val language: String,
     val name: String? = null,
+    val delayMs: Int? = null,
 )
 
 internal expect class DownloadSubtitleStorage(localVideoUri: String) {
@@ -165,3 +176,5 @@ internal expect class DownloadSubtitleStorage(localVideoUri: String) {
     fun localFileUri(fileName: String): String?
     fun remove()
 }
+
+private fun StreamSubtitle.toOfflineAddon() = com.nuvio.app.features.player.AddonSubtitle(url, url, language, name ?: language, headers = headers.orEmpty(), delayMs = delayMs)

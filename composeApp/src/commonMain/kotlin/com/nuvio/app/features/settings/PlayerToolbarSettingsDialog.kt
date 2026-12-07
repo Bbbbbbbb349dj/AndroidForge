@@ -52,6 +52,7 @@ internal val PlayerToolbarButton.labelRes: StringResource
         PlayerToolbarButton.PICTURE_IN_PICTURE -> Res.string.compose_player_picture_in_picture
         PlayerToolbarButton.NIGHT_MODE -> Res.string.player_night_mode
         PlayerToolbarButton.QUALITY -> Res.string.player_toolbar_button_quality
+        PlayerToolbarButton.DOWNLOAD -> Res.string.compose_settings_root_downloads_title
         PlayerToolbarButton.SUBTITLES -> Res.string.compose_player_subtitles
         PlayerToolbarButton.AUDIO -> Res.string.compose_player_audio
         PlayerToolbarButton.NEXT_EPISODE -> Res.string.player_next_episode

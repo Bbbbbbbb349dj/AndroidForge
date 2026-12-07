@@ -4,6 +4,7 @@ package com.nuvio.app.features.player
  * Overflow is a fixed three-dot menu; the action row never scrolls.
  */
 enum class PlayerToolbarButton(val storageId: String) {
+    DOWNLOAD("download"),
     WATCH_PARTY("watch_party"),
     PICTURE_IN_PICTURE("picture_in_picture"),
     QUALITY("quality"),
@@ -114,7 +115,7 @@ data class PlayerToolbarLayout(
     }
 
     companion object {
-        private val DefaultPrimaryButtons = listOf(PlayerToolbarButton.SOURCES, PlayerToolbarButton.AUDIO, PlayerToolbarButton.QUALITY)
+        private val DefaultPrimaryButtons = listOf(PlayerToolbarButton.SOURCES, PlayerToolbarButton.RESIZE, PlayerToolbarButton.SUBTITLES, PlayerToolbarButton.AUDIO, PlayerToolbarButton.QUALITY, PlayerToolbarButton.DOWNLOAD)
         val Default = PlayerToolbarLayout(
             DefaultPrimaryButtons.map { PlayerToolbarEntry(it, placement = PlayerToolbarPlacement.BAR) } +
                 PlayerToolbarButton.entries.filterNot { it in DefaultPrimaryButtons }

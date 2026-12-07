@@ -80,6 +80,16 @@ private fun rememberNetworkCondition(): NetworkCondition {
 @Composable
 internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     val networkCondition = rememberNetworkCondition()
+    val offlineDownloads by com.nuvio.app.features.downloads.DownloadsRepository.uiState.collectAsStateWithLifecycle()
+    val localSkipMetadata = offlineDownloads.items.firstOrNull { it.localFileUri == activeSourceUrl && it.videoId == activeVideoId }?.offlineSkip
+    BindAutomaticInternetSubtitles()
+    LaunchedEffect(activeProviderAddonId, activeStream?.url, activeVideoId) {
+        val addon = activeProviderAddonId?.takeIf { it.startsWith("cloudstream:") } ?: return@LaunchedEffect
+        val url = activeStream?.url ?: activeSourceUrl
+        com.nuvio.app.features.cloudstream.CloudStreamLiveLinkHub.observePlaybackSubtitles(addon, url).collect { incoming ->
+            externalSubtitles = (externalSubtitles + incoming).distinctBy { it.url to it.headers }
+        }
+    }
     val currentFeedback = liveGestureFeedback ?: gestureFeedback
     LaunchedEffect(currentFeedback) {
         if (currentFeedback != null) {
@@ -175,6 +185,10 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         appliedAudioPreferences = null
         preferredSubtitleSelectionApplied = false
         isUserExplicitAudioSelection = false
+        automaticEnglishAttached = false
+        internetSubtitleTracks = emptyList()
+        internetSubtitleSuggestions = emptyList()
+        internetSubtitleStatus = null
         isUserExplicitSubtitleSelection = false
         hasScannedTextTracksOnce = false
         clearAutoSubtitleState()
@@ -723,7 +737,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
 
     LaunchedEffect(
         activeVideoId, parentMetaId, parentMetaType, contentType, activeSeasonNumber, activeEpisodeNumber,
-        playerSettingsUiState.skipIntroEnabled, networkCondition,
+        playerSettingsUiState.skipIntroEnabled, networkCondition, activeSourceUrl, playbackSnapshot.durationMs, localSkipMetadata,
     ) {
         skipIntervals = emptyList()
         apiSkipIntervals = emptyList()
@@ -740,6 +754,18 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val episode = activeEpisodeNumber
         val vid = activeVideoId
         if (!playerSettingsUiState.skipIntroEnabled) return@LaunchedEffect
+        if (activeSourceUrl.isLocalSubtitleUri()) {
+            val item = com.nuvio.app.features.downloads.DownloadsRepository.uiState.value.items.firstOrNull {
+                it.localFileUri == activeSourceUrl && it.videoId == activeVideoId
+            }
+            if (item != null) {
+                apiSkipIntervals = item.offlineSkip?.forPlayback(item, playbackSnapshot.durationMs).orEmpty()
+                recomputeMergedSkipIntervals()
+                if (!isNetworkOffline()) com.nuvio.app.features.downloads.DownloadsRepository.refreshOfflineSkipMetadata(item.id)
+            }
+            return@LaunchedEffect
+        }
+        if (isNetworkOffline()) return@LaunchedEffect
         if ((contentType ?: parentMetaType).equals("movie", ignoreCase = true)) {
             val api = SkipIntroRepository.getMovieSkipIntervals(parentMetaId, vid)
             apiSkipIntervals = api

@@ -28,11 +28,14 @@ internal fun PlayerBottomActionRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var customize by remember { mutableStateOf(false) }
+    BottomControlRowSurface {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         // Preserve saved order without scrolling, wrapping or shrinking touch targets.
         val rowCapacity = playerRowCapacity(maxWidth.value)
-        val rowActions = primary.take(rowCapacity)
-        val menuActions = primary.drop(rowCapacity) + overflow
+        val download = LocalActiveDownloadAction.current
+        val ordered = primary.filterNot { it === download }
+        val rowActions = if (download != null) ordered.take((rowCapacity - 1).coerceAtLeast(0)) + download else ordered.take(rowCapacity)
+        val menuActions = ordered.filterNot { it in rowActions } + overflow.filterNot { it === download }
         Row(
             Modifier.widthIn(max = 640.dp).fillMaxWidth(),
             horizontalArrangement = when (alignment) {
@@ -82,6 +85,7 @@ internal fun PlayerBottomActionRow(
                 }
             }
         }
+    }
     }
     if (customize) {
         PlayerSettingsRepository.ensureLoaded()

@@ -154,7 +154,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.episodeStreamsRepoState = episodeStreamsRepoState
         runtime.metaUiState = metaUiState
         runtime.addonsUiState = addonsUiState
-        runtime.addonSubtitles = mergeStreamAndAddonSubtitles(addonSubtitles, runtime.externalSubtitles)
+        runtime.addonSubtitles = mergeStreamAndAddonSubtitles(runtime.internetSubtitleTracks + addonSubtitles, runtime.externalSubtitles)
         runtime.isLoadingAddonSubtitles = isLoadingAddonSubtitles
         runtime.horizontalSafePadding = horizontalSafePadding
         runtime.metrics = metrics
@@ -232,6 +232,9 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         CompositionLocalProvider(
             // Never copy decoded video frames into Compose at 30 fps. Player chrome uses
             // inexpensive tinted translucency; video rendering retains its own surface.
+            LocalInternetSubtitleStatus provides runtime.internetSubtitleStatus,
+            LocalInternetSubtitleSuggestions provides runtime.internetSubtitleSuggestions,
+            LocalActiveDownloadAction provides runtime.activeDownloadAction(),
             LocalLiquidGlassBackdrop provides null,
             LocalPlayerControlGlassEnabled provides playerSettingsUiState.playerControlGlassEnabled,
             LocalPlayerThemeGlassTint provides androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),

@@ -21,6 +21,7 @@ internal fun StreamSubtitle.toAddonSubtitle(): AddonSubtitle = AddonSubtitle(
     addonName = source,
     label = name,
     headers = headers.orEmpty(),
+    delayMs = delayMs,
 )
 
 internal fun mergeStreamAndAddonSubtitles(

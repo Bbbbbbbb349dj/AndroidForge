@@ -25,14 +25,19 @@ internal fun PlayerScreenRuntime.attachRuntimeAddonSubtitle(
             } else prepareInternetSubtitle(subtitle)
             if (activePlaybackIdentity == identity && playerController === controller &&
                 selectedAddonSubtitleId == selectionKey) {
+                if (manualSubtitleDelayRevision == delayRevision && subtitle.delayMs != null) {
+                    subtitleDelayMs = subtitle.delayMs
+                    controller.setSubtitleDelayMs(subtitle.delayMs)
+                }
                 val autoSync = controller as? AutoSyncPlayerController
-                val runSync = manualSubtitleDelayRevision == delayRevision && autoSync != null && mode != AddonSubtitleAttachment.Plain &&
+                val internetSyncAllowed = subtitle.addonName?.contains("OpenSubtitles") != true || com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.value.autoInternetSubtitleSync
+                val runSync = internetSyncAllowed && manualSubtitleDelayRevision == delayRevision && autoSync != null && mode != AddonSubtitleAttachment.Plain &&
                     (mode == AddonSubtitleAttachment.Selected || AutoSyncPreferencesRepository.claimStartupRun(hashCode(), identity))
                 if (runSync && autoSync != null) {
                     when (mode) {
-                        AddonSubtitleAttachment.Selected -> autoSync.setSubtitleUriWithSelectedAutoSync(subtitle.url)
-                        AddonSubtitleAttachment.Restored -> autoSync.setSubtitleUriWithRestoredAutoSync(subtitle.url)
-                        else -> autoSync.setSubtitleUriWithAutoSync(subtitle.url)
+                        AddonSubtitleAttachment.Selected -> autoSync.setSubtitleUriWithSelectedAutoSync(local)
+                        AddonSubtitleAttachment.Restored -> autoSync.setSubtitleUriWithRestoredAutoSync(local)
+                        else -> autoSync.setSubtitleUriWithAutoSync(local)
                     }
                 } else controller.setSubtitleUri(local)
                 if (mode == AddonSubtitleAttachment.Selected) persistAddonSubtitlePreference(subtitle)

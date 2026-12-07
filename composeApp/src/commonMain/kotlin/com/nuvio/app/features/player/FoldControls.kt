@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -233,11 +234,14 @@ internal fun FoldControls(
             modifier = Modifier.fillMaxWidth().height(RowHeight),
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
+            val enhanced by com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository.uiState.collectAsState()
+            if (!enhanced.playerBackButtonOnRight) {
             IconTile(
                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
                 description = stringResource(Res.string.compose_player_close),
                 onClick = onBack,
-            )
+            )            }
+
             NowPlayingTile(
                 title = title,
                 titleLogo = titleLogo,
@@ -268,6 +272,9 @@ internal fun FoldControls(
                     tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
                 )
             }
+            if (enhanced.playerBackButtonOnRight) IconTile(icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                description = stringResource(Res.string.compose_player_close), onClick = onBack)
+
         }
 
         Row(
@@ -354,6 +361,7 @@ internal fun FoldControls(
 
         val settings by PlayerSettingsRepository.uiState.collectAsState()
         val layout = settings.toolbarLayout
+        Spacer(Modifier.height(16.dp))
         PlayerBottomActionRow(layout.visibleButtons.mapNotNull(actions::get),
             layout.hiddenButtons.mapNotNull(actions::get), onInteraction, extraActions)
 
@@ -519,27 +527,12 @@ private fun TimelineRow(
     onScrubFinished: (Long) -> Unit,
     onRuntimeClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TimeLabel(formatPlaybackTime(displayedPositionMs))
-        PlayerTimeline(
-            chapters = chapters,
-            snapshot = playbackSnapshot,
-            displayedPositionMs = displayedPositionMs,
-            onScrubChange = onScrubChange,
-            onScrubFinished = onScrubFinished,
-            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-        )
-        TimeLabel(
-            text = if (showRemainingTime) {
-                formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, true)
-            } else {
-                formatPlaybackTime(playbackSnapshot.durationMs)
-            },
-            modifier = Modifier.clickable(onClick = onRuntimeClick),
-        )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
+            PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, PlayerLayoutMetrics.fromWidth(maxWidth))
+            PlayerTimeline(chapters = chapters, snapshot = playbackSnapshot, displayedPositionMs = displayedPositionMs,
+                onScrubChange = onScrubChange, onScrubFinished = onScrubFinished)
+        }
     }
 }
 

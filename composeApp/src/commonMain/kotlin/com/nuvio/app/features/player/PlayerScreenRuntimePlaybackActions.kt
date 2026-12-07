@@ -177,6 +177,9 @@ internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
         appliedAudioPreferences = null
         preferredSubtitleSelectionApplied = false
         isUserExplicitAudioSelection = false
+        internetSubtitleTracks = emptyList()
+        internetSubtitleSuggestions = emptyList()
+        internetSubtitleStatus = null
         isUserExplicitSubtitleSelection = false
         hasScannedTextTracksOnce = false
         clearAutoSubtitleState()

@@ -56,6 +56,7 @@ data class AddonSubtitle(
     val format: String? = null,
     val headers: Map<String, String> = emptyMap(),
     val title: String? = null,
+    val delayMs: Int? = null,
 )
 
 const val SUBTITLE_DELAY_MIN_MS = -60_000

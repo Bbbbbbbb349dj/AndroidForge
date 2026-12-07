@@ -27,6 +27,7 @@ internal fun InternetSubtitleSearchButton(
     var season by remember { mutableStateOf("1") }
     var episode by remember { mutableStateOf("1") }
     var titles by remember { mutableStateOf<List<MetaPreview>>(emptyList()) }
+    var internetCandidates by remember { mutableStateOf<List<InternetSubtitleCandidate>>(emptyList()) }
     var subtitles by remember { mutableStateOf<List<AddonSubtitle>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -68,6 +69,10 @@ internal fun InternetSubtitleSearchButton(
                             try {
                                 val imdb = title.id
                                 val videoId = if (series) "$imdb:$seasonNumber:$episodeNumber" else imdb
+                                internetCandidates = try { discoverInternetEnglish(InternetMediaIdentity(imdb, title.type, title.name,
+                                    imdbId = imdb, season = if (series) seasonNumber else null, episode = if (series) episodeNumber else null,
+                                    filename = initialTitle, releaseIdentity = initialTitle)) }
+                                    catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
                                 val requests = addonSubtitleRequests(title.type, videoId, SubtitleRequestExtras(filename = initialTitle))
                                 if (requests.isEmpty()) {
                                     message = "Enable an addon that provides internet subtitles in Addons, then retry."
@@ -81,6 +86,16 @@ internal fun InternetSubtitleSearchButton(
                         }
                     }
                 }) { Text("${title.name} · ${title.releaseInfo.orEmpty()} · ${title.type}") }
+            }
+            internetCandidates.forEach { candidate ->
+                TextButton(enabled = !loading, onClick = {
+                    loading = true
+                    scope.launch {
+                        try { val subtitle = downloadInternetEnglish(candidate); SubtitleRepository.registerSubtitle(subtitle); onSubtitleSelected(subtitle); open = false }
+                        catch (e: CancellationException) { throw e } catch (_: Exception) { message = "Subtitle provider unavailable. Check your API key/account or download quota." }
+                        finally { loading = false }
+                    }
+                }) { Text("OpenSubtitles · ${candidate.name}${if (candidate.highConfidence) "" else " · release compatibility unconfirmed"}") }
             }
             subtitles.forEach { subtitle ->
                 TextButton(onClick = { SubtitleRepository.registerSubtitle(subtitle); onSubtitleSelected(subtitle); open = false }) {

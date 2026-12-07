@@ -14,6 +14,7 @@ data class StreamSubtitle(
     val name: String? = null,
     val headers: Map<String, String>? = null,
     val source: String = "External",
+    val delayMs: Int? = null,
 )
 
 data class StreamItem(
@@ -233,6 +234,11 @@ fun StreamItem.isSelectableForPlayback(debridEnabled: Boolean): Boolean =
         (debridEnabled && isAddonDebridCandidate)
 
 data class StreamBehaviorHints(
+    val subtitleIdentity: com.nuvio.app.features.player.InternetMediaIdentity? = null,
+    val audioUrl: String? = null,
+    val selectedVideoRepresentation: String? = null,
+    val selectedVideoHeight: Int? = null,
+    val selectedAudioLanguage: String? = null,
     val bingeGroup: String? = null,
     val notWebReady: Boolean = false,
     val videoHash: String? = null,

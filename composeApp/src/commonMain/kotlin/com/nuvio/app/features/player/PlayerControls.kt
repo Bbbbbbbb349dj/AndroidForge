@@ -255,29 +255,22 @@ internal fun PlayerControlsShell(
                 )
             } else {
                 if (showPlaybackControls) {
-                    Row(
+                    Box(
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                             .windowInsetsPadding(playerToolbarTopInsets(metrics))
                             .padding(horizontal = playerControlsHorizontalPadding(metrics)),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            if (!hideDetails) {
-                                Box(Modifier.padding(8.dp)) {
-                                    PlayerTimelineDetails(
-                                        title = title, titleLogo = titleLogo, showTitleLogo = showTitleLogo,
-                                        seasonNumber = seasonNumber, episodeNumber = episodeNumber,
-                                        episodeTitle = episodeTitle, releaseInfo = releaseInfo,
-                                        metrics = metrics, badges = badges, qualityLabel = qualityLabel,
-                                    )
-                                }
+                        val headerSettings by NuvioEnhancedSettingsRepository.uiState.collectAsStateWithLifecycle()
+                        if (!hideDetails) {
+                            Box(Modifier.fillMaxWidth().padding(start = if (headerSettings.playerBackButtonOnRight) 8.dp else 60.dp,
+                                end = if (headerSettings.playerBackButtonOnRight) 116.dp else 60.dp, top = 8.dp)) {
+                                PlayerTimelineDetails(title = title, titleLogo = titleLogo, showTitleLogo = showTitleLogo,
+                                    seasonNumber = seasonNumber, episodeNumber = episodeNumber, episodeTitle = episodeTitle,
+                                    releaseInfo = releaseInfo, metrics = metrics, badges = badges, qualityLabel = qualityLabel)
                             }
                         }
-                        PlayerToolbar(
-                            isLocked = isLocked, onLockToggle = onLockToggle, onBack = onBack,
-                            modifier = Modifier.width(112.dp),
-                        )
+                        PlayerToolbar(isLocked = isLocked, onLockToggle = onLockToggle, onBack = onBack,
+                            modifier = Modifier.fillMaxWidth())
                     }
                 }
                 ParentalGuideOverlay(
@@ -361,12 +354,14 @@ internal fun PlayerControlsShell(
                         .padding(horizontal = playerControlsHorizontalPadding(metrics))
                         .padding(horizontal = 4.dp),
                 ) {
+                    PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, metrics)
                     PlayerSeekBar(
                         durationMs = playbackSnapshot.durationMs, displayedPositionMs = displayedPositionMs,
                         bufferedPositionMs = playbackSnapshot.bufferedPositionMs, chapters = playbackSnapshot.chapters,
                         metrics = metrics, onScrubChange = onScrubChange, onScrubFinished = onScrubFinished,
-                        seekPreview = seekPreview, onTouchChange = onTimelineTouchChange, showTimeRow = true,
+                        seekPreview = seekPreview, onTouchChange = onTimelineTouchChange, showTimeRow = false,
                     )
+                    Spacer(Modifier.height(16.dp))
                     PlayerControlActions(
                         showRuntime = false,
                         additionalOverflowActions = listOfNotNull(onLiveChannelsClick?.let {
@@ -422,31 +417,9 @@ internal fun PlayerControlsShell(
                         .padding(horizontal = playerControlsHorizontalPadding(metrics))
                         .padding(horizontal = 4.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            PlayerChapterLabel(
-                                chapters = playbackSnapshot.chapters,
-                                positionMs = displayedPositionMs,
-                                metrics = metrics,
-                                onClick = onChaptersClick?.let { openChapters ->
-                                    {
-                                        onInteraction()
-                                        openChapters()
-                                    }
-                                },
-                            )
-                        }
-                        PlayerEndTimeLabel(
-                            positionMs = displayedPositionMs,
-                            durationMs = playbackSnapshot.durationMs,
-                            playbackSpeed = playbackSnapshot.playbackSpeed,
-                            isPlaying = playbackSnapshot.isPlaying,
-                            metrics = metrics,
-                        )
-                    }
+                    PlayerChapterLabel(chapters = playbackSnapshot.chapters, positionMs = displayedPositionMs,
+                        metrics = metrics, onClick = onChaptersClick)
+                    PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, metrics)
                     PlayerTimeline(
                         snapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
@@ -458,7 +431,9 @@ internal fun PlayerControlsShell(
                         },
                         onTouchChange = onTimelineTouchChange,
                     )
+                    Spacer(Modifier.height(16.dp))
                     PlayerControlActions(
+                        showRuntime = false,
                         extraActions = bottomActions,
                         playbackSnapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
@@ -596,6 +571,7 @@ private fun OriginalPlayerHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top,
         ) {
+            if (!enhancedSettings.playerBackButtonOnRight) PlayerBackControl(onBack)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -799,7 +775,7 @@ private fun OriginalPlayerHeader(
                             onClick = onLockToggle,
                         )
                     }
-                    NuvioBackButton(
+                    if (enhancedSettings.playerBackButtonOnRight) NuvioBackButton(
                         onClick = onBack,
                         modifier = Modifier.playerLiquidGlass(CircleShape, refractionHeight = 6.dp, refractionAmount = 8.dp),
                         shape = CircleShape,
@@ -1705,6 +1681,7 @@ private fun ModernPlayerHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top,
         ) {
+            if (!enhancedSettings.playerBackButtonOnRight) PlayerBackControl(onBack)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1908,7 +1885,7 @@ private fun ModernPlayerHeader(
                             onClick = onLockToggle,
                         )
                     }
-                    NuvioBackButton(
+                    if (enhancedSettings.playerBackButtonOnRight) NuvioBackButton(
                         onClick = onBack,
                         modifier = Modifier.playerLiquidGlass(CircleShape, refractionHeight = 6.dp, refractionAmount = 8.dp),
                         shape = CircleShape,

@@ -69,6 +69,16 @@ internal data class NuvioEnhancedSettingsUiState(
     val pictureInPictureEnabled: Boolean = false,
     val showChaptersButton: Boolean = true,
     val playerBackButtonOnRight: Boolean = false,
+    val bottomRowStyle: String = "Transparent",
+    val bottomRowOpacity: Float = 0.85f,
+    val bottomRowRadius: Int = 16,
+    val bottomRowColor: Int = 0x101318,
+    val bottomRowHorizontalPadding: Int = 8,
+    val bottomRowVerticalPadding: Int = 4,
+    val autoEnglishSubtitles: Boolean = true,
+    val strictInternetSubtitles: Boolean = true,
+    val autoInternetSubtitleSync: Boolean = true,
+
     val playerControlTheme: String = "Ocean",
     val customPlayerControlColor: Int = 0x4DE3FF,
     val hidePlayerPip: Boolean = false,
@@ -234,6 +244,16 @@ private data class StoredNuvioEnhancedSettings(
     val pictureInPictureEnabled: Boolean = false,
     val showChaptersButton: Boolean = true,
     val playerBackButtonOnRight: Boolean = false,
+    val bottomRowStyle: String = "Transparent",
+    val bottomRowOpacity: Float = 0.85f,
+    val bottomRowRadius: Int = 16,
+    val bottomRowColor: Int = 0x101318,
+    val bottomRowHorizontalPadding: Int = 8,
+    val bottomRowVerticalPadding: Int = 4,
+    val autoEnglishSubtitles: Boolean = true,
+    val strictInternetSubtitles: Boolean = true,
+    val autoInternetSubtitleSync: Boolean = true,
+
     val playerControlTheme: String = "Ocean",
     val customPlayerControlColor: Int = 0x4DE3FF,
     val hidePlayerPip: Boolean = false,
@@ -560,6 +580,15 @@ internal object NuvioEnhancedSettingsRepository {
 
     fun setPictureInPictureEnabled(enabled: Boolean) = update { copy(pictureInPictureEnabled = enabled) }
     fun setShowChaptersButton(enabled: Boolean) = update { copy(showChaptersButton = enabled) }
+    fun setBottomRowStyle(value: String) = update { copy(bottomRowStyle = value.takeIf { it in listOf("Transparent", "Solid", "Translucent", "Frosted Glass") } ?: "Transparent") }
+    fun setBottomRowOpacity(value: Float) = update { copy(bottomRowOpacity = value.coerceIn(0f, 1f)) }
+    fun setBottomRowRadius(value: Int) = update { copy(bottomRowRadius = value.coerceIn(0, 32)) }
+    fun setBottomRowColor(value: Int) = update { copy(bottomRowColor = value and 0xFFFFFF) }
+    fun setBottomRowHorizontalPadding(value: Int) = update { copy(bottomRowHorizontalPadding = value.coerceIn(0, 24)) }
+    fun setBottomRowVerticalPadding(value: Int) = update { copy(bottomRowVerticalPadding = value.coerceIn(0, 16)) }
+    fun setAutoEnglishSubtitles(value: Boolean) = update { copy(autoEnglishSubtitles = value) }
+    fun setStrictInternetSubtitles(value: Boolean) = update { copy(strictInternetSubtitles = value) }
+    fun setAutoInternetSubtitleSync(value: Boolean) = update { copy(autoInternetSubtitleSync = value) }
     fun setPlayerBackButtonOnRight(enabled: Boolean) = update { copy(playerBackButtonOnRight = enabled) }
     fun setPlayerControlTheme(theme: String) = update {
         copy(playerControlTheme = theme.takeIf { it in PlayerControlThemes.names } ?: "Ocean")
@@ -634,6 +663,16 @@ internal object NuvioEnhancedSettingsRepository {
             pictureInPictureEnabled = stored.pictureInPictureEnabled,
             showChaptersButton = stored.showChaptersButton,
             playerBackButtonOnRight = stored.playerBackButtonOnRight,
+            bottomRowStyle = stored.bottomRowStyle,
+            bottomRowOpacity = stored.bottomRowOpacity,
+            bottomRowRadius = stored.bottomRowRadius,
+            bottomRowColor = stored.bottomRowColor,
+            bottomRowHorizontalPadding = stored.bottomRowHorizontalPadding,
+            bottomRowVerticalPadding = stored.bottomRowVerticalPadding,
+            autoEnglishSubtitles = stored.autoEnglishSubtitles,
+            strictInternetSubtitles = stored.strictInternetSubtitles,
+            autoInternetSubtitleSync = stored.autoInternetSubtitleSync,
+
             playerControlTheme = stored.playerControlTheme,
             customPlayerControlColor = stored.customPlayerControlColor,
             hidePlayerPip = stored.hidePlayerPip,

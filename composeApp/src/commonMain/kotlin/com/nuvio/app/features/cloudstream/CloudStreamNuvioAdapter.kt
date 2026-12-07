@@ -114,13 +114,13 @@ fun CloudStreamPlaybackSource.toStreamItem(
             proxyHeaders = requestHeaders.takeIf { it.isNotEmpty() }?.let { StreamProxyHeaders(request = it) },
         ),
         externalSubtitles = subtitles.map { subtitle ->
-            val parsedSubtitle = parseCloudStreamPlaybackUrl(subtitle.url)
+            val parsedSubtitle = parseCloudStreamPlaybackUrl(resolveCloudStreamUrl(parsedUrl.url, subtitle.url))
             StreamSubtitle(
                 url = parsedSubtitle.url,
-                language = subtitle.language,
+                language = com.nuvio.app.features.player.normalizeLanguageCode(subtitle.language) ?: subtitle.language,
                 name = subtitle.name,
-                headers = cloudStreamRequestHeaders(parsedSubtitle.headers, subtitle.headers).takeIf { it.isNotEmpty() },
-                source = "CloudStream Extension",
+                headers = cloudStreamRequestHeaders(parsedSubtitle.headers, subtitle.headers, referer).takeIf { it.isNotEmpty() },
+                source = "CloudStream · $providerName",
             )
         },
     )

@@ -84,6 +84,17 @@ internal object CloudStreamLiveLinkHub {
         return snap.takeIf { it.isFresh() }
     }
 
+    /** Match both installed extension identity and the actual link, never language/title alone. */
+    fun observePlaybackSubtitles(addonId: String, sourceUrl: String): Flow<List<com.nuvio.app.features.streams.StreamSubtitle>> =
+        sessions.mapNotNull { all ->
+            all.values.filter { it.isFresh() }.firstNotNullOfOrNull { snapshot ->
+                snapshot.sources.firstOrNull { source ->
+                    val stream = source.toStreamItem(snapshot.providerId, "CloudStream")
+                    stream.addonId == addonId && stream.url == sourceUrl
+                }?.toStreamItem(snapshot.providerId, "CloudStream")?.externalSubtitles
+            }
+        }.distinctUntilChanged()
+
     fun observe(providerId: String, routeData: String): Flow<CloudStreamLiveSnapshot> {
         val key = sessionKey(providerId, routeData)
         return sessions

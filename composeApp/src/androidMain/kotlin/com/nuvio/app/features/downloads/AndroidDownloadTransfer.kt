@@ -25,7 +25,7 @@ import okhttp3.Request
 // includes fetch/decrypt/write so queued segment byte arrays cannot accumulate per episode.
 private val hlsBufferPermits = Semaphore(4)
 
-internal val downloadHttpClient = OkHttpClient.Builder()
+internal val downloadHttpClient = com.nuvio.app.core.network.SharedOkHttpClient.base.newBuilder()
     .dns(com.nuvio.app.core.network.NuvioDns)
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
@@ -54,6 +54,10 @@ internal suspend fun transferAndroidDownload(
     val transfer = async(Dispatchers.IO) {
         try {
             require(File(item.fileName).name == item.fileName && item.fileName.isNotBlank())
+            if (item.sourceAudioUrl != null || item.streamFormat in setOf("hls", "dash") || looksLikeHlsUrl(item.sourceUrl) || item.sourceUrl.substringBefore('?').endsWith(".mpd", true)) {
+                transferAdaptiveDownload(item, sink, client, activeCall, onHeaders, onProgress)
+                return@async
+            }
             if (looksLikeHlsUrl(item.sourceUrl)) {
                 transferHlsPlaylistDownload(item, sink, client, activeCall, onHeaders, onProgress)
                 return@async
@@ -211,16 +215,7 @@ internal suspend fun transferAndroidDownload(
 
                 val hlsDetected = switchToHlsText
                 if (hlsDetected != null) {
-                    transferHlsPlaylistDownload(
-                        item = item,
-                        sink = sink,
-                        client = client,
-                        activeCall = activeCall,
-                        onHeaders = onHeaders,
-                        onProgress = onProgress,
-                        initialPlaylistUrl = hlsDetected.first,
-                        initialPlaylistBody = hlsDetected.second,
-                    )
+                    transferAdaptiveDownload(item.copy(streamFormat = "hls"), sink, client, activeCall, onHeaders, onProgress)
                     return@async
                 }
             }
@@ -278,7 +273,7 @@ private data class HlsSegmentSpec(
     val byteRange: Pair<Long, Long>?,
 )
 
-private suspend fun transferHlsPlaylistDownload(
+internal suspend fun transferHlsPlaylistDownload(
     item: DownloadItem,
     sink: DownloadSink,
     client: OkHttpClient,

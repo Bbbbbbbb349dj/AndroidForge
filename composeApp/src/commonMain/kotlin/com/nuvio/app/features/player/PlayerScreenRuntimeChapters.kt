@@ -96,4 +96,5 @@ internal fun PlayerScreenRuntime.clearChapterSkipState() {
 internal fun PlayerScreenRuntime.recomputeMergedSkipIntervals() {
     val isMovie = (contentType ?: parentMetaType).equals("movie", ignoreCase = true)
     skipIntervals = mergeSkipIntervals(apiSkipIntervals, chapterSkipIntervals, isMovie = isMovie)
+    com.nuvio.app.features.downloads.DownloadsRepository.saveObservedSkipSegments(activeSourceUrl, activeVideoId, playbackSnapshot.durationMs, skipIntervals)
 }

@@ -207,7 +207,7 @@ internal fun PlayerScreenRuntime.refreshTracks() {
 private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTracks(
     preferredAudioTargets: List<String>,
 ) {
-    if (isUserExplicitSubtitleSelection) return
+    if (isUserExplicitSubtitleSelection || automaticEnglishAttached) return
 
     val preferredSubtitleTargets = preferredSubtitleTargetsForSettings(playerSettingsUiState)
     val primaryTarget = preferredSubtitleTargets.firstOrNull()

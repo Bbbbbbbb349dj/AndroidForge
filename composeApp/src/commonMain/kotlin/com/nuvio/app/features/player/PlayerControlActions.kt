@@ -113,7 +113,7 @@ internal fun PlayerToolbar(
 }
 
 @Composable
-private fun PlayerBackControl(onBack: () -> Unit) {
+internal fun PlayerBackControl(onBack: () -> Unit) {
     NuvioBackButton(
         onClick = onBack,
         modifier = Modifier.playerLiquidGlass(CircleShape, refractionHeight = 8.dp, refractionAmount = 12.dp),
@@ -185,6 +185,7 @@ internal fun playerToolbarActionMap(
     val playerSettings by PlayerSettingsRepository.uiState.collectAsStateWithLifecycle()
     val nightModeAction = LocalPlayerNightModeAction.current
     return listOfNotNull(
+        LocalActiveDownloadAction.current?.let { PlayerToolbarButton.DOWNLOAD to it },
         nightModeAction?.takeIf { playerSettings.nightModeButtonEnabled }?.let {
             PlayerToolbarButton.NIGHT_MODE to PlayerControlAction(
                 stringResource(Res.string.player_night_mode), it,
@@ -406,40 +407,12 @@ internal fun PlayerControlActions(
         PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val layout = playerSettings.toolbarLayout
-    val primaryActions = layout.visibleButtons.mapNotNull { availableActions[it] }
-    val overflowActions = layout.overflowButtons.mapNotNull { availableActions[it] } + additionalOverflowActions
+    val primaryActions = layout.visibleButtons.filterNot { it == PlayerToolbarButton.DOWNLOAD }.mapNotNull { availableActions[it] } + listOfNotNull(availableActions[PlayerToolbarButton.DOWNLOAD])
+    val overflowActions = layout.overflowButtons.filterNot { it == PlayerToolbarButton.DOWNLOAD }.mapNotNull { availableActions[it] } + additionalOverflowActions
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
             PlayerBottomActionRow(primaryActions, overflowActions, onInteraction, extraActions, layout.alignment)
-            if (showRuntime) Box(
-                modifier = Modifier.align(Alignment.End)
-                    .height(44.dp)
-                    .widthIn(min = 48.dp)
-                    .playerLiquidGlass(
-                        shape = PlayerGlassCapsule,
-                        refractionHeight = 6.dp,
-                        refractionAmount = 8.dp,
-                    )
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = stringResource(
-                            if (showRemainingTime) Res.string.compose_player_show_elapsed_time else Res.string.compose_player_show_remaining_time,
-                        ),
-                        onClick = {
-                            onRuntimeClick()
-                            onInteraction()
-                        },
-                    )
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, showRemainingTime),
-                    style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = (metrics.timeSize.value + 2).sp),
-                    color = playerControlForeground.copy(alpha = 0.9f),
-                    maxLines = 1,
-                )
-            }
+
         }
     }
 }

@@ -279,9 +279,7 @@ internal fun PlayerTimeline(
                 },
                 modifier = modifier
                     .fillMaxWidth()
-                    .height(24.dp)
-                    .wrapContentHeight(Alignment.Bottom, unbounded = true)
-                    .requiredHeight(48.dp)
+                    .height(48.dp)
                     .semantics { contentDescription = description },
             )
             SeekPreviewOverlay(

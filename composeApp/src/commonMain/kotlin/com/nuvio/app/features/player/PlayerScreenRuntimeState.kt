@@ -99,6 +99,11 @@ internal class PlayerScreenRuntime(
     var episodeStreamsRepoState by mutableStateOf(StreamsUiState())
     var metaUiState: MetaDetailsUiState = MetaDetailsUiState()
     var addonsUiState by mutableStateOf(AddonsUiState())
+    var automaticEnglishAttached by mutableStateOf(false)
+    var internetSubtitleStatus by mutableStateOf<String?>(null)
+    var internetSubtitleTracks by mutableStateOf<List<AddonSubtitle>>(emptyList())
+    var internetSubtitleSuggestions by mutableStateOf<List<InternetSubtitleCandidate>>(emptyList())
+    var internetSubtitleRefresh by mutableStateOf(0)
     var addonSubtitles by mutableStateOf<List<AddonSubtitle>>(emptyList())
     var isLoadingAddonSubtitles by mutableStateOf(false)
 

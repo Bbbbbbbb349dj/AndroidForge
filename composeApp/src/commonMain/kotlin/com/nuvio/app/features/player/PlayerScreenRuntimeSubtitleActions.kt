@@ -64,6 +64,12 @@ internal fun PlayerScreenRuntime.setSubtitleDelay(delayMs: Int) {
     subtitleDelayMs = clamped
     PlayerTrackPreferenceStorage.saveSubtitleDelayMs(playbackSession.videoId, clamped)
     playerController?.setSubtitleDelayMs(clamped)
+    selectedAddonSubtitle?.takeIf { it.url.isLocalSubtitleUri() && it.addonName?.contains("OpenSubtitles") == true }?.let { subtitle ->
+        val identity = internetMediaIdentity()
+        scope.launch { try { InternetSubtitlePlatform.remember(identity, subtitle, subtitle.url, clamped) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* delay still applies to current playback */ } }
+    }
+
 }
 
 internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false) {
