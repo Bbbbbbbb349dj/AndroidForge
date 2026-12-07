@@ -30,15 +30,15 @@
     },
     {
       "id": 3,
-      "description": "Reproduce supplied evidence: A successful H264/AAC decoder init ~45ms yet first\n   frame ~7s; B 2.61GB MKV tail range ~60KB takes17.2s and first frame24.85s;\n   C tiny404/HTML response misclassified as unsupported container; D 113\u2013115\n   subtitle entries, duplicate/large HLS inspection, metadata/recommendation/addon/\n   seek-preview work; E bandwidth estimate must not hide range latency. Determine\n   actual causes; never classify all failures as codec faults.",
-      "status": "BLOCKED",
+      "description": "Reproduce supplied evidence: A successful H264/AAC decoder init ~45ms yet first\n   frame ~7s; B 2.61GB MKV tail range ~60KB takes17.2s and first frame24.85s;\n   C tiny404/HTML response misclassified as unsupported container; D 113–115\n   subtitle entries, duplicate/large HLS inspection, metadata/recommendation/addon/\n   seek-preview work; E bandwidth estimate must not hide range latency. Determine\n   actual causes; never classify all failures as codec faults.",
+      "status": "IN_PROGRESS",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "Run47717209410:24 custom-buffer Exo first-frame samples measured on API36 emulator, but full-screen startup failed with getBackBufferDurationUs not implemented. Fix9c32dd4 passed new host regression; all-engine runtime rerun47720423435 pending. Not hardware/provider acceptance.",
       "limitations": [
-        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
+        "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
     },
     {
@@ -129,7 +129,7 @@
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackRangeStore.kt"
       ],
       "integration": [
-        "Strong ETag/finalURI/length/auth isolated received-only sparse files, atomic indexes, active-entry eviction protection, 2\u20135GB auto/manual budget and free-space reserve connected.",
+        "Strong ETag/finalURI/length/auth isolated received-only sparse files, atomic indexes, active-entry eviction protection, 2–5GB auto/manual budget and free-space reserve connected.",
         "Crash-orphan sparse files and temporary indexes are reclaimed; persisted objects and in-memory entry handles have independent count bounds."
       ],
       "test_coverage": [
@@ -276,7 +276,7 @@
     },
     {
       "id": 15,
-      "description": "Adaptive bounded buffering: initial targets start1\u20132.5s/min15\u201330s/max60\u2013120s/\n    recovery3\u20135s/disk2\u20135GB, tuned by memory/bitrate/network/container/latency/speed/\n    thermal/seeking/live vs VOD. No unnecessary initial-buffer delay.",
+      "description": "Adaptive bounded buffering: initial targets start1–2.5s/min15–30s/max60–120s/\n    recovery3–5s/disk2–5GB, tuned by memory/bitrate/network/container/latency/speed/\n    thermal/seeking/live vs VOD. No unnecessary initial-buffer delay.",
       "status": "IMPLEMENTED_UNVERIFIED",
       "source_files": [
         "composeApp/src/androidMain/kotlin/com/nuvio/app/features/player/PlaybackAdaptiveLoadControl.kt",
@@ -551,7 +551,7 @@
     {
       "id": 28,
       "description": "Reproducible legal/local fixtures and controlled server slow headers/body/\n    tailranges/invalidranges/missinglength/truncation/200HTML/403/429/502/redirects/\n    disconnects/stalls/cancellation/tail-index/large virtual files. Unit/integration/\n    instrumentation: AVC Baseline/Main/High, AAC stereo+multi, MP4/MKV/fMP4/HLS/\n    supportedDASH,480/720/1080p,unsupported/corrupt/local/downloads/seeks/rapidseeks/\n    track switches/background/PiP/rotation/recreation/network/release. Do not disable\n    existing tests to make builds succeed.",
-      "status": "BLOCKED",
+      "status": "IN_PROGRESS",
       "source_files": [
         "qa/generate_playback_fixtures.py",
         "qa/media_fixture_server.py",
@@ -562,35 +562,35 @@
         "qa/test_media_fixture_server.py"
       ],
       "verification_command": "python3 -m unittest discover -s qa -p 'test_*.py' -v; python3 qa/generate_playback_fixtures.py --ffmpeg <local executable>; python3 qa/measure_fixture_transport.py --samples 3 --tail-delay-ms 17000 --output docs/audit/playback-fixture-transport.json",
-      "test_outcome": "23/23 Python guards/server tests pass; actual FFmpeg seek hashes match; controlled transport3samples complete. Android player/device regression fixture execution pending.",
+      "test_outcome": "Local Python30/30; focused Gradle24/24; full host47719433116 executed2549 tests with52 failures. New all-engine/default-profile API36 tests running. Full contract coverage not established.",
       "limitations": [
-        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
+        "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
     },
     {
       "id": 29,
       "description": "Regression A staged compatible1080p startup; B tail-index with17sdelay, prove\n    sequential start OR improved index retrieval OR bounded accurate mandatory-index\n    recovery; C tinyHTML rejects before decoder, accurate reason, cleanup/no hang.",
-      "status": "BLOCKED",
+      "status": "IN_PROGRESS",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "Run47717209410:24 custom-buffer Exo first-frame samples measured on API36 emulator, but full-screen startup failed with getBackBufferDurationUs not implemented. Fix9c32dd4 passed new host regression; all-engine runtime rerun47720423435 pending. Not hardware/provider acceptance.",
       "limitations": [
-        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
+        "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
     },
     {
       "id": 30,
-      "description": "Controlled identical before/after repeated fixtures, median/p95/max: local\n    ~<1s and healthy remote~1\u20133s where achievable, real firstframe, no duplicate\n    in-flight/cache-range/unboundedretry/obsolete requests/leaks/unhandled covered\n    errors/unexplained regressions. Targets are NOT measured results; report misses.",
-      "status": "BLOCKED",
+      "description": "Controlled identical before/after repeated fixtures, median/p95/max: local\n    ~<1s and healthy remote~1–3s where achievable, real firstframe, no duplicate\n    in-flight/cache-range/unboundedretry/obsolete requests/leaks/unhandled covered\n    errors/unexplained regressions. Targets are NOT measured results; report misses.",
+      "status": "IN_PROGRESS",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "Run47717209410:24 custom-buffer Exo first-frame samples measured on API36 emulator, but full-screen startup failed with getBackBufferDurationUs not implemented. Fix9c32dd4 passed new host regression; all-engine runtime rerun47720423435 pending. Not hardware/provider acceptance.",
       "limitations": [
-        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
+        "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
     },
     {
@@ -635,14 +635,14 @@
     {
       "id": 34,
       "description": "Independently review complete diff and integration/settings/permissions/native/\n    dependencies/ARM64/API36/release/lifecycle/cache/thread/cancel/resource/local+\n    download/provider functionality. Fix reproducible failures; don't remove working\n    features to bypass failures. CloudStream extensions independent of player.",
-      "status": "BLOCKED",
+      "status": "IN_PROGRESS",
       "source_files": [],
       "integration": [],
       "test_coverage": [],
       "verification_command": null,
-      "test_outcome": "not_run_for_this_contract",
+      "test_outcome": "Testing authorized and in progress; full host suite has52 failures. Build320 remains unsafe; corrected signed release not yet produced.",
       "limitations": [
-        "Execution intentionally not performed: current user instruction prohibits tests, benchmarks, regression runs and repeated independent audits. Historical results are not current verification."
+        "Testing is now explicitly authorized. Full host and API36 runtime investigations are active; incomplete coverage and failing cases are not acceptance evidence."
       ]
     },
     {

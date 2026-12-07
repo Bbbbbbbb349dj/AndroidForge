@@ -11,6 +11,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -26,12 +32,20 @@ import kotlin.test.assertTrue
 @Config(sdk = [34], application = Application::class)
 class PlayerSubtitleRestoreTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private val episodeOneSubtitle = subtitle(1)
-    private val episodeTwoSubtitle = subtitle(2)
+    private val server = MockWebServer()
+    private val episodeOneSubtitle by lazy { subtitle(1) }
+    private val episodeTwoSubtitle by lazy { subtitle(2) }
 
     @Before
     fun initialize() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setBody(
+                "1\n00:00:01,000 --> 00:00:03,000\nSubtitle fixture\n",
+            )
+        }
+        server.start()
         val context = RuntimeEnvironment.getApplication()
+        SubtitleFileCache.initialize(context)
         listOf("nuvio_player_track_preferences", "nuvio_watch_progress", "nuvio_player_settings").forEach {
             context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit()
         }
@@ -44,6 +58,7 @@ class PlayerSubtitleRestoreTest {
     @After
     fun cleanup() {
         scope.cancel()
+        server.shutdown()
         WatchProgressRepository.clearLocalState()
     }
 
@@ -55,12 +70,12 @@ class PlayerSubtitleRestoreTest {
         assertTrue(runtime.isUserExplicitSubtitleSelection)
 
         val controller = advanceToEpisodeTwo(runtime)
-        runtime.refreshTracks()
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
+        runtime.refreshTracksAndAwaitAttachment()
 
         assertEquals("tt2026:1:2", runtime.activeVideoId)
         assertEquals(listOf(episodeTwoSubtitle.url), runtime.addonSubtitles.map { it.url })
-        assertEquals(episodeTwoSubtitle.url, controller.subtitleUrls.lastOrNull())
+        assertEquals(prepared(episodeTwoSubtitle), controller.subtitleUrls.lastOrNull())
     }
 
     @Test
@@ -68,9 +83,9 @@ class PlayerSubtitleRestoreTest {
         val runtime = runtime()
         val controller = advanceToEpisodeTwo(runtime)
 
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
-        assertEquals(listOf(episodeTwoSubtitle.url), controller.subtitleUrls)
+        assertEquals(listOf(prepared(episodeTwoSubtitle)), controller.subtitleUrls)
     }
 
     @Test
@@ -81,9 +96,9 @@ class PlayerSubtitleRestoreTest {
         reopened.playerController = controller
         reopened.isLoadingAddonSubtitles = true
 
-        reopened.refreshTracks()
+        reopened.refreshTracksAndAwaitAttachment()
 
-        assertEquals(listOf(episodeOneSubtitle.url), controller.subtitleUrls)
+        assertEquals(listOf(prepared(episodeOneSubtitle)), controller.subtitleUrls)
     }
 
     @Test
@@ -95,22 +110,22 @@ class PlayerSubtitleRestoreTest {
         runtime.addonSubtitles = listOf(otherProvider)
         runtime.isLoadingAddonSubtitles = true
 
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
         assertTrue(controller.subtitleUrls.isEmpty())
         assertFalse(runtime.trackPreferenceRestoreApplied)
         assertFalse(runtime.preferredSubtitleSelectionApplied)
 
         runtime.addonSubtitles = listOf(otherProvider, episodeTwoSubtitle)
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
-        assertEquals(listOf(episodeTwoSubtitle.url), controller.subtitleUrls)
+        assertEquals(listOf(prepared(episodeTwoSubtitle)), controller.subtitleUrls)
         assertTrue(runtime.trackPreferenceRestoreApplied)
 
         runtime.isLoadingAddonSubtitles = false
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
-        assertEquals(listOf(episodeTwoSubtitle.url), controller.subtitleUrls)
+        assertEquals(listOf(prepared(episodeTwoSubtitle)), controller.subtitleUrls)
     }
 
     @Test
@@ -124,9 +139,9 @@ class PlayerSubtitleRestoreTest {
             episodeTwoSubtitle,
         )
 
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
-        assertEquals(listOf(episodeTwoSubtitle.url), controller.subtitleUrls)
+        assertEquals(listOf(prepared(episodeTwoSubtitle)), controller.subtitleUrls)
     }
 
     @Test
@@ -138,16 +153,16 @@ class PlayerSubtitleRestoreTest {
         runtime.addonSubtitles = listOf(replacement)
         runtime.isLoadingAddonSubtitles = true
 
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
         assertTrue(controller.subtitleUrls.isEmpty())
         assertFalse(runtime.trackPreferenceRestoreApplied)
 
         runtime.isLoadingAddonSubtitles = false
 
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
-        assertEquals(listOf(replacement.url), controller.subtitleUrls)
+        assertEquals(listOf(prepared(replacement)), controller.subtitleUrls)
     }
 
     @Test
@@ -157,7 +172,7 @@ class PlayerSubtitleRestoreTest {
         val controller = advanceToEpisodeTwo(runtime)
         runtime.addonSubtitles = emptyList()
 
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
         assertTrue(controller.subtitleUrls.isEmpty())
         assertFalse(runtime.isUserExplicitSubtitleSelection)
@@ -170,11 +185,37 @@ class PlayerSubtitleRestoreTest {
         runtime.persistInternalSubtitlePreference(null)
         val controller = advanceToEpisodeTwo(runtime)
 
-        runtime.refreshTracks()
+        runtime.refreshTracksAndAwaitAttachment()
 
         assertTrue(controller.subtitleUrls.isEmpty())
         assertEquals(listOf(-1), controller.subtitleSelections)
         assertTrue(runtime.isUserExplicitSubtitleSelection)
+    }
+
+    private fun PlayerScreenRuntime.refreshTracksAndAwaitAttachment() {
+        refreshTracks()
+        runBlocking { withTimeout(5_000) { subtitleAttachmentJob?.join() } }
+    }
+
+    private fun prepared(subtitle: AddonSubtitle): String = runBlocking {
+        withTimeout(5_000) { prepareInternetSubtitle(subtitle) }
+    }
+
+    @Test
+    fun automaticSelectionHonorsHindiAndJapaneseInsteadOfHardcodedEnglish() {
+        for (language in listOf("hi", "ja")) {
+            val runtime = runtime()
+            val controller = advanceToEpisodeTwo(runtime)
+            val preferred = episodeTwoSubtitle.copy(language = language)
+            runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+                preferredSubtitleLanguage = language,
+                secondaryPreferredSubtitleLanguage = "none",
+            )
+            runtime.addonSubtitles = listOf(episodeTwoSubtitle, preferred)
+            runtime.refreshTracksAndAwaitAttachment()
+            assertEquals(preferred.selectionKey, runtime.selectedAddonSubtitleId)
+            assertEquals(listOf(prepared(preferred)), controller.subtitleUrls)
+        }
     }
 
     private fun advanceToEpisodeTwo(runtime: PlayerScreenRuntime): RecordingController {
@@ -242,7 +283,7 @@ class PlayerSubtitleRestoreTest {
 
     private fun subtitle(episode: Int) = AddonSubtitle(
         id = "episode-$episode",
-        url = "https://example.com/episode-$episode.srt",
+        url = server.url("/episode-$episode.srt").toString(),
         language = "en",
         display = "English",
         addonName = "Test",

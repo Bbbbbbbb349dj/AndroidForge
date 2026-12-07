@@ -99,8 +99,8 @@ internal fun retryAfterDelayMillis(
     } else {
         null
     }
-    return (secondsDelay ?: dateDelay ?: fallbackDelayMs.coerceAtLeast(0L))
-        .coerceAtMost(MaximumFallbackDelayMs)
+    // The fallback is bounded; an explicit server cooldown must not be shortened.
+    return secondsDelay ?: dateDelay ?: fallbackDelayMs.coerceIn(0L, MaximumFallbackDelayMs)
 }
 
 internal fun backendRetryDelayMillis(

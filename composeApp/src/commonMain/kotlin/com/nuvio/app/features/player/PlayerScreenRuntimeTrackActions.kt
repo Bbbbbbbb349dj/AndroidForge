@@ -209,17 +209,7 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
 ) {
     if (isUserExplicitSubtitleSelection) return
 
-    val preferredSubtitleLanguage = normalizeLanguageCode(
-        playerSettingsUiState.preferredSubtitleLanguage,
-    )
-    val preferredSubtitleTargets = if (
-        preferredSubtitleLanguage == SubtitleLanguageOption.NONE ||
-        preferredSubtitleLanguage == SubtitleLanguageOption.FORCED
-    ) {
-        emptyList()
-    } else {
-        listOf("en")
-    }
+    val preferredSubtitleTargets = preferredSubtitleTargetsForSettings(playerSettingsUiState)
     val primaryTarget = preferredSubtitleTargets.firstOrNull()
 
     if (preferredSubtitleSelectionApplied) {

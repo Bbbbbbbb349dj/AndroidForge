@@ -2,16 +2,17 @@
 
 ## Active crash investigation
 
-Build320 is reported to crash immediately across all engines/titles on Android16.
-Testing is now authorized, reversing the earlier instruction quoted below. There
-is no verified all-engine crash fix or corrected release yet. Current host evidence:
-2546 executed,56 failures (47715858136); focused protocol/state tests passed
-(47715474584). Android16 full-screen instrumentation is being repaired/run.
-The remaining content below records earlier implementation/delivery history.
+Build320's Android16 crash was reproduced: Media3's Java-default LoadControl
+callback throws during default Exo construction. Source9c32dd4 forwards the modern
+callbacks explicitly; the three new host regression tests pass. API36 all-engine
+runtime rerun47720423435 is pending after correcting a test-only visibility error.
+Full host47719433116:2549 tests,52 failures; focused protocol/state47715474584:24 pass.
+No corrected signed release yet. New production fixes also restore the configured
+Hindi/Japanese automatic subtitle targets and honor explicit server Retry-After.
+Their full host validation is pending. The earlier no-testing instruction is superseded.
 
-Latest user direction: implement production functionality, skip tests/benchmarks/
-repeated audits, then compile and package a release ARM64 APK. Implemented behavior
-may be `IMPLEMENTED_UNVERIFIED`; compilation does not establish playback quality.
+The remaining content below is historical implementation/delivery history, not
+current acceptance evidence.
 
 - Committed/pushed bd6532c: shared scheduler, sparse versioned cache, adaptive
   load control/quality, independent Android-native engine, libmpv shared HTTP,
