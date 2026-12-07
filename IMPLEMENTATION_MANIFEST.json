@@ -714,12 +714,20 @@
     "api36_run": 47724011327,
     "api36_result": "PASS:7/7; three full-screen lifecycle tests and four real default-profile engine playback tests. Exo and native require first-frame callback; libmpv requires playback progress, not a fabricated presentation timestamp.",
     "host_run": 47724014117,
-    "host_result": "2552 tests completed,45 failed. Default-load-control,subtitle restore/cache and controller-delivery regressions pass. Lint pending at recording.",
+    "host_result": "2552 tests completed,45 failed. Default-load-control,subtitle restore/cache and controller-delivery regressions pass. Android lint passed.",
     "release_attempt": 47721200423,
     "release_state": "BLOCKED_SIGNING:existing CI-cached release key unavailable; no replacement identity generated and no corrected release APK assembled or published.",
     "limitations": [
       "API36 x86_64 emulator fixture only,not ARM64 physical-device or provider certification.",
       "45 host failures remain unresolved; no whole-contract or zero-crash claim."
-    ]
+    ],
+    "recovery_delivery": {
+      "authorized": true,
+      "package": "com.nuvio.enhanced.recovery",
+      "display_name": "Nuvio Enhanced Recovery",
+      "state": "CONFIGURED_NOT_YET_BUILT",
+      "upgrade_from_build320": false,
+      "signing_backup": "CMS AES256-encrypted backup; private recipient key is never included in source,CI inputs or public release."
+    }
   }
 }

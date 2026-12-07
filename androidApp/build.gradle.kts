@@ -60,6 +60,7 @@ val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").or
 val releaseAppVersionCode = readXcconfigValue(appVersionConfigFile, "CURRENT_PROJECT_VERSION")
     ?.toIntOrNull()
     ?: error("CURRENT_PROJECT_VERSION is missing or invalid in ${appVersionConfigFile.path}")
+val recoveryApk = providers.gradleProperty("nuvio.recoveryApk").orNull == "true"
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
 val buildsReleaseApks = requestedTaskNames.any {
     it.startsWith("assemble", ignoreCase = true) && it.endsWith("Release", ignoreCase = true)
@@ -85,7 +86,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nuvio.enhanced"
+        applicationId = if (recoveryApk) "com.nuvio.enhanced.recovery" else "com.nuvio.enhanced"
+        manifestPlaceholders["appDisplayName"] = if (recoveryApk) "Nuvio Enhanced Recovery" else "Nuvio Enhanced"
+        manifestPlaceholders["localPlayerAffinity"] = if (recoveryApk) "com.nuvio.enhanced.recovery.localplayer" else "com.nuvio.app.localplayer"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode

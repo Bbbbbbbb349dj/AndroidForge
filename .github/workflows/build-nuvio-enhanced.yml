@@ -6,6 +6,16 @@ name: Build Nuvio Enhanced APK
 on:
   workflow_dispatch:
     inputs:
+      recovery_apk:
+        description: "Explicitly authorized separate-install recovery package and new signing identity; NOT an upgrade"
+        required: false
+        type: boolean
+        default: false
+      recovery_signing_recipient:
+        description: "Public X509 PEM recipient for encrypted signing backup (NEVER a private key or password)"
+        required: false
+        type: string
+        default: ""
       publish_delivery_records:
         description: "Upload final delivery records only; no APK download, assembly or tests"
         required: false
@@ -1535,6 +1545,7 @@ jobs:
         distribution: zulu
         java-version: '21'
     - name: Cache persistent Nuvio Enhanced release keystore
+      if: ${{ !inputs.recovery_apk }}
       uses: actions/cache@v4
       with:
         path: ~/.nuvio-signing
@@ -1543,6 +1554,7 @@ jobs:
           nuvio-enhanced-release-keystore-
         save-always: true
     - name: Configure persistent release signing keystore
+      if: ${{ !inputs.recovery_apk }}
       id: signing
       env:
         SECRET_KEYSTORE_B64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
@@ -1584,6 +1596,61 @@ jobs:
         echo "NUVIO_RELEASE_STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
         echo "NUVIO_RELEASE_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
         echo "NUVIO_RELEASE_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+    - name: Restore separate recovery signing identity
+      if: ${{ inputs.recovery_apk }}
+      id: recovery-signing-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.nuvio-recovery-signing
+        key: nuvio-recovery-release-keystore-v1
+    - name: Configure authorized recovery signing and encrypted offline backup
+      if: ${{ inputs.recovery_apk }}
+      env:
+        RECIPIENT_CERTIFICATE: ${{ inputs.recovery_signing_recipient }}
+      run: |
+        set -euo pipefail
+        umask 077
+        DIR="$HOME/.nuvio-recovery-signing"
+        mkdir -p "$DIR" output
+        printf '%s\n' "$RECIPIENT_CERTIFICATE" > "$RUNNER_TEMP/recovery-recipient.pem"
+        openssl x509 -in "$RUNNER_TEMP/recovery-recipient.pem" -noout -checkend 86400
+        if [[ ! -s "$DIR/recovery.p12" || ! -s "$DIR/recovery.pass" ]]; then
+          if [[ -f docs/releases/recovery-signer.json ]]; then
+            echo '::error::Pinned recovery identity is missing. Restore its encrypted backup; refusing another identity.'
+            exit 1
+          fi
+          openssl rand -hex 32 > "$DIR/recovery.pass"
+          PASS=$(cat "$DIR/recovery.pass")
+          echo "::add-mask::$PASS"
+          keytool -genkeypair -storetype PKCS12 -keystore "$DIR/recovery.p12" \
+            -storepass "$PASS" -keypass "$PASS" -alias nuviorecovery \
+            -keyalg RSA -keysize 4096 -validity 10000 \
+            -dname 'CN=Nuvio Enhanced Recovery, O=Nuvio Recovery, C=IN' -noprompt
+        fi
+        PASS=$(cat "$DIR/recovery.pass")
+        echo "::add-mask::$PASS"
+        printf 'nuviorecovery\n' > "$DIR/alias.txt"
+        tar -C "$DIR" -cf "$RUNNER_TEMP/recovery-signing.tar" recovery.p12 recovery.pass alias.txt
+        openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/recovery-signing.tar" \
+          -outform DER -out output/RECOVERY_SIGNING_BACKUP.cms "$RUNNER_TEMP/recovery-recipient.pem"
+        rm -f "$RUNNER_TEMP/recovery-signing.tar"
+        printf 'NUVIO_RELEASE_STORE_FILE=%s\nNUVIO_RELEASE_STORE_PASSWORD=%s\nNUVIO_RELEASE_KEY_ALIAS=nuviorecovery\nNUVIO_RELEASE_KEY_PASSWORD=%s\n' \
+          "$DIR/recovery.p12" "$PASS" "$PASS" >> "$GITHUB_ENV"
+        echo 'RECOVERY_APK=true' >> "$GITHUB_ENV"
+        echo 'APK_PACKAGE=com.nuvio.enhanced.recovery' >> "$GITHUB_ENV"
+    - name: Preserve recovery identity cache before compiling (encrypted backup is also published)
+      if: ${{ inputs.recovery_apk && steps.recovery-signing-cache.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.nuvio-recovery-signing
+        key: nuvio-recovery-release-keystore-v1
+    - name: Preserve encrypted recovery signing backup even if compilation later fails
+      if: ${{ inputs.recovery_apk }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: encrypted-recovery-signing-backup
+        path: output/RECOVERY_SIGNING_BACKUP.cms
+        retention-days: 90
     - name: Use actual repaired checkout, not historical reconstruction
       id: source
       run: |
@@ -1645,7 +1712,7 @@ jobs:
     - name: Assemble signed full ARM64 APK without optional tests
       run: |
         set -euo pipefail
-        ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+        ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -Pnuvio.recoveryApk=${RECOVERY_APK:-false} \
           -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease \
           --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/interface-build.log"
     - name: Publish compiler diagnostics
@@ -1676,7 +1743,30 @@ jobs:
         sha256sum output/*.apk > output/SHA256SUMS.txt
         cp IMPLEMENTATION_MANIFEST.json IMPLEMENTATION_STATUS.md KNOWN_LIMITATIONS.md output/
         git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.32-source.zip
-        printf 'Source: %s\nVersion: %s (%s)\nPackage: com.nuvio.enhanced\nTests: separate host/emulator runs; see commit checks\nPhysical-device verification: not run\n' "$GITHUB_SHA" "$BUILD_VERSION_NAME" "$BUILD_VERSION_CODE" > output/BUILD.txt
+        printf 'Source: %s\nVersion: %s (%s)\nPackage: %s\nTests: separate host/emulator runs; see commit checks\nPhysical-device verification: not run\n' "$GITHUB_SHA" "$BUILD_VERSION_NAME" "$BUILD_VERSION_CODE" "${APK_PACKAGE:-com.nuvio.enhanced}" > output/BUILD.txt
+    - name: Verify recovery package and record public signer fingerprint
+      if: ${{ inputs.recovery_apk }}
+      run: |
+        set -euo pipefail
+        APK=output/Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk
+        SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+        "$SIGNER" verify --verbose --print-certs "$APK" > output/SIGNATURE.txt
+        "$(dirname "$SIGNER")/aapt" dump badging "$APK" > output/INSTALL_METADATA.txt
+        python3 - <<'PY_RECOVERY'
+        import json, re
+        from pathlib import Path
+        text = Path('output/SIGNATURE.txt').read_text()
+        assert 'Number of signers: 1' in text
+        assert 'Verified using v2 scheme (APK Signature Scheme v2): true' in text
+        assert 'Verified using v3 scheme (APK Signature Scheme v3): true' in text
+        fingerprint = re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)', text).group(1)
+        assert fingerprint != '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328'
+        if Path('docs/releases/recovery-signer.json').exists():
+            assert fingerprint == json.loads(Path('docs/releases/recovery-signer.json').read_text())['sha256']
+        metadata = Path('output/INSTALL_METADATA.txt').read_text()
+        assert "name='com.nuvio.enhanced.recovery'" in metadata.splitlines()[0]
+        Path('output/RECOVERY_SIGNING.json').write_text(json.dumps(dict(sha256=fingerprint, package='com.nuvio.enhanced.recovery', upgrade_from_build320=False), indent=2)+'\n')
+        PY_RECOVERY
     - name: Publish packaging diagnostics
       if: failure()
       uses: actions/github-script@v7
@@ -1721,12 +1811,17 @@ jobs:
           const filename = 'Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk';
           const bytes = fs.readFileSync('output/' + filename);
           const metadata = {filename, source_sha: context.sha, version: process.env.BUILD_VERSION_NAME, version_code: Number(process.env.BUILD_VERSION_CODE),
-            package: 'com.nuvio.enhanced', architecture: 'arm64-v8a', size_bytes: bytes.length,
+            package: process.env.APK_PACKAGE || 'com.nuvio.enhanced', architecture: 'arm64-v8a', size_bytes: bytes.length,
             sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
             artifact_url: process.env.APK_ARTIFACT_URL, optional_parts_artifact: 'Nuvio-Enhanced-v1.32-20MiB-parts',
             tests: 'executed separately; consult host/emulator checks for the production source', device_verification: 'no physical-device certification',
             upstream_commit: '56822a42f03e3af34abea3e647403d8d5b0473cd',
             feature_parity: 'source integration candidate; runtime parity not established'};
+          if (fs.existsSync('output/RECOVERY_SIGNING.json')) {
+            await github.rest.checks.create({...context.repo, head_sha: context.sha,
+              name: 'recovery-signing-identity', status: 'completed', conclusion: 'success',
+              output: {title: 'Separate-install recovery public signing identity', summary: '```json\n' + fs.readFileSync('output/RECOVERY_SIGNING.json', 'utf8') + '\n```'}});
+          }
           await github.rest.checks.create({...context.repo, head_sha: context.sha,
             name: 'interface-apk-download', status: 'completed', conclusion: 'success',
             output: {title: filename, summary: '```json\n' + JSON.stringify(metadata, null, 2) + '\n```'}});
@@ -1816,6 +1911,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       BUILD_RUN: ${{ inputs.publish_interface_run }}
+      RECOVERY_APK: ${{ inputs.recovery_apk }}
     steps:
       - name: Identify successful source build
         shell: bash
@@ -1863,7 +1959,11 @@ jobs:
           "$SIGNER" verify --verbose --print-certs "$APK" | tee output/SIGNATURE.txt
           # The existing v1.31 signing identity must remain upgrade-compatible.
           grep -Fx 'Number of signers: 1' output/SIGNATURE.txt
-          grep -qi 'certificate SHA-256 digest: 2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328' output/SIGNATURE.txt
+          if [[ "$RECOVERY_APK" != true ]]; then
+            grep -qi 'certificate SHA-256 digest: 2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328' output/SIGNATURE.txt
+          else
+            test -s output/RECOVERY_SIGNING_BACKUP.cms
+          fi
           "$(dirname "$SIGNER")/aapt" dump badging "$APK" > output/INSTALL_METADATA.txt
           python3 - <<'PYTHON'
           import os, re, zipfile
@@ -1872,7 +1972,17 @@ jobs:
           print(text)
           package = next(line for line in text.splitlines() if line.startswith('package:'))
           fields = dict(re.findall(r"([A-Za-z0-9_]+)='([^']*)'", package))
-          assert fields.get('name') == 'com.nuvio.enhanced', fields
+          recovery = os.environ.get('RECOVERY_APK') == 'true'
+          expected_package = 'com.nuvio.enhanced.recovery' if recovery else 'com.nuvio.enhanced'
+          assert fields.get('name') == expected_package, fields
+          if recovery:
+              import json
+              signing = json.loads(Path('output/RECOVERY_SIGNING.json').read_text())
+              assert signing['package'] == expected_package and signing['upgrade_from_build320'] is False
+              actual = re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)', Path('output/SIGNATURE.txt').read_text()).group(1)
+              assert actual == signing['sha256']
+              assert actual != '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328'
+              assert Path('output/RECOVERY_SIGNING_BACKUP.cms').stat().st_size > 0
           with zipfile.ZipFile('output/Nuvio-Enhanced-v1.32-source.zip') as source:
               config = source.read('iosApp/Configuration/Version.xcconfig').decode()
               props = source.read('gradle.properties').decode()
@@ -1887,13 +1997,19 @@ jobs:
           sha256sum --check output/SHA256SUMS.txt
           # Preserve this one successfully assembled APK. The source's gradle.properties
           # override embeds versionName 1.29; label the delivery by its actual versionCode.
+          PREFIX=Nuvio-Enhanced
+          [[ "$RECOVERY_APK" != true ]] || PREFIX=Nuvio-Recovery
+          echo "APK_PREFIX=$PREFIX" >> "$GITHUB_ENV"
           CODE=$(sed -n "s/^package: .*versionCode='\([^']*\)'.*/\1/p" output/INSTALL_METADATA.txt)
           [[ "$CODE" =~ ^[0-9]+$ ]]
-          mv "$APK" "output/Nuvio-Enhanced-build${CODE}-full-arm64-v8a-release.apk"
-          mv output/Nuvio-Enhanced-v1.32-source.zip "output/Nuvio-Enhanced-build${CODE}-source.zip"
+          mv "$APK" "output/${PREFIX}-build${CODE}-full-arm64-v8a-release.apk"
+          mv output/Nuvio-Enhanced-v1.32-source.zip "output/${PREFIX}-build${CODE}-source.zip"
           sha256sum output/*.apk > output/SHA256SUMS.txt
-          for file in apk-parts/*.part-*; do mv "$file" "${file/v1.32/build${CODE}}"; done
-          sed -i "s/v1.32/build${CODE}/g" apk-parts/REASSEMBLE.txt
+          for file in apk-parts/*.part-*; do
+            renamed="${file/v1.32/build${CODE}}"
+            mv "$file" "${renamed/Nuvio-Enhanced/$PREFIX}"
+          done
+          sed -i "s/v1.32/build${CODE}/g;s/Nuvio-Enhanced/$PREFIX/g" apk-parts/REASSEMBLE.txt
       - name: Publish APK, source and transport parts
         shell: bash
         run: |
@@ -1903,30 +2019,42 @@ jobs:
           cat output/BUILD.txt
           ls -l output/ apk-parts/
           grep -Fx "Source: $APK_SOURCE_SHA" output/BUILD.txt
+          DELIVERY='Uses the existing signing identity for an in-place upgrade from build320.'
+          PACKAGE=com.nuvio.enhanced
+          if [[ "$RECOVERY_APK" == true ]]; then
+            DELIVERY='SEPARATE INSTALL: new package/signing identity. Does NOT update or overwrite build320. Existing app and data stay untouched; settings are not automatically shared.'
+            PACKAGE=com.nuvio.enhanced.recovery
+          fi
           cat > release-notes.md <<EOF
           Signed ARM64 playback startup crash fix — build$APK_VERSION_CODE.
           Embedded versionName:$APK_VERSION_NAME; versionCode:$APK_VERSION_CODE.
-          Uses the existing signing identity for an in-place upgrade from build320.
+          $DELIVERY
 
           Source: $APK_SOURCE_SHA
           Build: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN
-          Package: com.nuvio.enhanced
+          Package: $PACKAGE
 
           Download the full .apk to install. The .part-* files are optional 20 MiB
           transport chunks, not installable individually; see REASSEMBLE.txt.
           The source ZIP corresponds to the APK commit.
 
           Fixes the reproduced adaptive LoadControl Java-default callback crash.
-          Host and Android16 emulator testing run separately; see the source commit
-          checks and current limitations for actual outcomes and remaining failures.
+          Production playback source73bf52a passed7/7 API36 emulator startup/playback tests:
+          https://github.com/$GH_REPO/actions/runs/47724011327
+          Full host47724014117:2552 tests,45 failures; Android lint passed.
+          Those45 failures are unresolved,not waived. Separate-install packaging and
+          signature checks do not certify physical ARM64 playback or all providers.
+          RECOVERY_SIGNING_BACKUP.cms is an encrypted signing backup,not an APK.
+          Its private decryption key is kept out of this public repository/release.
           No physical-device or whole-contract reliability certification is claimed.
           EOF
           tag="nuvio-enhanced-build${APK_VERSION_CODE}-apk"
+          [[ "$RECOVERY_APK" != true ]] || tag="nuvio-recovery-build${APK_VERSION_CODE}-apk"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt --clobber
           else
             gh release create "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt \
-              --target "$APK_SOURCE_SHA" --title "Nuvio Enhanced playback startup fix — build${APK_VERSION_CODE} ARM64 APK" --notes-file release-notes.md
+              --target "$APK_SOURCE_SHA" --title "$APK_PREFIX playback startup fix — build${APK_VERSION_CODE} ARM64 APK" --prerelease --notes-file release-notes.md
           fi
       - name: Report release publication result
         if: always()

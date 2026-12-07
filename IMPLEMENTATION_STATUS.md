@@ -10,13 +10,18 @@ and local,libmpv remote,AndroidNative remote). These are synthetic fixtures on a
 API36 x86_64 emulator,not all-title/provider or physical ARM64 certification.
 
 Full host47724014117:2552 tests,45 failures; new default-load-control,subtitle
-restore/cache,language and controller-delivery regressions pass. Lint was still
-running at this recording. Python QA30/30; focused protocol/state24/24 previously.
+restore/cache,language and controller-delivery regressions pass. Android lint passed. Python QA30/30; focused protocol/state24/24 previously.
 
 **Corrected signed APK blocked:** build321 attempt47721200423 stopped before assembly
 because the original release signing key is absent from CI. Remaining cache inventory
 and153 artifact names contain no signing-key backup. No new identity was generated;
 no build321 release exists. Build320 remains the known-broken published binary.
+
+The user subsequently authorized a **separate-install recovery APK**,not an upgrade.
+Opt-in `nuvio.recoveryApk=true` uses `com.nuvio.enhanced.recovery` and the launcher
+name Nuvio Enhanced Recovery. A new signing identity gets an encrypted offline
+backup; its private recipient key stays out of Git/CI/public artifacts. Packaging
+is configured but not assembled or published at this recording.
 
 The remaining content below is historical implementation/delivery history, not
 current acceptance evidence.

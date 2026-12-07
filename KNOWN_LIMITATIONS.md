@@ -8,8 +8,10 @@
   Attempt47721200423 stopped before assembly. No new signer was generated. Checked
   remaining caches and153 artifact names yielded no signing-key backup. Changing
   signing/app identity requires an explicit delivery decision; do not imply upgrade.
+  The user authorized a separate-install recovery package `com.nuvio.enhanced.recovery`;
+  its packaging is configured,not yet built. The original app/data remain separate.
 - Full host47724014117 executed2552 tests with45 failures. New targeted regressions
-  pass; lint was pending at recording. Focused protocol/state47715474584 passed24.
+  pass; Android lint passed. Focused protocol/state47715474584 passed24.
   Earlier run47717209410 measured24 custom-buffer Exo first-frame samples on API36,
   not all-engine/device proof. No claim of zero crashes or complete coverage.
 - Build320 and its exact source ZIP are published on GitHub Release
