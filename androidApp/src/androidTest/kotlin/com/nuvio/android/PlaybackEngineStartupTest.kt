@@ -13,7 +13,6 @@ import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.PlayerSettingsRepository
-import com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -21,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Default profiles, unlike the latency fixture's explicit custom buffer bypass. */
+/** Default profiles on the data-cleared fixture app, unlike the latency test's custom-buffer bypass. */
 @RunWith(AndroidJUnit4::class)
 class PlaybackEngineStartupTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -39,9 +38,7 @@ class PlaybackEngineStartupTest {
             file.outputStream().use(input::copyTo)
         }
         PlayerSettingsRepository.ensureLoaded()
-        NuvioEnhancedSettingsRepository.ensureLoaded()
         val old = PlayerSettingsRepository.uiState.value
-        val oldMemorySafe = NuvioEnhancedSettingsRepository.uiState.value.androidMemorySafeBufferEnabled
         val visible = mutableStateOf(true)
         var controller: PlayerEngineController? = null
         var snapshot = PlayerPlaybackSnapshot()
@@ -52,7 +49,6 @@ class PlaybackEngineStartupTest {
             PlayerSettingsRepository.setVodDiskCacheEnabled(false)
             PlayerSettingsRepository.setUseLibass(false)
             PlayerSettingsRepository.setUseLibmpvAss(false)
-            NuvioEnhancedSettingsRepository.setAndroidMemorySafeBufferEnabled(false)
             compose.setContent {
                 if (visible.value) PlatformPlayerSurface(
                     sourceUrl = if (local) Uri.fromFile(file).toString() else "$base/media/compatible-faststart.mp4",
@@ -84,7 +80,6 @@ class PlaybackEngineStartupTest {
             PlayerSettingsRepository.setVodDiskCacheEnabled(old.vodDiskCacheEnabled)
             PlayerSettingsRepository.setUseLibass(old.useLibass)
             PlayerSettingsRepository.setUseLibmpvAss(old.useLibmpvAss)
-            NuvioEnhancedSettingsRepository.setAndroidMemorySafeBufferEnabled(oldMemorySafe)
             file.delete()
         }
     }
