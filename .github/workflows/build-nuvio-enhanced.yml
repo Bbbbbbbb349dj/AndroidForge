@@ -1599,7 +1599,11 @@ jobs:
         PROPS
         # Refuse accidental use of the old release tree.
         test -f composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerBottomActionRow.kt
-        grep -q 'CURRENT_PROJECT_VERSION=320' iosApp/Configuration/Version.xcconfig
+        CODE=$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)
+        NAME=$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)
+        [[ "$CODE" =~ ^[0-9]+$ && "$NAME" =~ ^[0-9]+([.][0-9]+)*$ ]]
+        (( CODE >= 321 ))
+        printf 'BUILD_VERSION_CODE=%s\nBUILD_VERSION_NAME=%s\n' "$CODE" "$NAME" >> "$GITHUB_ENV"
     - name: Accept Android SDK licenses & ensure CMake 3.22.1
       run: |
         set -euo pipefail
@@ -1672,7 +1676,7 @@ jobs:
         sha256sum output/*.apk > output/SHA256SUMS.txt
         cp IMPLEMENTATION_MANIFEST.json IMPLEMENTATION_STATUS.md KNOWN_LIMITATIONS.md output/
         git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.32-source.zip
-        printf 'Source: %s\nVersion: 1.32 (320)\nPackage: com.nuvio.enhanced\nTests: not run per user instruction\nDevice verification: not run\n' "$GITHUB_SHA" > output/BUILD.txt
+        printf 'Source: %s\nVersion: %s (%s)\nPackage: com.nuvio.enhanced\nTests: separate host/emulator runs; see commit checks\nPhysical-device verification: not run\n' "$GITHUB_SHA" "$BUILD_VERSION_NAME" "$BUILD_VERSION_CODE" > output/BUILD.txt
     - name: Publish packaging diagnostics
       if: failure()
       uses: actions/github-script@v7
@@ -1716,11 +1720,11 @@ jobs:
           const crypto = require('crypto');
           const filename = 'Nuvio-Enhanced-v1.32-full-arm64-v8a-release.apk';
           const bytes = fs.readFileSync('output/' + filename);
-          const metadata = {filename, source_sha: context.sha, version: '1.32', version_code: 320,
+          const metadata = {filename, source_sha: context.sha, version: process.env.BUILD_VERSION_NAME, version_code: Number(process.env.BUILD_VERSION_CODE),
             package: 'com.nuvio.enhanced', architecture: 'arm64-v8a', size_bytes: bytes.length,
             sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
             artifact_url: process.env.APK_ARTIFACT_URL, optional_parts_artifact: 'Nuvio-Enhanced-v1.32-20MiB-parts',
-            tests: 'not run per user instruction', device_verification: 'not run',
+            tests: 'executed separately; consult host/emulator checks for the production source', device_verification: 'no physical-device certification',
             upstream_commit: '56822a42f03e3af34abea3e647403d8d5b0473cd',
             feature_parity: 'source integration candidate; runtime parity not established'};
           await github.rest.checks.create({...context.repo, head_sha: context.sha,
@@ -1862,26 +1866,34 @@ jobs:
           grep -qi 'certificate SHA-256 digest: 2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328' output/SIGNATURE.txt
           "$(dirname "$SIGNER")/aapt" dump badging "$APK" > output/INSTALL_METADATA.txt
           python3 - <<'PYTHON'
-          import re
+          import os, re, zipfile
           from pathlib import Path
           text = Path('output/INSTALL_METADATA.txt').read_text()
           print(text)
           package = next(line for line in text.splitlines() if line.startswith('package:'))
           fields = dict(re.findall(r"([A-Za-z0-9_]+)='([^']*)'", package))
           assert fields.get('name') == 'com.nuvio.enhanced', fields
-          assert fields.get('versionCode') == '320' and fields.get('versionName') == '1.29', fields
+          with zipfile.ZipFile('output/Nuvio-Enhanced-v1.32-source.zip') as source:
+              config = source.read('iosApp/Configuration/Version.xcconfig').decode()
+              props = source.read('gradle.properties').decode()
+          code = re.search(r'^CURRENT_PROJECT_VERSION=(\d+)$', config, re.M).group(1)
+          name = re.search(r'^nuvio.app.versionName=([^\r\n]+)$', props, re.M).group(1)
+          assert fields.get('versionCode') == code and fields.get('versionName') == name, fields
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write(f'APK_VERSION_CODE={code}\nAPK_VERSION_NAME={name}\n')
           native = next(line for line in text.splitlines() if line.startswith('native-code:'))
           assert re.findall(r"'([^']*)'", native) == ['arm64-v8a'], native
           PYTHON
           sha256sum --check output/SHA256SUMS.txt
           # Preserve this one successfully assembled APK. The source's gradle.properties
           # override embeds versionName 1.29; label the delivery by its actual versionCode.
-          mv "$APK" output/Nuvio-Enhanced-build320-full-arm64-v8a-release.apk
-          mv output/Nuvio-Enhanced-v1.32-source.zip output/Nuvio-Enhanced-build320-source.zip
+          CODE=$(sed -n "s/^package: .*versionCode='\([^']*\)'.*/\1/p" output/INSTALL_METADATA.txt)
+          [[ "$CODE" =~ ^[0-9]+$ ]]
+          mv "$APK" "output/Nuvio-Enhanced-build${CODE}-full-arm64-v8a-release.apk"
+          mv output/Nuvio-Enhanced-v1.32-source.zip "output/Nuvio-Enhanced-build${CODE}-source.zip"
           sha256sum output/*.apk > output/SHA256SUMS.txt
-          sed -i 's/Version: 1.32 (320)/Version: 1.29 (320)/' output/BUILD.txt
-          for file in apk-parts/*.part-*; do mv "$file" "${file/v1.32/build320}"; done
-          sed -i 's/v1.32/build320/g' apk-parts/REASSEMBLE.txt
+          for file in apk-parts/*.part-*; do mv "$file" "${file/v1.32/build${CODE}}"; done
+          sed -i "s/v1.32/build${CODE}/g" apk-parts/REASSEMBLE.txt
       - name: Publish APK, source and transport parts
         shell: bash
         run: |
@@ -1892,10 +1904,9 @@ jobs:
           ls -l output/ apk-parts/
           grep -Fx "Source: $APK_SOURCE_SHA" output/BUILD.txt
           cat > release-notes.md <<EOF
-          Signed ARM64 playback-overhaul build320. Embedded versionName:1.29;
-          versionCode:320. The existing Gradle override controls the displayed version,
-          not the filename. This is newer than the previous code310 build and uses
-          the same signing certificate; no APK rebuild was done just to change a label.
+          Signed ARM64 playback startup crash fix — build$APK_VERSION_CODE.
+          Embedded versionName:$APK_VERSION_NAME; versionCode:$APK_VERSION_CODE.
+          Uses the existing signing identity for an in-place upgrade from build320.
 
           Source: $APK_SOURCE_SHA
           Build: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN
@@ -1905,20 +1916,17 @@ jobs:
           transport chunks, not installable individually; see REASSEMBLE.txt.
           The source ZIP corresponds to the APK commit.
 
-          Functionally integrated but untested playback-overhaul candidate.
-          Tests, benchmarks and device verification were not run, as requested.
-          Compilation/packaging do not prove playback reliability or performance.
-          See IMPLEMENTATION_MANIFEST.json and KNOWN_LIMITATIONS.md for per-item
-          status and genuine implementation boundaries. Original UI, providers,
-          CloudStream extensions/discovery and subtitle workflows are retained.
-          VLC and the standalone CloudStream player are removed.
+          Fixes the reproduced adaptive LoadControl Java-default callback crash.
+          Host and Android16 emulator testing run separately; see the source commit
+          checks and current limitations for actual outcomes and remaining failures.
+          No physical-device or whole-contract reliability certification is claimed.
           EOF
-          tag=nuvio-enhanced-build320-apk
+          tag="nuvio-enhanced-build${APK_VERSION_CODE}-apk"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt --clobber
           else
             gh release create "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt \
-              --target "$APK_SOURCE_SHA" --title "Nuvio Enhanced playback overhaul — build320 ARM64 APK" --notes-file release-notes.md
+              --target "$APK_SOURCE_SHA" --title "Nuvio Enhanced playback startup fix — build${APK_VERSION_CODE} ARM64 APK" --notes-file release-notes.md
           fi
       - name: Report release publication result
         if: always()
