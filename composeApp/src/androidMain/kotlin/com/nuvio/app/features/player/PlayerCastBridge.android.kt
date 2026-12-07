@@ -93,6 +93,9 @@ internal class PlayerCastBridge(private val hostContext: Context) {
     private var session: CastSession? = null
     private var client: RemoteMediaClient? = null
     private var delegate: PlayerEngineController? = null
+    private var exposedController: PlayerEngineController? = null
+    private var sinksBound = false
+    private var controllerDeliveryPending = false
     private var source: PlayerCastSource? = null
     private var nowPlaying: PlayerNowPlayingInfo? = null
     private var snapshotSink: (PlayerPlaybackSnapshot) -> Unit = {}
@@ -187,18 +190,25 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         this.source = source
         this.snapshotSink = snapshotSink
         this.controllerSink = controllerSink
+        sinksBound = true
+        if (controllerDeliveryPending) {
+            controllerDeliveryPending = false
+            exposedController?.let(controllerSink)
+        }
         if (changed && started) refreshMode()
     }
 
     fun onLocalControllerReady(controller: PlayerEngineController) {
         delegate = controller
-        controllerSink(
-            if (controller is AutoSyncPlayerController) {
-                AutoSyncCastAwareController(controller, this, controller)
-            } else {
-                PlayerCastAwareController(controller, this)
-            },
-        )
+        val exposed = if (controller is AutoSyncPlayerController) {
+            AutoSyncCastAwareController(controller, this, controller)
+        } else {
+            PlayerCastAwareController(controller, this)
+        }
+        exposedController = exposed
+        // A child LaunchedEffect can publish before the parent SideEffect binds
+        // its sinks. Keep that one controller instead of silently dropping it.
+        if (sinksBound) controllerSink(exposed) else controllerDeliveryPending = true
         if (isCasting) controller.pause()
     }
 

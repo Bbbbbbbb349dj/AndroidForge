@@ -55,7 +55,10 @@ class PlaybackEngineStartupTest {
                     playbackEngine = engine,
                     playWhenReady = true,
                     modifier = Modifier.fillMaxSize(),
-                    onControllerReady = { controller = it },
+                    onControllerReady = {
+                        controller = it
+                        android.util.Log.i("PlaybackFixture", "controller requested=$engine actual=${it.playbackEngine} type=${it.javaClass.name}")
+                    },
                     onSnapshot = { snapshot = it },
                     onError = { error = it },
                 )
@@ -63,10 +66,11 @@ class PlaybackEngineStartupTest {
             compose.waitUntil(30_000) {
                 compose.runOnIdle {
                     error?.let { throw AssertionError("$engine startup failed: $it") }
-                    snapshot.positionMs >= 500L && !snapshot.isLoading
+                    controller != null && snapshot.positionMs >= 500L && !snapshot.isLoading
                 }
             }
             compose.runOnIdle {
+                assertNotNull("Controller readiness is required independently of snapshot progress", controller)
                 assertEquals("An eligible H264 fixture must exercise the requested engine", engine, controller?.playbackEngine)
                 if (engine != AndroidPlaybackEngine.Libmpv) {
                     assertNotNull("Actual Android renderer callback required", snapshot.startupProgress?.firstFrameAtMs)

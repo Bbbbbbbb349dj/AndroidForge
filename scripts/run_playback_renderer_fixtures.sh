@@ -44,22 +44,27 @@ adb logcat -c
 screen_failed=0
 # Separate instrumentation processes: a crash in one engine must not hide the others.
 for method in exoPlayerScreenSurvivesStartupAndReentry libmpvPlayerScreenSurvivesStartupAndReentry androidNativePlayerScreenSurvivesStartupAndReentry; do
-  adb shell am instrument -w -r \
+  timeout 180 adb shell am instrument -w -r \
     -e class "com.nuvio.android.PlayerScreenStartupTest#$method" \
     -e fixture_url http://127.0.0.1:8088 \
     "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" \
-    | tee "playback-renderer-evidence/screen-$method.txt"
+    | tee "playback-renderer-evidence/screen-$method.txt" || screen_failed=1
   grep -q 'OK (1 test)' "playback-renderer-evidence/screen-$method.txt" || screen_failed=1
   adb logcat -d -b all > "playback-renderer-evidence/logcat-$method.txt"
   adb exec-out run-as com.nuviodebug.com cat shared_prefs/nuvio_local_crash_diagnostics.xml > "playback-renderer-evidence/crash-$method.xml" 2>/dev/null || true
 done
-# Exercise real default buffering and each eligible engine, not only custom-buffer timings.
-adb shell am instrument -w -r \
-  -e class com.nuvio.android.PlaybackEngineStartupTest \
-  -e fixture_url http://127.0.0.1:8088 \
-  "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" \
-  | tee playback-renderer-evidence/screen-default-engine-playback.txt
-grep -q 'OK (4 tests)' playback-renderer-evidence/screen-default-engine-playback.txt || screen_failed=1
+# Isolated processes ensure one engine crash or hang cannot hide the others.
+: > playback-renderer-evidence/screen-default-engine-playback.txt
+for method in exoNetworkDefaultProfilePlays exoLocalDefaultProfilePlays libmpvNetworkPlays androidNativeNetworkPlays; do
+  timeout 180 adb shell am instrument -w -r \
+    -e class "com.nuvio.android.PlaybackEngineStartupTest#$method" \
+    -e fixture_url http://127.0.0.1:8088 \
+    "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" \
+    | tee "playback-renderer-evidence/screen-default-$method.txt" || screen_failed=1
+  grep -q 'OK (1 test)' "playback-renderer-evidence/screen-default-$method.txt" || screen_failed=1
+  cat "playback-renderer-evidence/screen-default-$method.txt" >> playback-renderer-evidence/screen-default-engine-playback.txt
+  adb logcat -d -b all > "playback-renderer-evidence/logcat-default-$method.txt"
+done
 adb logcat -d -b all > playback-renderer-evidence/logcat-default-engine-playback.txt
 adb exec-out run-as com.nuviodebug.com cat shared_prefs/nuvio_local_crash_diagnostics.xml > playback-renderer-evidence/crash-default-engine-playback.xml 2>/dev/null || true
 # Expose the all-engine screen outcome before the longer rendering benchmarks finish.

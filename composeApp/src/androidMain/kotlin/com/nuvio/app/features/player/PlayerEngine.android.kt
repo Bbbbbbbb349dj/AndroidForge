@@ -2272,10 +2272,12 @@ private fun LibmpvPlayerSurface(
         fun dispatchSnapshot(updateKeepScreenOn: Boolean = false) {
             coroutineScope.launch(Dispatchers.Main.immediate) {
                 val snapshot = view.snapshot()
-                latestOnSnapshot.value(snapshot)
-                nowPlayingController?.syncPlayback(snapshot)
-                if (updateKeepScreenOn) {
-                    view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
+                withContext(Dispatchers.Main.immediate) {
+                    latestOnSnapshot.value(snapshot)
+                    nowPlayingController?.syncPlayback(snapshot)
+                    if (updateKeepScreenOn) {
+                        view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
+                    }
                 }
             }
         }
@@ -2444,9 +2446,13 @@ private fun LibmpvPlayerSurface(
         val view = playerViewRef ?: return@LaunchedEffect
         view.setPaused(!latestPlayWhenReady.value)
         val snapshot = view.snapshot()
-        view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
-        latestOnSnapshot.value(snapshot)
-        nowPlayingController?.syncPlayback(snapshot)
+        // snapshot() reads mpv on its dedicated worker. UI publication must be
+        // explicitly main-confined, including under intercepted Compose continuations.
+        withContext(Dispatchers.Main.immediate) {
+            view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
+            latestOnSnapshot.value(snapshot)
+            nowPlayingController?.syncPlayback(snapshot)
+        }
     }
 
     val liveAnimeSettings by PlayerSettingsRepository.uiState.collectAsStateWithLifecycle()
@@ -2504,10 +2510,13 @@ private fun LibmpvPlayerSurface(
         val view = playerViewRef ?: return@LaunchedEffect
         while (isActive) {
             val snapshot = view.snapshot()
-            view.takeRuntimeFailure()?.let { latestOnError.value(it) }
-            latestOnSnapshot.value(snapshot)
-            nowPlayingController?.syncPlayback(snapshot)
-            view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
+            val failure = view.takeRuntimeFailure()
+            withContext(Dispatchers.Main.immediate) {
+                failure?.let { latestOnError.value(it) }
+                latestOnSnapshot.value(snapshot)
+                nowPlayingController?.syncPlayback(snapshot)
+                view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
+            }
             delay(250L)
         }
     }
