@@ -1607,6 +1607,8 @@ jobs:
       if: ${{ inputs.recovery_apk }}
       env:
         RECIPIENT_CERTIFICATE: ${{ inputs.recovery_signing_recipient }}
+        RECOVERY_KEYSTORE_B64: ${{ secrets.NUVIO_RECOVERY_KEYSTORE_BASE64 }}
+        RECOVERY_STORE_PASSWORD: ${{ secrets.NUVIO_RECOVERY_STORE_PASSWORD }}
       run: |
         set -euo pipefail
         umask 077
@@ -1614,6 +1616,11 @@ jobs:
         mkdir -p "$DIR" output
         printf '%s\n' "$RECIPIENT_CERTIFICATE" > "$RUNNER_TEMP/recovery-recipient.pem"
         openssl x509 -in "$RUNNER_TEMP/recovery-recipient.pem" -noout -checkend 86400
+        if [[ -n "${RECOVERY_KEYSTORE_B64:-}" && -n "${RECOVERY_STORE_PASSWORD:-}" ]]; then
+          echo "::add-mask::$RECOVERY_STORE_PASSWORD"
+          printf '%s' "$RECOVERY_KEYSTORE_B64" | base64 -d > "$DIR/recovery.p12"
+          printf '%s' "$RECOVERY_STORE_PASSWORD" > "$DIR/recovery.pass"
+        fi
         if [[ ! -s "$DIR/recovery.p12" || ! -s "$DIR/recovery.pass" ]]; then
           if [[ -f docs/releases/recovery-signer.json ]]; then
             echo '::error::Pinned recovery identity is missing. Restore its encrypted backup; refusing another identity.'
@@ -1629,6 +1636,16 @@ jobs:
         fi
         PASS=$(cat "$DIR/recovery.pass")
         echo "::add-mask::$PASS"
+        keytool -exportcert -keystore "$DIR/recovery.p12" -storepass "$PASS" \
+          -alias nuviorecovery -file "$RUNNER_TEMP/recovery-signing-certificate.der"
+        python3 - <<'PY_PIN'
+        import hashlib, json, os
+        from pathlib import Path
+        pin = Path('docs/releases/recovery-signer.json')
+        if pin.exists():
+            actual = hashlib.sha256(Path(os.environ['RUNNER_TEMP'],'recovery-signing-certificate.der').read_bytes()).hexdigest()
+            assert actual == json.loads(pin.read_text())['sha256'], 'Recovery signer mismatch before compilation'
+        PY_PIN
         printf 'nuviorecovery\n' > "$DIR/alias.txt"
         tar -C "$DIR" -cf "$RUNNER_TEMP/recovery-signing.tar" recovery.p12 recovery.pass alias.txt
         openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/recovery-signing.tar" \
@@ -1993,6 +2010,8 @@ jobs:
               assert len(certificates) == 1
               actual = next(iter(certificates))
               assert actual == signing['sha256']
+              if Path('docs/releases/recovery-signer.json').exists():
+                  assert actual == json.loads(Path('docs/releases/recovery-signer.json').read_text())['sha256']
               assert actual != '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328'
               assert Path('output/RECOVERY_SIGNING_BACKUP.cms').stat().st_size > 0
           with zipfile.ZipFile('output/Nuvio-Enhanced-v1.32-source.zip') as source:
@@ -2016,7 +2035,7 @@ jobs:
           [[ "$CODE" =~ ^[0-9]+$ ]]
           mv "$APK" "output/${PREFIX}-build${CODE}-full-arm64-v8a-release.apk"
           mv output/Nuvio-Enhanced-v1.32-source.zip "output/${PREFIX}-build${CODE}-source.zip"
-          sha256sum output/*.apk output/*-source.zip > output/SHA256SUMS.txt
+          (cd output && sha256sum *.apk *-source.zip > SHA256SUMS.txt)
           python3 - <<'PY_DELIVERY'
           import hashlib, json, os, re
           from pathlib import Path
@@ -2091,6 +2110,17 @@ jobs:
             gh release create "$tag" output/* apk-parts/*.part-* apk-parts/REASSEMBLE.txt \
               --target "$APK_SOURCE_SHA" --title "$APK_PREFIX playback startup fix — build${APK_VERSION_CODE} ARM64 APK" --prerelease --notes-file release-notes.md
           fi
+      - name: Remove temporary plaintext signing cache after successful recovery publication
+        if: ${{ success() && inputs.recovery_apk }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // Durable recovery is the encrypted CMS release backup plus the privately
+            // held recipient key. Do not leave private signing keys in public-repo caches.
+            const caches = await github.paginate(github.rest.actions.getActionsCacheList, {...context.repo, per_page:100});
+            for (const cache of caches.filter(c => c.key === 'nuvio-recovery-release-keystore-v1')) {
+              await github.rest.actions.deleteActionsCacheById({...context.repo, cache_id:cache.id});
+            }
       - name: Report release publication result
         if: always()
         uses: actions/github-script@v7

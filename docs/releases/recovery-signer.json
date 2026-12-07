@@ -1,0 +1,6 @@
+{
+  "sha256": "84a49db3bf47a5c946365d635307cae91b928b6ae38897fe6cfd1dfdc063c04b",
+  "package": "com.nuvio.enhanced.recovery",
+  "upgrade_from_build320": false,
+  "key_storage": "Encrypted CMS release backup; private recovery recipient key is never public. Future CI restores via encrypted recovery signing secrets; missing pinned identity must fail closed."
+}
