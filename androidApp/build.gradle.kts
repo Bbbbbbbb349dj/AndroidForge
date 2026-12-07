@@ -61,6 +61,9 @@ val releaseAppVersionCode = readXcconfigValue(appVersionConfigFile, "CURRENT_PRO
     ?.toIntOrNull()
     ?: error("CURRENT_PROJECT_VERSION is missing or invalid in ${appVersionConfigFile.path}")
 val recoveryApk = providers.gradleProperty("nuvio.recoveryApk").orNull == "true"
+// Explicit separate-install build: never re-sign either existing application ID.
+val player330Apk = providers.gradleProperty("nuvio.player330Apk").orNull == "true"
+require(!(recoveryApk && player330Apk)) { "Choose one separate-install identity" }
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
 val buildsReleaseApks = requestedTaskNames.any {
     it.startsWith("assemble", ignoreCase = true) && it.endsWith("Release", ignoreCase = true)
@@ -90,9 +93,21 @@ android {
     }
 
     defaultConfig {
-        applicationId = if (recoveryApk) "com.nuvio.enhanced.recovery" else "com.nuvio.enhanced"
-        manifestPlaceholders["appDisplayName"] = if (recoveryApk) "Nuvio Enhanced Recovery" else "Nuvio Enhanced"
-        manifestPlaceholders["localPlayerAffinity"] = if (recoveryApk) "com.nuvio.enhanced.recovery.localplayer" else "com.nuvio.app.localplayer"
+        applicationId = when {
+            player330Apk -> "com.nuvio.enhanced.player330"
+            recoveryApk -> "com.nuvio.enhanced.recovery"
+            else -> "com.nuvio.enhanced"
+        }
+        manifestPlaceholders["appDisplayName"] = when {
+            player330Apk -> "Nuvio Player 330"
+            recoveryApk -> "Nuvio Enhanced Recovery"
+            else -> "Nuvio Enhanced"
+        }
+        manifestPlaceholders["localPlayerAffinity"] = when {
+            player330Apk -> "com.nuvio.enhanced.player330.localplayer"
+            recoveryApk -> "com.nuvio.enhanced.recovery.localplayer"
+            else -> "com.nuvio.app.localplayer"
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode
