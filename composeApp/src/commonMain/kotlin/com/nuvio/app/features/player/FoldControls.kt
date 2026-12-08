@@ -458,7 +458,7 @@ private fun NowPlayingTile(
 
 @Composable
 private fun ActionTile(action: PlayerControlAction, onClick: () -> Unit) {
-    Tile(onClick = onClick, modifier = Modifier.width(92.dp).height(76.dp)) {
+    Tile(onClick = onClick, modifier = Modifier.width(92.dp).height(76.dp).semantics { contentDescription = action.description }) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (action.painter != null) {
                 Icon(action.painter, null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))
