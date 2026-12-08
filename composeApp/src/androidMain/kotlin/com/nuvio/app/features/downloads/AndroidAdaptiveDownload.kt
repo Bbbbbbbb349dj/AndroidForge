@@ -155,13 +155,20 @@ internal suspend fun muxDownloadTracks(parts: List<File>, output: File, separate
             }
         }
         require(tracks.isNotEmpty()) { "No compatible audio/video tracks for offline mux" }
+        if (separateAudio) {
+            require(tracks.any { it.extractor.getTrackFormat(it.input).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }) { "Separate video track is missing" }
+            require(tracks.any { it.extractor.getTrackFormat(it.input).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/") }) { "Separate audio track is missing" }
+        }
+        // AAC edit-list preroll can have negative PTS. It is NOT end-of-stream: filtering
+        // sampleTime >= 0 silently omitted the audio and produced an empty MP4 sample table.
+        val timestampOrigin = minOf(0L, tracks.filter { it.extractor.sampleTrackIndex >= 0 }.minOfOrNull { it.extractor.sampleTime } ?: 0L)
         muxer.start(); started = true
         val buffer = ByteBuffer.allocateDirect(16 * 1024 * 1024); val info = MediaCodec.BufferInfo()
         while (true) {
             currentCoroutineContext().ensureActive()
-            val track = tracks.filter { it.extractor.sampleTime >= 0 }.minByOrNull { it.extractor.sampleTime } ?: break
+            val track = tracks.filter { it.extractor.sampleTrackIndex >= 0 }.minByOrNull { it.extractor.sampleTime } ?: break
             buffer.clear(); val size = track.extractor.readSampleData(buffer,0); require(size in 0..buffer.capacity()) { "Unsupported adaptive sample size" }
-            info.set(0,size,track.extractor.sampleTime, if (track.extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+            info.set(0,size,(track.extractor.sampleTime - timestampOrigin).coerceAtLeast(0L), if (track.extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
             muxer.writeSampleData(track.output,buffer,info); track.extractor.advance()
         }
         muxer.stop(); started = false

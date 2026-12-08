@@ -104,6 +104,17 @@ def perform(action):
     if op == 'engine_report':
         import download_engine_fixture
         return download_engine_fixture.report()
+    if op == 'reboot':
+        if adb('shell','getprop','ro.kernel.qemu').strip() != '1':
+            raise ValueError('Refusing to reboot a physical device')
+        adb('reboot')
+        adb('wait-for-device', timeout=120)
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline:
+            if adb('shell','getprop','sys.boot_completed').strip() == '1':
+                return 'Emulator rebooted; application was NOT manually launched'
+            time.sleep(2)
+        raise TimeoutError('Emulator boot did not complete within two minutes')
     if op == 'process_kill':
         pid = adb('shell','pidof',PACKAGE).strip()
         if not re.fullmatch(r'[0-9]+',pid): raise ValueError('Expected one isolated QA application process')

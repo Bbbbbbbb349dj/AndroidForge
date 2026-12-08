@@ -29,9 +29,11 @@ jobs:
     timeout-minutes: 70
     env:
       GH_TOKEN: ${{ github.token }}
-      APK_NAME: Nuvio-Player330-v1.36-full-arm64-v8a-release.apk
+      APK_NAME: Nuvio-Player330-v1.35-full-arm64-v8a-release.apk
     steps:
       - uses: actions/checkout@v4
+      - name: Require matching complete API36 Downloads evidence before signing
+        run: python3 qa/verify_download_release_gate.py
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
@@ -130,8 +132,8 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 337
-          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.36
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 338
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.35
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
           org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
@@ -236,20 +238,20 @@ jobs:
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           package = metadata.splitlines()[0]
           assert "name='com.nuvio.enhanced.player330'" in package
-          assert "versionCode='337'" in package and "versionName='1.36'" in package
+          assert "versionCode='338'" in package and "versionName='1.35'" in package
           assert 'application-debuggable' not in metadata
           assert "native-code: 'arm64-v8a'" in metadata
           with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
               native = [p for p in apk.namelist() if p.startswith('lib/') and p.endswith('.so')]
               assert native and all(p.startswith('lib/arm64-v8a/') for p in native)
           PY
-          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.36-source.zip
-          printf 'Source: %s\nVersion: 1.36 (337)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests: focused download recovery and batch gate passed; local HTTP only, no physical device runs\n' "$GITHUB_SHA" > output/BUILD.txt
-          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.36-source.zip > SHA256SUMS.txt)
+          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.35-source.zip
+          printf 'Source: %s\nVersion: 1.35 (338)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests: focused download recovery and batch gate passed; local HTTP only, no physical device runs\n' "$GITHUB_SHA" > output/BUILD.txt
+          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.35-source.zip > SHA256SUMS.txt)
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
         with:
-          name: Nuvio-Player330-v1.36-full-arm64-v8a-release
+          name: Nuvio-Player330-v1.35-full-arm64-v8a-release
           path: |
             output/*.apk
             output/*source.zip
@@ -267,22 +269,22 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          # Nuvio Player330 — 1.36 / build337
+          # Nuvio Player330 — 1.35 / build338
           Install over Player330 without uninstalling to preserve its data. Same pinned signing key and package `com.nuvio.enhanced.player330`; Enhanced and Recovery remain separate.
 
-          - Download HTTP clients no longer inherit playback's admission queue, response-cache single-flight or playback-wide cancellation. Opaque download URLs were classified as background requests, which could wait indefinitely behind playback startup or two long-held background bodies before socket timeouts began. Playback networking is unchanged.
-          - A per-request 90-second inactivity guard now covers pre-header and body waits, without a total duration limit on healthy direct-file downloads. Existing finite retries, 60-second socket timeouts and the low-throughput guard remain. Saved partial bytes remain protected by range validation and full prefix comparison where validators are unavailable.
-          - Downloads show connecting, retry and saved-data verification activity rather than just an unmoving percentage. The full-height batch redesign and previous download improvements are retained.
-          - Eleven focused classes gate this release, including six new production-engine checks: playback-startup admission isolation, two occupied background leases, bounded pre-header inactivity, stalled-body recovery through the scheduler, interruptions at three byte positions with exact output comparison, and visible validatorless-prefix verification.
+          - Integrated Media3 download execution behind the existing Downloads UI, with SQLite-owned episode acceptance and Android-constrained lifecycle recovery. Playback engine/network admission remain unchanged.
+          - Progressive range verification and cached missing-range resume; automatically detected HLS/DASH; offline adaptive export and separate video/audio muxing. Failed episodes settle independently; renewal never substitutes another provider/account/release.
+          - VersionName1.35 is intentional; versionCode338 is newer than337 for an in-place Player330 update. Do not uninstall or clear app data.
+          - Actual host checks and full Downloads UI/API36 evidence, including exact scenario results and limitations, are recorded in `docs/qa/API36_DOWNLOAD_ENGINE_VALIDATION.json` in the matching source archive. The signing workflow fails closed without that matching evidence.
 
-          These are isolated Android host-JVM/local HTTP checks, not a reproduction of the user's random stall on their physical device or a full real-provider movie download. No guarantee against OS force-stop, storage/mux hangs, provider expiry or OEM restrictions. Source-only HTTP diagnostics did not reproduce the exact Android stall; see docs/qa/SOURCE_SAMPLE_DIAGNOSTICS.md. No playback changes are included.
+          Android force-stop suspends automatic work until the user reopens the app; reboot, background quotas and OEM policies can delay execution. Synthetic authorized fixtures do not certify every provider, codec, server, removable-storage provider or physical device. Live/DRM downloads and access restriction bypass are not supported.
           NOTES
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-build337-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 build337 — isolated download networking and stall recovery' \
+          gh release create nuvio-player330-build338-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 1.35 build338 — persistent Media3 downloads' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
-            "output/$APK_NAME" output/Nuvio-Player330-v1.36-source.zip output/SHA256SUMS.txt \
+            "output/$APK_NAME" output/Nuvio-Player330-v1.35-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt
       - name: Publish build failure details (no optional tests)

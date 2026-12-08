@@ -328,7 +328,7 @@ internal class Media3DownloadBackend(
         if (journal.record.outputHash == null || !output.isFile || downloadFileDigest(output) != journal.record.outputHash) {
             r.onPhase("Merging video and audio · offline mux")
             muxDownloadTracks(files, output, separateAudio = true)
-            verifyOfflineContainer(output)
+            verifyOfflineContainer(output, requireVideo = true, requireAudio = true)
             journal.update { it.copy(outputHash = downloadFileDigest(output), outputSize = output.length(), complete = true) }
         }
         r.onHeaders(output.length(), null)

@@ -189,23 +189,29 @@ private suspend fun exportCachedMedia(context: Context, item: MediaItem, offline
     } finally { transformer.cancel() }
 }
 
-internal fun verifyOfflineContainer(file: File) = inspectOfflineContainer { it.setDataSource(file.path) }
+internal fun verifyOfflineContainer(file: File, requireVideo: Boolean = false, requireAudio: Boolean = false) =
+    inspectOfflineContainer(requireVideo, requireAudio) { it.setDataSource(file.path) }
 internal fun verifyOfflineContainer(context: Context, uri: Uri) = inspectOfflineContainer { it.setDataSource(context, uri, emptyMap()) }
-private fun inspectOfflineContainer(open: (MediaExtractor) -> Unit) {
+private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio: Boolean = false, open: (MediaExtractor) -> Unit) {
     val extractor = MediaExtractor()
     try {
         open(extractor)
         if (extractor.trackCount == 0) throw IOException("Offline file contains no playable tracks")
         val buffer = java.nio.ByteBuffer.allocate(16 * 1024 * 1024)
         var readable = false
+        var video = false
+        var audio = false
         for (index in 0 until extractor.trackCount) {
             val mime = extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME).orEmpty()
             if (mime.startsWith("video/") || mime.startsWith("audio/")) {
                 extractor.selectTrack(index)
-                if (extractor.readSampleData(buffer, 0) > 0) readable = true
+                if (extractor.readSampleData(buffer, 0) <= 0) throw IOException("Offline file has an empty audio/video track")
+                readable = true
+                if (mime.startsWith("video/")) video = true
+                if (mime.startsWith("audio/")) audio = true
                 extractor.unselectTrack(index)
             }
         }
-        if (!readable) throw IOException("Offline file has no readable audio/video samples")
+        if (!readable || requireVideo && !video || requireAudio && !audio) throw IOException("Offline file is missing a required readable audio/video track")
     } finally { extractor.release() }
 }
