@@ -7,6 +7,14 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamSourceLoader
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.features.addons.AddonRepository
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -18,16 +26,29 @@ internal fun DownloadItem.needsQueuedSourceRefresh(nowMs: Long): Boolean =
 /** Never use another profile's provider/account configuration to renew a queued link. */
 internal object DownloadSourceRefresh {
     private val slots = Semaphore(2)
+    private val contextLock = Mutex()
+
+    private suspend fun preparePersistedProviderContext() = contextLock.withLock {
+        // A reboot/worker has no Activity. Initialize persisted identity/providers before matching,
+        // but never switch into another profile/account merely to make a renewal succeed.
+        withContext(Dispatchers.Main.immediate) { AuthRepository.initialize() }
+        withTimeoutOrNull(20_000L) { AuthRepository.state.first { it !is AuthState.Loading } }
+        withContext(Dispatchers.Main.immediate) {
+            if (!ProfileRepository.state.value.isLoaded) ProfileRepository.loadCachedProfiles()
+            AddonRepository.initialize()
+        }
+        withTimeoutOrNull(20_000L) { AddonRepository.uiState.first { state -> state.addons.none { it.enabled && it.isRefreshing } } }
+    }
 
     suspend fun resolve(item: DownloadItem): DownloadItem? {
         val owner = item.sourceProfileId ?: return null
         val preference = item.sourceRefreshPreference ?: return null
         fun ownsRecipe() = owner == ProfileRepository.activeProfileId && item.sourceAccountId != null &&
             item.sourceAccountId == downloadSourceAccountId()
-        if (!ownsRecipe()) return null
         return try {
             withTimeoutOrNull(90_000L) {
                 slots.withPermit {
+                    preparePersistedProviderContext()
                     if (!ownsRecipe()) return@withPermit null
                     val meta = MetaDetails(id = item.parentMetaId, type = item.parentMetaType, name = item.title,
                         imdbId = item.subtitleIdentity?.imdbId)
