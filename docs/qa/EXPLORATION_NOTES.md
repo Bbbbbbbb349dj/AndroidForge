@@ -1,0 +1,55 @@
+# Interactive Android exploration — work in progress
+
+This is an observation log, **not** an app-wide verification or release acceptance report.
+
+## Environment and identity
+
+- Disposable hosted KVM Android 16/API 36 Pixel 6, 1080×2400 at 420 dpi, x86_64 FullDebug.
+- Debug package `com.nuviodebug.com`; release updates continue to target `com.nuvio.enhanced.player330` with the pinned existing release signer. No personal installation/account is involved.
+- Original330 application source `7a3b07d37b32683f4d144ea22730f55beedf358c`, active baseline session Actions run `48008661786`.
+- Interactive commands travel through authenticated repository checks. Arena's integration cannot create checks (HTTP403), so a lightweight Actions relay submits a **batch** of chosen actions to the same running emulator. It does not build, boot, or install per interaction. No ADB/Appium ports are exposed.
+- The first attempt (`48006447927`) compiled/booted/installed but failed before interaction because the QA tooling targeted the release ID rather than Gradle's overridden debug ID. Corrected separately from application fixes.
+
+## Actual observations
+
+### Guest onboarding hides the next step
+
+**Observed:** Continue Without Account → "Who's watching?", with no profiles and no Add Profile affordance. Manage Profiles reveals Add Profile; entering the name QA Explorer and activating Create Profile successfully enters Home. No credentials used.
+
+**Evidence:** `evidence/player330-before/empty-guest-picker.jpg` and matching hierarchy; baseline commands `0dde7670`, `6b70e567`, `94adfcdd`, `9abc5f40` retain the full sequence in session evidence/checks.
+
+**Cause:** ProfileSelectionScreen counted the Add Profile tile only when `isEditMode`, even for an empty profile list.
+
+**Change:** Also show the tile when `profiles.isEmpty()`; existing populated pickers retain their behavior. **Rebuild/revisit pending.**
+
+### Downloads label is truncated in five-tab phone navigation
+
+**Observed:** On the API36 phone, the bottom tab reads "Downloa..." on both Home and Downloads. Other short labels are readable.
+
+**Evidence:** `evidence/player330-before/downloads-navigation-label.jpg` and matching hierarchy (full accessible Downloads description retained).
+
+**Cause:** The expanded floating bar reserves28dp at each side and each label reserves another4dp per side within equal-width slots.
+
+**Change:** Expanded outer inset16dp and label inset2dp; the collapsed bar keeps its original58dp outer inset. **Rebuild/revisit pending.** No player/decoder change made for this issue.
+
+### Synthetic profile loads real UI content
+
+After creating the local profile through the UI, Home displays three synthetic Continue Watching entries and six library items. Downloads lists one movie and two series, three actual local files totaling37.4MB. Library shows all six entries and category counts; Watching → Harbor Lights details → Back retained the one-item Watching filter in this round. This does **not** prove the separate reported category-change/reset problem is fixed.
+
+Details showed the synthetic title/artwork/genre, Resume and Download affordances. The elapsed times in console observations include hierarchy and screenshot capture; they are **not** launch/performance benchmarks.
+
+### Offline player capture anomaly, not a claimed playback result
+
+With Wi-Fi and data disabled, tapping the local Harbor Lights download entered landscape and Android's first-use immersive-mode hint appeared. The next screencap timed out. Back returned to Downloads, and normal portrait captures recovered. A further attempt also timed out in screencap. No app crash was established and no playback pass/fail is claimed. SwiftShader/Vulkan interaction remains a possible environment cause, not a diagnosed application defect. Preserve existing good device playback rather than modifying decoders speculatively.
+
+New infrastructure disables emulator Vulkan and retains hierarchy/logcat even if screenshot capture fails, so the next attempt can expose player/codec context instead of losing the entire observation.
+
+## Fixture boundaries
+
+Only generated video/audio, fictional artwork/titles and synthetic subtitle/skip metadata are used. No real OpenSubtitles account/key or CloudStream extension is configured. Synthetic subtitle success cannot verify either external integration.
+
+Downloads storage accepts the legacy plaintext payload form and migrates on save (`PlaybackPrivateStorage.decrypt` explicitly supports it); real persisted playback data is still device-encrypted. No production encryption bypass was added for seeding.
+
+## Still required
+
+Updated-source build and emulator revisits; player eight-action overflow/timestamps/material/settings; subtitles and downloaded episode/skip behavior; collections/folder layouts and import; remaining settings/search/navigation/orientation exploration; relevant after evidence; final signed release APK retaining the pinned Player330 identity. Compilation alone does not satisfy any of these runtime checks.
