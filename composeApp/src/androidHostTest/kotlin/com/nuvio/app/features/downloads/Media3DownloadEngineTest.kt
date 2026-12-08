@@ -33,7 +33,7 @@ class Media3DownloadEngineTest {
         createdAtEpochMs = 1, updatedAtEpochMs = 1)
     private fun request(item: DownloadItem, file: File, phases: MutableList<String?> = mutableListOf()) = DownloadExecution(
         item, FileDownloadSink(file), null,
-        downloadHttpClient.newBuilder().readTimeout(200, TimeUnit.MILLISECONDS).build(),
+        downloadHttpClient.newBuilder().readTimeout(2, TimeUnit.SECONDS).build(),
         onHeaders = { _, _ -> }, onProgress = { _, _ -> }, onPhase = { synchronized(phases) { phases += it } })
     private fun engine(root: File) = Media3DownloadBackend(RuntimeEnvironment.getApplication(), root)
 
@@ -141,4 +141,48 @@ class Media3DownloadEngineTest {
             }
         }
     }
+
+    @Test fun largeValidatedSourceUsesDisjointBoundedRanges(): Unit = runBlocking {
+        withTimeout(45_000) {
+            MockWebServer().use { server ->
+                val payload = ByteArray(33 * 1024 * 1024) { (it % 251).toByte() }
+                val fixture = RangeServer(payload); server.dispatcher = fixture
+                val output = File(temporary.newFolder(), "video")
+                engine(temporary.newFolder()).transfer(request(item(server.url("/video").toString()), output))
+                assertContentEquals(payload, output.readBytes())
+                val bounded = fixture.counts.keys.filter { it.matches(Regex("bytes=\\d+-\\d+")) && it != "bytes=0-0" }
+                assertTrue(bounded.size >= 4, "Expected persisted disjoint Media3 block requests, got $bounded")
+            }
+        }
+    }
+
+    @Test fun serverIgnoringRangesUsesSafeSingleConnectionCompatibility(): Unit = runBlocking {
+        withTimeout(15_000) {
+            MockWebServer().use { server ->
+                val payload = ByteArray(800_000) { (it % 239).toByte() }
+                val fixture = RangeServer(payload).apply { ignoreRanges = true }; server.dispatcher = fixture
+                val output = File(temporary.newFolder(), "video")
+                engine(temporary.newFolder()).transfer(request(item(server.url("/opaque").toString()), output))
+                assertContentEquals(payload, output.readBytes())
+            }
+        }
+    }
+
+    @Test fun cancellingARequestReleasesTheCacheForSubsequentResume(): Unit = runBlocking {
+        withTimeout(12_000) {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+                val root = temporary.newFolder(); val output = File(temporary.newFolder(), "video")
+                val task = item(server.url("/video").toString())
+                val execution = request(task, output).copy(client = downloadHttpClient.newBuilder().readTimeout(10, TimeUnit.SECONDS).build())
+                val work = launch { engine(root).transfer(execution) }
+                assertNotNull(withContext(Dispatchers.IO) { server.takeRequest(2, TimeUnit.SECONDS) })
+                withTimeout(2_000) { work.cancelAndJoin() }
+                server.dispatcher = RangeServer("resumed after cancel".toByteArray())
+                engine(root).transfer(request(task, output))
+                assertEquals("resumed after cancel", output.readText())
+            }
+        }
+    }
+
 }

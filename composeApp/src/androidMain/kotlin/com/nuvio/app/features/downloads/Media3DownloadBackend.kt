@@ -57,7 +57,8 @@ internal class Media3DownloadBackend(
         val folder = File(root, downloadDigest(r.item.fileName)).apply { mkdirs() }
         val identity = downloadDigest(listOf(r.item.id, r.item.videoId, r.item.providerName,
             r.item.streamTitle, r.item.selectedVideoRepresentation, r.item.selectedVideoHeight,
-            r.item.selectedAudioLanguage).joinToString("\u0000"))
+            r.item.selectedAudioLanguage, r.item.audioVariant, r.item.providerAddonId,
+            r.item.sourceProfileId, r.item.sourceAccountId).joinToString("\u0000"))
         val journal = Media3DownloadJournal(folder, identity)
         // Keys are opaque hashes. The cache is app-private and non-evicting, separate from playback.
         val cache = SimpleCache(File(folder, "spans"), NoOpCacheEvictor())
@@ -73,7 +74,7 @@ internal class Media3DownloadBackend(
             watch(PROGRESSIVE_KEY)
             val factory = CacheDataSource.Factory().setCache(cache)
                 .setCacheKeyFactory { spec -> watch(spec.key ?: downloadDigest(spec.uri.toString())) }
-                .setCacheWriteDataSinkFactory(CacheDataSink.Factory().setFragmentSize(2L * 1024 * 1024))
+                .setCacheWriteDataSinkFactory(CacheDataSink.Factory().setCache(cache).setFragmentSize(2L * 1024 * 1024))
                 // Do not block on a shared cache lock. Each execution has its own cache and disjoint ranges.
                 .setFlags(0)
             val offline = CacheDataSource.Factory().setCache(cache)
@@ -157,14 +158,14 @@ internal class Media3DownloadBackend(
             "Recorded partial bytes are missing. Restore the download location or explicitly restart; progress was not reset.")
         if (saved > 0 && !cache.isCached(PROGRESSIVE_KEY, 0, saved)) importLegacy(r, cache, spec, saved)
         val transferred = AtomicLong(cache.getCachedBytes(PROGRESSIVE_KEY, 0, expectedTotal ?: C.LENGTH_UNSET.toLong()))
-        suspend fun block(position: Long, length: Long) = downloadConnections.withPermit {
+        suspend fun block(position: Long, length: Long): Unit = coroutineScope { downloadConnections.withPermit {
             currentCoroutineContext().ensureActive()
             val writer = CacheWriter(factory.createDataSource(), spec.buildUpon().setPosition(position).setLength(length).build(), null) { _, _, delta ->
                 if (delta > 0) r.onProgress(transferred.addAndGet(delta), expectedTotal)
             }
             val work = async(Dispatchers.IO) { writer.cache() }
             try { work.await() } finally { writer.cancel() }
-        }
+        } }
         r.onPhase(null)
         if (!alreadyComplete) {
             // Only parallelize large sources with demonstrated 206 support and a strong representation validator.
@@ -184,7 +185,9 @@ internal class Media3DownloadBackend(
                         }
                         coroutineScope { batch.map { (start, length) -> async { block(start, length) } }.awaitAll() }
                     }
-                } catch (error: DownloadRangeFallback) {
+                } catch (error: IOException) {
+                    if (generateSequence<Throwable>(error) { it.cause }.none { it is DownloadRangeFallback }) throw error
+                    currentCoroutineContext().ensureActive()
                     requireRange.set(false)
                     r.onPhase("Server declined parallel ranges · continuing with one connection")
                     block(0, C.LENGTH_UNSET.toLong())
