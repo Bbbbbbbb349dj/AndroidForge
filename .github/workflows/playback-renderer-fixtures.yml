@@ -2,6 +2,10 @@ name: Controlled Android playback renderer fixtures
 on:
   workflow_dispatch:
     inputs:
+      local_only:
+        description: Headless local playback codec/URI matrix; no screenshots, preview or user data
+        type: boolean
+        default: false
       screen_only:
         description: Run the complete all-engine PlayerScreen lifecycle regression without repeating the separate renderer timing benchmark
         type: boolean
@@ -14,7 +18,11 @@ concurrency:
   group: playback-renderer-fixtures-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  local-playback:
+    if: ${{ inputs.local_only == true }}
+    uses: ./.github/workflows/local-playback-validation.yml
   renderer:
+    if: ${{ inputs.local_only != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

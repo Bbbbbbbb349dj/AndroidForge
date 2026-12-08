@@ -1,0 +1,121 @@
+package com.nuvio.android
+
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.content.FileProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nuvio.app.features.player.*
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Real production composable + MediaCodec/software renderers, without screenshots or user data. */
+@RunWith(AndroidJUnit4::class)
+class LocalPlaybackMatrixTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @Test fun localFileContentAndStreamingRenderActualFirstFrames() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val matrix = JSONArray(instrumentation.context.assets.open("matrix.json").bufferedReader().use { it.readText() })
+        val result = JSONArray()
+        val visible = mutableStateOf(false)
+        val source = mutableStateOf("")
+        val generation = mutableStateOf(0)
+        var controller: PlayerEngineController? = null
+        var snapshot = PlayerPlaybackSnapshot()
+        var error: String? = null
+        PlayerSettingsRepository.ensureLoaded()
+        val old = PlayerSettingsRepository.uiState.value
+        try {
+            PlayerSettingsRepository.setUseLibass(false)
+            PlayerSettingsRepository.setUseLibmpvAss(false)
+            PlayerSettingsRepository.setCustomPlaybackBuffersEnabled(false)
+            // Enabled network buffering settings must still leave local I/O on the local data source.
+            PlayerSettingsRepository.setVodDiskCacheEnabled(true)
+            compose.setContent {
+                val thisRun = generation.value
+                if (visible.value) key(thisRun) {
+                    PlatformPlayerSurface(sourceUrl = source.value, modifier = Modifier.fillMaxSize(),
+                        playbackEngine = AndroidPlaybackEngine.ExoPlayer, playWhenReady = true,
+                        onControllerReady = { if (generation.value == thisRun) controller = it },
+                        onSnapshot = { if (generation.value == thisRun) snapshot = it },
+                        onError = { if (generation.value == thisRun) error = it })
+                }
+            }
+            for (i in 0 until matrix.length()) {
+                val name = matrix.getJSONObject(i).getString("file")
+                val local = File(context.cacheDir, "local-matrix-$name")
+                instrumentation.context.assets.open(name).use { input -> local.outputStream().use { input.copyTo(it) } }
+                try { for (transport in listOf("file", "content", "http")) {
+                    val row = JSONObject().put("fixture", name).put("transport", transport).put("api", android.os.Build.VERSION.SDK_INT)
+                    val started = android.os.SystemClock.elapsedRealtime()
+                    try {
+                        compose.runOnIdle {
+                            // OFF on High10 deliberately starts without extensions. On platforms
+                            // lacking High10 MediaCodec, the actual decoder-error ladder must recover.
+                            PlayerSettingsRepository.setDecoderPriority(if (name == "h264-10.mkv") 0 else 1)
+                            controller = null; snapshot = PlayerPlaybackSnapshot(); error = null
+                            source.value = when (transport) {
+                                "file" -> Uri.fromFile(local).toString()
+                                "content" -> FileProvider.getUriForFile(context, context.packageName + ".fileprovider", local).toString()
+                                else -> "http://127.0.0.1:8088/$name"
+                            }
+                            generation.value++; visible.value = true
+                        }
+                        compose.waitUntil(30_000) {
+                            compose.runOnIdle {
+                                error?.let { throw AssertionError("Playback reported error") }
+                                snapshot.startupProgress?.firstFrameAtMs != null && snapshot.positionMs >= 500
+                            }
+                        }
+                        compose.runOnIdle {
+                            assertEquals(AndroidPlaybackEngine.ExoPlayer, controller?.playbackEngine)
+                            assertNotNull(snapshot.startupProgress?.videoDecoderInitializedAtMs)
+                            assertNotNull(snapshot.startupProgress?.firstFrameAtMs)
+                            row.put("positionMs", snapshot.positionMs).put("firstFrame", true)
+                                .put("decoderInitialized", true).put("media", JSONObject(snapshot.mediaInfoJson))
+                            if (name == "multi-audio.mkv") {
+                                val tracks = requireNotNull(controller).getAudioTracks()
+                                assertTrue("Both audio tracks must be exposed", tracks.size >= 2)
+                                requireNotNull(controller).selectAudioTrack(tracks.last().index)
+                            }
+                        }
+                        if (name == "multi-audio.mkv") {
+                            compose.waitUntil(5000) { compose.runOnIdle { requireNotNull(controller).getAudioTracks().last().isSelected } }
+                            row.put("audioSwitch", true)
+                        }
+                        row.put("status", "passed")
+                    } catch (failure: Throwable) {
+                        row.put("status", "failed").put("errorKind", failure.javaClass.simpleName)
+                            .put("stage", snapshot.startupProgress?.stage?.name ?: "none")
+                    } finally {
+                        row.put("elapsedMs", android.os.SystemClock.elapsedRealtime() - started)
+                        result.put(row)
+                        File(context.cacheDir, "local-playback-matrix.json").writeText(result.toString(2))
+                        compose.runOnIdle { controller?.releaseForExit(); visible.value = false }
+                        compose.waitForIdle()
+                    }
+                } } finally { local.delete() }
+            }
+        } finally {
+            compose.runOnIdle { controller?.releaseForExit(); visible.value = false }
+            PlayerSettingsRepository.setDecoderPriority(old.decoderPriority)
+            PlayerSettingsRepository.setUseLibass(old.useLibass)
+            PlayerSettingsRepository.setUseLibmpvAss(old.useLibmpvAss)
+            PlayerSettingsRepository.setCustomPlaybackBuffersEnabled(old.customPlaybackBuffersEnabled)
+            PlayerSettingsRepository.setVodDiskCacheEnabled(old.vodDiskCacheEnabled)
+        }
+        assertEquals("Every codec/container/URI row must execute", matrix.length() * 3, result.length())
+        assertTrue("Inspect sanitized matrix for failures", (0 until result.length()).all { result.getJSONObject(it).getString("status") == "passed" })
+    }
+}

@@ -133,6 +133,13 @@ android {
 
     sourceSets.getByName("androidTest").assets.srcDir("../testFixtures")
 
+    if (providers.gradleProperty("nuvio.localPlaybackMatrix").orNull == "true") {
+        sourceSets.getByName("androidTest") {
+            java.setSrcDirs(listOf("src/localPlaybackAndroidTest/kotlin"))
+            assets.srcDir("../.cache/local-playback-fixtures")
+        }
+    }
+
     if (providers.gradleProperty("nuvio.playerSmokeTest").orNull == "true") {
         sourceSets.getByName("androidTest") {
             java.setSrcDirs(listOf("src/v123AndroidTest/kotlin"))

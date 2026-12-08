@@ -64,3 +64,6 @@ __pycache__/
 /emulator-evidence/
 /qa-emulator-build.log
 /qa-fixture-server.log
+
+# Headless local-playback regression runner (no preview/capture).
+!scripts/run_local_playback_matrix.sh
