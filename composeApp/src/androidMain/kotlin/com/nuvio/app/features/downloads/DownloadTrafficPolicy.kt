@@ -11,7 +11,7 @@ internal fun downloadPlaybackBusy(): Boolean = com.nuvio.app.core.network.MediaR
 
 private val downloadNextRead = AtomicLong()
 
-/** Aggregate 2 MiB/s ceiling while playback has demand; normal queue remains capped at three files. */
+/** Aggregate 2 MiB/s ceiling while playback has demand; episode slots still follow the user’s configured limits. */
 internal fun downloadTrafficInterceptor() = Interceptor { chain ->
     val response = chain.proceed(chain.request())
     val body = response.body

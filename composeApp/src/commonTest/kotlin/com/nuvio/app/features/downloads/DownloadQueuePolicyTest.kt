@@ -67,4 +67,24 @@ class DownloadQueuePolicyTest {
         val policy = DownloadQueuePolicy(3, 2, 1, true)
         assertEquals("older", policy.nextToStart(items)?.id)
     }
+    @Test fun `configured totals above three are honoured independently of per show and show count`() {
+        val queued = (1..100).map { item("episode-$it", show = "show-${(it - 1) / 10}", createdAt = it.toLong()) }
+        for (total in listOf(1, 3, 4, 8, 16)) {
+            assertEquals(total, DownloadQueuePolicy(total, 16, 16, true).itemsToStart(queued).size)
+        }
+        val limited = DownloadQueuePolicy(16, 2, 3, true).itemsToStart(queued)
+        assertEquals(6, limited.size)
+        assertEquals(3, limited.map { it.showKey }.distinct().size)
+        assertTrue(limited.groupingBy { it.showKey }.eachCount().values.all { it == 2 })
+    }
+
+    @Test fun `a failed episode releases its slot and does not freeze the season`() {
+        val failed = item("bad", DownloadStatus.Failed, createdAt = 0)
+        val running = item("running", DownloadStatus.Downloading, show = "other", createdAt = 1)
+        val rest = (1..28).map { item("episode-$it", createdAt = it.toLong() + 1) }
+        val picked = DownloadQueuePolicy(4, 3, 2, true).itemsToStart(listOf(failed, running) + rest)
+        assertEquals(3, picked.size)
+        assertFalse(picked.any { it.id in setOf("bad", "running") })
+    }
+
 }

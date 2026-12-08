@@ -2,6 +2,7 @@
 
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.thirdparty.cloudstream.CloudStreamTransfer
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
@@ -24,8 +25,8 @@ private const val PROGRESSIVE_KEY = "progressive"
 
 
 
-/** Native DownloadManager owns transfers/index/retries; the app retains its queue, cache and files. */
-internal class NativeDownloadManagerBackend(
+/** CloudStream fork owns transfer workers; the existing app supplies storage, queue and Android jobs. */
+internal class CloudStreamDownloadBackend(
     context: Context,
     private val root: File = File(context.noBackupFilesDir, "download-engine-v2"),
 ) : DownloadBackend {
@@ -40,7 +41,7 @@ internal class NativeDownloadManagerBackend(
 
     override suspend fun transfer(request: DownloadExecution): Unit = coroutineScope {
         val calls = ConcurrentHashMap.newKeySet<Call>()
-        val client = request.client.newBuilder().eventListenerFactory {
+        val client = request.client.newBuilder().addNetworkInterceptor(cloudStreamHttpSafety()).eventListenerFactory {
             object : EventListener() {
                 override fun callStart(call: Call) { calls.add(call) }
                 override fun callEnd(call: Call) { calls.remove(call) }
@@ -75,7 +76,7 @@ internal class NativeDownloadManagerBackend(
         try {
             // Retain cache indexes, but retire the previous per-span digest ledger in one metadata write.
             if (journal.record.spans.isNotEmpty()) journal.update { it.copy(spans = emptyMap()) }
-            r.onPhase("Connecting to download manager…")
+            r.onPhase("Connecting to CloudStream downloader…")
             val factory = CacheDataSource.Factory().setCache(cache)
                 .setCacheKeyFactory { spec -> spec.key ?: downloadDigest(canonicalDownloadUri(spec.uri.toString())) }
                 .setCacheWriteDataSinkFactory(CacheDataSink.Factory().setCache(cache).setFragmentSize(2L * 1024 * 1024))
@@ -92,12 +93,12 @@ internal class NativeDownloadManagerBackend(
                 transferPaired(r, folder, journal)
             } else if (adaptive) {
                 factory.setUpstreamDataSourceFactory(OkHttpDataSource.Factory(r.client).setDefaultRequestProperties(sourceHeaders(r)))
-                transferMedia3Adaptive(context, execution, folder, cache, factory, offline, journal)
+                transferCloudStreamAdaptive(context, execution, folder, cache, factory, offline, journal)
             } else {
                 try { progressive(r, cache, factory, offline, journal) }
                 catch (detected: DetectedAdaptive) {
                     factory.setUpstreamDataSourceFactory(OkHttpDataSource.Factory(r.client).setDefaultRequestProperties(sourceHeaders(r)))
-                    transferMedia3Adaptive(context, r.copy(item = r.item.copy(streamFormat = detected.format)), folder, cache, factory, offline, journal)
+                    transferCloudStreamAdaptive(context, r.copy(item = r.item.copy(streamFormat = detected.format)), folder, cache, factory, offline, journal)
                 }
             }
         } finally { cache.release() }
@@ -110,13 +111,15 @@ internal class NativeDownloadManagerBackend(
     private suspend fun progressive(r: DownloadExecution, cache: SimpleCache, factory: CacheDataSource.Factory,
         offline: CacheDataSource.Factory, journal: Media3DownloadJournal) {
         val total = journal.record.total
-        if (journal.record.complete && total != null && cache.isCached(PROGRESSIVE_KEY, 0, total)) {
+        if (total != null && cache.isCached(PROGRESSIVE_KEY, 0, total)) {
+            if (!journal.record.complete) journal.update { it.copy(complete = true) }
             saveProgressive(r, offline, total, journal)
             return
         }
         r.onPhase("Connecting…")
         var expected: Long? = null
         var validator: String? = null
+        var supportsRanges = false
         r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = 0L to 0L)).execute().use { response ->
             if (!response.isSuccessful) throw DownloadHttpException(response.code)
             val type = response.header("Content-Type").orEmpty().lowercase()
@@ -124,6 +127,7 @@ internal class NativeDownloadManagerBackend(
             if (type.contains("text/html") || type.contains("application/json")) throw IOException("Source returned a page instead of media")
             val range = Regex("""bytes 0-0/(\d+)""").matchEntire(response.header("Content-Range").orEmpty())
             if (response.code == 206 && range == null) throw IOException("Source returned an invalid byte range")
+            supportsRanges = response.code == 206 && range != null
             expected = range?.groupValues?.get(1)?.toLong() ?: response.body?.contentLength()?.takeIf { it > 0 }
             validator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                 ?: response.header("Last-Modified")?.let { "last-modified:$it" }
@@ -153,7 +157,7 @@ internal class NativeDownloadManagerBackend(
             throw DownloadResumeException("The source URL changed without a matching file validator. Saved data was kept; automatic unsafe resume was refused.")
         }
         if (legacyBytes > 0 && !cache.isCached(PROGRESSIVE_KEY, 0, legacyBytes)) {
-            if (r.validator == null || r.validator != validator || expected != null && legacyBytes > expected!!) {
+            if (oldValidator == null || oldValidator != validator || expected != null && legacyBytes > expected!!) {
                 throw DownloadResumeException("Cannot establish the identity of this older partial file without rereading it from origin. It was retained; choose the matching source or explicitly restart.")
             }
             importLocalPartial(r, cache, legacyBytes)
@@ -189,15 +193,27 @@ internal class NativeDownloadManagerBackend(
                 if (it.startsWith("last-modified:")) mapOf("If-Unmodified-Since" to it.removePrefix("last-modified:")) else mapOf("If-Match" to it)
             } ?: emptyMap())))
         r.onPhase(null)
-        val native = runNativeDownloadManager(context, r.copy(onProgress = { bytes, length -> r.onProgress(bytes, length ?: expected) }),
-            File(root, downloadDigest(r.item.fileName)), factory,
-            androidx.media3.exoplayer.offline.DownloadRequest.Builder(r.item.id, Uri.parse(r.item.sourceUrl))
-                .setCustomCacheKey(PROGRESSIVE_KEY).build())
-        val size = expected ?: native.contentLength.takeIf { it > 0 } ?:
-            androidx.media3.datasource.cache.ContentMetadata.getContentLength(cache.getContentMetadata(PROGRESSIVE_KEY))
-        if (size <= 0 || !cache.isCached(PROGRESSIVE_KEY, 0, size)) throw IOException("Download manager did not save every byte; partial data retained")
-        journal.update { it.copy(total = size, complete = true) }
-        saveProgressive(r, offline, size, journal)
+        val retained = r.sink.length()
+        if (retained > 0 && !supportsRanges && !cache.isCached(PROGRESSIVE_KEY, retained, (expected ?: retained) - retained)) {
+            throw DownloadResumeException("This server does not support resume. Saved data was kept; no saved-prefix network replay was attempted.")
+        }
+        val items = CloudStreamTransfer.streamLazy(retained, expected, supportsRanges && validator != null) { start, end ->
+            val spec = DataSpec.Builder().setUri(r.item.sourceUrl).setKey(PROGRESSIVE_KEY).setPosition(start)
+                .setLength(end?.minus(start) ?: C.LENGTH_UNSET.toLong())
+                .setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build()
+            DataSourceInputStream(factory.createDataSource(), spec)
+        }
+        val bytes = r.sink.open(append = retained > 0).use { output ->
+            try {
+                CloudStreamTransfer.downloadThing(items, output, retained, parallelConnections = 3) { written ->
+                    r.onProgress(maxOf(written, cache.getCachedBytes(PROGRESSIVE_KEY, 0, expected ?: C.LENGTH_UNSET.toLong())), expected)
+                }
+            } finally { output.fd.sync() }
+        }
+        if (expected != null && bytes != expected || r.sink.length() != bytes) throw IOException("CloudStream transfer length mismatch; saved data retained")
+        journal.update { it.copy(total = bytes, complete = true, copyIdentity = "progressive:$bytes", copiedBytes = bytes) }
+        r.onHeaders(bytes, validator)
+        r.onProgress(bytes, bytes)
     }
 
     private suspend fun saveProgressive(r: DownloadExecution, offline: CacheDataSource.Factory, size: Long, journal: Media3DownloadJournal) {
@@ -256,7 +272,7 @@ internal class NativeDownloadManagerBackend(
             val child = r.item.copy(id = r.item.id + ":" + role, fileName = r.item.fileName + "." + role,
                 sourceUrl = url, sourceAudioUrl = null, streamFormat = null, downloadedBytes = 0, totalBytes = null)
             r.onPhase("Downloading separate $role track")
-            NativeDownloadManagerBackend(context, File(folder, "tracks")).transfer(r.copy(item = child,
+            CloudStreamDownloadBackend(context, File(folder, "tracks")).transfer(r.copy(item = child,
                 sink = FileDownloadSink(file), validator = null,
                 onHeaders = { _, _ -> r.onHeaders(null, null) }, onProgress = { bytes, _ ->
                     r.onProgress(files.sumOf { it.length() } + bytes, null)

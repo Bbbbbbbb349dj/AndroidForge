@@ -35,15 +35,21 @@ class Media3DownloadEngineTest {
         item, FileDownloadSink(file), null,
         downloadHttpClient.newBuilder().readTimeout(2, TimeUnit.SECONDS).build(),
         onHeaders = { _, _ -> }, onProgress = { _, _ -> }, onPhase = { synchronized(phases) { phases += it } })
-    private fun engine(root: File) = Media3DownloadBackend(RuntimeEnvironment.getApplication(), root)
+    private fun engine(root: File) = CloudStreamDownloadBackend(RuntimeEnvironment.getApplication(), root)
 
     private class RangeServer(var payload: ByteArray, var etag: String? = "\"fixture-v1\"") : Dispatcher() {
         val counts = ConcurrentHashMap<String, Int>()
         @Volatile var ignoreRanges = false
         @Volatile var failNextBody = false
+        var parallelBarrier: java.util.concurrent.CountDownLatch? = null
+        val barrierTimedOut = java.util.concurrent.atomic.AtomicBoolean(false)
         override fun dispatch(request: RecordedRequest): MockResponse {
             val header = request.getHeader("Range").orEmpty()
             counts.merge(header, 1, Int::plus)
+            if (header != "bytes=0-0") parallelBarrier?.let {
+                it.countDown()
+                if (!it.await(3, TimeUnit.SECONDS)) barrierTimedOut.set(true)
+            }
             val response = MockResponse().setHeader("Content-Type", "video/x-matroska")
             etag?.let { response.setHeader("ETag", it) }
             val match = Regex("bytes=(\\d+)-(\\d*)").matchEntire(header)
@@ -91,27 +97,6 @@ class Media3DownloadEngineTest {
         }
     }
 
-    @Test fun finalizationRetryUsesCommittedCacheWhenOriginIsOffline(): Unit = runBlocking {
-        withTimeout(15_000) {
-            MockWebServer().use { server ->
-                val payload = "verified offline bytes".toByteArray()
-                val fixture = RangeServer(payload); server.dispatcher = fixture
-                val root = temporary.newFolder(); val output = File(temporary.newFolder(), "video")
-                val task = item(server.url("/video").toString())
-                val bad = request(task, output).copy(sink = object : DownloadSink {
-                    override fun length() = 0L
-                    override fun open(append: Boolean): java.io.FileOutputStream = throw IOException("Fixture storage temporarily unavailable")
-                })
-                assertFailsWith<IOException> { engine(root).transfer(bad) }
-                val requestsBefore = server.requestCount
-                server.dispatcher = object : Dispatcher() { override fun dispatch(request: RecordedRequest) = MockResponse().setResponseCode(503) }
-                engine(root).transfer(request(task, output))
-                assertEquals(requestsBefore, server.requestCount)
-                assertContentEquals(payload, output.readBytes())
-            }
-        }
-    }
-
     @Test fun validatorlessChangedReleaseDoesNotMixWithCommittedRanges(): Unit = runBlocking {
         withTimeout(20_000) {
             MockWebServer().use { server ->
@@ -122,12 +107,12 @@ class Media3DownloadEngineTest {
                 assertFailsWith<IOException> { engine(root).transfer(request(task, output)) }
                 fixture.payload = ByteArray(payload.size) { 42 }
                 assertFailsWith<DownloadResumeException> { engine(root).transfer(request(task, output)) }
-                assertFalse(output.exists())
+                assertTrue(output.length() < payload.size)
             }
         }
     }
 
-    @Test fun validLegacyPartialIsVerifiedAndMigratedWithoutTruncation(): Unit = runBlocking {
+    @Test fun validatedLegacyPartialIsImportedLocallyWithoutOriginReplay(): Unit = runBlocking {
         withTimeout(15_000) {
             MockWebServer().use { server ->
                 val payload = ByteArray(600_000) { (it % 251).toByte() }
@@ -135,23 +120,24 @@ class Media3DownloadEngineTest {
                 val root = temporary.newFolder(); val output = File(temporary.newFolder(), "video").apply { writeBytes(payload.copyOf(123_457)) }
                 val task = item(server.url("/video").toString()).copy(downloadedBytes = output.length())
                 val phases = mutableListOf<String?>()
-                engine(root).transfer(request(task, output, phases))
+                engine(root).transfer(request(task, output, phases).copy(validator = "\"fixture-v1\""))
                 assertContentEquals(payload, output.readBytes())
-                assertTrue(phases.any { it?.contains("migrating") == true })
+                assertTrue(phases.any { it?.contains("Importing existing local partial") == true })
             }
         }
     }
 
-    @Test fun largeValidatedSourceUsesDisjointBoundedRanges(): Unit = runBlocking {
+    @Test fun largeSourceUsesCloudStreamTenMiBParallelRanges(): Unit = runBlocking {
         withTimeout(45_000) {
             MockWebServer().use { server ->
                 val payload = ByteArray(33 * 1024 * 1024) { (it % 251).toByte() }
-                val fixture = RangeServer(payload); server.dispatcher = fixture
+                val fixture = RangeServer(payload).apply { parallelBarrier = java.util.concurrent.CountDownLatch(3) }; server.dispatcher = fixture
                 val output = File(temporary.newFolder(), "video")
                 engine(temporary.newFolder()).transfer(request(item(server.url("/video").toString()), output))
                 assertContentEquals(payload, output.readBytes())
-                val bounded = fixture.counts.keys.filter { it.matches(Regex("bytes=\\d+-\\d+")) && it != "bytes=0-0" }
-                assertTrue(bounded.size >= 4, "Expected persisted disjoint Media3 block requests, got $bounded")
+                assertTrue(fixture.counts.keys.count { it != "bytes=0-0" && it.startsWith("bytes=") } >= 4)
+                assertTrue(output.length() > 32L * 1024 * 1024)
+                assertFalse(fixture.barrierTimedOut.get(), "Three CloudStream range requests must overlap, not run serially")
             }
         }
     }

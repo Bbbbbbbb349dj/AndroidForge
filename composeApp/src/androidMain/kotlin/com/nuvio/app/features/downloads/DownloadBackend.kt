@@ -2,6 +2,8 @@ package com.nuvio.app.features.downloads
 
 import okhttp3.OkHttpClient
 
+internal class DetectedAdaptive(val format: String) : java.io.IOException("Adaptive source detected")
+
 /** Queue, source identity, UI and Android execution ownership stay above the transfer engine. */
 internal data class DownloadExecution(
     val item: DownloadItem,

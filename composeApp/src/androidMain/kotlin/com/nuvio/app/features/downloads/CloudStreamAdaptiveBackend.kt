@@ -22,8 +22,8 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.*
 
-/** Actual Media3 segment downloaders, followed by offline-only Media3 export. No network in finalization. */
-internal suspend fun transferMedia3Adaptive(context: Context, r: DownloadExecution, folder: File,
+/** CloudStream transfer workers followed by offline-only export. No playback engine changes. */
+internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadExecution, folder: File,
     cache: SimpleCache, factory: CacheDataSource.Factory, offline: CacheDataSource.Factory,
     journal: Media3DownloadJournal) {
     val manifests = linkedMapOf<String, String>()
@@ -110,10 +110,7 @@ internal suspend fun transferMedia3Adaptive(context: Context, r: DownloadExecuti
         .setStreamKeys(keys).build()
         if (!journal.record.complete) {
             r.onPhase(null)
-            runNativeDownloadManager(context, r, folder, factory,
-                androidx.media3.exoplayer.offline.DownloadRequest.Builder(r.item.id, Uri.parse(r.item.sourceUrl))
-                    .setMimeType(if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8)
-                    .setStreamKeys(keys).build())
+            downloadCloudStreamAdaptiveResources(r, mediaItem, keys, isDash, factory, cache)
             journal.update { it.copy(complete = true) }
         }
         val output = File(folder, "export.mp4")

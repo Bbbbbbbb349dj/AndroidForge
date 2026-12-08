@@ -10,6 +10,8 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
 
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.collect
 internal object DownloadQueueCoordinator {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val signals = Channel<Unit>(Channel.CONFLATED)
+    private val pumpMutex = Mutex()
     private val scheduled = ConcurrentHashMap<String, Long>()
     @Volatile private var scheduler: AndroidDownloadScheduler? = null
 
@@ -58,7 +61,7 @@ internal object DownloadQueueCoordinator {
         return mobile || capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
-    private suspend fun pump(scheduler: AndroidDownloadScheduler) {
+    private suspend fun pump(scheduler: AndroidDownloadScheduler) = pumpMutex.withLock {
         val network = networkAllowed(scheduler.context)
         val all = scheduler.store.transfers.value.values.toList()
         for (transfer in all.filter { it.item.status == DownloadStatus.Downloading }) {
@@ -69,8 +72,9 @@ internal object DownloadQueueCoordinator {
             }
         }
         DownloadsSettingsRepository.ensureLoaded()
-        val policy = DownloadQueuePolicy.current().copy(isNetworkAllowed = network,
-            maxDownloads = DownloadQueuePolicy.current().maxDownloads.coerceAtMost(if (downloadPlaybackBusy()) 2 else 3))
+        // Honour all three user-configured slot limits. Playback protection belongs to
+        // transport bandwidth/connection priority, not an undocumented episode-slot cap.
+        val policy = DownloadQueuePolicy.current().copy(isNetworkAllowed = network)
         val selected = policy.itemsToStart(all.map { it.item })
         selected.forEach { item ->
             scheduled[item.fileName] = System.currentTimeMillis()

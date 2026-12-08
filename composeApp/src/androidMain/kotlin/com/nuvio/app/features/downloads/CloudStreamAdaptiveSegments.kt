@@ -1,0 +1,127 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.nuvio.app.features.downloads
+
+import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.StreamKey
+import androidx.media3.common.util.UriUtil
+import androidx.media3.datasource.DataSourceInputStream
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.dash.DashUtil
+import androidx.media3.exoplayer.dash.DashWrappingSegmentIndex
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
+import com.nuvio.app.thirdparty.cloudstream.CloudStreamTransfer
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+/**
+ * Manifest/track parsing and cache storage are Media3 utilities, NOT Media3 transfer engines.
+ * Every media-resource request is executed by the CloudStream fork's parallel index workers.
+ * DASH is an explicit adapter extension; upstream CloudStream does not download DASH.
+ */
+internal suspend fun downloadCloudStreamAdaptiveResources(
+    execution: DownloadExecution,
+    item: MediaItem,
+    keys: List<StreamKey>,
+    dash: Boolean,
+    factory: CacheDataSource.Factory,
+    cache: SimpleCache,
+) {
+    val resources = mutableListOf<DataSpec>()
+    fun spec(uri: Uri, position: Long = 0, length: Long = C.LENGTH_UNSET.toLong()) =
+        DataSpec.Builder().setUri(uri).setPosition(position).setLength(length)
+            .setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build()
+    suspend fun manifest(uri: Uri): Pair<Uri, ByteArray> {
+        currentCoroutineContext().ensureActive()
+        val source = factory.createDataSource()
+        return DataSourceInputStream(source, spec(uri)).use { input ->
+            input.open()
+            val base = source.uri ?: uri
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (output.size() + count > 2 * 1024 * 1024) throw IOException("Adaptive manifest exceeds safety limit")
+                output.write(buffer, 0, count)
+            }
+            base to output.toByteArray()
+        }
+    }
+    val mainUri = requireNotNull(item.localConfiguration).uri
+    val (base, bytes) = manifest(mainUri)
+    if (dash) {
+        val parsed = DashManifestParser().parse(base, bytes.inputStream())
+        val mpd = if (keys.isEmpty()) parsed else parsed.copy(keys)
+        if (mpd.dynamic || mpd.periodCount < 1) throw DownloadResumeException("Live DASH cannot be downloaded")
+        for (periodIndex in 0 until mpd.periodCount) {
+            val duration = mpd.getPeriodDurationUs(periodIndex)
+            for (set in mpd.getPeriod(periodIndex).adaptationSets) for (rep in set.representations) {
+                currentCoroutineContext().ensureActive()
+                if (rep.format.drmInitData != null) throw DownloadResumeException("DRM downloads are not supported")
+                val origin = rep.baseUrls.firstOrNull()?.url ?: throw IOException("Missing DASH base URL")
+                fun add(range: androidx.media3.exoplayer.dash.manifest.RangedUri) {
+                    resources += spec(range.resolveUri(origin), range.start, range.length)
+                }
+                rep.initializationUri?.let(::add)
+                rep.indexUri?.let(::add)
+                val index = rep.index ?: factory.createDataSource().let { source ->
+                    try { DashUtil.loadChunkIndex(source, set.type, rep)?.let { DashWrappingSegmentIndex(it, rep.presentationTimeOffsetUs) } }
+                    finally { source.close() }
+                } ?: throw DownloadResumeException("DASH segment index is unavailable; saved data retained")
+                val count = index.getSegmentCount(duration)
+                if (count !in 1..100_000L) throw DownloadResumeException("Unbounded or oversized DASH segment index")
+                for (number in index.firstSegmentNum until index.firstSegmentNum + count) add(index.getSegmentUrl(number))
+            }
+        }
+    } else {
+        val parsed = HlsPlaylistParser().parse(base, bytes.inputStream())
+        val playlist = if (keys.isEmpty()) parsed else parsed.copy(keys)
+        val urls = if (playlist is HlsMultivariantPlaylist) playlist.mediaPlaylistUrls else listOf(base)
+        for (url in urls) {
+            val (childBase, childBytes) = if (url == base) base to bytes else manifest(url)
+            val media = HlsPlaylistParser().parse(childBase, childBytes.inputStream()) as? HlsMediaPlaylist
+                ?: throw DownloadResumeException("Expected a finite HLS media playlist")
+            if (!media.hasEndTag || media.segments.isEmpty() || media.segments.any { it.hasGapTag } || media.protectionSchemes != null) {
+                throw DownloadResumeException("Incomplete, live or DRM HLS cannot be saved")
+            }
+            if (media.segments.size > 100_000) throw DownloadResumeException("HLS playlist exceeds safety limit")
+            fun add(segment: HlsMediaPlaylist.Segment) {
+                segment.fullSegmentEncryptionKeyUri?.let { resources += spec(UriUtil.resolveToUri(media.baseUri, it)) }
+                resources += spec(UriUtil.resolveToUri(media.baseUri, segment.url), segment.byteRangeOffset, segment.byteRangeLength)
+            }
+            media.segments.forEach { segment -> segment.initializationSegment?.let(::add); add(segment) }
+        }
+    }
+    val unique = resources.distinctBy { Triple(it.uri, it.position, it.length) }
+    val lastReport = AtomicLong()
+    execution.onProgress(cache.cacheSpace, null)
+    CloudStreamTransfer.downloadSegments(unique.size, parallelConnections = 3) { index ->
+        val resource = unique[index]
+        DataSourceInputStream(factory.createDataSource(), resource).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            var read = 0L
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val count = input.read(buffer)
+                if (count < 0) break
+                read += count
+                val now = android.os.SystemClock.elapsedRealtime()
+                val previous = lastReport.get()
+                if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) execution.onProgress(cache.cacheSpace, null)
+            }
+            if (resource.length >= 0 && read != resource.length) throw IOException("Truncated adaptive segment; saved data retained")
+        }
+    }
+    execution.onProgress(cache.cacheSpace, null)
+}

@@ -43,7 +43,7 @@ internal class AndroidDownloadScheduler(
     private val prepareSubtitles: suspend (DownloadItem, String) -> Unit = { item, uri -> DownloadSubtitles.prepare(item, uri) },
     private val sidecarGraceMs: Long = 10_000L,
     transferStore: AndroidDownloadStore? = null,
-    private val backend: DownloadBackend = NativeDownloadManagerBackend(context),
+    private val backend: DownloadBackend = CloudStreamDownloadBackend(context),
     private val networkAllowed: () -> Boolean = { DownloadQueueCoordinator.networkAllowed(context) },
 ) {
     val store = transferStore ?: AndroidDownloadStore(File(context.filesDir, "download-transfers"))
@@ -134,7 +134,7 @@ internal class AndroidDownloadScheduler(
         finally {
             executions.remove(initial.generation, currentCoroutineContext()[kotlinx.coroutines.Job])
             if (store.get(initial.item.fileName)?.item?.status == DownloadStatus.Completed) {
-                withContext(NonCancellable + Dispatchers.IO) { Media3DownloadBackend.cleanup(context, initial.item.fileName) }
+                withContext(NonCancellable + Dispatchers.IO) { CloudStreamDownloadBackend.cleanup(context, initial.item.fileName) }
             }
             DownloadQueueCoordinator.kick()
         }
@@ -221,7 +221,7 @@ internal class AndroidDownloadScheduler(
         cleanupScope.launch {
             lock(fileName).withLock {
                 if (store.get(fileName) == null) {
-                    Media3DownloadBackend.cleanup(context, fileName)
+                    CloudStreamDownloadBackend.cleanup(context, fileName)
                     File(directory, "$fileName.part").delete()
                     transfer?.partialDocumentUri?.let(AndroidDownloadExport::delete)
                     DownloadSubtitleStorage(File(directory, fileName).toURI().toString()).remove()
@@ -254,7 +254,7 @@ internal class AndroidDownloadScheduler(
         if (transfer.item.needsQueuedSourceRefresh(System.currentTimeMillis())) {
             updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Refreshing the selected source…")) }?.let(onProgress)
             DownloadSourceRefresh.resolve(transfer.item)?.let { refreshed ->
-                // Do not trust validators across renewed URLs: replay/compare an existing direct prefix.
+                // The manager checks its original persisted validator against the renewed source; never replay a saved prefix.
                 val updated = updateActive(transfer) { it.copy(item = refreshed, validator = null) }
                 if (updated != null) transfer = updated
             }
@@ -311,7 +311,7 @@ internal class AndroidDownloadScheduler(
                     updateActive(transfer) {
                         it.copy(
                             item = it.item.copy(downloadedBytes = bytes, totalBytes = total,
-                                storedBytes = Media3DownloadBackend.stagingBytes(context, fileName) +
+                                storedBytes = CloudStreamDownloadBackend.stagingBytes(context, fileName) +
                                     (File(directory, "$fileName.part").takeIf { file -> file.isFile }?.length() ?: 0L) +
                                     (it.partialDocumentUri?.let { uri -> runCatching { AndroidDownloadExport.sink(uri).length() }.getOrDefault(0L) } ?: 0L),
                                 transferMessage = null),
@@ -348,7 +348,7 @@ internal class AndroidDownloadScheduler(
                 updateActive(transfer) { current ->
                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
-                    if ((backend is Media3DownloadBackend || backend is NativeDownloadManagerBackend)) verifyOfflineContainer(context, android.net.Uri.parse(finalUri))
+                    if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(context, android.net.Uri.parse(finalUri))
                     val bytes = AndroidDownloadExport.sink(finalUri).length()
                     if (bytes <= 0L || (current.item.totalBytes != null && bytes != current.item.totalBytes)) {
                         throw IOException("Final document size does not match the complete transfer")
@@ -390,7 +390,7 @@ internal class AndroidDownloadScheduler(
             if (!destination.isFile && !partialFile.renameTo(destination)) {
                 throw IOException("Could not finalize the downloaded file")
             }
-            if ((backend is Media3DownloadBackend || backend is NativeDownloadManagerBackend)) verifyOfflineContainer(destination)
+            if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(destination)
             val bytes = destination.length()
             val expected = store.get(fileName)?.item?.totalBytes
             if (bytes <= 0L || (expected != null && bytes != expected)) {
