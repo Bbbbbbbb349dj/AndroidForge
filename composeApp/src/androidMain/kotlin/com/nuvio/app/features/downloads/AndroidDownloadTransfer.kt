@@ -243,7 +243,7 @@ private fun looksLikeHlsUrl(url: String): Boolean {
     return path.endsWith(".m3u8") || ".m3u8/" in path || lower.contains(".m3u8?")
 }
 
-private fun buildDownloadRequest(
+internal fun buildDownloadRequest(
     url: String,
     headers: Map<String, String>,
     offset: Long = 0L,

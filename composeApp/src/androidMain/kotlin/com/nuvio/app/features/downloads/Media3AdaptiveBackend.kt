@@ -142,7 +142,7 @@ internal suspend fun transferMedia3Adaptive(context: Context, r: DownloadExecuti
 
 private fun validateOfflinePlaylist(playlist: HlsMediaPlaylist?) {
     if (playlist == null || !playlist.hasEndTag || playlist.segments.isEmpty()) throw DownloadResumeException("Live or incomplete HLS cannot be marked complete")
-    if (playlist.drmInitData != null) throw DownloadResumeException("DRM downloads are not supported")
+    if (playlist.protectionSchemes != null) throw DownloadResumeException("DRM downloads are not supported")
     if (playlist.segments.any { it.hasGapTag }) throw DownloadResumeException("HLS contains a declared missing segment; choose a complete release")
 }
 
