@@ -2,7 +2,7 @@
 
 ## Status
 
-This is an architectural replacement project, **not a delivered release**. Build337 remains the latest signed delivery. The new Media3 adapter is staged separately from the production scheduler until engine tests, migration and emulator recovery checks pass. Do not describe the adapter as enabled or certified merely because it compiles.
+This is an integrated replacement candidate, **not a delivered release**. Build337 remains the latest signed delivery. The working-branch scheduler now defaults to Media3 and the database owns accepted episodes; this candidate must not be signed/published until the full application validation gates pass. Enabled in candidate code does not mean release-certified.
 
 Immutable upstream revisions are recorded in `download-engine-upstream-refs.json`. The review used source clones in an ignored workspace directory; no entire upstream application was imported. No upstream source comments or repository instructions were treated as execution instructions.
 
@@ -88,7 +88,7 @@ Not chosen for this rollout: NDK/JNI or a subprocess/RPC bridge, native dependen
 
 `DownloadBackend.kt` separates queue/Android ownership from transfer execution. `Media3DownloadBackend.kt` implements persistent progressive caching, SHA-256 span verification, strong-validator range checking, conservative parallel blocks, validatorless full saved-byte comparison, verified legacy-prefix import and finalization from committed offline cache. `Media3AdaptiveBackend.kt` stages HLS/DASH selection/download and offline export. `Media3DownloadJournal.kt` uses AtomicFile checkpoints, opaque release/source/cache identities and per-span digests. Unknown/damaged spans are invalidated individually; a changed release is not mixed into the saved one.
 
-The implementation is **under validation, not enabled in the production scheduler yet**. Remaining integration gates below are real work, not certification claims.
+The implementation is **integrated into the candidate production scheduler, but unreleased and under validation**. Remaining device gates below are real work, not certification claims.
 
 ## Required gates before signed release
 
@@ -131,3 +131,13 @@ The eight replacement checks observed:
 These are real transfer-engine checks, **not emulator playback, Android 16 background/process-termination certification, HLS/DASH runtime coverage, or an enabled production replacement**. The adapter compiles against bundled Media3, but adaptive export still requires its own device gate. No new signed APK was created. Build337 remains the latest release.
 
 Additional integration risks to resolve: normalize nested Media3 HTTP exceptions back into Nuvio's typed renewal/retry decisions; preserve verified adaptive export staging across a failed final copy; account for and reclaim the new non-evicting cache in explicit deletion/restart/storage UI; test sparse legacy imports and large unknown-length sources; ensure progress reflects valid saved bytes across retries. Do not hide these behind a generic passed-test claim.
+
+
+## Integrated candidate evidence (supersedes staged-only status)
+
+- Source `ffde493e0f04df640bcc3c494cb0a952c881e7d9`, run `48119103138`: all 14 selected host checks passed (8 actual Media3 progressive checks, 4 retry-loop checks, 2 SQLite queue/policy checks). See `docs/qa/MEDIA3_INTEGRATED_HOST_VALIDATION.json`.
+- Source `2843703`, run `48120224141`: all 14 passed again with playback-aware independent download throttling and initialization wiring. Neither run exercises adaptive export or the full Downloads interface.
+- Candidate versionName is the user-requested 1.35, with versionCode338 higher than delivered337; package and pinned signer remain unchanged. No338 signed APK has been produced.
+- SQLite uses WAL/FULL commits and encrypted serialized records; import retains legacy records/media, and a one-time per-install history import covers unstarted episodes for every profile without opening Downloads. WorkManager provides constrained recovery; UIDT jobs remain the API34+ execution owner. Android force-stop and OEM restrictions remain platform limitations, not guaranteed background execution.
+- API36 full-app session `48120670654` uses synthetic local media and the real Downloads UI. Its outcome is pending; the seeded paused 28/48/100 fixtures alone are not batch-transfer evidence. The first setup run `48120093541` was cancelled to correct preference value types before emulator execution.
+- Local fixture protocol checks: `python3 -m unittest discover -s qa -p test_download_engine_fixture.py -v` — 5 passed. This verifies the disposable test server only, not production download behavior.

@@ -29,7 +29,7 @@ def prepare():
     sample = ROOT/'sample.mp4'
     if not sample.exists():
         ff('-f','lavfi','-i','testsrc2=size=320x180:rate=24','-f','lavfi','-i','sine=frequency=660:sample_rate=48000',
-           '-t','8','-c:v','libx264','-preset','ultrafast','-crf','34','-c:a','aac','-b:a','48k','-movflags','+faststart',sample)
+           '-t','8','-c:v','libx264','-preset','ultrafast','-crf','34','-g','48','-c:a','aac','-b:a','48k','-movflags','+faststart',sample)
     if not (ROOT/'large.mp4').exists():
         with (ROOT/'large.mp4').open('wb') as output:
             output.write(sample.read_bytes())
@@ -90,6 +90,7 @@ def seed():
     old=json.loads(next(x.text for x in xml if x.get('name')=='downloads_payload_1'))
     old['items'] += items()
     fixture.pref('nuvio_downloads',{'downloads_payload_1':old})
+    fixture.pref('nuvio_auth',{'anonymous_user_id':'local_user'})
     fixture.pref('nuvio_downloads_settings',{'max_download_concurrency':3,'max_series_episode_concurrency':3,
         'max_concurrent_shows':3,'allow_mobile_data_downloads':True})
     (fixture.DATA/'engine-seed.json').write_text(json.dumps(dict(counts=[28,48,100],accepted=176,
@@ -160,10 +161,22 @@ def report():
             if filename.startswith('engine-'+size+'-'):grouped[size][status]=grouped[size].get(status,0)+1
     result=dict(groups=grouped,rows=[dict(file=r[0],status=r[1],bytes=r[2],phase=r[3]) for r in rows if r[0].startswith('engine-')],
         files=fixture.adb('shell','run-as',fixture.PACKAGE,'ls','-l','files/downloads')[-14000:],
-        cache=fixture.adb('shell','run-as',fixture.PACKAGE,'du','-sk','no_backup/download-engine-v2'),
+        cache=subprocess.run(['adb','shell','run-as',fixture.PACKAGE,'du','-sk','no_backup/download-engine-v2'],capture_output=True,text=True).stdout,
         events=[json.loads(line) for line in (ROOT/'requests.jsonl').read_text().splitlines()][-50:] if (ROOT/'requests.jsonl').exists() else [])
+    probes={}
+    for number in (1,2,3,6,7,8):
+        name=f'engine-28-{number:03}.mp4'
+        if not any(r[0]==name and r[1]=='Completed' for r in rows): continue
+        if number==1: continue  # Large content is exercised through UI; do not copy 96 MiB into every observation.
+        media=subprocess.run(['adb','exec-out','run-as',fixture.PACKAGE,'cat','files/downloads/'+name],capture_output=True)
+        if media.returncode: continue
+        local=root/name;local.write_bytes(media.stdout)
+        probe=subprocess.run(['ffprobe','-v','error','-show_entries','stream=codec_name,codec_type,duration','-of','json',str(local)],capture_output=True,text=True)
+        decode=subprocess.run(['ffmpeg','-hide_banner','-v','error','-i',str(local),'-f','null','-'],capture_output=True,text=True,timeout=30)
+        probes[name]=dict(bytes=len(media.stdout),sha256=hashlib.sha256(media.stdout).hexdigest(),probe=json.loads(probe.stdout or '{}'),decode_exit=decode.returncode,decode_errors=decode.stderr[-2000:])
+    result['media_probes']=probes
     (root/'download-engine-report.json').write_text(json.dumps(result,indent=2))
-    return json.dumps(dict(groups=grouped, special_cases=[r for r in result['rows'] if r['file'].startswith('engine-28-')][:8], total_records=len(rows), cache=result['cache'], last_requests=result['events'][-12:]))
+    return json.dumps(dict(groups=grouped, special_cases=sorted([r for r in result['rows'] if r['file'].startswith('engine-28-')],key=lambda r:r['file'])[:8], media_probes=probes, total_records=len(rows), cache=result['cache'], last_requests=result['events'][-12:]))
 
 
 if __name__=='__main__':

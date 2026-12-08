@@ -43,6 +43,7 @@ import nuvio.composeapp.generated.resources.details_actions_menu_label
 import nuvio.composeapp.generated.resources.downloads_downloading_count
 import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.downloads_speed
+import nuvio.composeapp.generated.resources.downloads_status_queued
 import nuvio.composeapp.generated.resources.downloads_status_downloading
 import nuvio.composeapp.generated.resources.downloads_status_failed
 import nuvio.composeapp.generated.resources.downloads_status_paused
@@ -331,6 +332,9 @@ private fun activeStatusText(item: DownloadItem, speedBytesPerSecond: Long?): St
         "${formatBytes(item.downloadedBytes)} / ${formatBytes(total)}"
     } else {
         formatBytes(item.downloadedBytes)
+    }
+    if (item.status == DownloadStatus.Queued) {
+        return item.transferMessage?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.downloads_status_queued)
     }
     if (item.status == DownloadStatus.Paused) {
         return stringResource(Res.string.downloads_status_paused, transferred)
