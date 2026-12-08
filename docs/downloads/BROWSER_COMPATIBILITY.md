@@ -41,8 +41,9 @@ IP reputation, service workers, TLS fingerprint or download history.
 2. In plain mode, remove any adapter-generated zero-offset Range/If-Range.
    Never remove a nonzero Range and let an adapter silently replay saved bytes.
 3. Use parallel CloudStream ranges only for a sufficiently large known file with
-   actual range support and a validator. Missing validators are not a fresh
-   download failure; same-URL/known-size range resume remains best effort.
+   actual range support. Validators strengthen identity checks when available but
+   are not mandatory for parallelism or downloading. Missing-validator
+   same-URL/known-size transfers and resume remain best effort.
 4. If extra workers fail (403/416/429, resets, timeouts, ignored ranges), stop/join
    siblings, sync the contiguous sink prefix, then use one open-ended stream.
    Retain ahead-of-prefix cache spans. Record the downgraded strategy in the
@@ -86,7 +87,10 @@ that the user's remote URL works.
 
 `CloudStreamRealSourceTest` invokes the same integrated backend against an opt-in
 encrypted upstream URL, once with actual no-Range GET and once adaptively. It
-samples at most roughly 4 MiB/60 seconds per mode, retaining no payload afterward.
+stops at roughly 4 MiB of contiguous output/60 seconds per mode, retaining no
+payload afterward. Parallel prefetch/cache buffers and Chrome progress-event
+granularity can overshoot the stop threshold; it is not a hard wire-byte quota.
+The adaptive sample is then resumed from its saved offset with the same backend.
 `qa/browser_download_sample.py` navigates actual fresh-profile headless Chrome to
 the exact supplied URL, collects sanitized CDP metadata, and cancels a bounded
 sample. It records actual wire credential *presence* without storing values.

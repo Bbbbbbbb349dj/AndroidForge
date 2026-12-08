@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class CloudStreamRealSourceTest {
-    private class SampleComplete : IOException("Bounded real-source sample complete")
+    private class SampleComplete : RuntimeException("Bounded real-source sample complete")
     @Test fun realSourceAdaptiveAndPlainGetSamples(): Unit = runBlocking {
         val url = System.getenv("NUVIO_TEST_SOURCE_URL")
         assumeTrue("Encrypted real-source handoff not requested", !url.isNullOrBlank())

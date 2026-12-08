@@ -95,6 +95,16 @@ class CloudStreamBrowserCompatibilityTest {
         }
     }
 
+    @Test fun rateLimitedProbeIsNotImmediatelyBypassedWithPlainGet(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "2"))
+            val output = File(temporary.newFolder(), "result")
+            val failure = assertFailsWith<DownloadHttpException> { backend().transfer(request(server.url("/video").toString(), output)) }
+            assertEquals(429, failure.statusCode); assertEquals(2000L, failure.retryAfterMs)
+            assertEquals(1, server.requestCount); assertFalse(output.exists())
+        }
+    }
+
     @Test fun retryAfterDeltaAndDateAreParsedWithoutLoggingValues() {
         fun response(value: String) = okhttp3.Response.Builder().request(okhttp3.Request.Builder().url("https://fixture.invalid/").build())
             .protocol(okhttp3.Protocol.HTTP_1_1).code(429).message("rate limited").header("Retry-After", value).build()
@@ -104,7 +114,7 @@ class CloudStreamBrowserCompatibilityTest {
     }
 
     @Test fun rejectedParallelWorkerDowngradesToOneOpenEndedConnection(): Unit = runBlocking {
-        withTimeout(30_000) { MockWebServer().use { server ->
+        for (failure in listOf(403, 416, 429, 0)) withTimeout(30_000) { MockWebServer().use { server ->
             val bytes = ByteArray(22*1024*1024) { (it % 251).toByte() }
             val openEnded = AtomicInteger()
             server.dispatcher = object : Dispatcher() {
@@ -113,12 +123,13 @@ class CloudStreamBrowserCompatibilityTest {
                     val parsed = range?.let { Regex("bytes=(\\d+)-(\\d*)").matchEntire(it) }
                     val start = parsed?.groupValues?.get(1)?.toInt() ?: 0
                     val bounded = parsed?.groupValues?.get(2)?.toIntOrNull()
-                    if (start > 0 && bounded != null) return MockResponse().setResponseCode(403)
+                    if (start > 0 && bounded != null && failure != 0) return MockResponse().setResponseCode(failure).setHeader("Retry-After", "0")
                     if (range == null || parsed?.groupValues?.get(2) == "") openEnded.incrementAndGet()
                     val end = minOf(bounded ?: bytes.lastIndex, bytes.lastIndex)
-                    return MockResponse().setHeader("ETag", "\"fixture\"").setHeader("Content-Type", "video/mp4")
+                    return MockResponse().apply { if (failure != 416) setHeader("ETag", "\"fixture\"") }.setHeader("Content-Type", "video/mp4")
                         .apply { if (parsed != null) setResponseCode(206).setHeader("Content-Range", "bytes $start-$end/${bytes.size}") }
                         .setBody(Buffer().write(bytes, start, end-start+1))
+                        .apply { if (failure == 0 && start > 0 && bounded != null) setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY) }
                 }
             }
             val output = File(temporary.newFolder(), "result")

@@ -259,7 +259,7 @@ internal class CloudStreamDownloadBackend(
                 } finally { output.fd.sync() }
             }
         }
-        val parallel = supportsRanges && validator != null && (expected ?: 0L) >= CloudStreamTransfer.CHUNK_SIZE * 2 &&
+        val parallel = supportsRanges && (expected ?: 0L) >= CloudStreamTransfer.CHUNK_SIZE * 2 &&
             journal.record.progressiveStrategy !in setOf("single-range", "plain-get")
         downloadDiagnostic("strategy", "mode=${if (parallel) "parallel" else if (plainOnly) "plain-get" else "single-range"} offset=$retained total=$expected")
         val bytes = try { runTransfer(retained, parallel) }
