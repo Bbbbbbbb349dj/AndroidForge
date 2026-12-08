@@ -21,7 +21,7 @@ internal fun cloudStreamHttpSafety() = Interceptor { chain ->
                 val last = actual.groupValues[2].toLong()
                 val total = actual.groupValues[3].toLongOrNull()
                 if (first != start || last < first || total != null && last >= total ||
-                    requested.groupValues[2].toLongOrNull()?.let { last != it } == true) throw IOException("Source returned the wrong byte range")
+                    requested.groupValues[2].toLongOrNull()?.let { last != minOf(it, total?.minus(1) ?: it) } == true) throw IOException("Source returned the wrong byte range")
                 val encoding = response.header("Content-Encoding")
                 if (encoding != null && !encoding.equals("identity", true)) throw IOException("Source compressed a byte-range response")
             }

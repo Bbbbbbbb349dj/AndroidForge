@@ -183,7 +183,7 @@ internal class CloudStreamDownloadBackend(
                     if (actual.groupValues[1] != requested.groupValues[1] ||
                         actual.groupValues[2].toLong() < actual.groupValues[1].toLong() ||
                         actual.groupValues[2].toLong() >= actual.groupValues[3].toLong() ||
-                        requested.groupValues[2].isNotEmpty() && actual.groupValues[2] != requested.groupValues[2] ||
+                        requested.groupValues[2].toLongOrNull()?.let { actual.groupValues[2].toLong() != minOf(it, actual.groupValues[3].toLong() - 1) } == true ||
                         expected != null && actual.groupValues[3].toLong() != expected) throw IOException("Source returned a different byte range")
                 }
                 response

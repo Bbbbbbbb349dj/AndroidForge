@@ -88,10 +88,26 @@ class CloudStreamAdaptiveResourcesTest {
                     videoId = "adaptive", title = "Fixture", streamTitle = "Fixture", providerName = "Fixture",
                     sourceUrl = server.url("/entry").toString(), fileName = "fixture.mp4", status = DownloadStatus.Downloading,
                     createdAtEpochMs = 1, updatedAtEpochMs = 1)
-                downloadCloudStreamAdaptiveResources(DownloadExecution(item, FileDownloadSink(File(temporary.newFolder(), "result")),
-                    null, downloadHttpClient, { _, _ -> }, { _, _ -> }, {}),
-                    MediaItem.Builder().setUri(item.sourceUrl).setStreamKeys(keys).build(), keys, dash, factory, cache)
+                val execution = DownloadExecution(item, FileDownloadSink(File(temporary.newFolder(), "result")),
+                    null, downloadHttpClient, { _, _ -> }, { _, _ -> }, {})
+                val mediaItem = MediaItem.Builder().setUri(item.sourceUrl).setStreamKeys(keys).build()
+                downloadCloudStreamAdaptiveResources(execution, mediaItem, keys, dash, factory, cache)
                 val requests = server.requestCount
+                val cachedBytesRead = java.util.concurrent.atomic.AtomicLong()
+                factory.setCacheReadDataSourceFactory {
+                    val reader = androidx.media3.datasource.FileDataSource()
+                    object : androidx.media3.datasource.DataSource by reader {
+                        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                            val count = reader.read(buffer, offset, length)
+                            if (count > 0) cachedBytesRead.addAndGet(count.toLong())
+                            return count
+                        }
+                    }
+                }
+                downloadCloudStreamAdaptiveResources(execution, mediaItem, keys, dash, factory, cache)
+                assertEquals(requests, server.requestCount, "Completed resources must not be fetched again")
+                assertTrue(cachedBytesRead.get() <= manifest.toByteArray().size,
+                    "Only the small manifest may be parsed again; completed media bytes must not be reread")
                 val offline = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(null)
                     .setCacheKeyFactory(keysFactory)
                 payloads.forEach { (name, expected) ->

@@ -11,6 +11,7 @@ import androidx.media3.datasource.DataSourceInputStream
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.exoplayer.dash.DashUtil
 import androidx.media3.exoplayer.dash.DashWrappingSegmentIndex
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
@@ -109,20 +110,39 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     execution.onProgress(cache.cacheSpace, null)
     CloudStreamTransfer.downloadSegments(unique.size, parallelConnections = 3) { index ->
         val resource = unique[index]
-        DataSourceInputStream(factory.createDataSource(), resource).use { input ->
-            val buffer = ByteArray(64 * 1024)
-            var read = 0L
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val count = input.read(buffer)
-                if (count < 0) break
-                read += count
-                val now = android.os.SystemClock.elapsedRealtime()
-                val previous = lastReport.get()
-                if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) execution.onProgress(cache.cacheSpace, null)
+        val key = requireNotNull(factory.cacheKeyFactory).buildCacheKey(resource)
+        val knownEnd = if (resource.length >= 0) resource.position + resource.length
+            else ContentMetadata.getContentLength(cache.getContentMetadata(key)).takeIf { it >= 0 }
+        var position = resource.position
+        while (knownEnd == null || position < knownEnd) {
+            currentCoroutineContext().ensureActive()
+            val remaining = knownEnd?.minus(position) ?: Long.MAX_VALUE
+            val cached = cache.getCachedLength(key, position, remaining)
+            if (cached > 0) {
+                // Metadata-only skip: never reread completed media segments as a verification step.
+                position += cached
+                continue
             }
-            if (resource.length >= 0 && read != resource.length) throw IOException("Truncated adaptive segment; saved data retained")
+            val length = if (knownEnd == null && cached == -Long.MAX_VALUE) C.LENGTH_UNSET.toLong() else -cached
+            val hole = resource.buildUpon().setPosition(position).setLength(length).build()
+            DataSourceInputStream(factory.createDataSource(), hole).use { input ->
+                val buffer = ByteArray(64 * 1024)
+                var read = 0L
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    read += count
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val previous = lastReport.get()
+                    if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) execution.onProgress(cache.cacheSpace, null)
+                }
+                if (length >= 0 && read != length) throw IOException("Truncated adaptive segment; saved data retained")
+                position += read
+            }
+            if (length == C.LENGTH_UNSET.toLong()) break
         }
+
     }
     execution.onProgress(cache.cacheSpace, null)
 }
