@@ -1,0 +1,562 @@
+{
+  "source_sha": "afde685fa816518f696a43b2baed4a9c7de613a0",
+  "api": 36,
+  "rows": [
+    {
+      "fixture": "h264.mp4",
+      "transport": "file",
+      "api": 36,
+      "positionMs": 514,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=193",
+        "videoFormat local=true mime=video/avc codecs=avc1.42C00C size=320x180 depth=8 profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=1287 positionMs=0"
+      ],
+      "elapsedMs": 3601
+    },
+    {
+      "fixture": "h264.mp4",
+      "transport": "content",
+      "api": 36,
+      "positionMs": 827,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=63",
+        "videoFormat local=true mime=video/avc codecs=avc1.42C00C size=320x180 depth=8 profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=699 positionMs=0"
+      ],
+      "elapsedMs": 1979
+    },
+    {
+      "fixture": "h264.mp4",
+      "transport": "http",
+      "api": 36,
+      "positionMs": 525,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=70",
+        "videoFormat local=false mime=video/avc codecs=avc1.42C00C size=320x180 depth=8 profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=661 positionMs=0"
+      ],
+      "elapsedMs": 1979
+    },
+    {
+      "fixture": "h264.mkv",
+      "transport": "file",
+      "api": 36,
+      "positionMs": 946,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=78",
+        "videoFormat local=true mime=video/avc codecs=avc1.42C00C size=320x180 depth=null profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=530 positionMs=0"
+      ],
+      "elapsedMs": 2010
+    },
+    {
+      "fixture": "h264.mkv",
+      "transport": "content",
+      "api": 36,
+      "positionMs": 509,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=68",
+        "videoFormat local=true mime=video/avc codecs=avc1.42C00C size=320x180 depth=null profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=552 positionMs=0"
+      ],
+      "elapsedMs": 1629
+    },
+    {
+      "fixture": "h264.mkv",
+      "transport": "http",
+      "api": 36,
+      "positionMs": 888,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=42",
+        "videoFormat local=false mime=video/avc codecs=avc1.42C00C size=320x180 depth=null profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=547 positionMs=0"
+      ],
+      "elapsedMs": 2111
+    },
+    {
+      "fixture": "h264-10.mkv",
+      "transport": "file",
+      "api": 36,
+      "positionMs": 703,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.6E000C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=45",
+        "videoFormat local=true mime=video/avc codecs=avc1.6E000C size=320x180 depth=null profile=16 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=419 positionMs=0"
+      ],
+      "elapsedMs": 1678
+    },
+    {
+      "fixture": "h264-10.mkv",
+      "transport": "content",
+      "api": 36,
+      "positionMs": 675,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.6E000C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=49",
+        "videoFormat local=true mime=video/avc codecs=avc1.6E000C size=320x180 depth=null profile=16 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=480 positionMs=0"
+      ],
+      "elapsedMs": 1917
+    },
+    {
+      "fixture": "h264-10.mkv",
+      "transport": "http",
+      "api": 36,
+      "positionMs": 573,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.6E000C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=43",
+        "videoFormat local=false mime=video/avc codecs=avc1.6E000C size=320x180 depth=null profile=16 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=391 positionMs=0"
+      ],
+      "elapsedMs": 1734
+    },
+    {
+      "fixture": "hevc.mp4",
+      "transport": "file",
+      "api": 36,
+      "positionMs": 843,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.hevc.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "hvc1.1.6.L60.90",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.hevc.decoder acceleration=hardware initMs=95",
+        "videoFormat local=true mime=video/hevc codecs=hvc1.1.6.L60.90 size=320x180 depth=8 profile=1 level=4 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=361 positionMs=0"
+      ],
+      "elapsedMs": 1774
+    },
+    {
+      "fixture": "hevc.mp4",
+      "transport": "content",
+      "api": 36,
+      "positionMs": 600,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.hevc.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "hvc1.1.6.L60.90",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.hevc.decoder acceleration=hardware initMs=41",
+        "videoFormat local=true mime=video/hevc codecs=hvc1.1.6.L60.90 size=320x180 depth=8 profile=1 level=4 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=295 positionMs=0"
+      ],
+      "elapsedMs": 1501
+    },
+    {
+      "fixture": "hevc.mp4",
+      "transport": "http",
+      "api": 36,
+      "positionMs": 565,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.hevc.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "hvc1.1.6.L60.90",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.hevc.decoder acceleration=hardware initMs=56",
+        "videoFormat local=false mime=video/hevc codecs=hvc1.1.6.L60.90 size=320x180 depth=8 profile=1 level=4 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=373 positionMs=0"
+      ],
+      "elapsedMs": 1402
+    },
+    {
+      "fixture": "hevc-10.mkv",
+      "transport": "file",
+      "api": 36,
+      "status": "failed",
+      "errorKind": "AssertionError",
+      "stage": "FAILED",
+      "reportedError": "MediaCodecVideoRenderer error, index=0, format=Format(1, null, video/x-matroska, video/hevc, hvc1.2.4.L60.90, -1, und, [320, 180, -1.0, null], [-1, -1]), format_supported=NO_EXCEEDS_CAPABILITIES [ERROR_CODE_DECODING_FAILED]",
+      "decoderEvents": [
+        "Decoder ladder ERROR_CODE_DECODING_FAILED -> mode=1 attempt=2. cause=MediaCodecVideoDecoderException: Decoder failed: c2.goldfish.hevc.decoder",
+        "videoDecoder=c2.android.hevc.decoder acceleration=software initMs=74",
+        "videoFormat local=true mime=video/hevc codecs=hvc1.2.4.L60.90 size=320x180 depth=null profile=2 level=4 decoderAttempt=2 tunneling=false softwareFallback=false",
+        "Playback error code=ERROR_CODE_DECODING_FAILED message=MediaCodecVideoRenderer error, index=0, format=Format(1, null, video/x-matroska, video/hevc, hvc1.2.4.L60.90, -1, und, [320, 180, -1.0, null], [-1, -1]), format_supported=NO_EXCEEDS_CAPABILITIES cause=MediaCodecVideoDecoderException: Decoder failed: c2.android.hevc.decoder"
+      ],
+      "elapsedMs": 756
+    },
+    {
+      "fixture": "hevc-10.mkv",
+      "transport": "content",
+      "api": 36,
+      "status": "failed",
+      "errorKind": "AssertionError",
+      "stage": "FAILED",
+      "reportedError": "MediaCodecVideoRenderer error, index=0, format=Format(1, null, video/x-matroska, video/hevc, hvc1.2.4.L60.90, -1, und, [320, 180, -1.0, null], [-1, -1]), format_supported=NO_EXCEEDS_CAPABILITIES [ERROR_CODE_DECODING_FAILED]",
+      "decoderEvents": [
+        "Decoder ladder ERROR_CODE_DECODING_FAILED -> mode=1 attempt=2. cause=MediaCodecVideoDecoderException: Decoder failed: c2.goldfish.hevc.decoder",
+        "videoDecoder=c2.android.hevc.decoder acceleration=software initMs=49",
+        "videoFormat local=true mime=video/hevc codecs=hvc1.2.4.L60.90 size=320x180 depth=null profile=2 level=4 decoderAttempt=2 tunneling=false softwareFallback=false",
+        "Playback error code=ERROR_CODE_DECODING_FAILED message=MediaCodecVideoRenderer error, index=0, format=Format(1, null, video/x-matroska, video/hevc, hvc1.2.4.L60.90, -1, und, [320, 180, -1.0, null], [-1, -1]), format_supported=NO_EXCEEDS_CAPABILITIES cause=MediaCodecVideoDecoderException: Decoder failed: c2.android.hevc.decoder"
+      ],
+      "elapsedMs": 765
+    },
+    {
+      "fixture": "hevc-10.mkv",
+      "transport": "http",
+      "api": 36,
+      "status": "failed",
+      "errorKind": "AssertionError",
+      "stage": "FAILED",
+      "reportedError": "MediaCodecVideoRenderer error, index=0, format=Format(1, null, video/x-matroska, video/hevc, hvc1.2.4.L60.90, -1, und, [320, 180, -1.0, null], [-1, -1]), format_supported=NO_EXCEEDS_CAPABILITIES [ERROR_CODE_DECODING_FAILED]",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.hevc.decoder acceleration=hardware initMs=45",
+        "videoFormat local=false mime=video/hevc codecs=hvc1.2.4.L60.90 size=320x180 depth=null profile=2 level=4 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "Playback error code=ERROR_CODE_DECODING_FAILED message=MediaCodecVideoRenderer error, index=0, format=Format(1, null, video/x-matroska, video/hevc, hvc1.2.4.L60.90, -1, und, [320, 180, -1.0, null], [-1, -1]), format_supported=NO_EXCEEDS_CAPABILITIES cause=MediaCodecVideoDecoderException: Decoder failed: c2.goldfish.hevc.decoder"
+      ],
+      "elapsedMs": 281
+    },
+    {
+      "fixture": "av1.mkv",
+      "transport": "file",
+      "api": 36,
+      "positionMs": 938,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.android.av1-dav1d.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "video/av01",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "software",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.android.av1-dav1d.decoder acceleration=software initMs=66",
+        "videoFormat local=true mime=video/av01 codecs=null size=320x180 depth=null profile=null level=null decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=534 positionMs=0"
+      ],
+      "elapsedMs": 1413
+    },
+    {
+      "fixture": "av1.mkv",
+      "transport": "content",
+      "api": 36,
+      "positionMs": 818,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.android.av1-dav1d.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "video/av01",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "software",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.android.av1-dav1d.decoder acceleration=software initMs=60",
+        "videoFormat local=true mime=video/av01 codecs=null size=320x180 depth=null profile=null level=null decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=328 positionMs=0"
+      ],
+      "elapsedMs": 1271
+    },
+    {
+      "fixture": "av1.mkv",
+      "transport": "http",
+      "api": 36,
+      "positionMs": 911,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.android.av1-dav1d.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "video/av01",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "software",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.android.av1-dav1d.decoder acceleration=software initMs=58",
+        "videoFormat local=false mime=video/av01 codecs=null size=320x180 depth=null profile=null level=null decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=277 positionMs=0"
+      ],
+      "elapsedMs": 1486
+    },
+    {
+      "fixture": "av1-10.mkv",
+      "transport": "file",
+      "api": 36,
+      "positionMs": 731,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.android.av1-dav1d.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "video/av01",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "software",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.android.av1-dav1d.decoder acceleration=software initMs=82",
+        "videoFormat local=true mime=video/av01 codecs=null size=320x180 depth=null profile=null level=null decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=193 positionMs=0"
+      ],
+      "elapsedMs": 1211
+    },
+    {
+      "fixture": "av1-10.mkv",
+      "transport": "content",
+      "api": 36,
+      "positionMs": 505,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.android.av1-dav1d.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "video/av01",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "software",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.android.av1-dav1d.decoder acceleration=software initMs=65",
+        "videoFormat local=true mime=video/av01 codecs=null size=320x180 depth=null profile=null level=null decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=145 positionMs=0"
+      ],
+      "elapsedMs": 932
+    },
+    {
+      "fixture": "av1-10.mkv",
+      "transport": "http",
+      "api": 36,
+      "positionMs": 754,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.android.av1-dav1d.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "video/av01",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "software",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.android.av1-dav1d.decoder acceleration=software initMs=55",
+        "videoFormat local=false mime=video/av01 codecs=null size=320x180 depth=null profile=null level=null decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=215 positionMs=0"
+      ],
+      "elapsedMs": 1201
+    },
+    {
+      "fixture": "multi-audio.mkv",
+      "transport": "file",
+      "api": 36,
+      "positionMs": 700,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "audioSwitch": true,
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=68",
+        "videoFormat local=true mime=video/avc codecs=avc1.42C00C size=320x180 depth=null profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=368 positionMs=0"
+      ],
+      "elapsedMs": 1545
+    },
+    {
+      "fixture": "multi-audio.mkv",
+      "transport": "content",
+      "api": 36,
+      "positionMs": 684,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "audioSwitch": true,
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=45",
+        "videoFormat local=true mime=video/avc codecs=avc1.42C00C size=320x180 depth=null profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=370 positionMs=0"
+      ],
+      "elapsedMs": 1510
+    },
+    {
+      "fixture": "multi-audio.mkv",
+      "transport": "http",
+      "api": 36,
+      "positionMs": 514,
+      "firstFrame": true,
+      "decoderInitialized": true,
+      "media": {
+        "videoDecoder": "c2.goldfish.h264.decoder",
+        "audioDecoder": "c2.android.aac.decoder",
+        "videoCodec": "avc1.42C00C",
+        "audioCodec": "mp4a.40.2",
+        "hwdecCurrent": "hardware",
+        "videoWidth": 320,
+        "videoHeight": 180
+      },
+      "audioSwitch": true,
+      "status": "passed",
+      "decoderEvents": [
+        "videoDecoder=c2.goldfish.h264.decoder acceleration=hardware initMs=38",
+        "videoFormat local=false mime=video/avc codecs=avc1.42C00C size=320x180 depth=null profile=1 level=8 decoderAttempt=0 tunneling=false softwareFallback=false",
+        "firstFrame attempt=1 elapsedMs=295 positionMs=0"
+      ],
+      "elapsedMs": 1187
+    }
+  ],
+  "compile_errors": [],
+  "scope": "Disposable x86_64 emulator, production composable and actual renderer callbacks. No target-phone hardware certification, preview, screenshots or user media."
+}
