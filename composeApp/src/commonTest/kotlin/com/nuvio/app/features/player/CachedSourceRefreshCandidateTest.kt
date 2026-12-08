@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamProxyHeaders
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -64,6 +65,19 @@ class CachedSourceRefreshCandidateTest {
         val other = StreamItem(name = "4K", url = "https://other.example/new.mkv", addonName = "Other", addonId = "addon:other")
 
         assertNull(find(listOf(other), canResolveDebrid = { true }))
+    }
+
+    @Test
+    fun refreshedCookieAtSameUrlIsAcceptedButIdenticalHeadersAreNot() {
+        val stream = StreamItem(name = "4K", url = failedUrl, addonName = "Torrents", addonId = "addon:torrents",
+            behaviorHints = StreamBehaviorHints(proxyHeaders = StreamProxyHeaders(request = mapOf("Cookie" to "fresh"))))
+        fun candidate(headers: Map<String, String>) = findCredentialRefreshCandidate(
+            streams = listOf(stream), failedUrl = failedUrl, expectedProviderAddonId = "addon:torrents",
+            expectedProviderName = "Torrents", expectedStreamTitle = "4K", expectedBingeGroup = null,
+            canResolveDebrid = { false }, failedRequestHeaders = headers,
+        )
+        assertEquals(stream, candidate(mapOf("cookie" to "expired")))
+        assertNull(candidate(mapOf("cookie" to "fresh")))
     }
 
     private fun find(

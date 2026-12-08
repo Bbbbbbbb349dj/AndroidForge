@@ -1121,15 +1121,25 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank()) return false
     val fromLinkCache = failedUrl == linkCacheSourceUrl
-    if (!fromLinkCache && !failedUrl.hasLikelyExpiringPlaybackCredentials()) return false
+    // Extractors can carry expiring access in Cookie/Referer headers or opaque paths,
+    // not only recognizable token query parameters. Re-resolve once on an actual auth response.
+    val fromCloudStream = activeProviderAddonId?.startsWith("cloudstream:") == true
+    if (!fromLinkCache && !fromCloudStream && !failedUrl.hasLikelyExpiringPlaybackCredentials()) return false
     if (credentialRefreshAttemptedSourceUrl == failedUrl) return false
 
     val currentVideoId = activeVideoId ?: return false
+    val refreshKey = currentVideoId to failedUrl
+    if (refreshKey in credentialRefreshTriedSources ||
+        credentialRefreshTriedSources.count { it.first == currentVideoId } >= 3) return false
+    credentialRefreshTriedSources.add(refreshKey)
+    val failedHeaders = activeSourceHeaders
     credentialRefreshAttemptedSourceUrl = failedUrl
     linkCacheSourceUrl = null
     removeFailedStreamFromCache()
 
-    val savedPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val savedPositionMs = if (initialLoadCompleted) playbackSnapshot.positionMs.coerceAtLeast(0L)
+        else activeInitialPositionMs.coerceAtLeast(0L)
+    val savedProgressFraction = activeInitialProgressFraction.takeUnless { initialLoadCompleted }
     val expectedProviderAddonId = activeProviderAddonId
     val expectedProviderName = activeProviderName
     val expectedStreamTitle = activeStreamTitle
@@ -1171,6 +1181,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
                     expectedBingeGroup = expectedBingeGroup,
                     expectedInfoHash = expectedInfoHash,
                     expectedFilename = expectedFilename,
+                    failedRequestHeaders = failedHeaders,
                 )
                 if (
                     refreshedStream != null ||
@@ -1209,7 +1220,8 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
 
             if (activeSourceUrl != failedUrl || activeVideoId != currentVideoId) return@launch
             val refreshedUrl = stream.playableDirectUrl
-            if (refreshedUrl.isNullOrBlank() || refreshedUrl == failedUrl) {
+            if (refreshedUrl.isNullOrBlank() ||
+                (refreshedUrl == failedUrl && !playbackRequestHeadersChanged(failedHeaders, stream))) {
                 showErrorUnlessSourceFallback(message)
                 return@launch
             }
@@ -1233,7 +1245,8 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
             currentStreamFilename = stream.behaviorHints.filename
             currentStreamInfoHash = stream.infoHash
             activeInitialPositionMs = savedPositionMs
-            activeInitialProgressFraction = null
+            activeInitialProgressFraction = savedProgressFraction
+            externalSubtitles = stream.externalSubtitles
             showSourcesPanel = false
             controlsVisible = true
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -1284,6 +1297,11 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     return true
 }
 
+/** Header names are case-insensitive; do not log credential values. */
+internal fun playbackRequestHeadersChanged(previous: Map<String, String>, stream: StreamItem): Boolean =
+    previous.mapKeys { it.key.lowercase() } !=
+        sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request).mapKeys { it.key.lowercase() }
+
 internal fun findCredentialRefreshCandidate(
     streams: List<StreamItem>,
     failedUrl: String,
@@ -1294,12 +1312,15 @@ internal fun findCredentialRefreshCandidate(
     expectedInfoHash: String? = null,
     expectedFilename: String? = null,
     canResolveDebrid: (StreamItem) -> Boolean = DirectDebridPlaybackResolver::shouldResolveToPlayableStream,
+    failedRequestHeaders: Map<String, String>? = null,
 ): StreamItem? =
     streams
         .asSequence()
         .mapNotNull { stream ->
             val hasFreshUrl = stream.playableDirectUrl?.let { it.isNotBlank() && it != failedUrl } == true
-            if (!hasFreshUrl && !stream.debridResolved && !canResolveDebrid(stream)) return@mapNotNull null
+            val hasFreshHeaders = stream.playableDirectUrl == failedUrl && failedRequestHeaders != null &&
+                playbackRequestHeadersChanged(failedRequestHeaders, stream)
+            if (!hasFreshUrl && !hasFreshHeaders && !stream.debridResolved && !canResolveDebrid(stream)) return@mapNotNull null
             val providerMatches = if (!expectedProviderAddonId.isNullOrBlank()) {
                 stream.addonId == expectedProviderAddonId
             } else {

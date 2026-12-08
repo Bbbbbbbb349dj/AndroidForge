@@ -47,3 +47,15 @@ A category-edit attempt on331 did not establish an app defect: the text-based Sa
 - The native-build watcher is running locally; its log is `.cache/qa332-native-build.log`. After success, try `install_from_run` into48022118136 (the fresh APK now uses the shared QA debug key). Never uninstall/clear user data. Revisit both visible and hidden controls with the selected English SRT. If the session expires first, reuse the exact-source cached APK in another finite environment.
 - Current session's stored `shared_prefs/nuvio_player_settings.xml` is an empty map. Earlier fixture settings must not be assumed active here. No user-settings-loss defect is inferred from synthetic seeding alone.
 - Signed331 unchanged;332 not yet released. Prioritize this spacing/caption usability work over cosmetic/invisible cleanup, per the user's explicit instruction.
+
+## Streamplay report and included app-side recovery correction
+
+User reports intermittent blocked/nonplaying/excessively buffering Streamplay sources and explicitly requests the APK containing all accumulated work plus this issue.
+
+Code inspection found auth-refresh eligibility required a recognizable expiring URL query (or the reuse-link cache). CloudStream extractors can instead use opaque paths and refreshed Cookie/Referer headers. Also, both candidate selection and final validation rejected an unchanged URL even when its request credentials changed.
+
+The332 update now permits CloudStream access-error re-resolution on observed HTTP401/403/410, accepts changed sanitized request headers at the same URL, retains the pending resume position/fraction before playback starts, and updates external subtitles with the refreshed stream. Retry memory survives engine/header resets: at most one refresh per failed video/URL and at most three distinct failed URLs per video during that player-screen lifetime. Unchanged credentials, manual source changes, other providers and decoder/throughput errors do not trigger indefinite refresh. Existing rate-limit/Retry-After behavior, cross-origin credential isolation, TLS validation, buffer sizes and decoder selection are not loosened.
+
+A focused existing test file has a new same-URL/changed-cookie candidate case (not executed by the release-only build). No exact Streamplay provider URL, real extension or provider account was supplied or available in the isolated emulator; this is **not** a confirmed reproduction/fix of all reported upstream failures. Insufficient CDN bandwidth and external restrictions can still cause buffering or blocks. Do not claim blanket Streamplay playback success.
+
+Native-caption correction compile `48024839331` succeeded; the previous session expired successfully before its final native-caption revisit. Signed332 is now being requested with honest release notes; final native-caption/real-provider runtime coverage remains limited.
