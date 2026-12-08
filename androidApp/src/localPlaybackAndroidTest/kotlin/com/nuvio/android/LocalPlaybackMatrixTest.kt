@@ -59,6 +59,7 @@ class LocalPlaybackMatrixTest {
                 try { for (transport in listOf("file", "content", "http")) {
                     val row = JSONObject().put("fixture", name).put("transport", transport).put("api", android.os.Build.VERSION.SDK_INT)
                     val started = android.os.SystemClock.elapsedRealtime()
+                    val logStart = com.nuvio.app.core.logging.InAppLogger.entries.value.size
                     try {
                         compose.runOnIdle {
                             // OFF on High10 deliberately starts without extensions. On platforms
@@ -98,7 +99,14 @@ class LocalPlaybackMatrixTest {
                     } catch (failure: Throwable) {
                         row.put("status", "failed").put("errorKind", failure.javaClass.simpleName)
                             .put("stage", snapshot.startupProgress?.stage?.name ?: "none")
+                            .put("reportedError", com.nuvio.app.core.logging.InAppLogger.sanitize(error.orEmpty()))
                     } finally {
+                        val diagnostics = com.nuvio.app.core.logging.InAppLogger.entries.value.drop(logStart)
+                            .filter { it.tag == "ExoPlayer/Android" && (it.message.contains("videoDecoder=") ||
+                                it.message.contains("videoFormat ") || it.message.contains("Decoder ladder") ||
+                                it.message.contains("Playback error") || it.message.contains("firstFrame")) }
+                            .takeLast(8).map { it.message }
+                        row.put("decoderEvents", JSONArray(diagnostics))
                         row.put("elapsedMs", android.os.SystemClock.elapsedRealtime() - started)
                         result.put(row)
                         File(context.cacheDir, "local-playback-matrix.json").writeText(result.toString(2))

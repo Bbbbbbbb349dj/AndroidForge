@@ -77,7 +77,8 @@ jobs:
           rows=json.loads(p.read_text()) if p.exists() and p.read_text().strip().startswith('[') else []
           log=Path('local-build.log')
           errors=[l for l in log.read_text(errors='replace').splitlines() if l.startswith(('e:','FAILURE:','Execution failed'))] if log.exists() else []
-          record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'rows':rows,'compile_errors':errors[-30:],
+          instrument=Path('local-playback-evidence/instrumentation.txt')
+          record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'rows':rows,'compile_errors':errors[-30:],'instrumentation':instrument.read_text(errors='replace')[-6000:] if instrument.exists() else 'not started',
                   'scope':'Disposable x86_64 emulator, production composable and actual renderer callbacks. No target-phone hardware certification, preview, screenshots or user media.'}
           good=len(rows)==24 and all(r['status']=='passed' for r in rows)
           payload=dict(name='local-playback-api36-matrix',head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='success' if good else 'failure',

@@ -135,7 +135,7 @@ android {
 
     if (providers.gradleProperty("nuvio.localPlaybackMatrix").orNull == "true") {
         sourceSets.getByName("androidTest") {
-            java.setSrcDirs(listOf("src/localPlaybackAndroidTest/kotlin"))
+            kotlin.setSrcDirs(listOf("src/localPlaybackAndroidTest/kotlin"))
             assets.srcDir("../.cache/local-playback-fixtures")
         }
     }
