@@ -37,6 +37,8 @@ import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -66,6 +68,7 @@ object MetaDetailsRepository {
     private val _uiState = MutableStateFlow(MetaDetailsUiState())
     val uiState: StateFlow<MetaDetailsUiState> = _uiState.asStateFlow()
     private var activeRequestKey: String? = null
+    private val enrichmentJobs = mutableMapOf<String, Job>()
     private val cachedMetaByRequestKey = mutableMapOf<String, CachedMetaEntry>()
 
     fun load(type: String, id: String) {
@@ -98,6 +101,11 @@ object MetaDetailsRepository {
                 return
             }
 
+            if (enrichmentJobs[requestKey]?.isActive == true) {
+                activeRequestKey = requestKey
+                _uiState.value = MetaDetailsUiState(meta = cachedBaseMeta.withUnreleasedFilter())
+                return
+            }
             if (currentState.isLoading && activeRequestKey == requestKey) {
                 log.d { "Meta screen enrichment already in flight — type=$type id=$id" }
                 InAppLogger.debug("Metadata/MetaDetailsRepository", "Meta enrichment already in flight type=$type id=$id")
@@ -106,11 +114,11 @@ object MetaDetailsRepository {
 
             activeRequestKey = requestKey
             _uiState.value = MetaDetailsUiState(
-                isLoading = true,
-                meta = cachedBaseMeta,
+                isLoading = false,
+                meta = cachedBaseMeta.withUnreleasedFilter(),
             )
 
-            scope.launch {
+            enrichmentJobs[requestKey] = scope.launch {
                 val enrichedMeta = withContext(Dispatchers.Default) {
                     enrichForMetaScreen(
                         requestKey = requestKey,
@@ -121,8 +129,7 @@ object MetaDetailsRepository {
                         settingsFingerprint = metaScreenSettingsFingerprint,
                     )
                 }
-                _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
-                activeRequestKey = requestKey
+                if (activeRequestKey == requestKey) _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
             }
             return
         }
@@ -168,10 +175,10 @@ object MetaDetailsRepository {
                 }
                 if (activeRequestKey != requestKey) return@launch
                 if (cloudMeta != null) {
-                    val resolvedMeta = resolveExtensionEnrichedMeta(cloudMeta)
+                    // Publish extension details before optional title-search enrichment.
                     publishLoadedMeta(
                         requestKey = requestKey,
-                        meta = resolvedMeta,
+                        meta = cloudMeta,
                         fallbackItemId = id,
                         fallbackItemType = type,
                         mdbListSettings = mdbListSettings,
@@ -217,8 +224,16 @@ object MetaDetailsRepository {
             }
 
             val result = withContext(Dispatchers.Default) {
-                fetchFirstAvailableMeta(manifests, type, metaLookupId)
+                fetchFirstAvailableMeta(manifests, type, metaLookupId) { base ->
+                    withContext(Dispatchers.Main) {
+                        if (activeRequestKey == requestKey) {
+                            cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = base)
+                            _uiState.value = MetaDetailsUiState(isLoading = true, meta = base.withUnreleasedFilter())
+                        }
+                    }
+                }
             }
+            if (activeRequestKey != requestKey) return@launch
             if (result != null) {
                 publishLoadedMeta(
                     requestKey = requestKey,
@@ -311,6 +326,8 @@ object MetaDetailsRepository {
 
     fun clear() {
         activeRequestKey = null
+        enrichmentJobs.values.forEach { it.cancel() }
+        enrichmentJobs.clear()
         cachedMetaByRequestKey.clear()
         _uiState.value = MetaDetailsUiState()
     }
@@ -493,6 +510,7 @@ object MetaDetailsRepository {
         manifests: List<AddonManifest>,
         type: String,
         id: String,
+        onBase: suspend (MetaDetails) -> Unit = {},
     ): MetaDetails? = coroutineScope {
         TmdbSettingsRepository.ensureLoaded()
         val tmdbWarmup = async {
@@ -504,24 +522,27 @@ object MetaDetailsRepository {
                 )
             }.onFailure { if (it is CancellationException) throw it }
         }
+        val completed = Channel<Pair<AddonManifest, MetaDetails?>>(Channel.UNLIMITED)
         val attempts = manifests.map { manifest ->
-            async {
-                withTimeoutOrNull(ADDON_META_TIMEOUT_MS) {
-                    fetchAddonMeta(manifest, type, id)
-                }
+            launch {
+                val meta = withTimeoutOrNull(ADDON_META_TIMEOUT_MS) { fetchAddonMeta(manifest, type, id) }
+                completed.send(manifest to meta)
             }
         }
         var selected: Pair<AddonManifest, MetaDetails>? = null
-        for ((index, attempt) in attempts.withIndex()) {
-            val meta = attempt.await() ?: continue
-            selected = manifests[index] to meta
-            break
+        repeat(manifests.size) {
+            if (selected == null) {
+                val (manifest, meta) = completed.receive()
+                if (meta != null) selected = manifest to meta
+            }
         }
         attempts.forEach { it.cancel() }
+        completed.close()
         val (manifest, meta) = selected ?: run {
             tmdbWarmup.cancel()
             return@coroutineScope null
         }
+        onBase(meta)
         val enriched = enrichFetchedMeta(manifest, meta, id, includeMdbList = false, tmdbWarmup = tmdbWarmup)
         tmdbWarmup.cancel()
         enriched
@@ -709,6 +730,7 @@ object MetaDetailsRepository {
         mdbListSettings: com.nuvio.app.features.mdblist.MdbListSettings,
         metaScreenSettingsFingerprint: String,
     ) {
+        if (activeRequestKey != requestKey) return
         val cachedEntry = CachedMetaEntry(baseMeta = meta)
         cachedMetaByRequestKey[requestKey] = cachedEntry
         OfflineMetadataRepository.onMetaLoaded(meta)
@@ -719,26 +741,25 @@ object MetaDetailsRepository {
             return
         }
 
-        _uiState.value = MetaDetailsUiState(
-            isLoading = true,
-            meta = meta,
-        )
-        val enrichedMeta = withContext(Dispatchers.Default) {
-            enrichForMetaScreen(
-                requestKey = requestKey,
-                meta = meta,
-                fallbackItemId = fallbackItemId,
-                fallbackItemType = fallbackItemType,
-                settings = mdbListSettings,
-                settingsFingerprint = metaScreenSettingsFingerprint,
-            )
+        _uiState.value = MetaDetailsUiState(meta = meta.withUnreleasedFilter())
+        enrichmentJobs[requestKey]?.cancel()
+        enrichmentJobs[requestKey] = scope.launch {
+            try {
+                val enrichedMeta = withContext(Dispatchers.Default) {
+                    val base = if (parseCloudStreamRouteId(meta.id) != null) {
+                        withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) { resolveExtensionEnrichedMeta(meta) } ?: meta
+                    } else meta
+                    enrichForMetaScreen(requestKey, base, fallbackItemId, fallbackItemType,
+                        mdbListSettings, metaScreenSettingsFingerprint)
+                }
+                if (activeRequestKey == requestKey) {
+                    _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
+                }
+            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (error: Exception) {
+                log.w { "Optional details enrichment failed; base details retained" }
+            }
         }
-        cachedMetaByRequestKey[requestKey] = cachedEntry.copy(
-            metaScreenMeta = enrichedMeta,
-            metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
-        )
-        _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
-        activeRequestKey = requestKey
     }
 
     private suspend fun enrichForMetaScreen(

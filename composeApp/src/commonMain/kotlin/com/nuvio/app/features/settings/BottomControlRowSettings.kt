@@ -30,7 +30,7 @@ internal fun BottomControlRowSettings(isTablet: Boolean) {
             Box(Modifier.fillMaxWidth().background(Color(0xFF34415A)).padding(12.dp)) {
                 BottomControlRowSurface { Text("Sources    Subtitles    Audio    Download    ⋮", color = Color.White, modifier = Modifier.padding(8.dp)) }
             }
-            Text("Frosted Glass uses a lightweight translucent fallback when a safe blur backdrop is unavailable. Video frames are never captured for blur.", style = MaterialTheme.typography.bodySmall)
+            Text("Frosted Glass uses a lightweight translucent sheen and rim, not live video blur. Translucent reduces the selected tint; Solid uses the full opacity. Video frames are never captured for this surface.", style = MaterialTheme.typography.bodySmall)
             RowSlider("Opacity", settings.bottomRowOpacity * 100, 0f..100f) { NuvioEnhancedSettingsRepository.setBottomRowOpacity(it / 100) }
             RowSlider("Corner radius (dp)", settings.bottomRowRadius.toFloat(), 0f..32f) { NuvioEnhancedSettingsRepository.setBottomRowRadius(it.toInt()) }
             var color by remember(settings.bottomRowColor) { mutableStateOf(settings.bottomRowColor.toString(16).padStart(6, '0')) }

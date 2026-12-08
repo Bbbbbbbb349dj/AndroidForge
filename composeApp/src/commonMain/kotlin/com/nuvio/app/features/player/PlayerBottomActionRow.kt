@@ -32,12 +32,11 @@ internal fun PlayerBottomActionRow(
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         // Preserve saved order without scrolling, wrapping or shrinking touch targets.
         val rowCapacity = playerRowCapacity(maxWidth.value)
-        val download = LocalActiveDownloadAction.current
-        val ordered = primary.filterNot { it === download }
-        val rowActions = if (download != null) ordered.take((rowCapacity - 1).coerceAtLeast(0)) + download else ordered.take(rowCapacity)
-        val menuActions = ordered.filterNot { it in rowActions } + overflow.filterNot { it === download }
+        // Respect persisted placement/order, including Download; excess buttons remain reachable.
+        val rowActions = primary.take(rowCapacity)
+        val menuActions = primary.drop(rowCapacity) + overflow
         Row(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+            Modifier.fillMaxWidth(),
             horizontalArrangement = when (alignment) {
                 PlayerControlBarAlignment.LEFT -> Arrangement.Start
                 PlayerControlBarAlignment.CENTER -> Arrangement.Center
@@ -48,7 +47,7 @@ internal fun PlayerBottomActionRow(
             rowActions.forEach { action ->
                 TextButton(
                     onClick = { onInteraction(); action.onClick() },
-                    modifier = Modifier.width(76.dp).heightIn(min = 48.dp),
+                    modifier = Modifier.width(64.dp).heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

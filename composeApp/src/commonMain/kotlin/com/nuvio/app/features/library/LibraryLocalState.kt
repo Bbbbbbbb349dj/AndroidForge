@@ -298,8 +298,12 @@ internal class LibraryLocalState {
             pendingDeleteKeysByKey[key] = removedItem.toLibrarySyncKey()
             false
         } else {
-            itemsById[key] = item
-            pendingUpsertKeysByKey[key] = item.toLibrarySyncKey()
+            val restored = mergeLibraryItemPreservingLocalMetadata(
+                existing = null, incoming = item, fallbackCategoryKeys = localCategoryOverridesByKey[key],
+            )
+            itemsById[key] = restored
+            localCategoryOverridesByKey[key] = restored.listKeys.toList()
+            pendingUpsertKeysByKey[key] = restored.toLibrarySyncKey()
             pendingDeleteKeysByKey.remove(key)
             true
         }

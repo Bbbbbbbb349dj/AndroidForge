@@ -170,4 +170,4 @@ data class PlayerToolbarLayout(
 
 /** Count only full-size buttons, reserving the 48dp overflow target. */
 internal fun playerRowCapacity(widthDp: Float): Int =
-    ((widthDp.coerceIn(0f, 640f) - 48f) / 76f).toInt().coerceAtLeast(0)
+    ((widthDp.coerceAtLeast(0f) - 48f) / 64f).toInt().coerceAtLeast(0)

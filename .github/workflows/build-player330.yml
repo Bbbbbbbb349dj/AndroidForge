@@ -130,7 +130,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 330
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 331
           test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.33
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
@@ -187,7 +187,7 @@ jobs:
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           package = metadata.splitlines()[0]
           assert "name='com.nuvio.enhanced.player330'" in package
-          assert "versionCode='330'" in package and "versionName='1.33'" in package
+          assert "versionCode='331'" in package and "versionName='1.33'" in package
           assert 'application-debuggable' not in metadata
           assert "native-code: 'arm64-v8a'" in metadata
           with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
@@ -195,7 +195,7 @@ jobs:
               assert native and all(p.startswith('lib/arm64-v8a/') for p in native)
           PY
           git archive --format=zip HEAD -o output/Nuvio-Player330-v1.33-source.zip
-          printf 'Source: %s\nVersion: 1.33 (330)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests/benchmarks/device runs: not performed\n' "$GITHUB_SHA" > output/BUILD.txt
+          printf 'Source: %s\nVersion: 1.33 (331)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests/benchmarks/device runs: not performed\n' "$GITHUB_SHA" > output/BUILD.txt
           (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.33-source.zip > SHA256SUMS.txt)
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
@@ -218,17 +218,17 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          # Nuvio Player330 —1.33 /330
+          # Nuvio Player330 —1.33 /331 fixes
           **Separate install:** package `com.nuvio.enhanced.player330`, with a new signing key explicitly authorized by the user. Does not update/overwrite Enhanced320 or Recovery321. Settings/data are not automatically shared.
 
           Full ARM64 release compiled from the source commit linked below. APK signature, package/version/ABI, ZIP and native ELF alignment inspected. No tests, benchmarks or physical-device verification were run. Source compilation/packaging is not runtime certification. Current feature limitations are recorded in `docs/PLAYER_133_CHECKLIST.md` in the matching source archive.
 
-          OpenSubtitles requires legitimate API/account configuration in the app. No signed build330 existed before this separate-install build. The old Recovery signing identity has not been replaced.
+          Build331 updates the installed Player330 app using the same pinned key; keep the app installed to preserve its data. The old Enhanced/Recovery identities are unchanged. Fixes cover catalog/details blocking, persisted toolbar placement/capacity, compact timestamps, distinct safe surface styles, and preservation of existing local library categories. Categories absent from synced server data cannot be recovered from another app installation. OpenSubtitles still requires legitimate API/account configuration.
           NOTES
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-v1.33-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 v1.33 — separate-install full ARM64 APK' \
+          gh release create nuvio-player330-build331-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 build331 — home, library and controls fixes' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             "output/$APK_NAME" output/Nuvio-Player330-v1.33-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/BUILD.txt output/SIGNATURE.txt \

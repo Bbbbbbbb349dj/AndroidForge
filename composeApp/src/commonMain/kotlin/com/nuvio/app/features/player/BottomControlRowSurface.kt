@@ -1,12 +1,14 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.settings.NuvioEnhancedSettingsRepository
 
@@ -18,9 +20,20 @@ internal fun BottomControlRowSurface(content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(s.bottomRowRadius.dp)
     val color = Color(0xFF000000L or (s.bottomRowColor.toLong() and 0xFFFFFF))
     var surface = Modifier.fillMaxWidth().clip(shape)
-    if (s.bottomRowStyle != "Transparent") {
-        surface = surface.background(color.copy(alpha = if (s.bottomRowStyle == "Solid") s.bottomRowOpacity else s.bottomRowOpacity.coerceAtMost(.94f)))
-        if (s.bottomRowStyle == "Frosted Glass") surface = surface.playerLiquidGlass(shape)
+    val opacity = s.bottomRowOpacity.coerceIn(0f, 1f)
+    surface = when (s.bottomRowStyle) {
+        "Solid" -> surface.background(color.copy(alpha = opacity))
+        "Translucent" -> surface.background(color.copy(alpha = opacity * 0.45f))
+        "Frosted Glass" -> surface
+            // Styled safe fallback, not an opaque playerLiquidGlass control backing.
+            .background(color.copy(alpha = opacity * 0.30f))
+            .background(Brush.verticalGradient(listOf(
+                Color.White.copy(alpha = opacity * 0.20f),
+                Color.White.copy(alpha = opacity * 0.04f),
+                color.copy(alpha = opacity * 0.16f),
+            )))
+            .border(0.75.dp, Color.White.copy(alpha = opacity * 0.30f), shape)
+        else -> surface
     }
     Box(surface.padding(horizontal = s.bottomRowHorizontalPadding.dp, vertical = s.bottomRowVerticalPadding.dp)) { content() }
 }

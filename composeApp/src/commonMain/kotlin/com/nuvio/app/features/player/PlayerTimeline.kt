@@ -246,7 +246,7 @@ internal fun PlayerTimeline(
                             .height(48.dp)
                             .drawBehind {
                                 val trackHeight = trackThickness.toPx()
-                                val trackOrigin = Offset(0f, 35.dp.toPx() - trackHeight / 2)
+                                val trackOrigin = Offset(0f, 8.dp.toPx() - trackHeight / 2)
                                 val radius = CornerRadius(trackHeight / 2)
                                 drawRoundRect(
                                     color = baseTrackColor,

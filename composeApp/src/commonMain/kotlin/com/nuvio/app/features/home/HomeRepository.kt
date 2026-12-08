@@ -169,8 +169,7 @@ object HomeRepository {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         activeJob = scope.launch {
             var cloudErrorMessage: String? = null
-            coroutineScope {
-                launch {
+            val cloudJob = launch {
                     var cloudResult = loadCloudSections(cloudPlugins, requestKey)
                     // Auto-heal when an earlier launch auto-selected a bootstrap/repo plugin
                     // (such as MegaRepo) that has no catalogues while other extensions exist.
@@ -189,7 +188,6 @@ object HomeRepository {
                         cloudErrorMessage = cloudResult.errorMessage
                         publishCurrentState(isLoading = true, requestKey = requestKey)
                     }
-                }
             }
             if (activeRequestKey != requestKey) return@launch
 
@@ -201,6 +199,8 @@ object HomeRepository {
                 force || cachedSections[definition.cacheKey] == null
             }
             if (pendingRequests.isEmpty()) {
+                cloudJob.join()
+                if (activeRequestKey != requestKey) return@launch
                 lastErrorMessage = cloudErrorMessage
                 lastCompletedRequestKey = requestKey
                 activeRequestKey = null
@@ -252,6 +252,7 @@ object HomeRepository {
                 }
             }
 
+            cloudJob.join()
             if (activeRequestKey != requestKey) return@launch
 
             cachedSections = loadedSections.toMap()

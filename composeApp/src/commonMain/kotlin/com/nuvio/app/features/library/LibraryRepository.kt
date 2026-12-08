@@ -535,7 +535,8 @@ object LibraryRepository {
             desiredMembership.keys.none(LocalLibraryCategory.allKeys::contains)
         val effectiveLocalKeys = when {
             requestedCategoryKeys.isNotEmpty() -> requestedCategoryKeys
-            legacyLocalDesired -> setOf(LocalLibraryCategory.PLAN_TO_WATCH.key)
+            legacyLocalDesired -> localState.find(item.id, item.type)?.effectiveLocalCategoryKeys()
+                ?: setOf(LocalLibraryCategory.PLAN_TO_WATCH.key)
             else -> emptySet()
         }
         val localDesired = effectiveLocalKeys.isNotEmpty()

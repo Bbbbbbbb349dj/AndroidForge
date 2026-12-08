@@ -407,8 +407,8 @@ internal fun PlayerControlActions(
         PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val layout = playerSettings.toolbarLayout
-    val primaryActions = layout.visibleButtons.filterNot { it == PlayerToolbarButton.DOWNLOAD }.mapNotNull { availableActions[it] } + listOfNotNull(availableActions[PlayerToolbarButton.DOWNLOAD])
-    val overflowActions = layout.overflowButtons.filterNot { it == PlayerToolbarButton.DOWNLOAD }.mapNotNull { availableActions[it] } + additionalOverflowActions
+    val primaryActions = layout.visibleButtons.mapNotNull { availableActions[it] }
+    val overflowActions = layout.overflowButtons.mapNotNull { availableActions[it] } + additionalOverflowActions
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
             PlayerBottomActionRow(primaryActions, overflowActions, onInteraction, extraActions, layout.alignment)

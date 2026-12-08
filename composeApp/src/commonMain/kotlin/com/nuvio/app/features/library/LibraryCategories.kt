@@ -201,12 +201,12 @@ fun mergeLibraryItemPreservingLocalMetadata(
             }
             normalizeLocalCategoryKeys(explicitListKeys + allowDup)
         }
-        incoming.listKeys.any { it in LocalLibraryCategory.allKeys } ->
-            normalizeLocalCategoryKeys(incoming.listKeys)
+        !fallbackCategoryKeys.isNullOrEmpty() && fallbackCategoryKeys.any { it in LocalLibraryCategory.allKeys } ->
+            normalizeLocalCategoryKeys(fallbackCategoryKeys)
         existing != null && existing.listKeys.any { it in LocalLibraryCategory.allKeys } ->
             normalizeLocalCategoryKeys(existing.listKeys)
-        !fallbackCategoryKeys.isNullOrEmpty() ->
-            normalizeLocalCategoryKeys(fallbackCategoryKeys)
+        incoming.listKeys.any { it in LocalLibraryCategory.allKeys } ->
+            normalizeLocalCategoryKeys(incoming.listKeys)
         else -> setOf(LocalLibraryCategory.PLAN_TO_WATCH.key)
     }
     if (existing == null) {

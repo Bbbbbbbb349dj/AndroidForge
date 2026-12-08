@@ -11,7 +11,7 @@ import java.io.InterruptedIOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-internal enum class MediaPriority { MEDIA, INITIALIZATION, PREFETCH, SELECTED_SUBTITLE, PREVIEW, QUALITY, BACKGROUND }
+internal enum class MediaPriority { MEDIA, INITIALIZATION, INTERACTIVE, PREFETCH, SELECTED_SUBTITLE, PREVIEW, QUALITY, BACKGROUND }
 internal data class MediaRequestContext(val owner: Long, val priority: MediaPriority, val transientOwner: Boolean = false)
 
 /** Even non-player callers need an owner so shared in-flight work can be demand-promoted. */
@@ -101,14 +101,16 @@ internal object MediaRequestScheduler {
     private fun allowed(priority: MediaPriority): Boolean {
         if (active.size >= 8) return false
         if (priority == MediaPriority.MEDIA) return true
+        if (priority == MediaPriority.INTERACTIVE) return active.size < 6 && active.values.count { it == MediaPriority.INTERACTIVE } < 4
         if (active.size >= 6) return false // Two slots are always reserved for immediate media.
         if (priority == MediaPriority.INITIALIZATION) return active.values.count { it == priority } < 2
         if (priority == MediaPriority.SELECTED_SUBTITLE) return active.values.count { it == priority } < 1
         if (starting.isNotEmpty()) return false
-        return active.values.count { it.ordinal >= 2 && it != MediaPriority.SELECTED_SUBTITLE } < 2
+        return active.values.count { it !in setOf(MediaPriority.MEDIA, MediaPriority.INITIALIZATION, MediaPriority.INTERACTIVE, MediaPriority.SELECTED_SUBTITLE) } < 2
     }
     internal fun classify(path: String): MediaPriority = when {
         path.contains("/stream/", true) -> MediaPriority.INITIALIZATION
+        path.contains("/catalog/", true) || path.contains("/meta/", true) || path.endsWith("manifest.json", true) -> MediaPriority.INTERACTIVE
         path.endsWith(".m3u8", true) || path.endsWith(".mpd", true) -> MediaPriority.QUALITY
         path.endsWith(".srt", true) || path.endsWith(".vtt", true) || path.endsWith(".ass", true) -> MediaPriority.SELECTED_SUBTITLE
         else -> MediaPriority.BACKGROUND

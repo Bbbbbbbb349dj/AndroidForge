@@ -26,7 +26,7 @@ internal fun PlayerPlaybackTimeRow(snapshot: PlayerPlaybackSnapshot, positionMs:
                 if (snapshot.durationMs > 0L) formatPlaybackRuntime(positionMs.coerceIn(0, snapshot.durationMs), snapshot.durationMs, remaining)
                 else "${formatPlaybackTime(positionMs)} / —",
                 color = playerControlForeground, style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight().clickable(onClick = onToggle),
+                modifier = Modifier.heightIn(min = 24.dp).wrapContentHeight().clickable(onClick = onToggle),
                 maxLines = 1,
             )
         }
