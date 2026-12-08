@@ -1,0 +1,279 @@
+{
+  "status": "host-checks-only-not-runtime-acceptance",
+  "source_sha": "0bf705f6967fc7e5980c16b967dd0a613d13b867",
+  "productionFingerprint": "5e007a497c55447dfdc7b9bb9993859d9686bf5ccc984622781300dfbda38b3f",
+  "run_id": 48155543770,
+  "passed": 53,
+  "total": 53,
+  "limitations": [
+    "Runtime recovery, MKV and upgrade validation still in progress; this host report does not unlock signing."
+  ],
+  "cases": [
+    {
+      "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.pauseAndRetryInvalidateOldExecutionGenerationWithoutDiscardingSavedBytes",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.upgradeImportsUnstartedHistoryAcrossProfilesOnlyOnceAndPreservesOwnedJobs",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.batches28And48And100SurviveStoreRecreationAndDrainDespiteOneBadEpisode",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.fortyEightRowsScrollWithoutLosingTheFixedQueueAction",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.deviceSourceAndLanguageFiltersRemainReachableWithoutClippingTheQueue",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.landscapeKeepsQueueReachableWithoutAClippedEpisodeList",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.pendingEpisodesKeepQueueDisabled",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.missingSourceFilterAndPartialConsentAreExplicit",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.network policy blocks starts",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.per show limit blocks starts",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.configured totals above three are honoured independently of per show and show count",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.total limit blocks starts",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.next queued is oldest eligible and skips blocked item",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.max shows blocks new show",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.queued items remain queued while network policy disallows downloads",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.movie with null show key may start",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.a failed episode releases its slot and does not freeze the season",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamAdaptiveResourcesTest.hlsRelativeManifestInitKeyAndSegmentsAreCachedForNetworkFreeExport",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamAdaptiveResourcesTest.dashVideoAndAudioInitializationAndSegmentsAreCachedForNetworkFreeExport",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchDownloadFiltersTest.sourceFilterIsStableAcrossEpisodeNumbersButNotAcrossExtractors",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchDownloadFiltersTest.labelledUnsupportedCodecsHdrAndResolutionAreExcludedForDevice",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchDownloadFiltersTest.languageFilterRequiresReportedLanguageRatherThanTreatingMultiAsEveryLanguage",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.partialQueueRequiresExplicitConsentAfterAllScansSettle",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.unopenedSeasonsAreCountedAsWaitingRatherThanLost",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.allTwentyEightAndFortyEightEpisodeTargetsAreRepresented",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.existingDownloadsDoNotBecomeMissingOrPendingWork",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.twoReadyEpisodesCannotSilentlyQueueAndDiscardFortySixPendingOnes",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchScanJobsTest.replacingOneEpisodeCancelsOnlyItsOldWorkerAndPreservesOtherEpisodes",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.finalCopyUsesDurableOffsetWithoutOpeningSavedDestinationForReading",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.validatorlessPartialSettlesWithoutWholePrefixNetworkReread",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.interruptedCloudStreamWorkersResumeWithStableValidator",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.cloudStreamForkProducesExactBytesWithoutVerificationPhase",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.completedCacheCanBeSavedOfflineAfterDestinationWriteFailureWithoutPrefixReread",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.pauseCancelsCloudStreamWorkersAndReleasesCacheForResume",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchSourcePreferenceTest.chosenSourceMatchesOtherEpisodesWithoutCopyingTheirUrls",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchSourcePreferenceTest.sameExtensionIsNotEnoughToSelectAnUnrelatedExtractor",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchSourcePreferenceTest.differentQualityDoesNotMakeSameProviderDisappear",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.largeSourceUsesCloudStreamTenMiBParallelRanges",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.cancellingARequestReleasesTheCacheForSubsequentResume",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.progressiveUsesActualMedia3CacheAndProducesExactFinalFile",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.recreatedEngineRetriesMissingRangesWithoutStartingFromZero",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.validatorlessChangedReleaseDoesNotMixWithCommittedRanges",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.validatedLegacyPartialIsImportedLocallyWithoutOriginReplay",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.serverIgnoringRangesUsesSafeSingleConnectionCompatibility",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.interruptedTransferRetriesWithinItsOwnerThenSettles",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.pauseCancelsBackoffWithoutStartingAnotherTransfer",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.stuckOptionalSubtitlesReleaseCompletionAndNextSlotWithinBudget",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.unrecoverableTransferCannotRemainInAnInfiniteRetryLoop",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.wholeLookupHasDeadlineEvenBeforeFirstProgressAndRetainsPartialResults",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.unrelatedPartialResultsDoNotEndSearchForChosenSourceEarly",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.twentyEightAndFortyEightEpisodeBatchesSettleWithoutExceedingScanConcurrency",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.cancellingChosenEpisodeImmediatelyReleasesSlotForNextEpisode",
+      "status": "success",
+      "details": "\n...\n"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.fiveEpisodesAdvancePastTwoExtractorsThatNeverFinish",
+      "status": "success",
+      "details": "\n...\n"
+    }
+  ],
+  "log_tail": ".\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/MetaScreenSettingsPage.kt:405:108 Elvis operator (?:) always returns the left operand of non-nullable type 'Int'.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/NavigationBarSettingsSheet.kt:111:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/NavigationBarSettingsSheet.kt:722:9 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/NuvioEnhancedSettingsRepository.kt:303:13 Condition is always 'true'.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSettingsPage.kt:941:21 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSettingsPage.kt:1482:29 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSettingsPage.kt:1535:29 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSettingsPage.kt:2433:17 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSettingsPage.kt:2488:13 'fun BasicTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., readOnly: Boolean = ..., textStyle: TextStyle = ..., keyboardOptions: KeyboardOptions = ..., keyboardActions: KeyboardActions = ..., singleLine: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., visualTransformation: VisualTransformation = ..., onTextLayout: (TextLayoutResult) -> Unit = ..., interactionSource: MutableInteractionSource? = ..., cursorBrush: Brush = ..., decorationBox: ComposableFunction1<ComposableFunction0<Unit>, Unit> = ...): Unit' is deprecated. Use the BasicTextField(state: TextFieldState, ...) overload instead. To migrate: create a TextFieldState via rememberTextFieldState(initialText) in composition or TextFieldState(initialText) in a state holder; read text from state.text and update it programmatically via state.edit { ... } or state.setTextAndPlaceCursorAtEnd(text); observe text changes for side effects via snapshotFlow { state.text }.collect { ... }; and replace onValueChange input filtering with InputTransformation, visualTransformation with OutputTransformation (or BasicSecureTextField for passwords), singleLine/maxLines/minLines with TextFieldLineLimits, decorationBox with TextFieldDecorator, and keyboardActions with KeyboardActionHandler. See https://developer.android.com/develop/ui/compose/text/migrate-state-based for full migration guidance.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSettingsPage.kt:2801:17 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSkipSettings.kt:186:13 'fun BasicTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., readOnly: Boolean = ..., textStyle: TextStyle = ..., keyboardOptions: KeyboardOptions = ..., keyboardActions: KeyboardActions = ..., singleLine: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., visualTransformation: VisualTransformation = ..., onTextLayout: (TextLayoutResult) -> Unit = ..., interactionSource: MutableInteractionSource? = ..., cursorBrush: Brush = ..., decorationBox: ComposableFunction1<ComposableFunction0<Unit>, Unit> = ...): Unit' is deprecated. Use the BasicTextField(state: TextFieldState, ...) overload instead. To migrate: create a TextFieldState via rememberTextFieldState(initialText) in composition or TextFieldState(initialText) in a state holder; read text from state.text and update it programmatically via state.edit { ... } or state.setTextAndPlaceCursorAtEnd(text); observe text changes for side effects via snapshotFlow { state.text }.collect { ... }; and replace onValueChange input filtering with InputTransformation, visualTransformation with OutputTransformation (or BasicSecureTextField for passwords), singleLine/maxLines/minLines with TextFieldLineLimits, decorationBox with TextFieldDecorator, and keyboardActions with KeyboardActionHandler. See https://developer.android.com/develop/ui/compose/text/migrate-state-based for full migration guidance.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSkipSettings.kt:329:13 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackSkipSettings.kt:371:21 'fun BasicTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., readOnly: Boolean = ..., textStyle: TextStyle = ..., keyboardOptions: KeyboardOptions = ..., keyboardActions: KeyboardActions = ..., singleLine: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., visualTransformation: VisualTransformation = ..., onTextLayout: (TextLayoutResult) -> Unit = ..., interactionSource: MutableInteractionSource? = ..., cursorBrush: Brush = ..., decorationBox: ComposableFunction1<ComposableFunction0<Unit>, Unit> = ...): Unit' is deprecated. Use the BasicTextField(state: TextFieldState, ...) overload instead. To migrate: create a TextFieldState via rememberTextFieldState(initialText) in composition or TextFieldState(initialText) in a state holder; read text from state.text and update it programmatically via state.edit { ... } or state.setTextAndPlaceCursorAtEnd(text); observe text changes for side effects via snapshotFlow { state.text }.collect { ... }; and replace onValueChange input filtering with InputTransformation, visualTransformation with OutputTransformation (or BasicSecureTextField for passwords), singleLine/maxLines/minLines with TextFieldLineLimits, decorationBox with TextFieldDecorator, and keyboardActions with KeyboardActionHandler. See https://developer.android.com/develop/ui/compose/text/migrate-state-based for full migration guidance.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlaybackStreamDialogs.kt:317:13 'fun BasicTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., readOnly: Boolean = ..., textStyle: TextStyle = ..., keyboardOptions: KeyboardOptions = ..., keyboardActions: KeyboardActions = ..., singleLine: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., visualTransformation: VisualTransformation = ..., onTextLayout: (TextLayoutResult) -> Unit = ..., interactionSource: MutableInteractionSource? = ..., cursorBrush: Brush = ..., decorationBox: ComposableFunction1<ComposableFunction0<Unit>, Unit> = ...): Unit' is deprecated. Use the BasicTextField(state: TextFieldState, ...) overload instead. To migrate: create a TextFieldState via rememberTextFieldState(initialText) in composition or TextFieldState(initialText) in a state holder; read text from state.text and update it programmatically via state.edit { ... } or state.setTextAndPlaceCursorAtEnd(text); observe text changes for side effects via snapshotFlow { state.text }.collect { ... }; and replace onValueChange input filtering with InputTransformation, visualTransformation with OutputTransformation (or BasicSecureTextField for passwords), singleLine/maxLines/minLines with TextFieldLineLimits, decorationBox with TextFieldDecorator, and keyboardActions with KeyboardActionHandler. See https://developer.android.com/develop/ui/compose/text/migrate-state-based for full migration guidance.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PlexSignInSheet.kt:85:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/PosterCustomizationSettingsPage.kt:415:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/ProfileInsightsSettingsPage.kt:1081:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/ServerSignInParts.kt:49:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/ServerSignInSheet.kt:95:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/SettingsSecretTextField.kt:62:13 'fun interface VisualTransformation : Any' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to OutputTransformation.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/SettingsSecretTextField.kt:64:13 'constructor(mask: Char = ...): PasswordVisualTransformation' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to BasicSecureTextField and other SecureTextField composables for password inputs.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/SiloSignInSheet.kt:90:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/TrackingAdaptivePicker.kt:90:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/TrackingDeviceCodeSheet.kt:57:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/TrackingDeviceCodeSheet.kt:59:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/TrackingProviderCards.kt:659:64 Unnecessary safe call on a non-null receiver of type '() -> Unit'.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/UsenetSortingPage.kt:187:25 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/UsenetSourceSheets.kt:141:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/UsenetSourceSheets.kt:338:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/shuffle/EpisodeShuffleSheet.kt:72:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/simkl/SimklApplicationAdapters.kt:285:78 Expression is unused.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/simkl/SimklLibraryAdapter.kt:180:77 Expression is unused.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/simkl/SimklRelatedRepository.kt:71:40 Unnecessary safe call on a non-null receiver of type 'String'.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/ProviderFilterRow.kt:157:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/SmartStreamControls.kt:400:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamsScreen.kt:189:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamsScreen.kt:1276:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/trailer/TrailerPlayerControls.kt:112:57 Unnecessary safe call on a non-null receiver of type '() -> Unit'.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/trakt/TraktTrackingLibraryProvider.kt:17:77 Expression is unused.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/trakt/TraktTrackingProgressProvider.kt:19:78 Expression is unused.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/wetrakr/WeTrakrSyncRepository.kt:156:9 Expression is unused.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/wetrakr/WeTrakrTrackingLibraryProvider.kt:24:92 Expression is unused.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/whatsnew/WhatsNewScreen.kt:452:65 'val Icons.Rounded.OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.OpenInNew.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/commonMain/kotlin/com/nuvio/app/features/whatsnew/WhatsNewScreen.kt:497:65 'val Icons.Rounded.OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.OpenInNew.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/CloudStreamRepositoryBrowser.kt:303:87 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/CloudStreamSettingsSection.kt:532:40 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/network/UrlBridge.kt:35:66 Unnecessary safe call on a non-null receiver of type 'String'.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/network/UrlBridge.kt:36:67 Unnecessary safe call on a non-null receiver of type 'String'.\n\n> Task :composeApp:bundleAndroidMainClassesToRuntimeJar\n> Task :composeApp:bundleAndroidMainClassesToCompileJar\n> Task :composeApp:processAndroidMainJavaRes\n\n> Task :composeApp:compileAndroidHostTest\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/BatchWorkspace336Test.kt:25:29 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/BatchWorkspace336Test.kt:47:67 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/CloudStreamAdaptiveResourcesTest.kt:1:13 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/CloudStreamAdaptiveResourcesTest.kt:79:25 'constructor(p0: File, p1: CacheEvictor): SimpleCache' is deprecated. Deprecated in Java.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/downloads/Media3DownloadEngineTest.kt:1:13 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.\nw: file:///home/runner/work/AndroidForge/AndroidForge/composeApp/src/androidHostTest/kotlin/com/nuvio/app/features/player/CloudStreamSubtitleRepairTest.kt:1:13 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.\n\n> Task :composeApp:testAndroidHostTest\nKotlin build report is written to file:///home/runner/work/AndroidForge/AndroidForge/build/reports/kotlin-build/Nuvio-build-2026-12-08-20-42-27-0.txt\n\n[Incubating] Problems report is available at: file:///home/runner/work/AndroidForge/AndroidForge/build/reports/problems/problems-report.html\n\nDeprecated Gradle features were used in this build, making it incompatible with Gradle 10.\n\nYou can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.\n\nFor more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.\n\nBUILD SUCCESSFUL in 6m 1s\n38 actionable tasks: 32 executed, 6 from cache\n"
+}

@@ -15,6 +15,7 @@ import threading
 import time
 from urllib.parse import urlsplit, parse_qs
 import uuid
+import xml.etree.ElementTree as ET
 import exploratory_fixture as fixture
 
 LOCK = threading.Lock()
@@ -80,11 +81,11 @@ def items():
             item=dict(id=name,contentType='series',parentMetaId=f'qa:engine:{count}',parentMetaType='series',
                 videoId=f'qa:engine:{count}:1:{number}',title=f'QA Engine Batch {count}',seasonNumber=1,episodeNumber=number,
                 episodeTitle=f'Episode {number}',streamTitle='QA Synthetic 1080p',providerName='Nuvio Isolated QA',
-                providerAddonId='org.nuvio.qa.synthetic',sourceUrl=url,sourceAudioUrl=audio,streamFormat=kind,
+                providerAddonId=f'addon:org.nuvio.qa.synthetic:{fixture.BASE}/manifest.json',sourceUrl=url,sourceAudioUrl=audio,streamFormat=kind,
                 fileName=name+('.mkv' if count==28 and number==9 else '.mp4'),status='Paused',createdAtEpochMs=now+len(result),updatedAtEpochMs=now,
                 sourceProfileId=1,sourceAccountId='local_user',sourceResolvedAtEpochMs=now)
             if count==28 and number==5:
-                item['sourceRefreshPreference']=dict(addonId='org.nuvio.qa.synthetic',addonName='Nuvio Isolated QA',
+                item['sourceRefreshPreference']=dict(addonId=f'addon:org.nuvio.qa.synthetic:{fixture.BASE}/manifest.json',addonName='Nuvio Isolated QA',
                     sourceName=None,releaseName='qa synthetic',sourceHost='10.0.2.2',quality='1080p',audioVariant=None)
             result.append(item)
     return result
@@ -100,7 +101,7 @@ def recovery_items():
         result.append(dict(id=name,contentType='series',parentMetaId=f'qa:recovery:{group}',parentMetaType='series',
             videoId=f'qa:recovery:{group}:1:{number}',title=f'QA Recovery {group}',seasonNumber=1,episodeNumber=number,
             episodeTitle=f'Recovery {number}',streamTitle='QA Recovery MKV H264 AAC',providerName='Nuvio Isolated QA',
-            providerAddonId='org.nuvio.qa.synthetic',sourceUrl=f'{fixture.BASE}/engine/recovery.mkv?episode={name}',
+            providerAddonId=f'addon:org.nuvio.qa.synthetic:{fixture.BASE}/manifest.json',sourceUrl=f'{fixture.BASE}/engine/recovery.mkv?episode={name}',
             fileName=name+'.mkv',status='Paused',createdAtEpochMs=now+number,updatedAtEpochMs=now,
             sourceProfileId=1,sourceAccountId='local_user',sourceResolvedAtEpochMs=now))
     return result
@@ -205,16 +206,25 @@ def overlap_summary(events):
 def preservation_checkpoint():
     """Read-only external QA snapshot. Never used by the application transfer path."""
     records={}
+    downloads=[]
     for pref in ('nuvio_library','nuvio_watch_progress','nuvio_downloads'):
         raw=fixture.adb('exec-out','run-as',fixture.PACKAGE,'cat',f'shared_prefs/{pref}.xml')
+        xml=ET.fromstring(raw)  # Missing/unreadable preferences must fail, not hash an error string.
         records[pref]=dict(sha256=hashlib.sha256(raw.encode()).hexdigest(),bytes=len(raw))
+        if pref=='nuvio_downloads':
+            downloads=json.loads(next(n.text for n in xml if n.get('name')=='downloads_payload_1'))['items']
     files=fixture.adb('shell','run-as',fixture.PACKAGE,'ls','-ln','files/downloads')
     # Only the three initial, 18MiB synthetic completed fixtures, not arbitrary files.
     original_hashes={}
     for number in range(3):
         name=f'qa-{number}.mp4'
         original_hashes[name]=fixture.adb('shell','run-as',fixture.PACKAGE,'sha256sum','files/downloads/'+name).split()[0]
-    return json.dumps(dict(preferences=records,original_completed_files=original_hashes,file_listing=files[-14000:]))
+    identities=sorted((x['id'],x['fileName'],x['videoId']) for x in downloads)
+    identity_digest=hashlib.sha256(json.dumps(identities,separators=(',',':')).encode()).hexdigest()
+    return json.dumps(dict(preferences=records,download_record_count=len(downloads),
+        download_identities_sha256=identity_digest,original_completed_files=original_hashes,
+        recovery_records=[dict(id=x['id'],status=x['status'],bytes=x.get('downloadedBytes',0)) for x in downloads if x['id'].startswith('engine-recovery-')],
+        file_listing=files[-14000:]))
 
 
 def report():

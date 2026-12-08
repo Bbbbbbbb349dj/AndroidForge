@@ -112,6 +112,12 @@ class FixtureTests(unittest.TestCase):
         self.assertTrue(all(x['fileName'].endswith('.mkv') for x in rows))
         self.assertFalse({x['id'] for x in rows}&{x['id'] for x in engine.items()})
 
+    def test_renewal_recipe_uses_installed_addon_instance_not_bare_manifest_id(self):
+        expired=next(x for x in engine.items() if x['id']=='engine-28-005')
+        expected=f'addon:org.nuvio.qa.synthetic:{fixture.BASE}/manifest.json'
+        self.assertEqual(expired['providerAddonId'],expected)
+        self.assertEqual(expired['sourceRefreshPreference']['addonId'],expected)
+
     def test_overlap_counts_distinct_bodies_not_connections_or_probes(self):
         def start(ident,episode,t,end=100):
             return dict(kind='start',request_id=ident,episode=episode,time=t,start=0,end=end)
