@@ -82,6 +82,7 @@
     "no_public_adb_or_appium": true,
     "local_integration": "Unauthenticated state rejected; valid temporary view login and actual current-run JPEG/state retrieval succeeded. Operator launch/Downloads/Settings/back navigation observations succeeded.",
     "test_results": "20/20 combined observer protocol/security and fixture tests passed; JavaScript syntax check passed.",
-    "limitations": "External Android phone rendering is not automated. Frame publication can be delayed; stale frame age is displayed. Captures auto-request only while an authenticated page is watching."
+    "limitations": "External Android phone rendering is not automated. Frame publication can be delayed; stale frame age is displayed. Captures auto-request only while an authenticated page is watching.",
+    "external_access_status": "User reported the raw e2b.app target was blocked by the sandbox traffic-token gateway. External browser access is not verified; use the authenticated Arena LIVE PREVIEW, or request platform gateway access repair if that also fails."
   }
 }

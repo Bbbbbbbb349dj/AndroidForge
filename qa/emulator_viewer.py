@@ -340,7 +340,8 @@ def main():
     server.allowed_hosts = {host, 'localhost', '127.0.0.1'}
     threading.Thread(target=observer.poll, daemon=True).start()
     # Generated temporary *viewer* credential only. Never print backend GitHub credentials.
-    print(f'Private read-only view URL: https://{host}/#view={observer.token}', flush=True)
+    print(f'Observer target (open through authenticated Arena LIVE PREVIEW): https://{host}/#view={observer.token}', flush=True)
+    print('A raw e2b.app link may be rejected by the sandbox traffic gateway. The observer token is NOT an infrastructure traffic token.', flush=True)
     print(f'Access expires in {args.minutes} minutes. Screenshot dashboard, not real-time video. Emulator run {args.run}.', flush=True)
     try:
         server.serve_forever()

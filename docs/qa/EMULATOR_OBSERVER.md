@@ -28,7 +28,11 @@ From the authenticated repository workspace:
 python3 qa/emulator_viewer.py --run EXISTING_RUN_NUMBER --port 8765 --minutes 45
 ```
 
-The process binds to `0.0.0.0`. Arena's HTTPS preview provides the browser-accessible URL. Startup prints a newly generated private view link. Open that link directly in a phone browser/top-level tab, not a third-party iframe. `--no-auto-capture` restricts the service to observing results of existing operator interactions.
+The process binds to `0.0.0.0`. Open port 8765 through **Arena's authenticated LIVE PREVIEW**, labelled `Private Nuvio emulator observer`. The raw `*.e2b.app` target printed by the process is not necessarily a publicly usable browser URL: private sandboxes can require an infrastructure traffic-access header before any application request is forwarded. After reaching the dashboard through an authorized preview, use the generated observer view token. `--no-auto-capture` restricts the service to observing results of existing operator interactions.
+
+### Gateway access is separate from observer authentication
+
+If a browser shows `Missing traffic access token` / `e2b-traffic-access-token`, the sandbox gateway rejected the request **before** the observer received it. The observer token cannot satisfy that header. Adding a header to the Python response, changing CORS, opening another sandbox port, or placing the observer token in a query string cannot fix gateway authorization. Do not publish infrastructure access tokens or disable sandbox traffic protection. Use Arena's authenticated preview access path; if it also lacks the required gateway authorization, the platform must supply/fix it. No independently working public phone URL is established until that access path is verified. Local HTTP/JPEG tests alone are not proof of external gateway access.
 
 The emulator console and viewer have independent lifetimes. Ending/expiring view access does not stop the emulator or change downloads. Stopping the viewer process immediately revokes dashboard access. A completed emulator session is labelled as ended; its last captured frame is not presented as a running stream.
 
