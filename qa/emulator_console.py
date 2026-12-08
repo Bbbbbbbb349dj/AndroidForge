@@ -11,6 +11,8 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
+import tempfile
 import subprocess
 import time
 import uuid
@@ -18,6 +20,7 @@ import xml.etree.ElementTree as ET
 
 PACKAGE = 'com.nuvio.enhanced.player330'
 ROOT = Path('emulator-evidence')
+RECORDING = None
 
 
 def api(path, data=None):
@@ -74,6 +77,7 @@ def snapshot(folder):
 
 
 def perform(action):
+    global RECORDING
     op = action['op']
     if op == 'launch':
         return adb('shell', 'monkey', '-p', PACKAGE, '-c', 'android.intent.category.LAUNCHER', '1')
@@ -127,6 +131,38 @@ def perform(action):
         if not re.fullmatch(r'shared_prefs/nuvio_[a-z_]+\.xml', path):
             raise ValueError('Only QA Nuvio preference files may be inspected')
         return adb('exec-out', 'run-as', PACKAGE, 'cat', path)[-24000:]
+    if op == 'record_start':
+        if RECORDING is not None and RECORDING.poll() is None:
+            raise ValueError('Recording already active')
+        RECORDING = subprocess.Popen(['adb','shell','screenrecord','--time-limit','180',
+            '--bit-rate','1500000','/sdcard/nuvio-qa-live.mp4'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 'Recording started; navigate, then record_stop (maximum180 seconds)'
+    if op == 'record_stop':
+        if RECORDING is None:
+            raise ValueError('No recording started')
+        adb('shell','pkill','-2','screenrecord')
+        RECORDING.wait(timeout=10)
+        adb('pull','/sdcard/nuvio-qa-live.mp4',str(ROOT / ('interaction-'+str(time.time_ns())+'.mp4')))
+        RECORDING = None
+        return 'Interaction recording saved to session artifacts'
+    if op == 'install_from_run':
+        repo = os.environ['GITHUB_REPOSITORY']
+        run = str(action['run'])
+        if not run.isdigit():
+            raise ValueError('Invalid build run')
+        info = api(f'repos/{repo}/actions/runs/{run}')
+        if info['head_branch'] != 'arena/3ce57ebf-androidforge':
+            raise ValueError('Only this working branch may supply a QA APK')
+        with tempfile.TemporaryDirectory() as temp:
+            subprocess.run(['gh','run','download',run,'--repo',repo,'--name','nuvio-exploratory-apk',
+                '--dir',temp],check=True,capture_output=True,timeout=120)
+            path=Path(temp)/'app.apk'
+            if not path.is_file():
+                raise ValueError('QA APK absent')
+            # -r preserves this isolated QA profile; never use uninstall/pm clear.
+            result=adb('install','-r',str(path),timeout=120)
+            perform({'op':'relaunch'})
+            return result + '\nQA data retained; source: ' + info['head_sha']
     if op == 'record':
         seconds = min(30, max(1, int(action.get('seconds', 8))))
         remote = '/sdcard/nuvio-qa-recording.mp4'
@@ -209,7 +245,12 @@ def send(args):
 
 def receive(args):
     run = api(f'repos/{args.repo}/actions/runs/{args.run}')
-    checks = api(f'repos/{args.repo}/commits/{run["head_sha"]}/check-runs?per_page=100')['check_runs']
+    checks = []
+    for page in range(1, 11):
+        batch = api(f'repos/{args.repo}/commits/{run["head_sha"]}/check-runs?per_page=100&page={page}')['check_runs']
+        checks.extend(batch)
+        if len(batch) < 100:
+            break
     prefix=f'nuvio-qa-result-{args.run}-{args.label}-'
     found={}
     for item in checks:

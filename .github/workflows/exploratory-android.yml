@@ -68,6 +68,11 @@ jobs:
             standalone-apk-${{ runner.os }}-
             renderer-fixtures-${{ runner.os }}-
             source-repair-${{ runner.os }}-
+      - name: Reuse a QA-only debug signer for same-session APK replacement
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nuvio-exploratory-debug-signer-v1
       - name: Prepare toolchain and legal synthetic data
         shell: bash
         run: |
@@ -108,6 +113,14 @@ jobs:
         with:
           path: qa-cached-apk
           key: exploratory-x86-api36-${{ steps.source.outputs.sha }}-v1
+      - name: Preserve compiled QA APK for same-session app replacement
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuvio-exploratory-apk
+          path: |
+            qa-cached-apk/app.apk
+            qa-cached-apk/source-sha.txt
+          retention-days: 14
       - name: Enable KVM hardware acceleration (ADB remains private)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
