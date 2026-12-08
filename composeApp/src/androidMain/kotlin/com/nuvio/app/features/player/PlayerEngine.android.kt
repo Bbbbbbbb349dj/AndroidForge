@@ -23,6 +23,7 @@ import android.view.SurfaceHolder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -2095,6 +2096,8 @@ private fun ExoPlayerSurface(
         }
     }
 
+    val controlsSubtitleClearance = LocalPlayerSubtitleBottomClearance.current
+    val controlsSubtitleClearancePx = with(LocalDensity.current) { controlsSubtitleClearance.roundToPx() }
     Box(modifier = modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -2131,6 +2134,13 @@ private fun ExoPlayerSurface(
                 }
             },
             update = { playerView ->
+                // SRT/embedded Media3 cues use SubtitleView, not StyledSubtitleOverlay.
+                // Reserve transient controls clearance without changing saved styling or video geometry.
+                playerView.subtitleView?.apply {
+                    if (paddingBottom != controlsSubtitleClearancePx) {
+                        setPadding(paddingLeft, paddingTop, paddingRight, controlsSubtitleClearancePx)
+                    }
+                }
                 playerView.player = exoPlayer
                 playerView.useController = useNativeController
                 playerView.applyVideoResizeMode(resizeMode)
