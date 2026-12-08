@@ -112,3 +112,22 @@ No claim is made that Android can guarantee execution after force-stop, quota de
 - Subsequent host checks use a dedicated reusable validation job: no FFmpeg/Rust/native build, signing or emulator preparation per test iteration. Emulator exploration is unchanged and remains a separate gate.
 
 - Host-only run `48114540085` was blocked before tests by an attempted Android-app NDK auto-install returning an invalid ZIP. This is infrastructure, not an engine result. The host gate now omits Android-app/native-packaging projects from settings only when `nuvio.testSuite=downloadEngineV2`; ordinary application and release builds are unchanged.
+
+## Latest verified milestone
+
+Run [48114956821](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48114956821), source `8205374688ab1dc761ab03c119ecf74f9b292320`, passed **all 12 selected host checks**: eight actual replacement-backend tests and four existing finite-retry/cancellation policy tests. Exact test names/results are in `docs/qa/MEDIA3_ENGINE_HOST_VALIDATION.json`.
+
+The eight replacement checks observed:
+
+- Exact progressive output using real Media3 cache files.
+- A 33 MiB strongly validated source downloaded through disjoint bounded ranges.
+- Ignored-range compatibility without corrupt append.
+- An interrupted 6 MiB source resumed missing ranges through a recreated backend, without retransferring its committed prefix.
+- A validatorless source with changed saved bytes rejected without mixing releases.
+- A legacy partial verified/imported and completed without truncation.
+- A file-writing failure retried from completed offline cache while the origin returned 503, with no additional origin requests.
+- Cancelling a pending request released the cache within the test's two-second bound, allowing a subsequent resume.
+
+These are real transfer-engine checks, **not emulator playback, Android 16 background/process-termination certification, HLS/DASH runtime coverage, or an enabled production replacement**. The adapter compiles against bundled Media3, but adaptive export still requires its own device gate. No new signed APK was created. Build337 remains the latest release.
+
+Additional integration risks to resolve: normalize nested Media3 HTTP exceptions back into Nuvio's typed renewal/retry decisions; preserve verified adaptive export staging across a failed final copy; account for and reclaim the new non-evicting cache in explicit deletion/restart/storage UI; test sparse legacy imports and large unknown-length sources; ensure progress reflects valid saved bytes across retries. Do not hide these behind a generic passed-test claim.

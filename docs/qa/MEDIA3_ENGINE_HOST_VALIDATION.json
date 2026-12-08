@@ -1,0 +1,59 @@
+{
+  "runId": 48114956821,
+  "runUrl": "https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48114956821",
+  "sourceCommit": "8205374688ab1dc761ab03c119ecf74f9b292320",
+  "scope": "Replacement Media3 backend host-JVM fixtures; NOT the production scheduler or device lifecycle",
+  "cases": [
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.largeValidatedSourceUsesDisjointBoundedRanges",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.validLegacyPartialIsVerifiedAndMigratedWithoutTruncation",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.cancellingARequestReleasesTheCacheForSubsequentResume",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.progressiveUsesActualMedia3CacheAndProducesExactFinalFile",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.recreatedEngineRetriesMissingRangesWithoutStartingFromZero",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.validatorlessChangedReleaseDoesNotMixWithCommittedRanges",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.serverIgnoringRangesUsesSafeSingleConnectionCompatibility",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.finalizationRetryUsesCommittedCacheWhenOriginIsOffline",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.interruptedTransferRetriesWithinItsOwnerThenSettles",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.pauseCancelsBackoffWithoutStartingAnotherTransfer",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.stuckOptionalSubtitlesReleaseCompletionAndNextSlotWithinBudget",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.unrecoverableTransferCannotRemainInAnInfiniteRetryLoop",
+      "status": "success"
+    }
+  ],
+  "replacementBackendEnabled": false,
+  "newSignedApk": false,
+  "emulatorVerified": false
+}
