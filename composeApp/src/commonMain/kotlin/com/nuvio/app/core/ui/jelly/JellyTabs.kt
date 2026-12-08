@@ -110,7 +110,7 @@ internal fun JellyTabRow(
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                         )
                     }
                 }

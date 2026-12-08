@@ -213,7 +213,8 @@ internal fun FloatingNavigationBar(
     val density = LocalDensity.current
     val trackHeight = if (inlineLabels) 48.dp + 4.dp * labelFraction
     else 48.dp + (if (compactSize) 8.dp else 16.dp) * labelFraction
-    val horizontalPadding = 58.dp - 30.dp * labelFraction
+    // Leave enough width for five expanded labels (notably "Downloads") on phones.
+    val horizontalPadding = 58.dp - 42.dp * labelFraction
     // Inline (tablet) pill: expanded fits icon + label per tab, compact shrinks to icon-only
     // slots instead of keeping most of the expanded width.
     val inlineMaxWidth = run {

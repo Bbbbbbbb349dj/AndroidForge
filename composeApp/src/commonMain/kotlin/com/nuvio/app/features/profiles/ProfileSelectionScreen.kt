@@ -262,7 +262,8 @@ fun ProfileSelectionScreen(
                 Spacer(modifier = Modifier.height(if (isTabletLayout) 28.dp else 48.dp))
 
                 val profiles = profileState.profiles
-                val items = profiles.size + if (isEditMode && profiles.size < MAX_PROFILES) 1 else 0
+                // First-time guests must see how to proceed, not an empty "Who's watching?" grid.
+                val items = profiles.size + if ((isEditMode || profiles.isEmpty()) && profiles.size < MAX_PROFILES) 1 else 0
 
                 if (isTabletLayout) {
                     Box(

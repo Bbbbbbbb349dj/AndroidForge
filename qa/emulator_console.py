@@ -49,15 +49,15 @@ def adb(*args, binary=False, timeout=30):
 def snapshot(folder):
     from PIL import Image
     folder.mkdir(parents=True, exist_ok=True)
+    adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml', timeout=25)
+    xml = adb('exec-out', 'cat', '/sdcard/window.xml')
+    (folder / 'hierarchy.xml').write_text(xml)
     png = adb('exec-out', 'screencap', '-p', binary=True)
     (folder / 'screen.png').write_bytes(png)
     image = Image.open(io.BytesIO(png)).convert('RGB')
     image.thumbnail((960, 960))
     out = io.BytesIO()
     image.save(out, format='JPEG', quality=62)
-    adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml', timeout=25)
-    xml = adb('exec-out', 'cat', '/sdcard/window.xml')
-    (folder / 'hierarchy.xml').write_text(xml)
     nodes = []
     try:
         for i, n in enumerate(ET.fromstring(xml).iter('node')):

@@ -6,6 +6,10 @@ name: Build Nuvio Enhanced APK
 on:
   workflow_dispatch:
     inputs:
+      qa_compile_only:
+        description: "Compile replacement exploratory APK without starting or interrupting an emulator"
+        type: boolean
+        default: false
       qa_round:
         description: "Authenticated batch of adaptive interactions for an already-running QA session; no emulator/build"
         type: string
@@ -103,7 +107,7 @@ on:
         default: false
 
 concurrency:
-  group: build-nuvio-enhanced-${{ github.ref }}-${{ inputs.qa_round != '' && github.run_id || 'work' }}
+  group: build-nuvio-enhanced-${{ github.ref }}-${{ (inputs.qa_round != '' || inputs.qa_compile_only == true) && github.run_id || 'work' }}
   cancel-in-progress: true
 
 permissions:
@@ -135,6 +139,7 @@ jobs:
     if: ${{ inputs.qa_round == '' && inputs.exploratory_qa == true }}
     uses: ./.github/workflows/exploratory-android.yml
     with:
+      compile_only: ${{ inputs.qa_compile_only == true }}
       minutes: ${{ fromJSON(inputs.qa_minutes || '55') }}
       baseline: ${{ inputs.qa_baseline == true }}
     secrets: inherit

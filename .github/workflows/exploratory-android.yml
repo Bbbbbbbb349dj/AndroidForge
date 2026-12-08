@@ -2,6 +2,9 @@ name: Nuvio interactive product exploration
 on:
   workflow_call:
     inputs:
+      compile_only:
+        type: boolean
+        default: false
       minutes:
         type: number
         default: 55
@@ -10,6 +13,9 @@ on:
         default: false
   workflow_dispatch:
     inputs:
+      compile_only:
+        type: boolean
+        default: false
       minutes:
         description: Minutes to keep one authenticated interaction session alive
         type: number
@@ -23,7 +29,7 @@ permissions:
   actions: read
   checks: write
 concurrency:
-  group: exploratory-android-${{ github.ref }}
+  group: exploratory-android-${{ github.ref }}-${{ inputs.compile_only && github.run_id || 'session' }}
   cancel-in-progress: false
 jobs:
   environment:
@@ -127,6 +133,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Keep API36 alive for adaptive repository-authenticated interactions
+        if: ${{ inputs.compile_only != true }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
