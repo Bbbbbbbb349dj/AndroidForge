@@ -1,0 +1,37 @@
+{
+  "baseline": "8f949af",
+  "playback_source": "8712af00f8569bc651cbec83a6f5d3a377148b98",
+  "downloader_unchanged": [
+    {
+      "path": "composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads",
+      "unchanged": true,
+      "git_tree_listing_sha256": "34a140528762cc4f1fa1c388467ffff50b2a09a919006343a94c4524ef169451"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/com/nuvio/app/features/downloads",
+      "unchanged": true,
+      "git_tree_listing_sha256": "cfd6e3531053da28bc47da4d1b5ddd64ed60dd1ebfeef730674bb390605cedba"
+    },
+    {
+      "path": "composeApp/src/androidMain/kotlin/com/nuvio/app/thirdparty/cloudstream",
+      "unchanged": true,
+      "git_tree_listing_sha256": "c9b5acd9a9611eb91645f5184717df597686feebea1e0ba09e09890c8d6fc463"
+    },
+    {
+      "path": "third_party/cloudstream-downloader",
+      "unchanged": true,
+      "git_tree_listing_sha256": "06455bda0946d020e8a941314ec821ea3a3dbbd3b03cf790ceab92de03b3f783"
+    }
+  ],
+  "host_validation": {
+    "run_id": 48181470657,
+    "source_sha": "8712af00f8569bc651cbec83a6f5d3a377148b98",
+    "passed": 14,
+    "failures": 0,
+    "scope": "9 startup state tests, 4 actual load-control tests, 1 local MIME test; not Android device playback"
+  },
+  "initial_host_infrastructure_failure": {
+    "run_id": 48180304080,
+    "reason": "Robolectric dependency fetch failed before host classes could execute; subsequent run with restored dependency cache passed."
+  }
+}
