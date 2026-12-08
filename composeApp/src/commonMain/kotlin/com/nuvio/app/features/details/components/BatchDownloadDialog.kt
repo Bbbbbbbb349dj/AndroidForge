@@ -411,7 +411,7 @@ private fun SourceSelectionDialog(
         ) {
             if (LocalBatchCompact.current) Text("${progress.ready} ready · ${progress.pending} pending · ${progress.missing} missing", style = MaterialTheme.typography.bodySmall)
             else BatchWorkspaceCounts(progress.ready, progress.scanning, progress.waiting, progress.missing)
-            LinearProgressIndicator(
+            if (!LocalBatchCompact.current) LinearProgressIndicator(
                 progress = { if (progress.total == 0) 0f else (progress.total - progress.pending).toFloat() / progress.total },
                 modifier = Modifier.fillMaxWidth(), color = tokens.colors.accent,
             )
@@ -429,6 +429,9 @@ private fun SourceSelectionDialog(
                 if (!LocalBatchCompact.current) TextButton(onClick = { showSourceTools = !showSourceTools }) {
                     Text(if (showSourceTools) "Hide filters" else "Source filters")
                 }
+                if (LocalBatchCompact.current) TextButton(onClick = { rowFilter = if (rowFilter == "Needs source") "All" else "Needs source" }) {
+                    Text(if (rowFilter == "Needs source") "All episodes" else "Needs source")
+                }
                 if (progress.pending > 0) TextButton(onClick = BatchDownloadCoordinator::stopActiveScan) { Text("Stop scans") }
                 else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
             }
@@ -438,7 +441,7 @@ private fun SourceSelectionDialog(
                 BatchSearchAndQualityBar(query = plan.searchQuery, onQueryChange = BatchDownloadCoordinator::setSearchQuery,
                     placeholder = "Quality, provider or language…")
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!LocalBatchCompact.current) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("All", "Ready", "Needs source")) { filter ->
                     FilterChip(selected = rowFilter == filter, onClick = { rowFilter = filter }, label = { Text(filter) })
                 }
@@ -653,6 +656,27 @@ private fun EpisodeSourcePlanRow(
     val displayText = item.episode.episode?.let { episodeNumber ->
         localizedEpisodeLabel(season, episodeNumber, episodeTitle)
     } ?: episodeTitle
+
+    if (LocalBatchCompact.current) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(NuvioTokens.Radius.md),
+            color = tokens.colors.surfaceCard, border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(displayText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sourceText = when (item.status) {
+                        EpisodePlanStatus.Ready -> item.streamCandidate?.streamLabel ?: "Choose a source"
+                        EpisodePlanStatus.Loading -> if (item.isWaitingForScan) "Waiting for a scan slot…" else "Finding sources…"
+                        EpisodePlanStatus.AlreadyDownloaded -> "Already downloaded"
+                        EpisodePlanStatus.AlreadyInProgress -> "Already queued"
+                        EpisodePlanStatus.NoSourceFound -> "No matching source"
+                    }
+                    Text(sourceText, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (item.streamCandidate != null || item.allAvailableStreams.isNotEmpty()) TextButton(onClick = onChangeSource) { Text("Change") }
+            }
+        }
+        return
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),

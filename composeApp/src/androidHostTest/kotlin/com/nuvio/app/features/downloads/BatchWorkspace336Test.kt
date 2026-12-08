@@ -78,6 +78,7 @@ class BatchWorkspace336Test {
         show(plan { EpisodePlanStatus.Ready })
         compose.onNodeWithText("Queue 48 downloads").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("batch-episode-list").assertIsDisplayed()
+        compose.onNodeWithText("Fixture source E1 ·1080p").assertIsDisplayed()
         screenshot("landscape-ready")
     }
 }
