@@ -296,7 +296,7 @@ object DownloadsRepository {
             providerAddonId = stream.addonId,
             bingeGroup = stream.behaviorHints.bingeGroup?.trim()?.takeIf { it.isNotEmpty() },
             sourceUrl = sourceUrl,
-            sourceRefreshPreference = if (stream.isCloudStreamBatchSource()) BatchSourcePreference.from(stream) else null,
+            sourceRefreshPreference = BatchSourcePreference.from(stream),
             sourceProfileId = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
             sourceAccountId = downloadSourceAccountId(),
             sourceResolvedAtEpochMs = now,
@@ -422,6 +422,10 @@ object DownloadsRepository {
     /** Starts queued downloads until the concurrency limits or network policy stop it. */
     fun advanceDownloadQueue() {
         ensureLoaded()
+        if (DownloadsPlatformDownloader.ownsQueue) {
+            DownloadsPlatformDownloader.synchronizeQueue(_uiState.value.items, _uiState.value.items)
+            return
+        }
         val policy = DownloadQueuePolicy.current()
         val items = _uiState.value.items.toMutableList()
         val selected = policy.itemsToStart(items)
@@ -587,7 +591,7 @@ object DownloadsRepository {
         _hasUnseenCompleted.value = false
         hasLoaded = true
         val payload = DownloadsStorage.loadPayload().orEmpty().trim()
-        if (payload.isEmpty()) {
+        if (payload.isEmpty() && !DownloadsPlatformDownloader.ownsQueue) {
             OfflineMetadataRepository.ensureLoaded()
             _uiState.value = DownloadsUiState()
             OfflineMetadataRepository.setDownloads(emptyList())
@@ -595,11 +599,11 @@ object DownloadsRepository {
             return
         }
 
-        val decoded = DownloadsCodec.decodePayload(payload)
+        val decoded = DownloadsCodec.decodePayload(payload.ifEmpty { "{\"items\":[]}" })
         OfflineMetadataRepository.migrateLegacy(decoded.showMetadata)
 
         var shouldPersistNormalized = false
-        val normalized = decoded.items
+        val normalized = DownloadsPlatformDownloader.mergeQueue(decoded.items)
             .map { item ->
                 val statusNormalized = DownloadsPlatformDownloader.restoreItem(item)
 
@@ -614,7 +618,7 @@ object DownloadsRepository {
         val keptDownloading = mutableListOf<DownloadItem>()
 
         val queuedNormalized = normalized.map { item ->
-            if (item.status == DownloadStatus.Downloading) {
+            if (item.status == DownloadStatus.Downloading && !DownloadsPlatformDownloader.ownsQueue) {
                 if (restorePolicy.canStart(item.showKey, keptDownloading)) {
                     keptDownloading += item
                     item
@@ -635,7 +639,7 @@ object DownloadsRepository {
             persist()
         }
         queuedNormalized
-            .filter { it.status == DownloadStatus.Downloading && it.id !in activeHandles }
+            .filter { !DownloadsPlatformDownloader.ownsQueue && it.status == DownloadStatus.Downloading && it.id !in activeHandles }
             .forEach(::startDownload)
         advanceDownloadQueue()
     }
@@ -789,7 +793,8 @@ object DownloadsRepository {
         publish(updated)
     }
 
-    private fun publish(items: List<DownloadItem>) {
+    private fun publish(items: List<DownloadItem>, synchronize: Boolean = true) {
+        if (synchronize) DownloadsPlatformDownloader.synchronizeQueue(items, _uiState.value.items)
         val previousStatuses = _uiState.value.items.associate { it.id to it.status }
         if (items.any { it.status == DownloadStatus.Completed && previousStatuses[it.id].let { status -> status != null && status != DownloadStatus.Completed } }) {
             _hasUnseenCompleted.value = true
@@ -799,6 +804,17 @@ object DownloadsRepository {
         )
         OfflineMetadataRepository.setDownloads(items)
         notifyLiveStatusPlatform()
+    }
+
+    /** Database projection only: this does not enqueue, restart or cancel platform work. */
+    internal fun onPersistentTransfers(items: List<DownloadItem>) {
+        if (!hasLoaded) return
+        val indexed = items.associateBy { it.id }
+        val updated = _uiState.value.items.map { old -> indexed[old.id]?.takeIf { it.fileName == old.fileName } ?: old }
+        if (updated != _uiState.value.items) {
+            publish(updated, synchronize = false)
+            if (updated.any { it.status != DownloadStatus.Downloading }) persist()
+        }
     }
 
     private fun notifyLiveStatusPlatform() {

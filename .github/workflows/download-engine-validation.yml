@@ -40,6 +40,7 @@ jobs:
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 \
             -Pnuvio.testSuite=downloadEngineV2 :composeApp:testAndroidHostTest \
             --tests 'com.nuvio.app.features.downloads.Media3DownloadEngineTest' \
+            --tests 'com.nuvio.app.features.downloads.PersistentDownloadQueueTest' \
             --tests 'com.nuvio.app.features.downloads.DownloadExecution336Test' \
             --no-daemon --max-workers=2 2>&1 | tee qa-engine-tests.log
       - name: Publish replacement-engine test evidence

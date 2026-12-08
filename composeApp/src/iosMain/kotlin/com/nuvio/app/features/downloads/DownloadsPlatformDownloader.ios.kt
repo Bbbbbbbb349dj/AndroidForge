@@ -220,6 +220,9 @@ internal actual object DownloadsPlatformDownloader {
     // A running task's bytes live only in its resume data, which carries the task's cellular rule.
     // So a transfer started under Wi-Fi-only stays Wi-Fi-only until it finishes, even after mobile
     // data is allowed; restarting it under the new rule would discard its progress.
+    actual fun mergeQueue(items: List<DownloadItem>): List<DownloadItem> = items
+    actual val ownsQueue: Boolean = false
+    actual fun synchronizeQueue(items: List<DownloadItem>, previous: List<DownloadItem>) = Unit
     actual val restartKeepsProgress: Boolean
         get() = true
 

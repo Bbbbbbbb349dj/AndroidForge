@@ -17,13 +17,33 @@ import java.net.URI
 internal actual object DownloadsPlatformDownloader {
     // Transfers stream into a .part file and resume with a Range request.
     actual val restartKeepsProgress: Boolean = true
+    actual val ownsQueue: Boolean = true
+    actual fun mergeQueue(items: List<DownloadItem>): List<DownloadItem> {
+        val records = managedTransfers().filter { it.ownerProfileId == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId }.map { it.item }
+        return (items.associateBy { it.id } + records.associateBy { it.id }).values.toList()
+    }
+    actual fun synchronizeQueue(items: List<DownloadItem>, previous: List<DownloadItem>) {
+        val scheduler = downloadScheduler ?: return
+        scheduler.store.importQueue(items, com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
+            DownloadsSettingsRepository.downloadLocationUri.value)
+        val old = previous.associateBy { it.id }
+        items.forEach { item ->
+            val before = old[item.id]
+            if (before != null && before.status != item.status && item.status in setOf(DownloadStatus.Paused, DownloadStatus.Queued)) {
+                scheduler.cancelOwnership(item.fileName)
+                scheduler.store.command(item)
+            }
+        }
+        DownloadQueueCoordinator.kick()
+    }
 
     private var appContext: Context? = null
     private var downloadScheduler: AndroidDownloadScheduler? = null
     private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun initialize(context: Context) {
-        scheduler(context)
+        val scheduler = scheduler(context)
+        DownloadQueueCoordinator.initialize(context, scheduler)
     }
 
     @Synchronized

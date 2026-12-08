@@ -137,17 +137,18 @@ internal suspend fun transferAdaptiveDownload(item: DownloadItem, sink: Download
     root.deleteRecursively()
 }
 
-private suspend fun muxDownloadTracks(parts: List<File>, output: File) {
+internal suspend fun muxDownloadTracks(parts: List<File>, output: File, separateAudio: Boolean = false) {
     data class Track(val extractor: MediaExtractor, val input: Int, val output: Int)
     val extractors = mutableListOf<MediaExtractor>(); val tracks = mutableListOf<Track>()
     val muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     var started = false
     try {
-        parts.forEach { part ->
+        parts.forEachIndexed { partIndex, part ->
             val probe = MediaExtractor(); extractors += probe; probe.setDataSource(part.path)
             for (index in 0 until probe.trackCount) {
                 val format = probe.getTrackFormat(index); val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
                 if (!mime.startsWith("video/") && !mime.startsWith("audio/")) continue
+                if (separateAudio && ((partIndex == 0 && !mime.startsWith("video/")) || (partIndex > 0 && !mime.startsWith("audio/")))) continue
                 require(!format.containsKey("crypto-key")) { "Encrypted media cannot be muxed" }
                 val extractor = MediaExtractor(); extractors += extractor; extractor.setDataSource(part.path); extractor.selectTrack(index)
                 tracks += Track(extractor, index, muxer.addTrack(format))

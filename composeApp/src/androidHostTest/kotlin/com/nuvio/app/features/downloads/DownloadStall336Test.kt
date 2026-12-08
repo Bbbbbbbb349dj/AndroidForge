@@ -28,6 +28,8 @@ class DownloadStall336Test {
     )
     private fun scheduler(subtitles: suspend (DownloadItem, String) -> Unit = { _, _ -> }) = AndroidDownloadScheduler(
         RuntimeEnvironment.getApplication(),
+        networkAllowed = { true },
+        backend = DownloadBackend { r -> transferAndroidDownload(r.item, r.sink, r.validator, r.client, r.onHeaders, r.onProgress, r.onPhase) },
         transferClient = downloadHttpClient.newBuilder().readTimeout(150, TimeUnit.MILLISECONDS).build(),
         prepareSubtitles = subtitles, sidecarGraceMs = 30,
         transferStore = plainFixtureStore(temporary.newFolder()),

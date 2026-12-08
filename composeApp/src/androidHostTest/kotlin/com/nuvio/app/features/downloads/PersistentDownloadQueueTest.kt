@@ -1,0 +1,58 @@
+package com.nuvio.app.features.downloads
+
+import android.app.Application
+import java.io.File
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.*
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class PersistentDownloadQueueTest {
+    @get:Rule val temporary = TemporaryFolder()
+    private fun store(root: File) = AndroidDownloadStore(root, encrypt = { it }, decrypt = { it })
+    private fun item(index: Int) = DownloadItem(id = "fixture-$index", fileName = "fixture-$index.mp4", contentType = "series",
+        parentMetaId = "series", parentMetaType = "series", videoId = "series:1:$index", title = "Fixture", seasonNumber = 1,
+        episodeNumber = index, streamTitle = "Exact release", providerName = "Fixture", sourceUrl = "https://fixture.invalid/$index",
+        status = DownloadStatus.Queued, createdAtEpochMs = index.toLong(), updatedAtEpochMs = 1)
+
+    @Test fun batches28And48And100SurviveStoreRecreationAndDrainDespiteOneBadEpisode() {
+        for (size in listOf(28, 48, 100)) {
+            val dir = temporary.newFolder()
+            val first = store(dir)
+            first.importQueue((1..size).map(::item), 1, null)
+            assertEquals(size, store(dir).transfers.value.size)
+            val recreated = store(dir)
+            val policy = DownloadQueuePolicy(3, 2, 3, true)
+            while (recreated.transfers.value.values.any { it.item.status == DownloadStatus.Queued }) {
+                val picked = policy.itemsToStart(recreated.transfers.value.values.map { it.item })
+                assertTrue(picked.isNotEmpty())
+                picked.forEach { selected ->
+                    val run = recreated.begin(selected)
+                    recreated.update(selected.fileName, run.generation) { it.copy(item = it.item.copy(
+                        status = if (selected.episodeNumber == 3) DownloadStatus.Failed else DownloadStatus.Completed)) }
+                }
+            }
+            val restored = store(dir).transfers.value.values
+            assertEquals(size - 1, restored.count { it.item.status == DownloadStatus.Completed })
+            assertEquals(1, restored.count { it.item.status == DownloadStatus.Failed })
+        }
+    }
+
+    @Test fun pauseAndRetryInvalidateOldExecutionGenerationWithoutDiscardingSavedBytes() {
+        val dir = temporary.newFolder(); val first = store(dir)
+        first.importQueue(listOf(item(1)), 1, "content://fixture/location")
+        val running = first.begin(item(1))
+        first.update(running.item.fileName, running.generation) { it.copy(item = it.item.copy(downloadedBytes = 12345)) }
+        first.command(running.item.copy(status = DownloadStatus.Paused))
+        assertNull(first.update(running.item.fileName, running.generation) { it.copy(item = it.item.copy(status = DownloadStatus.Completed)) })
+        val paused = assertNotNull(store(dir).get(running.item.fileName))
+        assertEquals(12345, paused.item.downloadedBytes)
+        assertEquals(DownloadStatus.Paused, paused.item.status)
+        assertEquals("content://fixture/location", paused.exportTreeUri)
+    }
+}

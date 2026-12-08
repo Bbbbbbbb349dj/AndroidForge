@@ -40,7 +40,9 @@ internal suspend fun transferMedia3Adaptive(context: Context, r: DownloadExecuti
             source.request(2L * 1024 * 1024 + 1)
             if (source.buffer.size > 2L * 1024 * 1024) throw IOException("Manifest exceeds safety limit")
             val bytes = source.readByteArray()
-            manifests[downloadDigest(url)] = downloadDigest(bytes)
+            val normalized = bytes.toString(Charsets.UTF_8).replace(
+                Regex("""([?&](?:token|expires|signature|sig|policy|key-pair-id|auth|hdnts|x-amz-[a-z-]+|x-goog-[a-z-]+)=)[^&"\s<>]+""", RegexOption.IGNORE_CASE), "$1<auth>")
+            manifests[downloadDigest(canonicalDownloadUri(url))] = downloadDigest(normalized)
             Uri.parse(response.request.url.toString()) to bytes
         }
     }
@@ -49,8 +51,12 @@ internal suspend fun transferMedia3Adaptive(context: Context, r: DownloadExecuti
     val isHls = r.item.streamFormat == "hls" || r.item.sourceUrl.substringBefore('?').endsWith(".m3u8", true)
     // Separate progressive tracks also use the persistent Media3 cache, then local muxing.
     if (!isHls && !isDash) throw DownloadResumeException("Separate progressive video/audio migration is not enabled yet; saved files were kept")
-    val (base, bytes) = manifest(r.item.sourceUrl)
     val keys = mutableListOf<StreamKey>()
+    val cachedPlan = journal.record.complete && journal.record.adaptiveMime != null
+    if (cachedPlan) {
+        journal.record.streamKeys.forEach { encoded -> val parts = encoded.split(',').map(String::toInt); keys += StreamKey(parts[0], parts[1], parts[2]) }
+    } else {
+    val (base, bytes) = manifest(r.item.sourceUrl)
     if (isDash) {
         val mpd = DashManifestParser().parse(base, bytes.inputStream())
         if (mpd.dynamic || mpd.periodCount < 1) throw DownloadResumeException("Live DASH cannot be saved as a complete offline movie")
@@ -98,7 +104,11 @@ internal suspend fun transferMedia3Adaptive(context: Context, r: DownloadExecuti
     val previous = journal.record.manifests
     if (previous.isNotEmpty() && previous != manifests) throw DownloadResumeException(
         "Adaptive playlist changed. Saved segments were kept; a different release was not substituted.")
-    journal.update { it.copy(manifests = manifests) }
+    // Refresh only manifest resources (which can contain expired signed URLs), never completed media segments.
+    manifests.keys.forEach { key -> cache.getCachedSpans(key).toList().forEach(cache::removeSpan) }
+    journal.update { it.copy(manifests = manifests, adaptiveMime = if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8,
+        streamKeys = keys.map { key -> "${key.periodIndex},${key.groupIndex},${key.streamIndex}" }) }
+    }
     val mediaItem = MediaItem.Builder().setUri(r.item.sourceUrl)
         .setMimeType(if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8)
         .setStreamKeys(keys).build()
@@ -122,9 +132,12 @@ internal suspend fun transferMedia3Adaptive(context: Context, r: DownloadExecuti
         }
         val output = File(folder, "export.mp4")
         r.onPhase("Merging video and audio · preparing offline file")
-        exportCachedMedia(context, mediaItem, offline, output)
-        currentCoroutineContext().ensureActive()
-        verifyOfflineContainer(output)
+        if (!output.isFile || journal.record.outputHash == null || downloadFileDigest(output) != journal.record.outputHash) {
+            exportCachedMedia(context, mediaItem, offline, output)
+            currentCoroutineContext().ensureActive()
+            verifyOfflineContainer(output)
+            journal.update { it.copy(outputHash = downloadFileDigest(output), outputSize = output.length()) }
+        }
         val size = output.length()
         r.onHeaders(size, null)
         r.onPhase("Finalizing · saving verified offline video")
@@ -176,12 +189,14 @@ private suspend fun exportCachedMedia(context: Context, item: MediaItem, offline
     } finally { transformer.cancel() }
 }
 
-internal fun verifyOfflineContainer(file: File) {
+internal fun verifyOfflineContainer(file: File) = inspectOfflineContainer { it.setDataSource(file.path) }
+internal fun verifyOfflineContainer(context: Context, uri: Uri) = inspectOfflineContainer { it.setDataSource(context, uri, emptyMap()) }
+private fun inspectOfflineContainer(open: (MediaExtractor) -> Unit) {
     val extractor = MediaExtractor()
     try {
-        extractor.setDataSource(file.path)
+        open(extractor)
         if (extractor.trackCount == 0) throw IOException("Offline file contains no playable tracks")
-        val buffer = java.nio.ByteBuffer.allocate(1024 * 1024)
+        val buffer = java.nio.ByteBuffer.allocate(16 * 1024 * 1024)
         var readable = false
         for (index in 0 until extractor.trackCount) {
             val mime = extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME).orEmpty()

@@ -14,6 +14,9 @@ internal interface DownloadsTaskHandle {
 
 internal expect object DownloadsPlatformDownloader {
     /** Whether cancelling and restarting a running transfer keeps its downloaded bytes. */
+    fun mergeQueue(items: List<DownloadItem>): List<DownloadItem>
+    val ownsQueue: Boolean
+    fun synchronizeQueue(items: List<DownloadItem>, previous: List<DownloadItem>)
     val restartKeepsProgress: Boolean
 
     fun start(

@@ -136,6 +136,7 @@ data class DownloadItem(
     val fileName: String,
     val status: DownloadStatus,
     val downloadedBytes: Long = 0L,
+    val storedBytes: Long? = null,
     val totalBytes: Long? = null,
     val errorMessage: String? = null,
     val transferMessage: String? = null,

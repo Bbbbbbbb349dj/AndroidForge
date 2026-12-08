@@ -1,0 +1,100 @@
+package com.nuvio.app.features.downloads
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.work.*
+import com.nuvio.app.features.profiles.ProfileRepository
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collect
+
+/** The database, not an Activity or UI handle, owns every accepted episode. Android owns execution. */
+internal object DownloadQueueCoordinator {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val signals = Channel<Unit>(Channel.CONFLATED)
+    private val scheduled = ConcurrentHashMap<String, Long>()
+    @Volatile private var scheduler: AndroidDownloadScheduler? = null
+
+    @Synchronized fun initialize(context: Context, instance: AndroidDownloadScheduler) {
+        if (scheduler != null) return
+        scheduler = instance
+        DownloadsSettingsStorage.initialize(context)
+        DownloadsStorage.initialize(context)
+        DownloadNetworkGuard.initialize(context)
+        scope.launch {
+            instance.store.transfers.collect { values ->
+                withContext(Dispatchers.Main.immediate) {
+                    DownloadsRepository.onPersistentTransfers(values.values.filter { it.ownerProfileId == ProfileRepository.activeProfileId }.map { it.item })
+                }
+                signals.trySend(Unit)
+            }
+        }
+        scope.launch { for (signal in signals) runCatching { pump(instance) }.onFailure {
+            android.util.Log.e("DownloadQueue", "Queue scheduling failed; retained for Android retry", it)
+        } }
+        scope.launch { while (isActive) { delay(20_000); signals.trySend(Unit) } }
+        val wm = WorkManager.getInstance(context)
+        wm.enqueueUniquePeriodicWork("nuvio-durable-queue-watch", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<DownloadQueueWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
+        kick()
+    }
+
+    fun kick() { signals.trySend(Unit) }
+    suspend fun recover() { scheduler?.let { pump(it) } }
+
+    fun networkAllowed(context: Context): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val capabilities = manager?.activeNetwork?.let { manager.getNetworkCapabilities(it) } ?: return false
+        if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+        val mobile = context.getSharedPreferences("nuvio_downloads_settings", Context.MODE_PRIVATE)
+            .getBoolean("allow_mobile_data_downloads", false)
+        return mobile || capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    private suspend fun pump(scheduler: AndroidDownloadScheduler) {
+        val network = networkAllowed(scheduler.context)
+        val all = scheduler.store.transfers.value.values.toList()
+        for (transfer in all.filter { it.item.status == DownloadStatus.Downloading }) {
+            if (System.currentTimeMillis() - (scheduled[transfer.item.fileName] ?: 0) < 10_000L) continue
+            if (!scheduler.hasExecutionOwner(transfer)) {
+                scheduled[transfer.item.fileName] = System.currentTimeMillis()
+                scheduler.reschedule(transfer.item.fileName)
+            }
+        }
+        DownloadsSettingsRepository.ensureLoaded()
+        val policy = DownloadQueuePolicy.current().copy(isNetworkAllowed = network,
+            maxDownloads = DownloadQueuePolicy.current().maxDownloads.coerceAtMost(if (downloadPlaybackBusy()) 2 else 3))
+        val selected = policy.itemsToStart(all.map { it.item })
+        selected.forEach { item ->
+            scheduled[item.fileName] = System.currentTimeMillis()
+            scheduler.enqueue(item)
+        }
+        if (!network) all.filter { it.item.status == DownloadStatus.Queued && it.item.transferMessage != "Waiting for network" }.forEach { transfer ->
+            scheduler.store.update(transfer.item.fileName, transfer.generation) { it.copy(item = it.item.copy(transferMessage = "Waiting for network")) }
+        }
+    }
+}
+
+class DownloadQueueWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        DownloadsPlatformDownloader.initialize(applicationContext)
+        DownloadQueueCoordinator.recover()
+        return Result.success()
+    }
+}
+
+class DownloadQueueRestartReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // No foreground service is launched from boot. WorkManager/JobScheduler apply platform restrictions.
+        DownloadsPlatformDownloader.initialize(context.applicationContext)
+        WorkManager.getInstance(context).enqueueUniqueWork("nuvio-durable-queue-wake", ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<DownloadQueueWorker>().setConstraints(Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
+    }
+}

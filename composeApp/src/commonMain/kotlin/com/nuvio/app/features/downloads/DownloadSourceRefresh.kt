@@ -20,7 +20,6 @@ internal object DownloadSourceRefresh {
     private val slots = Semaphore(2)
 
     suspend fun resolve(item: DownloadItem): DownloadItem? {
-        if (item.downloadedBytes > 0L && downloadTransportKind(item.streamFormat, item.sourceUrl, item.sourceAudioUrl) != "direct") return null
         val owner = item.sourceProfileId ?: return null
         val preference = item.sourceRefreshPreference ?: return null
         fun ownsRecipe() = owner == ProfileRepository.activeProfileId && item.sourceAccountId != null &&
@@ -41,7 +40,7 @@ internal object DownloadSourceRefresh {
                             type = item.contentType, videoId = item.videoId, season = item.seasonNumber,
                             episode = item.episodeNumber, embeddedStreams = emptyList(), timeoutMs = 85_000L,
                             meta = meta, parentMetaId = item.parentMetaId, forceRefresh = true, onProgress = progress,
-                            includeAddon = { false }, includePlugin = { it.equals(preference.addonName, ignoreCase = true) },
+                            includeAddon = { it.equals(preference.addonName, ignoreCase = true) }, includePlugin = { it.equals(preference.addonName, ignoreCase = true) },
                         )
                     }
                     if (!ownsRecipe()) return@withPermit null
@@ -61,7 +60,6 @@ internal fun renewedDownloadSource(item: DownloadItem, streams: List<StreamItem>
     val preference = item.sourceRefreshPreference ?: return null
     val oldKind = downloadTransportKind(item.streamFormat, item.sourceUrl, item.sourceAudioUrl)
     // Resuming a new adaptive manifest safely requires segment/representation identity, not byte offsets.
-    if (item.downloadedBytes > 0L && oldKind != "direct") return null
     val stream = streams.firstOrNull {
         preference.matches(it) && preference.prefers(it) && isDownloadableDirectUrl(it.playableDirectUrl) &&
             downloadTransportKind(it.streamType, it.playableDirectUrl.orEmpty(), it.behaviorHints.audioUrl) == oldKind

@@ -31,7 +31,9 @@ class DownloadNetwork337Test {
         createdAtEpochMs = 1, updatedAtEpochMs = 1,
     )
     private fun runner(client: okhttp3.OkHttpClient = downloadHttpClient) = AndroidDownloadScheduler(
-        RuntimeEnvironment.getApplication(), transferClient = client, prepareSubtitles = { _, _ -> }, sidecarGraceMs = 1,
+        RuntimeEnvironment.getApplication(),
+        networkAllowed = { true },
+        backend = DownloadBackend { r -> transferAndroidDownload(r.item, r.sink, r.validator, r.client, r.onHeaders, r.onProgress, r.onPhase) }, transferClient = client, prepareSubtitles = { _, _ -> }, sidecarGraceMs = 1,
         transferStore = AndroidDownloadStore(temporary.newFolder(), encrypt = { it }, decrypt = { it }),
     )
     private fun nowMs() = System.nanoTime() / 1_000_000L

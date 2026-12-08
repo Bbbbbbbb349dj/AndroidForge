@@ -37,6 +37,10 @@ internal data class Media3DownloadRecord(
     val complete: Boolean = false,
     val manifests: Map<String, String> = emptyMap(),
     val spans: Map<String, String> = emptyMap(),
+    val adaptiveMime: String? = null,
+    val streamKeys: List<String> = emptyList(),
+    val outputHash: String? = null,
+    val outputSize: Long = 0,
 )
 
 internal class Media3DownloadJournal(private val root: File, identity: String) : Cache.Listener {

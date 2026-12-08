@@ -501,7 +501,7 @@ private fun LazyListScope.downloadsRootContent(
 
     item(key = "downloads_device_storage_bar") {
         DeviceStorageBar(
-            appDownloadsBytes = items.sumOf { it.downloadedBytes },
+            appDownloadsBytes = items.sumOf { it.storedBytes ?: it.downloadedBytes },
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
         )
     }
