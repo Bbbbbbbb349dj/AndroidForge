@@ -152,7 +152,7 @@ internal actual object DownloadsLiveStatusPlatform {
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
             .setContentTitle(item.notificationSourceTitle)
             .setContentText(subtitle)
-            .setStyle(NotificationCompat.BigTextStyle().bigContentTitle(item.notificationSourceTitle).bigText("${item.notificationSourceTitle}\n$subtitle"))
+            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(item.notificationSourceTitle).bigText("${item.notificationSourceTitle}\n$subtitle"))
             .setOnlyAlertOnce(true)
             .setContentIntent(launchPendingIntent)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)

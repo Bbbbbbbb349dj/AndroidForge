@@ -20,6 +20,7 @@ internal object DownloadSourceRefresh {
     private val slots = Semaphore(2)
 
     suspend fun resolve(item: DownloadItem): DownloadItem? {
+        if (item.downloadedBytes > 0L && downloadTransportKind(item.streamFormat, item.sourceUrl, item.sourceAudioUrl) != "direct") return null
         val owner = item.sourceProfileId ?: return null
         val preference = item.sourceRefreshPreference ?: return null
         fun ownsRecipe() = owner == ProfileRepository.activeProfileId && item.sourceAccountId != null &&
