@@ -86,18 +86,12 @@ class BatchWorkspace336Test {
     fun deviceSourceAndLanguageFiltersRemainReachableWithoutClippingTheQueue() {
         show(plan { EpisodePlanStatus.Ready })
         compose.onNodeWithTag("rescan-episode-1").assertIsDisplayed().assertIsEnabled()
-        // Nested Android dialogs animate independently. Drive their Compose clock explicitly
-        // rather than asking Robolectric/Espresso to auto-advance a window animation forever.
-        compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Source filters").performClick()
-        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Batch source filters").assertIsDisplayed()
-        compose.onNodeWithText("Source: All sources").assertIsDisplayed()
-        compose.onNodeWithText("Language: All languages").assertIsDisplayed()
-        compose.onNodeWithText("Suitable for this device").assertIsDisplayed()
+        compose.onNodeWithText("Source: All sources").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Language: All languages").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Suitable for this device").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.mainClock.autoAdvance = true
         compose.onNodeWithText("Queue 48 downloads").assertIsDisplayed().assertIsEnabled()
     }
 

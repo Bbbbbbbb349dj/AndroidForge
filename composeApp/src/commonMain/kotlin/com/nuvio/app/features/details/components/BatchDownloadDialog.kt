@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -442,24 +441,21 @@ private fun SourceSelectionDialog(
                 else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
             }
             if (showSourceTools) {
-                // Keep filters available on phones and in landscape without consuming the fixed
-                // episode list/queue action's entire height.
-                AlertDialog(
-                    onDismissRequest = { showSourceTools = false },
-                    title = { Text("Batch source filters") },
-                    text = {
-                        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BatchDownloadFilterControls(plan.downloadFilters, allStreamsAcrossSeason, BatchDownloadCoordinator::setDownloadFilters)
-                            BatchSourceFilterBar(selected = plan.sourceFilter, nuvioCount = nuvioStreamCount,
-                                cloudStreamCount = cloudStreamCount, onSelect = BatchDownloadCoordinator::setSourceFilter)
-                            BatchSearchAndQualityBar(query = plan.searchQuery, onQueryChange = BatchDownloadCoordinator::setSearchQuery,
-                                placeholder = "Quality, provider or language…")
-                        }
-                    },
-                    confirmButton = { TextButton(onClick = { showSourceTools = false }) { Text("Done") } },
-                )
-            }
+                // Stay in the existing bounded workspace rather than layering a second Android
+                // window. Filters scroll independently; the queue action always remains fixed.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Batch source filters", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    TextButton(onClick = { showSourceTools = false }) { Text("Done") }
+                }
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BatchDownloadFilterControls(plan.downloadFilters, allStreamsAcrossSeason, BatchDownloadCoordinator::setDownloadFilters)
+                    BatchSourceFilterBar(selected = plan.sourceFilter, nuvioCount = nuvioStreamCount,
+                        cloudStreamCount = cloudStreamCount, onSelect = BatchDownloadCoordinator::setSourceFilter)
+                    BatchSearchAndQualityBar(query = plan.searchQuery, onQueryChange = BatchDownloadCoordinator::setSearchQuery,
+                        placeholder = "Quality, provider or language…")
+                }
+            } else {
             if (!LocalBatchCompact.current) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("All", "Ready", "Needs source")) { filter ->
                     FilterChip(selected = rowFilter == filter, onClick = { rowFilter = filter }, label = { Text(filter) })
@@ -486,6 +482,7 @@ private fun SourceSelectionDialog(
                         onRescan = { BatchDownloadCoordinator.rescanEpisode(currentSeason, item.episode) },
                     )
                 }
+            }
             }
         }
 
