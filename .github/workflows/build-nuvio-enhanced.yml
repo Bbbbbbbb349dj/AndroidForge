@@ -179,15 +179,15 @@ jobs:
           script: |
             const r=JSON.parse(process.env.QA_ROUND);
             if (r.kind === 'local-playback-diagnostics') {
-              const run_id=48181475679;
-              if (Number(r.run)!==run_id) throw new Error('Only the synthetic headless matrix run is authorized');
+              const run_id=Number(r.run);
+              if (![48181475679,48184596456].includes(run_id)) throw new Error('Only the synthetic headless matrix runs are authorized');
               const {data:run}=await github.rest.actions.getWorkflowRun({...context.repo,run_id});
               if (run.head_branch!=='arena/3ce57ebf-androidforge' || run.status!=='completed') throw new Error('Wrong or active run');
               const {data:jobs}=await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id});
               const job=jobs.jobs.find(j=>j.name.includes('local-playback / local'));
               const response=await github.rest.actions.downloadJobLogsForWorkflowRun({...context.repo,job_id:job.id});
               let text=typeof response.data==='string' ? response.data : Buffer.from(response.data).toString('utf8');
-              text=text.slice(-22000).replace(/https?:\/\/[^\s"'<>]+/g,'<url-redacted>')
+              text=text.split('\n').flatMap((line,index,lines)=> /Execution failed|What went wrong|Exception|INSTRUMENTATION_STATUS: stack|Duplicate/.test(line) ? lines.slice(Math.max(0,index-2),index+16) : []).join('\n').slice(-26000).replace(/https?:\/\/[^\s"'<>]+/g,'<url-redacted>')
                 .replace(/(authorization|cookie|token|password|secret)\s*[:=]\s*[^\s]+/gi,'$1=<redacted>');
               await github.rest.checks.create({...context.repo,head_sha:context.sha,name:'local-playback-infrastructure-diagnostics',
                 status:'completed',conclusion:'neutral',output:{title:'Synthetic headless API36 failure diagnosis',summary:'No user media or screen capture.',text}});
