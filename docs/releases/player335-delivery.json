@@ -1,0 +1,94 @@
+{
+  "version_code": 335,
+  "version_name": "1.34",
+  "source_sha": "98707a574f657ba468d9b47674f0f8a21a0eb74f",
+  "build_run": 48046630349,
+  "build_conclusion": "success",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build335-apk",
+  "release_id": 473621785,
+  "package": "com.nuvio.enhanced.player330",
+  "signer_sha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "assets": [
+    {
+      "name": "BUILD.txt",
+      "id": 850110801,
+      "size": 260,
+      "digest": "sha256:f4cb6b212f56098e40efe0f10c801e9c225ca87bf65b8106dd2c6311d47ea0aa",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/BUILD.txt"
+    },
+    {
+      "name": "INSTALL_METADATA.txt",
+      "id": 850110874,
+      "size": 7557,
+      "digest": "sha256:fe28d1fbf5af82f476c8943c7729854930f4f079de50e7174c0bed8193d1c2fb",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/INSTALL_METADATA.txt"
+    },
+    {
+      "name": "NATIVE_ALIGNMENT.txt",
+      "id": 850110906,
+      "size": 57,
+      "digest": "sha256:e34be4652b95dc9fd23358f8217755941b54b4518ac61aa52202cc979af4f411",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/NATIVE_ALIGNMENT.txt"
+    },
+    {
+      "name": "Nuvio-Player330-v1.34-full-arm64-v8a-release.apk",
+      "id": 850110800,
+      "size": 103585965,
+      "digest": "sha256:02c52e7e3156dd7fd26c48d2687a4cdc70704ce4b97a5037c339ed101ce3d824",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/Nuvio-Player330-v1.34-full-arm64-v8a-release.apk"
+    },
+    {
+      "name": "Nuvio-Player330-v1.34-source.zip",
+      "id": 850110805,
+      "size": 69694783,
+      "digest": "sha256:e9a80db61a2c16a478604e038d01cd64067301fc98c3398e47b23a5e05ce64f4",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/Nuvio-Player330-v1.34-source.zip"
+    },
+    {
+      "name": "PLAYER330_SIGNING.json",
+      "id": 850110797,
+      "size": 223,
+      "digest": "sha256:f9c2669bc65ee2b78d0a6a1a9b725fbc0e72aa34b05091ffee74e64a4e9bf7de",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/PLAYER330_SIGNING.json"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "id": 850110796,
+      "size": 214,
+      "digest": "sha256:548033f6e1bc0e36d3caea6f2be806d384c58c1a0d9f14cfca008ec01a452dc2",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/SHA256SUMS.txt"
+    },
+    {
+      "name": "SIGNATURE.txt",
+      "id": 850110848,
+      "size": 1060,
+      "digest": "sha256:9482000260900b5f28e7b9b18e8bf04dce210404731bc0913748685960a47667",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/SIGNATURE.txt"
+    },
+    {
+      "name": "ZIP_ALIGNMENT.txt",
+      "id": 850110867,
+      "size": 134456,
+      "digest": "sha256:8fdd6e8354d197da9e0dd890895420661d5579424baab42d4326f001325c9f21",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build335-apk/ZIP_ALIGNMENT.txt"
+    }
+  ],
+  "validation": {
+    "focused_classes": 7,
+    "local_http_transfer_jobs": 48,
+    "queue_model_counts": [
+      48,
+      100,
+      1000
+    ],
+    "package_signer_abi_alignment": "passed in workflow",
+    "asset_hash_source": "GitHub release API; not independently downloaded and hashed locally",
+    "limits": [
+      "No physical-device or live provider download certification",
+      "100/1000 are queue model checks, not simultaneous network downloads",
+      "Automatic renewal only for new supported CloudStream entries with saved account/profile recipe",
+      "Partial adaptive renewal is intentionally refused; explicit source selection/restart required",
+      "Android process death, disk/mux stalls and provider restrictions are not universally recovered"
+    ]
+  }
+}

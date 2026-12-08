@@ -25,3 +25,13 @@ Seven selected classes only; no broad historical suite or benchmarks:
 - DownloadTransfer335Test: actual local MockWebServer reads for48 concurrent small direct files with episode-specific URLs and headers; renewed-prefix comparison and mismatched-byte preservation; fake-monotonic-clock stall through the real interceptor/read path and finite retry classification; Android notification extras with exact source title and separate show/episode context.
 
 The48-transfer test uses small local fixture payloads on a host JVM, not48 internet movies or a physical Android device. The100/1000 checks are queue/policy models, not100/1000 simultaneous network transfers. No live Hindmoviez/Streamplay extension, user account, personal library or personal download data is used. Build/signature/package/alignment results will be recorded after the gate completes. Pinned Player330 package/key and existing playback behavior are retained; do not uninstall the installed Player330 app.
+
+## Actual gate and delivery
+
+Source `98707a574f657ba468d9b47674f0f8a21a0eb74f`, run `48046630349`, completed successfully. All seven selected classes passed; the targeted gate completed at11:13:45Z according to Actions. Signed ARM64 assembly and package/version/pinned signer/ABI/ZIP/native-alignment verification passed, followed by successful release publication. No physical-device run or live-provider download is claimed. Asset IDs, sizes and GitHub-provided SHA256 digests are recorded in `docs/releases/player335-delivery.json`; there was no independent local APK download/hash.
+
+Release: https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build335-apk
+
+An initial source attempt (`7630c48`, run `48045679548`) stopped at compilation because BigTextStyle requires setBigContentTitle, not bigContentTitle. It published no APK. The corrected source above passed the full focused gate; no result from the failed attempt is counted as test verification.
+
+Additional concurrency clarification: blocking transfer reads use the shared Dispatchers.IO execution pool (normally at least64 blocking workers, or CPU count if greater; shared with other I/O). An Unlimited policy setting does not allocate1000 independent blocking network threads. Do not infer actual100/1000 simultaneous transfers from100/1000 model-selected Downloading entries. Recommended practical configuration is3–4 active downloads with the remaining episodes queued.
