@@ -54,9 +54,14 @@ internal object MediaResponseValidation {
             if (contentLength != null && contentLength != actual.length) return "Content-Length disagrees with Content-Range"
         } else if (request != null) {
             if (status != 200) return "Unexpected status for byte range"
-            if (start != 0L) return "Server ignored nonzero byte range"
-            // Never let a small index read silently become a complete multi-gigabyte GET.
-            if (end != null && (contentLength == null || (end != Long.MAX_VALUE && contentLength > end + 1L))) {
+            if (!contentRange.isNullOrBlank()) return "Unexpected Content-Range on full response"
+            // Media3's OkHttpDataSource supports HTTP200 for an open-ended playback request:
+            // it skips dataSpec.position bytes before returning any media to the extractor.
+            // Rejecting it here breaks resume/seek on sequential-only hosts. Never rewrite
+            // 200 to206 or pretend the full body starts at the requested offset.
+            // Bounded probes/cache chunks must still fail instead of downloading the whole file.
+            if (end != null && (start != 0L || contentLength == null ||
+                    (end != Long.MAX_VALUE && contentLength > end + 1L))) {
                 return "Server ignored bounded byte range"
             }
         }

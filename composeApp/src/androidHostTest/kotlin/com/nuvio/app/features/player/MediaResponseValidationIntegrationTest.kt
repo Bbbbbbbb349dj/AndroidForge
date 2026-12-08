@@ -85,6 +85,45 @@ class MediaResponseValidationIntegrationTest {
         }
     }
 
+    @Test fun ignoredOpenEndedRangeUsesMedia3SkipAndReturnsCorrectResumeBytes() {
+        for (chunked in listOf(false, true)) MockWebServer().use { server ->
+            val bytes = ByteArray(4096) { (it % 251).toByte() }
+            val body = okio.Buffer().write(bytes)
+            server.enqueue(if (chunked) MockResponse().setChunkedBody(body, 173)
+                else MockResponse().setBody(body))
+            val source = PlayerPlaybackNetworking.createHttpDataSourceFactory().createDataSource()
+            try {
+                val remaining = source.open(DataSpec.Builder().setUri(server.url("/sequential-media").toString())
+                    .setPosition(1024L).build())
+                if (!chunked) assertEquals(3072L, remaining)
+                assertEquals("bytes=1024-", server.takeRequest().getHeader("Range"))
+                val received = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(317)
+                while (true) {
+                    val count = source.read(buffer, 0, buffer.size)
+                    if (count == -1) break
+                    received.write(buffer, 0, count)
+                }
+                assertContentEquals(bytes.copyOfRange(1024, bytes.size), received.toByteArray())
+            } finally { source.close() }
+        }
+    }
+
+    @Test fun ignoredRangeStillRejectsHtmlAtBodyStartBeforeSkipping() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("<!DOCTYPE html><html>Access denied</html>"))
+            val source = PlayerPlaybackNetworking.createHttpDataSourceFactory().createDataSource()
+            try {
+                val error = assertFailsWith<IOException> {
+                    source.open(DataSpec.Builder().setUri(server.url("/denied").toString()).setPosition(10L).build())
+                }
+                var cause: Throwable? = error
+                while (cause != null && cause !is MediaResponseException) cause = cause.cause
+                assertEquals(MediaResponseFailure.INVALID_CONTENT, (cause as? MediaResponseException)?.failure)
+            } finally { source.close() }
+        }
+    }
+
     @Test fun validTailRangeDoesNotSniffArbitraryIndexBytesAsHtml() {
         MockWebServer().use { server ->
             val bytes = "<html>".toByteArray()

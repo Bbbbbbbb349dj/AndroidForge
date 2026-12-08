@@ -690,6 +690,11 @@ kotlin {
                 )
             }
         }
+        // Narrow gate for the user-reported ignored-Range playback regression, not a historical suite.
+        if (providers.gradleProperty("nuvio.testSuite").orNull == "rangeCompatibility") {
+            named("commonTest") { kotlin.include("**/MediaResponseValidationTest.kt") }
+            named("androidHostTest") { kotlin.include("**/MediaResponseValidationIntegrationTest.kt") }
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")

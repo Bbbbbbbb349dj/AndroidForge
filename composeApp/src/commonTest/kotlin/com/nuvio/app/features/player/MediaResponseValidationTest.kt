@@ -29,8 +29,11 @@ class MediaResponseValidationTest {
         assertNull(problem("bytes=100-199", 206, "bytes 100-149/150", 50))
     }
 
-    @Test fun ignoredTailOrBoundedIndexNeverBecomesFullDownload() {
-        assertNotNull(problem("bytes=5000000000-", 200, null, 6_000_000_000L))
+    @Test fun openEndedPlaybackAllowsMedia3SequentialSkipButBoundedProbesStayStrict() {
+        assertNull(problem("bytes=5000000000-", 200, null, 6_000_000_000L))
+        assertNull(problem("bytes=1024-", 200, null, null))
+        assertNotNull(problem("bytes=1024-2047", 200, null, 4096L))
+        assertNotNull(problem("bytes=1024-", 200, "bytes 1024-4095/4096", 3072L))
         assertNotNull(problem("bytes=0-1023", 200, null, 6_000_000_000L))
         assertNotNull(problem("bytes=0-1023", 200, null, null))
         assertNull(problem("bytes=0-", 200, null, 6_000_000_000L))
