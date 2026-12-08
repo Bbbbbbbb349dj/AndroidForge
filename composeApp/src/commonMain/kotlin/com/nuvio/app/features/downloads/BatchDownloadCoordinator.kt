@@ -20,6 +20,9 @@ import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,6 +89,7 @@ data class PlannedEpisodeItem(
     val resolutionLabel: String? = null,
     val sizeBytes: Long? = null,
     val isScanningMore: Boolean = false,
+    val isWaitingForScan: Boolean = false,
     val userOverridden: Boolean = false,
     val preferredSource: BatchSourcePreference? = null,
     val preferredProviderId: String? = null,
@@ -232,7 +236,8 @@ object BatchDownloadCoordinator {
 
     /** Parent of the open plan's source loading; cancelled when the plan closes. */
     private var planJob: Job? = null
-    private var activeScanJob: Job? = null
+    private val seasonScanJobs = mutableMapOf<Int, Job>()
+    private val episodeScanJobs = mutableMapOf<Pair<Int, MetaVideo>, Job>()
 
 
     fun openPlan(
@@ -358,19 +363,21 @@ object BatchDownloadCoordinator {
 
     /** Explicit retry also recovers a scan stopped before slower providers answered. */
     fun rescanSeason(season: Int) {
-        val previousScan = activeScanJob
+        val previousScans = listOfNotNull(seasonScanJobs.remove(season))
         val session = planJob ?: return
-        stopActiveScan()
+        previousScans.forEach { it.cancel() }
+        episodeScanJobs.keys.filter { it.first == season }.forEach { episodeScanJobs.remove(it)?.cancel() }
         scope.launch(session) {
             // Let cancelled workers settle before marking this season as loading again.
-            previousScan?.join()
+            previousScans.joinAll()
             if (planJob !== session) return@launch
             val plan = _activePlan.value ?: return@launch
             updateSeasonPlan(plan.meta.id, season) { seasonPlan ->
                 seasonPlan?.copy(isPlanning = false, episodes = seasonPlan.episodes.map { item ->
                     if (item.status == EpisodePlanStatus.AlreadyDownloaded ||
                         item.status == EpisodePlanStatus.AlreadyInProgress) item
-                    else item.copy(status = EpisodePlanStatus.Loading, isScanningMore = true)
+                    else if (item.userOverridden) item
+                    else item.copy(status = EpisodePlanStatus.Loading, isScanningMore = false, isWaitingForScan = true)
                 })
             }
             loadSourcesForSeason(season)
@@ -378,8 +385,9 @@ object BatchDownloadCoordinator {
     }
 
     fun stopActiveScan() {
-        activeScanJob?.cancel()
-        activeScanJob = null
+        seasonScanJobs.values.forEach { it.cancel() }
+        seasonScanJobs.clear()
+        episodeScanJobs.clear()
         _activePlan.update { current ->
             if (current == null) return@update null
             val settledPlans = current.seasonPlans.mapValues { (_, sp) ->
@@ -388,10 +396,10 @@ object BatchDownloadCoordinator {
                     episodes = sp.episodes.map { ep ->
                         when {
                             ep.status == EpisodePlanStatus.Loading && ep.streamCandidate != null ->
-                                ep.copy(status = EpisodePlanStatus.Ready, isScanningMore = false)
+                                ep.copy(status = EpisodePlanStatus.Ready, isScanningMore = false, isWaitingForScan = false)
                             ep.status == EpisodePlanStatus.Loading ->
-                                ep.copy(status = EpisodePlanStatus.NoSourceFound, isScanningMore = false)
-                            else -> ep.copy(isScanningMore = false)
+                                ep.copy(status = EpisodePlanStatus.NoSourceFound, isScanningMore = false, isWaitingForScan = false)
+                            else -> ep.copy(isScanningMore = false, isWaitingForScan = false)
                         }
                     },
                 )
@@ -435,7 +443,7 @@ object BatchDownloadCoordinator {
         }
     }
 
-    /** Reuse the source recipe for every selected episode, not the extension or media URL. */
+    /** Reuse the source preference for every selected episode, never the episode URL. */
     fun applySourceToAllEpisodes(stream: StreamItem, referenceSeason: Int, referenceEpisode: MetaVideo) {
         val preference = BatchSourcePreference.from(stream)
         _activePlan.update { plan ->
@@ -444,14 +452,27 @@ object BatchDownloadCoordinator {
                     if (item.status in setOf(EpisodePlanStatus.AlreadyDownloaded, EpisodePlanStatus.AlreadyInProgress) ||
                         (season == referenceSeason && item.episode == referenceEpisode)) item
                     else item.copy(preferredSource = preference, preferredProviderId = null, preferredProviderName = null,
-                        userOverridden = false).selectMatchingSource(preference)
+                        userOverridden = false).selectMatchingSource(preference).let { matched ->
+                            if (matched.streamCandidate != null) matched.copy(userOverridden = true, isScanningMore = false, isWaitingForScan = false)
+                            else matched.copy(status = EpisodePlanStatus.Loading, isWaitingForScan = !matched.isScanningMore)
+                        }
                 })
             })
         }
+        val updated = _activePlan.value ?: return
+        updated.seasonPlans.forEach { (season, seasonPlan) ->
+            seasonPlan.episodes.filter { it.userOverridden && it.streamCandidate != null }.forEach {
+                episodeScanJobs.remove(season to it.episode)?.cancel()
+            }
+        }
+        // Includes seasons not yet opened; each target resolves its own episode link.
+        updated.seasonsToSource.forEach(::loadSourcesForSeason)
     }
 
     private fun PlannedEpisodeItem.selectMatchingSource(preference: BatchSourcePreference): PlannedEpisodeItem {
-        val selection = StreamSourcePrefillSelector.selectForBatch(allAvailableStreams.filter(preference::matches),
+        val matching = allAvailableStreams.filter(preference::matches)
+        val exact = matching.filter(preference::prefers)
+        val selection = StreamSourcePrefillSelector.selectForBatch(exact.ifEmpty { matching },
             DownloadsSettingsRepository.preferredResolution.value)
         return if (selection != null) withSelectedStream(selection.stream, selection.facts, selection.sizeBytes)
         else copy(streamCandidate = null, resolutionLabel = null, sizeBytes = null,
@@ -530,7 +551,7 @@ object BatchDownloadCoordinator {
                 isDownloaded -> PlannedEpisodeItem(episode, EpisodePlanStatus.AlreadyDownloaded)
                 inProgress -> PlannedEpisodeItem(episode, EpisodePlanStatus.AlreadyInProgress)
                 previous != null -> previous
-                else -> PlannedEpisodeItem(episode, EpisodePlanStatus.Loading, preferredSource = plan.sharedSource)
+                else -> PlannedEpisodeItem(episode, EpisodePlanStatus.Loading, preferredSource = plan.sharedSource, isWaitingForScan = true)
             }
         }
 
@@ -566,7 +587,10 @@ object BatchDownloadCoordinator {
                 item.preferredSource != null && !item.userOverridden -> item.copy(
                     allAvailableStreams = presentedStreams, isScanningMore = !isFinal,
                     status = if (isFinal) EpisodePlanStatus.NoSourceFound else EpisodePlanStatus.Loading,
-                ).selectMatchingSource(item.preferredSource)
+                ).selectMatchingSource(item.preferredSource).let { matched ->
+                    if (matched.streamCandidate != null) matched.copy(userOverridden = true, isScanningMore = false, isWaitingForScan = false)
+                    else matched
+                }
                 preferred != null -> item.withSelectedStream(preferred.stream, preferred.facts, preferred.sizeBytes)
                     .copy(allAvailableStreams = presentedStreams, isScanningMore = !isFinal, userOverridden = true)
                 item.preferredProviderName != null -> item.copy(
@@ -577,7 +601,8 @@ object BatchDownloadCoordinator {
                 item.userOverridden && item.streamCandidate != null -> {
                     item.copy(
                         allAvailableStreams = presentedStreams,
-                        isScanningMore = !isFinal,
+                        isScanningMore = false,
+                        isWaitingForScan = false,
                         status = EpisodePlanStatus.Ready,
                     )
                 }
@@ -614,75 +639,82 @@ object BatchDownloadCoordinator {
         season: Int,
         episodesToLoad: List<MetaVideo>,
     ) {
-        activeScanJob?.cancel()
         val sourceSession = planJob
-        activeScanJob = scope.launch(parentJob) {
+        val scan = scope.launch(parentJob, start = CoroutineStart.LAZY) {
+            val scanSession = currentCoroutineContext()[Job]!!
             val preferredResolution = DownloadsSettingsRepository.preferredResolution.value
-            try {
-                episodesToLoad.map { episode ->
-                    launch(Dispatchers.Default) {
+            val workers = episodesToLoad.map { episode ->
+                val worker = launch(Dispatchers.Default, start = CoroutineStart.LAZY) {
+                    val workerSession = currentCoroutineContext()[Job]!!
+                    fun ownsScan() = planJob === sourceSession && scanSession.isActive && workerSession.isActive
+                    try {
                         sourceLoadPermits.withPermit {
-                            try {
-                                val target = plan.meta.batchTargetFor(episode, season)
-                                val finalStreams = runCatchingUnlessCancelled {
-                                    StreamSourceLoader.loadStreams(
-                                        type = plan.meta.type,
-                                        videoId = target.streamVideoId,
-                                        season = target.season,
-                                        episode = target.episode,
-                                        embeddedStreams = plan.meta.findEmbeddedStreams(target.streamVideoId),
-                                        timeoutMs = SOURCE_LOAD_TIMEOUT_MS,
-                                        meta = plan.meta,
-                                        parentMetaId = plan.meta.id,
-                                        includeOtherSourcesWithEmbedded = true,
-                                        onProgress = { partialStreams ->
-                                            if (planJob === sourceSession && partialStreams.isNotEmpty()) {
-                                                applyStreamListToEpisode(
-                                                    metaId = plan.meta.id,
-                                                    season = season,
-                                                    episode = episode,
-                                                    streams = partialStreams,
-                                                    preferredResolution = preferredResolution,
-                                                    isFinal = false,
-                                                )
-                                            }
-                                        },
-                                    )
-                                }.getOrElse {
-                                    // A provider failure must not erase links already shown.
-                                    _activePlan.value?.takeIf { it.meta.id == plan.meta.id }
-                                        ?.seasonPlans?.get(season)?.episodes
-                                        ?.firstOrNull { it.episode == episode }?.allAvailableStreams.orEmpty()
-                                }
-                                if (planJob === sourceSession) applyStreamListToEpisode(
-                                    metaId = plan.meta.id,
-                                    season = season,
-                                    episode = episode,
-                                    streams = finalStreams,
-                                    preferredResolution = preferredResolution,
-                                    isFinal = true,
-                                )
-                            } finally {
-                                if (planJob === sourceSession) updateEpisode(plan.meta.id, season, episode) { item ->
-                                    if (item.status == EpisodePlanStatus.Loading) {
-                                        item.copy(status = EpisodePlanStatus.NoSourceFound, isScanningMore = false)
-                                    } else {
-                                        item.copy(isScanningMore = false)
-                                    }
-                                }
+                            if (!ownsScan()) return@withPermit
+                            updateEpisode(plan.meta.id, season, episode) {
+                                it.copy(isWaitingForScan = false, isScanningMore = true)
                             }
+                            val target = plan.meta.batchTargetFor(episode, season)
+                            val finalStreams = runCatchingUnlessCancelled {
+                                scanBatchEpisodeSources(
+                                    timeoutMs = SOURCE_LOAD_TIMEOUT_MS,
+                                    isUsable = {
+                                        _activePlan.value?.seasonPlans?.get(season)?.episodes
+                                            ?.firstOrNull { it.episode == episode }?.streamCandidate != null
+                                    },
+                                    onProgress = { partialStreams ->
+                                        if (ownsScan() && partialStreams.isNotEmpty()) {
+                                            applyStreamListToEpisode(plan.meta.id, season, episode, partialStreams, preferredResolution, false)
+                                            val item = _activePlan.value?.seasonPlans?.get(season)?.episodes?.firstOrNull { it.episode == episode }
+                                            if (item?.preferredSource != null && item.userOverridden && item.streamCandidate != null) {
+                                                workerSession.cancel()
+                                            }
+                                        }
+                                    },
+                                ) { progress ->
+                                    StreamSourceLoader.loadStreams(
+                                        type = plan.meta.type, videoId = target.streamVideoId,
+                                        season = target.season, episode = target.episode,
+                                        embeddedStreams = plan.meta.findEmbeddedStreams(target.streamVideoId),
+                                        timeoutMs = SOURCE_LOAD_TIMEOUT_MS, meta = plan.meta,
+                                        parentMetaId = plan.meta.id, includeOtherSourcesWithEmbedded = true,
+                                        onProgress = progress,
+                                    )
+                                }
+                            }.getOrElse {
+                                _activePlan.value?.seasonPlans?.get(season)?.episodes
+                                    ?.firstOrNull { it.episode == episode }?.allAvailableStreams.orEmpty()
+                            }
+                            if (ownsScan()) applyStreamListToEpisode(
+                                plan.meta.id, season, episode, finalStreams, preferredResolution, true,
+                            )
+                        }
+                    } finally {
+                        // Includes cancellation while waiting for a permit. A manual choice wins.
+                        if (planJob === sourceSession && scanSession.isActive) updateEpisode(plan.meta.id, season, episode) {
+                            it.copy(status = if (it.streamCandidate != null) EpisodePlanStatus.Ready else EpisodePlanStatus.NoSourceFound,
+                                isScanningMore = false, isWaitingForScan = false)
                         }
                     }
-                }.joinAll()
+                }
+                episodeScanJobs[season to episode] = worker
+                worker.start()
+                episode to worker
+            }
+            try {
+                workers.map { it.second }.joinAll()
             } finally {
-                // Navigation/Stop cancels joinAll too; never leave a season "scanning" forever.
-                if (planJob === sourceSession) {
+                workers.forEach { (episode, worker) ->
+                    if (episodeScanJobs[season to episode] === worker) episodeScanJobs.remove(season to episode)
+                }
+                if (seasonScanJobs[season] === scanSession) seasonScanJobs.remove(season)
+                if (planJob === sourceSession && scanSession.isActive) {
                     updateSeasonPlan(plan.meta.id, season) { it?.copy(isPlanning = false) }
                 }
             }
-            // Re-run to include episodes selected while the source requests were in flight.
-            if (planJob === sourceSession) loadSourcesForSeason(season)
+            if (planJob === sourceSession && scanSession.isActive) loadSourcesForSeason(season)
         }
+        seasonScanJobs[season] = scan
+        scan.start()
     }
 
     private fun applyFilterAndQuery(filter: BatchSourceFilter, query: String) {
@@ -738,8 +770,10 @@ object BatchDownloadCoordinator {
         val facts = DebridStreamMetadata.facts(stream, DebridStreamPreferences())
         updateEpisode(plan.meta.id, season, episode) {
             it.withSelectedStream(stream, facts, StreamSourcePrefillSelector.sizeBytes(stream))
-                .copy(userOverridden = true, preferredSource = null, preferredProviderId = null, preferredProviderName = null)
+                .copy(userOverridden = true, preferredSource = null, preferredProviderId = null, preferredProviderName = null,
+                    isScanningMore = false, isWaitingForScan = false)
         }
+        episodeScanJobs.remove(season to episode)?.cancel()
     }
 
     private fun PlannedEpisodeItem.withSelectedStream(stream: StreamItem, facts: DebridStreamFacts, sizeBytes: Long? = null) = copy(
@@ -811,8 +845,9 @@ object BatchDownloadCoordinator {
     }
 
     fun closePlan() {
-        activeScanJob?.cancel()
-        activeScanJob = null
+        seasonScanJobs.values.forEach { it.cancel() }
+        seasonScanJobs.clear()
+        episodeScanJobs.clear()
         planJob?.cancel()
         planJob = null
         _activePlan.value = null

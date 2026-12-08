@@ -15,18 +15,24 @@ data class BatchSourcePreference(
 ) {
     fun matches(stream: StreamItem): Boolean {
         if (!stream.matchesBatchProvider(addonId, addonName)) return false
-        if (sourceName != stream.sourceName?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }) return false
-        if (releaseName != batchReleaseName(stream.name.orEmpty())) return false
-        if (sourceHost != null && sourceHost != batchSourceHost(stream.url)) return false
-        if (quality != batchSourceQuality(stream)) return false
-        return audioVariant == StreamBadgePresentation.audioVariantOf(stream)
+        if (sourceName != null) {
+            if (sourceName != stream.sourceName?.let(::batchSourceIdentity)) return false
+        } else {
+            if (releaseName != batchSourceIdentity(stream.name.orEmpty())) return false
+            if (sourceHost != null && sourceHost != batchSourceHost(stream.url)) return false
+        }
+        // Quality is a preference, not a requirement that hides all other episodes.
+        // Preserve a known audio variant rather than silently changing sub/dub selection.
+        return audioVariant == null || audioVariant == StreamBadgePresentation.audioVariantOf(stream)
     }
+
+    fun prefers(stream: StreamItem): Boolean = quality == batchSourceQuality(stream)
 
     companion object {
         fun from(stream: StreamItem) = BatchSourcePreference(
             stream.addonId, stream.addonName,
-            stream.sourceName?.trim()?.lowercase()?.takeIf { it.isNotEmpty() },
-            batchReleaseName(stream.name.orEmpty()),
+            stream.sourceName?.let(::batchSourceIdentity)?.takeIf { it.isNotEmpty() },
+            batchSourceIdentity(stream.name.orEmpty()),
             if (stream.sourceName.isNullOrBlank()) batchSourceHost(stream.url) else null,
             batchSourceQuality(stream),
             StreamBadgePresentation.audioVariantOf(stream),
@@ -50,3 +56,9 @@ internal fun batchReleaseName(name: String): String = name.lowercase()
 private fun batchSourceHost(url: String?): String? = url?.takeIf { "://" in it }
     ?.substringAfter("://")?.substringBefore('/')?.substringAfterLast('@')
     ?.substringBefore(':')?.lowercase()?.takeIf { it.isNotEmpty() }
+
+/** Keep provider identity stable across episode numbers and quality decorations. */
+private fun batchSourceIdentity(name: String): String = batchReleaseName(name)
+    .replace(Regex("\\be\\d{1,4}\\b"), " ")
+    .replace(batchQualityPattern, " ")
+    .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()

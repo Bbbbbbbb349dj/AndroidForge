@@ -695,6 +695,10 @@ kotlin {
             named("commonTest") { kotlin.include("**/MediaResponseValidationTest.kt") }
             named("androidHostTest") { kotlin.include("**/MediaResponseValidationIntegrationTest.kt") }
         }
+        if (providers.gradleProperty("nuvio.testSuite").orNull == "batchDownloads") {
+            named("commonTest") { kotlin.include("**/BatchEpisodeSourceScanTest.kt", "**/BatchSourcePreferenceTest.kt", "**/BatchTargetsV125Test.kt") }
+            named("androidHostTest") { kotlin.include("**/BatchDownloadsNoHostTests.kt") }
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")

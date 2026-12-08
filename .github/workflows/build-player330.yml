@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   apk:
-    name: Signed full ARM64 Player330 (focused range compatibility gate)
+    name: Signed full ARM64 Player330 (focused batch download gate)
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
@@ -130,7 +130,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 333
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 334
           test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.33
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
@@ -153,23 +153,24 @@ jobs:
               | tar -xz -C "$HOME/.cargo/bin" cargo-ndk \
               || cargo install cargo-ndk --locked
           fi
-      - name: Verify only the reported HTTP range compatibility regression
+      - name: Verify only the reported batch download coordination regressions
         shell: bash
         run: |
           set -euo pipefail
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
-            -Pnuvio.testSuite=rangeCompatibility :composeApp:testAndroidHostTest \
-            --tests 'com.nuvio.app.features.player.MediaResponseValidationTest' \
-            --tests 'com.nuvio.app.features.player.MediaResponseValidationIntegrationTest' \
-            --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player333-range-tests.log"
-      - name: Preserve focused range-check results
+            -Pnuvio.testSuite=batchDownloads :composeApp:testAndroidHostTest \
+            --tests 'com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest' \
+            --tests 'com.nuvio.app.features.downloads.BatchSourcePreferenceTest' \
+            --tests 'com.nuvio.app.features.downloads.BatchTargetsV125Test' \
+            --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player334-batch-tests.log"
+      - name: Preserve focused batch-check results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: player333-focused-range-validation
+          name: player334-focused-batch-validation
           path: |
             composeApp/build/test-results/testAndroidHostTest/
-            ${{ runner.temp }}/player333-range-tests.log
+            ${{ runner.temp }}/player334-batch-tests.log
           if-no-files-found: ignore
           retention-days: 14
       - name: Assemble signed full ARM64 release only
@@ -206,7 +207,7 @@ jobs:
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           package = metadata.splitlines()[0]
           assert "name='com.nuvio.enhanced.player330'" in package
-          assert "versionCode='333'" in package and "versionName='1.33'" in package
+          assert "versionCode='334'" in package and "versionName='1.33'" in package
           assert 'application-debuggable' not in metadata
           assert "native-code: 'arm64-v8a'" in metadata
           with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
@@ -214,7 +215,7 @@ jobs:
               assert native and all(p.startswith('lib/arm64-v8a/') for p in native)
           PY
           git archive --format=zip HEAD -o output/Nuvio-Player330-v1.33-source.zip
-          printf 'Source: %s\nVersion: 1.33 (333)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests: focused range compatibility gate passed; no benchmarks or physical device runs\n' "$GITHUB_SHA" > output/BUILD.txt
+          printf 'Source: %s\nVersion: 1.33 (334)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests: focused batch download gate passed; no benchmarks or physical device runs\n' "$GITHUB_SHA" > output/BUILD.txt
           (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.33-source.zip > SHA256SUMS.txt)
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
@@ -237,24 +238,27 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          # Nuvio Player330 —1.33 /333 fixes
+          # Nuvio Player330 —1.33 /334 fixes
           **Separate install:** package `com.nuvio.enhanced.player330`, with a new signing key explicitly authorized by the user. Does not update/overwrite Enhanced320 or Recovery321. Settings/data are not automatically shared.
 
-          Full ARM64 release from the linked source commit. Two focused HTTP range validation test classes gate this release (not a broad test suite). Release checks inspect the pinned APK signature, package/version/ABI, ZIP and native ELF alignment. No broad test suites, benchmarks or physical-device certification are claimed.
+          Full ARM64 release from the linked source commit. Three focused batch download test classes gate this release (not a broad test suite). Release checks inspect the pinned APK signature, package/version/ABI, ZIP and native ELF alignment. No broad test suites, benchmarks or physical-device certification are claimed.
 
           Included work:
+          - Batch episode source choices cancel that episode's scan and free its slot. Each episode has an independent scan job; pending rows are labelled as waiting rather than actively scanning.
+          - Five-episode planning can advance past extractors that keep emitting without finishing:12s grace after usable results, with an outer90s no-result budget including provider setup. Partial results are retained. A pending chosen-provider match still receives the full budget rather than stopping on another provider's result.
+          - Apply the chosen source across selected episodes and seasons using each episode's own link. Source identity ignores episode/quality decorations, quality is preferred rather than mandatory, known audio variants remain constrained, and a different extractor/extension is not substituted. Open source pickers track incoming results live.
           - Fix for the reported "Server ignored nonzero byte range" regression: HTTP200 full-file responses to open-ended seek/resume requests now reach Media3's existing byte-skip compatibility path. Bounded index/cache requests, invalid206 ranges and error documents remain protected. Sequential-only servers may still require downloading/discarding earlier bytes when resuming; fast random access cannot be promised.
           - Tighter seekbar-to-action-row spacing while retaining touch targets (visually revisited on API36).
           - Transient subtitle toolbar clearance for styled captions and native Media3 captions; compact playback-speed labels. Native-caption correction compiled separately before this release; its final runtime revisit is pending.
           - Existing guest/profile, navigation, home/details loading, toolbar placement/capacity, timestamp, action-surface and local-category preservation fixes accumulated on this branch.
           - Bounded access-error re-resolution for CloudStream/Streamplay-compatible opaque links, including refreshed request headers at the same URL, and preservation of the pending resume position/subtitle list. This is an app-side recovery correction, not a guarantee against provider/ISP restrictions or insufficient upstream bandwidth. The exact reported Streamplay source has not been reproduced in the hosted environment.
 
-          Build333 updates the installed Player330 app using the same pinned key; keep it installed to retain data. It does not overwrite the original Enhanced or Recovery apps. API36 exploration used isolated synthetic media/data; see docs/qa/BUILD333_OBSERVATIONS.md for evidence and remaining limits. Internet subtitle providers still require legitimate configuration. Frosted styling is a safe translucent fallback, not a claim of real video backdrop blur.
+          Build334 updates the installed Player330 app using the same pinned key; keep it installed to retain data. It does not overwrite the original Enhanced or Recovery apps. API36 exploration used isolated synthetic media/data; see docs/qa/BUILD334_OBSERVATIONS.md for evidence and remaining limits. Internet subtitle providers still require legitimate configuration. Frosted styling is a safe translucent fallback, not a claim of real video backdrop blur.
           NOTES
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-build333-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 build333 — seek/resume range compatibility' \
+          gh release create nuvio-player330-build334-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 build334 — batch download source selection' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             "output/$APK_NAME" output/Nuvio-Player330-v1.33-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/BUILD.txt output/SIGNATURE.txt \
@@ -266,7 +270,7 @@ jobs:
           script: |
             const fs = require('fs');
             const releaseLog = process.env.RUNNER_TEMP + '/player330-build.log';
-            const path = fs.existsSync(releaseLog) ? releaseLog : process.env.RUNNER_TEMP + '/player333-range-tests.log';
+            const path = fs.existsSync(releaseLog) ? releaseLog : process.env.RUNNER_TEMP + '/player334-batch-tests.log';
             if (!fs.existsSync(path)) return;
             const lines = fs.readFileSync(path, 'utf8').split('\n');
             const errors = lines.filter(l => /^e:|^FAILURE:|^Execution failed|^\* What|^> |^Build file|^Settings file/.test(l));

@@ -115,7 +115,11 @@ fun BatchDownloadDialog(
         }
     }
 
-    val overrideItem = overrideTargetItem
+    // Keep the open picker attached to live per-episode progress, not the row's old snapshot.
+    val overrideItem = overrideTargetItem?.let { target ->
+        plan.seasonPlans.values.asSequence().flatMap { it.episodes.asSequence() }
+            .firstOrNull { it.episode == target.episode } ?: target
+    }
     if (overrideItem != null) {
         val currentSeason = when (val step = plan.step) {
             is BatchDialogStep.SourceSelection -> plan.seasonsToSource[step.seasonIndex]
@@ -778,7 +782,8 @@ private fun EpisodeSourcePlanRow(
 
             when {
                 item.status == EpisodePlanStatus.Loading -> {
-                    FindingSourceIndicator(compact = true)
+                    if (item.isWaitingForScan) Text("Waiting for a scan slot…", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+                    else FindingSourceIndicator(compact = true)
                 }
                 item.status == EpisodePlanStatus.AlreadyDownloaded -> {
                     Text(
@@ -874,7 +879,7 @@ private fun StreamOverrideDialog(
     onDismiss: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    var selectedStream by remember(target.episode, target.streamCandidate) { mutableStateOf(target.streamCandidate) }
+    var selectedStream by remember(target.episode) { mutableStateOf(target.streamCandidate) }
     var filter by remember(initialFilter) { mutableStateOf(initialFilter) }
     var searchQuery by remember(initialQuery) { mutableStateOf(initialQuery) }
     var audioVariantFilter by remember { mutableStateOf("Both") }
@@ -1066,7 +1071,7 @@ private fun StreamOverrideDialog(
         }
 
         if (showSyncSeasonAction) Text(
-            "Matches this source/release, quality and audio for each selected episode across seasons. Each episode keeps its own link; unavailable matches stay unselected. This does not just select the extension.",
+            "Uses this source/provider for every selected episode across seasons, preferring the chosen quality and keeping the audio variant. Each episode gets its own link. Missing matches stay unselected; other providers are never substituted.",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.colors.textSecondary,
         )
