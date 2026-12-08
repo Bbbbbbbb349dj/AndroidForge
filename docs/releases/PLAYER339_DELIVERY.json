@@ -1,0 +1,87 @@
+{
+  "status": "published-unvalidated-test-prerelease",
+  "run_id": 48160210994,
+  "source_sha": "9889dc0b02a6e04211d659a16c2502c84ee23578",
+  "versionName": "1.37",
+  "versionCode": 339,
+  "package": "com.nuvio.enhanced.player330",
+  "signer_sha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build339-apk",
+  "prerelease": true,
+  "authorization": "User explicitly requested immediate build and release while observer work proceeded; build-only mode was used. This is not a runtime validation waiver for future releases.",
+  "build_checks": [
+    "Pinned production signer verified by CI",
+    "APK package/version/ARM64-only ABI checked by CI",
+    "V2/V3 APK signing, native packaging, and ZIP alignment checked by CI"
+  ],
+  "assets": [
+    {
+      "name": "BUILD.txt",
+      "bytes": 356,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/BUILD.txt"
+    },
+    {
+      "name": "INSTALL_METADATA.txt",
+      "bytes": 7557,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/INSTALL_METADATA.txt"
+    },
+    {
+      "name": "NATIVE_ALIGNMENT.txt",
+      "bytes": 57,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/NATIVE_ALIGNMENT.txt"
+    },
+    {
+      "name": "Nuvio-Player330-v1.37-full-arm64-v8a-release.apk",
+      "bytes": 103681951,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/Nuvio-Player330-v1.37-full-arm64-v8a-release.apk"
+    },
+    {
+      "name": "Nuvio-Player330-v1.37-source.zip",
+      "bytes": 70021521,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/Nuvio-Player330-v1.37-source.zip"
+    },
+    {
+      "name": "PLAYER330_SIGNING.json",
+      "bytes": 223,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/PLAYER330_SIGNING.json"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 214,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/SHA256SUMS.txt"
+    },
+    {
+      "name": "SIGNATURE.txt",
+      "bytes": 1060,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/SIGNATURE.txt"
+    },
+    {
+      "name": "ZIP_ALIGNMENT.txt",
+      "bytes": 134505,
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build339-apk/ZIP_ALIGNMENT.txt"
+    }
+  ],
+  "github_reported_digests": {
+    "Nuvio-Player330-v1.37-full-arm64-v8a-release.apk": "sha256:ab7e2dfd7db00c95ee166b5ead7d3c15e23c69639a917234ab8a9531b86431b6",
+    "Nuvio-Player330-v1.37-source.zip": "sha256:e2adb6cec15207b2887ad5c628f27746f21b899a1921f8a28a9f9b46c499233f"
+  },
+  "limitations": [
+    "Full runtime acceptance incomplete. No passed API36 release gate was generated.",
+    "Release binaries/checksum-file contents were not independently downloaded into the workspace: release-asset redirect host is outside the workspace network allowlist. Digests above are GitHub asset metadata, not locally recomputed checksums.",
+    "APK/source contain build source9889dc0; the separate observer extension was committed afterward as a9e804f.",
+    "MP4/MKV/recovery/renewal/upgrade scope is disclosed in the release notes."
+  ],
+  "observer": {
+    "run_id": 48159804552,
+    "source_commit": "a9e804f",
+    "mode": "authenticated automatically refreshed screenshot dashboard, NOT real-time video",
+    "port": 8765,
+    "read_only": true,
+    "access": "Generated private fragment credential exchanged for temporary secure cookie; no credential is stored in this record.",
+    "same_emulator": true,
+    "no_public_adb_or_appium": true,
+    "local_integration": "Unauthenticated state rejected; valid temporary view login and actual current-run JPEG/state retrieval succeeded. Operator launch/Downloads/Settings/back navigation observations succeeded.",
+    "test_results": "20/20 combined observer protocol/security and fixture tests passed; JavaScript syntax check passed.",
+    "limitations": "External Android phone rendering is not automated. Frame publication can be delayed; stale frame age is displayed. Captures auto-request only while an authenticated page is watching."
+  }
+}
