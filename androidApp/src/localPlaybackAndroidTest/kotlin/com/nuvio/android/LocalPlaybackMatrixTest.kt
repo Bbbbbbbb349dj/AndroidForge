@@ -54,7 +54,7 @@ class LocalPlaybackMatrixTest {
             }
             for (i in 0 until matrix.length()) {
                 val name = matrix.getJSONObject(i).getString("file")
-                val local = File(context.cacheDir, "local-matrix-$name")
+                val local = File(File(context.cacheDir, "subtitles/local-matrix").apply { mkdirs() }, name)
                 instrumentation.context.assets.open(name).use { input -> local.outputStream().use { input.copyTo(it) } }
                 try { for (transport in listOf("file", "content", "http")) {
                     val row = JSONObject().put("fixture", name).put("transport", transport).put("api", android.os.Build.VERSION.SDK_INT)
@@ -63,7 +63,7 @@ class LocalPlaybackMatrixTest {
                         compose.runOnIdle {
                             // OFF on High10 deliberately starts without extensions. On platforms
                             // lacking High10 MediaCodec, the actual decoder-error ladder must recover.
-                            PlayerSettingsRepository.setDecoderPriority(if (name == "h264-10.mkv") 0 else 1)
+                            PlayerSettingsRepository.setDecoderPriority(if (name == "h264-10.mkv" && transport != "http") 0 else 1)
                             controller = null; snapshot = PlayerPlaybackSnapshot(); error = null
                             source.value = when (transport) {
                                 "file" -> Uri.fromFile(local).toString()

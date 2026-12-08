@@ -1499,6 +1499,18 @@ private fun ExoPlayerSurface(
         val analyticsListener = object : AnalyticsListener {
             private var lastBandwidthLogUptimeMs = 0L
 
+            override fun onVideoInputFormatChanged(
+                eventTime: AnalyticsListener.EventTime,
+                format: Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
+            ) {
+                val profile = androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getCodecProfileAndLevel(format)
+                InAppLogger.info("ExoPlayer/Android", "videoFormat local=$isLocalFileSource mime=${format.sampleMimeType} " +
+                    "codecs=${format.codecs} size=${format.width}x${format.height} " +
+                    "depth=${format.colorInfo?.lumaBitdepth} profile=${profile?.first} level=${profile?.second} " +
+                    "decoderAttempt=$decoderRetryCount tunneling=$effectiveTunneling softwareFallback=$forceSoftwareVideo")
+            }
+
             override fun onVideoDecoderInitialized(
                 eventTime: AnalyticsListener.EventTime,
                 decoderName: String,

@@ -63,6 +63,15 @@ class PlaybackStartupProgressTest {
         assertNull(p.deadline())
     }
 
+    @Test fun lateAudioInitializationDoesNotRegressReadyVideoToDecoderStartup() {
+        val p = progress()
+        p.tracks(); p.decoder(video = true)
+        p.stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME)
+        p.decoder(video = false)
+        assertEquals(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME, p.snapshot().stage)
+        assertNull(p.snapshot().firstFrameAtMs)
+    }
+
     @Test fun decoderRebuildClearsOldObservationsWithoutExtendingHardDeadline() {
         val p = progress()
         p.tracks(); p.decoder(video = true)
