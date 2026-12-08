@@ -27,3 +27,20 @@ Ten selected classes: the seven build335 batch/queue/source/transfer classes plu
 - BatchWorkspace336Test: rendered48-episode source review with scrolling and fixed Queue, pending Queue disabled, missing-source filter and explicit partial consent, short landscape layout. Screenshots are retained for visual inspection. Host rendering is not a physical-device/provider certification.
 
 The signed release gate also checks package/version/pinned signer/ABI/ZIP and native ELF alignment. No broad historical suites or benchmarks are requested. Final results and any visual corrections will be recorded after observation.
+
+## Actual results, observation and signed delivery
+
+Final source `39aa1e7a554522572e8d756ab4fd1d06cbe923a3` passed all ten selected classes in run `48089897286`. The targeted gate completed at15:17:08Z according to Actions. Signed ARM64 assembly, pinned signer/package/version/ABI/ZIP/native-alignment checks and release publication then succeeded. Release: https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build336-apk
+
+The no-response socket, mid-body disconnect, indefinitely suspended optional-subtitle loader, retry cancellation/budget, and fallback ownership fixtures passed through the specified production helpers/scheduler paths. These are host-JVM tests, not the exact user's provider/device. The four final rendered frames were reconstructed from the workflow's synthetic-image check output and actually inspected. Evidence is in `docs/qa/build336/`:
+
+- `portrait-ready.png`:48 ready entries, scrollable source cards and reachable queue action.
+- `portrait-waiting.png`:2 ready/46 waiting with disabled Queue and explicit pending explanation.
+- `portrait-missing.png`:the single missing episode filtered in, with explicit47-ready-only consent.
+- `landscape-ready.png`:source title for the first episode is visible, additional rows scroll, and queue/back remain reachable.
+
+Observed/revisited defect: the first landscape render showed the list container but clipped the first source label below its header. We did not accept that as a finished redesign. Compact landscape now removes redundant progress/chip rows, keeps a Needs-source toggle, and uses shorter two-line episode/source cards. The UI assertion was strengthened to require the actual first source label to be displayed, not merely the list container. The corrected screenshot was revisited and the stronger test passed.
+
+Preparation run `48087703916` was canceled before release while source controls were made collapsible. Run `48087903136` passed its focused gate but was canceled during assembly after the clipping observation; it published no APK. Only final run `48089897286` is the delivery verdict. Asset IDs/sizes/GitHub SHA256 digests are in `docs/releases/player336-delivery.json`; no independent local APK download/hash is claimed.
+
+Remaining limits: no exact commercial provider session or physical-device background test was available. Android/OEM execution restrictions, explicit force-stop, synchronous disk/export/mux hangs, and cold-process continuation of every queued profile are not universally certified. Background renewals still require the saved account/profile guard. This release fixes the identified unprotected fallback, retry-backoff and optional-subtitle completion paths; it does not claim every possible source/device stall is impossible.

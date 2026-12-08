@@ -1,0 +1,102 @@
+{
+  "version_code": 336,
+  "version_name": "1.35",
+  "source_sha": "39aa1e7a554522572e8d756ab4fd1d06cbe923a3",
+  "build_run": 48089897286,
+  "build_conclusion": "success",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build336-apk",
+  "release_id": 473929898,
+  "package": "com.nuvio.enhanced.player330",
+  "signer_sha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "assets": [
+    {
+      "name": "BUILD.txt",
+      "id": 851022836,
+      "size": 260,
+      "digest": "sha256:d79af9d4c7bff2ababcf5f3e8381796e09d5a900ade10e650ddaa41c0552d46a",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/BUILD.txt"
+    },
+    {
+      "name": "INSTALL_METADATA.txt",
+      "id": 851022913,
+      "size": 7557,
+      "digest": "sha256:1c5560fd309fd1dc70ca0ce36637d387a4c3f89362a2f5541baab03e0427c73c",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/INSTALL_METADATA.txt"
+    },
+    {
+      "name": "NATIVE_ALIGNMENT.txt",
+      "id": 851022963,
+      "size": 57,
+      "digest": "sha256:e34be4652b95dc9fd23358f8217755941b54b4518ac61aa52202cc979af4f411",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/NATIVE_ALIGNMENT.txt"
+    },
+    {
+      "name": "Nuvio-Player330-v1.35-full-arm64-v8a-release.apk",
+      "id": 851022832,
+      "size": 103604420,
+      "digest": "sha256:32344c615bb3a0feeab4904eb7805809a71befed2b41837c49775dcf25f594b5",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/Nuvio-Player330-v1.35-full-arm64-v8a-release.apk"
+    },
+    {
+      "name": "Nuvio-Player330-v1.35-source.zip",
+      "id": 851022831,
+      "size": 69708380,
+      "digest": "sha256:8729b66770f9f416e0ab8a3edc1e1270e4ea64cb3f03f8f8abf78f1c6958ce09",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/Nuvio-Player330-v1.35-source.zip"
+    },
+    {
+      "name": "PLAYER330_SIGNING.json",
+      "id": 851022835,
+      "size": 223,
+      "digest": "sha256:f9c2669bc65ee2b78d0a6a1a9b725fbc0e72aa34b05091ffee74e64a4e9bf7de",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/PLAYER330_SIGNING.json"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "id": 851022830,
+      "size": 214,
+      "digest": "sha256:ef6d6e52dcdb4811edb3002214395a64a6b5dab18516c1ca6b4142930b16662e",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/SHA256SUMS.txt"
+    },
+    {
+      "name": "SIGNATURE.txt",
+      "id": 851022912,
+      "size": 1060,
+      "digest": "sha256:9482000260900b5f28e7b9b18e8bf04dce210404731bc0913748685960a47667",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/SIGNATURE.txt"
+    },
+    {
+      "name": "ZIP_ALIGNMENT.txt",
+      "id": 851022926,
+      "size": 134486,
+      "digest": "sha256:4c4f7f344b45baf152704442dcd64dedf928ae3b0e65929bb6ea844deee4a01f",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build336-apk/ZIP_ALIGNMENT.txt"
+    }
+  ],
+  "validation": {
+    "focused_classes": 10,
+    "stall_fixtures": [
+      "No-response socket recovers inside owner-controlled retry loop",
+      "Mid-body disconnect resumes without duplicated bytes",
+      "Never-finishing optional subtitles release video completion",
+      "Persistent worker ownership round trip",
+      "Finite and cancellable retry budget"
+    ],
+    "rendered_ui": [
+      "48-episode portrait scroll and fixed queue",
+      "Pending queue disabled",
+      "Missing-source filter and explicit partial consent",
+      "Landscape first episode source and queue both visible"
+    ],
+    "physical_device": false,
+    "exact_user_provider_reproduced": false,
+    "package_signer_abi_alignment": "passed in workflow",
+    "asset_hash_source": "GitHub release API, not an independent local APK download/hash"
+  },
+  "limitations": [
+    "Android foreground/background quotas, force-stop and OEM restrictions remain",
+    "Not a universal watchdog for synchronous filesystem or export/mux stalls",
+    "Cold process queue continuation across all profiles is not certified",
+    "No physical-device or live Hindmoviez/Streamplay transfer certification"
+  ]
+}
