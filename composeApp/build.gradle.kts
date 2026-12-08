@@ -697,7 +697,7 @@ kotlin {
         }
         if (providers.gradleProperty("nuvio.testSuite").orNull == "batchDownloads") {
             named("commonTest") { kotlin.include("**/BatchEpisodeSourceScanTest.kt", "**/BatchSourcePreferenceTest.kt", "**/BatchTargetsV125Test.kt", "**/BatchPlanProgressTest.kt", "**/DownloadQueuePolicyTest.kt", "**/DownloadRecovery335Test.kt", "**/DownloadExecution336Test.kt") }
-            named("androidHostTest") { kotlin.include("**/DownloadTransfer335Test.kt", "**/DownloadStall336Test.kt", "**/BatchWorkspace336Test.kt") }
+            named("androidHostTest") { kotlin.include("**/DownloadTransfer335Test.kt", "**/DownloadStall336Test.kt", "**/DownloadNetwork337Test.kt", "**/BatchWorkspace336Test.kt") }
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

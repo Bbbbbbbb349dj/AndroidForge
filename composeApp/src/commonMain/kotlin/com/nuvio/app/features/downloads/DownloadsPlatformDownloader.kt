@@ -23,6 +23,7 @@ internal expect object DownloadsPlatformDownloader {
         onFailure: (message: String) -> Unit,
         onPaused: () -> Unit,
         onQueued: () -> Unit,
+        onActivity: (String?) -> Unit = {},
     ): DownloadsTaskHandle
 
     fun restoreItem(item: DownloadItem): DownloadItem

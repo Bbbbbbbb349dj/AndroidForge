@@ -230,6 +230,7 @@ internal actual object DownloadsPlatformDownloader {
         onFailure: (message: String) -> Unit,
         onPaused: () -> Unit,
         onQueued: () -> Unit,
+        onActivity: (String?) -> Unit,
     ): DownloadsTaskHandle {
         ensureAppLifecycleObservers()
         prepareDownloadSubtitles(request.item.id, request)

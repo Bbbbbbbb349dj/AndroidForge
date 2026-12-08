@@ -49,6 +49,7 @@ internal actual object DownloadsPlatformDownloader {
         onFailure: (message: String) -> Unit,
         onPaused: () -> Unit,
         onQueued: () -> Unit,
+        onActivity: (String?) -> Unit,
     ): DownloadsTaskHandle {
         val scheduler = checkNotNull(downloadScheduler) { "Downloads are not initialized" }
         val transfer = scheduler.enqueue(request.item)
@@ -58,6 +59,7 @@ internal actual object DownloadsPlatformDownloader {
                 .takeWhile { current ->
                     if (current == null || current.generation != transfer.generation) return@takeWhile false
                     val item = current.item
+                    onActivity(item.transferMessage)
                     when (item.status) {
                         DownloadStatus.Downloading -> onProgress(item.downloadedBytes, item.totalBytes)
                         DownloadStatus.Completed -> onSuccess(checkNotNull(item.localFileUri), item.totalBytes)

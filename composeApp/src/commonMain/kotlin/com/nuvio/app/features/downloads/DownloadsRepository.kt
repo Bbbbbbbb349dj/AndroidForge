@@ -726,6 +726,14 @@ object DownloadsRepository {
                     }
                 }
             },
+            onActivity = { message ->
+                scope.launch {
+                    if (!attemptRegistry.isCurrent(item.id, attempt)) return@launch
+                    val current = _uiState.value.items.firstOrNull { it.id == item.id } ?: return@launch
+                    if (current.status != DownloadStatus.Downloading || current.transferMessage == message) return@launch
+                    mutateItem(item.id) { it.copy(transferMessage = message) }
+                }
+            },
         )
 
         } catch (error: Exception) {

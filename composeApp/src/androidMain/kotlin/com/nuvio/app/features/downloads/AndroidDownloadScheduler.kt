@@ -228,7 +228,9 @@ internal class AndroidDownloadScheduler(
         val fileName = initialTransfer.item.fileName
         var transfer = store.get(fileName)?.takeIf { it.generation == initialTransfer.generation } ?: return@withLock false
         if (!isActive(transfer)) return@withLock false
+        updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Connecting to source…")) }?.let(onProgress)
         if (transfer.item.needsQueuedSourceRefresh(System.currentTimeMillis())) {
+            updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Refreshing the selected source…")) }?.let(onProgress)
             DownloadSourceRefresh.resolve(transfer.item)?.let { refreshed ->
                 // Do not trust validators across renewed URLs: replay/compare an existing direct prefix.
                 val updated = updateActive(transfer) { it.copy(item = refreshed, validator = null) }
@@ -267,6 +269,16 @@ internal class AndroidDownloadScheduler(
         }
         try {
             var lastProgressAt = 0L
+            var lastPhaseAt = 0L
+            var previousPhase: String? = null
+            val reportPhase: (String?) -> Unit = { message ->
+                val now = SystemClock.elapsedRealtime()
+                if (message == null || previousPhase == null || now - lastPhaseAt >= 1_000L) {
+                    previousPhase = message
+                    lastPhaseAt = now
+                    updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = message)) }?.let(onProgress)
+                }
+            }
             val onHeaders: (Long?, String?) -> Unit = { total, validator ->
                 updateActive(transfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total ?: it.item.totalBytes)) }
             }
@@ -300,6 +312,7 @@ internal class AndroidDownloadScheduler(
                     client = client,
                     onHeaders = onHeaders,
                     onProgress = reportProgress,
+                    onPhase = reportPhase,
                 )
                 currentCoroutineContext().ensureActive()
                 updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Finishing video · saving optional subtitles")) }?.let(onProgress)
@@ -338,6 +351,7 @@ internal class AndroidDownloadScheduler(
                     client = client,
                     onHeaders = onHeaders,
                     onProgress = reportProgress,
+                    onPhase = reportPhase,
                 )
             }
             currentCoroutineContext().ensureActive()

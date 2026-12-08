@@ -26,8 +26,12 @@ import okio.buffer
 // includes fetch/decrypt/write so queued segment byte arrays cannot accumulate per episode.
 private val hlsBufferPermits = Semaphore(4)
 
-internal val downloadHttpClient = com.nuvio.app.core.network.SharedOkHttpClient.base.newBuilder()
+// Transfers must not inherit playback admission, cache single-flight or playback network cancellation.
+// In particular opaque Worker URLs are classified as BACKGROUND by the player scheduler and can wait
+// there indefinitely before socket timeouts begin. Keep playback's client entirely unchanged.
+internal val downloadHttpClient = OkHttpClient.Builder()
     .dns(com.nuvio.app.core.network.NuvioDns)
+    .addInterceptor(downloadIdleInterceptor())
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
@@ -51,6 +55,7 @@ internal suspend fun transferAndroidDownload(
     client: OkHttpClient = downloadHttpClient,
     onHeaders: (totalBytes: Long?, validator: String?) -> Unit,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    onPhase: (String?) -> Unit = {},
 ): Unit = coroutineScope {
     val activeCall = AtomicReference<Call?>()
     val transfer = async(Dispatchers.IO) {
@@ -149,6 +154,7 @@ internal suspend fun transferAndroidDownload(
                         // A 200 response or missing validator is NOT permission to erase progress.
                         // Replay and compare the existing prefix, then append only unseen bytes.
                         if (!resumed && offset > 0L) {
+                            onPhase("Checking saved data · 0 / ${formatBytes(offset)}")
                             sink.input().use { existing ->
                                 var verified = 0L
                                 val local = ByteArray(64 * 1024)
@@ -174,9 +180,11 @@ internal suspend fun transferAndroidDownload(
                                         throw DownloadResumeException("Source bytes changed. Existing progress was kept; explicitly restart to use the new file.")
                                     }
                                     verified += count
+                                    onPhase("Checking saved data · ${formatBytes(verified)} / ${formatBytes(offset)}")
                                 }
                             }
                         }
+                        onPhase(null)
                         onHeaders(totalBytes, responseValidator ?: validator)
                         var downloaded = if (offset > 0L) offset else startingBytes
                         onProgress(downloaded, totalBytes)

@@ -40,7 +40,7 @@ internal class AndroidDownloadStore(
         if (previous?.item?.status == DownloadStatus.Downloading) return@synchronized previous
         val transfer = AndroidDownloadTransfer(
             item = item.copy(
-                status = DownloadStatus.Downloading, errorMessage = null, localFileUri = null,
+                status = DownloadStatus.Downloading, errorMessage = null, transferMessage = null, localFileUri = null,
                 downloadedBytes = maxOf(item.downloadedBytes, previous?.item?.downloadedBytes ?: 0L),
                 totalBytes = previous?.item?.totalBytes ?: item.totalBytes,
             ),

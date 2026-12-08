@@ -335,6 +335,7 @@ private fun activeStatusText(item: DownloadItem, speedBytesPerSecond: Long?): St
     if (item.status == DownloadStatus.Paused) {
         return stringResource(Res.string.downloads_status_paused, transferred)
     }
+    if (item.status == DownloadStatus.Downloading && !item.transferMessage.isNullOrBlank()) return item.transferMessage
     if (item.status == DownloadStatus.Downloading && total != null && item.downloadedBytes >= total) return "Finishing · verifying and saving video"
     val percent = "${(item.progressFraction * 100f).toInt()}%"
     val speed = speedBytesPerSecond?.takeIf { it > 0L }

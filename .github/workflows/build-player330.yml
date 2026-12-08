@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 70
     env:
       GH_TOKEN: ${{ github.token }}
-      APK_NAME: Nuvio-Player330-v1.35-full-arm64-v8a-release.apk
+      APK_NAME: Nuvio-Player330-v1.36-full-arm64-v8a-release.apk
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -130,8 +130,8 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 336
-          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.35
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 337
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.36
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
           org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
@@ -168,6 +168,7 @@ jobs:
             --tests 'com.nuvio.app.features.downloads.DownloadTransfer335Test' \
             --tests 'com.nuvio.app.features.downloads.DownloadExecution336Test' \
             --tests 'com.nuvio.app.features.downloads.DownloadStall336Test' \
+            --tests 'com.nuvio.app.features.downloads.DownloadNetwork337Test' \
             --tests 'com.nuvio.app.features.downloads.BatchWorkspace336Test' \
             --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player336-batch-tests.log"
       - name: Preserve focused batch-check results
@@ -235,20 +236,20 @@ jobs:
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           package = metadata.splitlines()[0]
           assert "name='com.nuvio.enhanced.player330'" in package
-          assert "versionCode='336'" in package and "versionName='1.35'" in package
+          assert "versionCode='337'" in package and "versionName='1.36'" in package
           assert 'application-debuggable' not in metadata
           assert "native-code: 'arm64-v8a'" in metadata
           with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
               native = [p for p in apk.namelist() if p.startswith('lib/') and p.endswith('.so')]
               assert native and all(p.startswith('lib/arm64-v8a/') for p in native)
           PY
-          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.35-source.zip
-          printf 'Source: %s\nVersion: 1.35 (336)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests: focused download recovery and batch gate passed; local HTTP only, no physical device runs\n' "$GITHUB_SHA" > output/BUILD.txt
-          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.35-source.zip > SHA256SUMS.txt)
+          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.36-source.zip
+          printf 'Source: %s\nVersion: 1.36 (337)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests: focused download recovery and batch gate passed; local HTTP only, no physical device runs\n' "$GITHUB_SHA" > output/BUILD.txt
+          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.36-source.zip > SHA256SUMS.txt)
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
         with:
-          name: Nuvio-Player330-v1.35-full-arm64-v8a-release
+          name: Nuvio-Player330-v1.36-full-arm64-v8a-release
           path: |
             output/*.apk
             output/*source.zip
@@ -266,40 +267,22 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          # Nuvio Player330 —1.35 /336 fixes
-          **Separate install:** package `com.nuvio.enhanced.player330`, with a new signing key explicitly authorized by the user. Does not update/overwrite Enhanced320 or Recovery321. Settings/data are not automatically shared.
+          # Nuvio Player330 — 1.36 / build337
+          Install over Player330 without uninstalling to preserve its data. Same pinned signing key and package `com.nuvio.enhanced.player330`; Enhanced and Recovery remain separate.
 
-          Full ARM64 release from the linked source commit. Ten targeted download test classes gate this release (not a broad test suite). Release checks inspect the pinned APK signature, package/version/ABI, ZIP and native ELF alignment. No broad test suites, benchmarks or physical-device certification are claimed.
+          - Download HTTP clients no longer inherit playback's admission queue, response-cache single-flight or playback-wide cancellation. Opaque download URLs were classified as background requests, which could wait indefinitely behind playback startup or two long-held background bodies before socket timeouts began. Playback networking is unchanged.
+          - A per-request 90-second inactivity guard now covers pre-header and body waits, without a total duration limit on healthy direct-file downloads. Existing finite retries, 60-second socket timeouts and the low-throughput guard remain. Saved partial bytes remain protected by range validation and full prefix comparison where validators are unavailable.
+          - Downloads show connecting, retry and saved-data verification activity rather than just an unmoving percentage. The full-height batch redesign and previous download improvements are retained.
+          - Eleven focused classes gate this release, including six new production-engine checks: playback-startup admission isolation, two occupied background leases, bounded pre-header inactivity, stalled-body recovery through the scheduler, interruptions at three byte positions with exact output comparison, and visible validatorless-prefix verification.
 
-          Included work:
-          - Redesigned full-height batch workspace for episode selection, source review and source picking. Fixed bottom actions, season tabs, ready/scanning/waiting/missing counts, episode-state filters and explicit ready-only consent. Per-show download overview adds completion progress and separate pause/resume/retry-failed actions.
-          - Removed the unprotected in-process fallback after a user-initiated job rejection. Fallback now uses persisted WorkManager foreground work with saved ownership. Android scheduling/foreground quotas still apply; this is not a promise against force-stop or OEM restrictions.
-          - Running jobs/workers now own their finite retry loop instead of leaving the visible download frozen during OS retry backoff. Pause cancels retry delays; explicit OS user-stop pauses rather than automatically restarting.
-          - Complete media waits at most10s extra for optional subtitles, then preserves saved subtitle tracks and completes. HLS segment requests have a120s whole-call deadline; manifest requests90s. Direct large files retain streaming read/progress protection without a total file-duration limit.
-          - New focused checks cover a no-response socket recovering, a mid-body disconnect resuming without duplicate bytes, a never-finishing subtitle provider releasing video completion, persisted fallback ownership, finite/cancellable retry delays, and rendered portrait/landscape batch UI controls. These use isolated host-JVM fixtures, not the user's exact provider/device.
-          - Notifications use the selected source label verbatim, including case, symbols and line breaks. Expanded text includes the source plus separate show/episode/progress context. Android may truncate collapsed notifications.
-          - Newly queued CloudStream sources save a profile-bound source recipe. Links older than5 minutes are re-looked up before transfer; HTTP401/403/404/410 can trigger bounded matching renewal. Exact provider/source, known quality and audio selection are retained. Lookups use the episode's own ID, with at most2 renewal lookups and90s per attempt. Old downloads without a recipe, other source types, unavailable matches and partial adaptive streams require explicit reselection/restart rather than an unsafe substitution. Provider availability is not guaranteed.
-          - Direct partials on renewed links are replayed/compared before appending; validators are not trusted across renewal. Different bytes fail visibly without discarding the partial file.
-          - Existing60s socket timeouts are supplemented by a per-response low-progress guard (less than64 KiB in3 minutes while reading). Retryable failures have at most4 automatic retries. This does not promise recovery from every disk/OS/mux stall or process kill.
-          - One ordered queue pass selects available slots; focused model checks drain48/100/1000 entries under bounded policy without duplicates or loss. A local HTTP test covers48 concurrent small direct transfers, not48 full movies on an Android device,100/1000 simultaneous internet transfers, or persistent background operation after process death.
-          - Large-batch planning checks cover28/48 episodes with bounded concurrency and unavailable sources. Every selected season is scheduled. Overall ready/scanning/waiting/unavailable counts include not-yet-started episodes; Queue cannot silently close the plan while episodes are pending. Partial queueing is explicitly labelled and requires opt-in. Per-episode queue-resolution deadlines prevent one resolver from indefinitely blocking later downloads. These are synthetic planning checks, not a guarantee of live provider availability or physical-device background persistence.
-          - Batch episode source choices cancel that episode's scan and free its slot. Each episode has an independent scan job; pending rows are labelled as waiting rather than actively scanning.
-          - Five-episode planning can advance past extractors that keep emitting without finishing:12s grace after usable results, with an outer90s no-result budget including provider setup. Partial results are retained. A pending chosen-provider match still receives the full budget rather than stopping on another provider's result.
-          - Apply the chosen source across selected episodes and seasons using each episode's own link. Source identity ignores episode/quality decorations, quality is preferred rather than mandatory, known audio variants remain constrained, and a different extractor/extension is not substituted. Open source pickers track incoming results live.
-          - Fix for the reported "Server ignored nonzero byte range" regression: HTTP200 full-file responses to open-ended seek/resume requests now reach Media3's existing byte-skip compatibility path. Bounded index/cache requests, invalid206 ranges and error documents remain protected. Sequential-only servers may still require downloading/discarding earlier bytes when resuming; fast random access cannot be promised.
-          - Tighter seekbar-to-action-row spacing while retaining touch targets (visually revisited on API36).
-          - Transient subtitle toolbar clearance for styled captions and native Media3 captions; compact playback-speed labels. Native-caption correction compiled separately before this release; its final runtime revisit is pending.
-          - Existing guest/profile, navigation, home/details loading, toolbar placement/capacity, timestamp, action-surface and local-category preservation fixes accumulated on this branch.
-          - Bounded access-error re-resolution for CloudStream/Streamplay-compatible opaque links, including refreshed request headers at the same URL, and preservation of the pending resume position/subtitle list. This is an app-side recovery correction, not a guarantee against provider/ISP restrictions or insufficient upstream bandwidth. The exact reported Streamplay source has not been reproduced in the hosted environment.
-
-          Build336 updates the installed Player330 app using the same pinned key; keep it installed to retain data. It does not overwrite the original Enhanced or Recovery apps. API36 exploration used isolated synthetic media/data; see docs/qa/BUILD336_OBSERVATIONS.md for evidence and remaining limits. Internet subtitle providers still require legitimate configuration. Frosted styling is a safe translucent fallback, not a claim of real video backdrop blur.
+          These are isolated Android host-JVM/local HTTP checks, not a reproduction of the user's random stall on their physical device or a full real-provider movie download. No guarantee against OS force-stop, storage/mux hangs, provider expiry or OEM restrictions. Source-only HTTP diagnostics did not reproduce the exact Android stall; see docs/qa/SOURCE_SAMPLE_DIAGNOSTICS.md. No playback changes are included.
           NOTES
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-build336-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 build336 — batch redesign and stuck-download recovery' \
+          gh release create nuvio-player330-build337-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 build337 — isolated download networking and stall recovery' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
-            "output/$APK_NAME" output/Nuvio-Player330-v1.35-source.zip output/SHA256SUMS.txt \
+            "output/$APK_NAME" output/Nuvio-Player330-v1.36-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt
       - name: Publish build failure details (no optional tests)
