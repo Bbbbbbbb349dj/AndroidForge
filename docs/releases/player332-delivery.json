@@ -1,0 +1,77 @@
+{
+  "version_code": 332,
+  "version_name": "1.33",
+  "source_sha": "249bde0897773e9332648e838bc91e5bffe3edfe",
+  "build_run": 48029788041,
+  "build_conclusion": "success",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build332-apk",
+  "release_id": 473505250,
+  "package": "com.nuvio.enhanced.player330",
+  "signer_sha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "assets": [
+    {
+      "name": "BUILD.txt",
+      "id": 849758840,
+      "size": 207,
+      "digest": "sha256:27ed7b0f96732ade552837970151915bb82f805f7079646cd4933a665be0f342",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/BUILD.txt"
+    },
+    {
+      "name": "INSTALL_METADATA.txt",
+      "id": 849758882,
+      "size": 7557,
+      "digest": "sha256:1db0c4de25fc7cef02b0db57d06198f704aa6fd6841d6b25d7ee98a722c80a52",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/INSTALL_METADATA.txt"
+    },
+    {
+      "name": "NATIVE_ALIGNMENT.txt",
+      "id": 849758908,
+      "size": 57,
+      "digest": "sha256:e34be4652b95dc9fd23358f8217755941b54b4518ac61aa52202cc979af4f411",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/NATIVE_ALIGNMENT.txt"
+    },
+    {
+      "name": "Nuvio-Player330-v1.33-full-arm64-v8a-release.apk",
+      "id": 849758845,
+      "size": 103566090,
+      "digest": "sha256:fe6d1e45c24e8d902b7dd33ad51908a50b73f38a3147f8d9d74d90d7b33944c4",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/Nuvio-Player330-v1.33-full-arm64-v8a-release.apk"
+    },
+    {
+      "name": "Nuvio-Player330-v1.33-source.zip",
+      "id": 849758843,
+      "size": 69664690,
+      "digest": "sha256:c39e7cc006086a5adc98679b7041070b805cc5a2ba5ba660a433ee73820bc812",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/Nuvio-Player330-v1.33-source.zip"
+    },
+    {
+      "name": "PLAYER330_SIGNING.json",
+      "id": 849758841,
+      "size": 223,
+      "digest": "sha256:f9c2669bc65ee2b78d0a6a1a9b725fbc0e72aa34b05091ffee74e64a4e9bf7de",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/PLAYER330_SIGNING.json"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "id": 849758837,
+      "size": 214,
+      "digest": "sha256:d14baa5a9621aa70f17048d79aa06eae800b9fa3dc678856e976e4fb7456849d",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/SHA256SUMS.txt"
+    },
+    {
+      "name": "SIGNATURE.txt",
+      "id": 849758877,
+      "size": 1060,
+      "digest": "sha256:9482000260900b5f28e7b9b18e8bf04dce210404731bc0913748685960a47667",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/SIGNATURE.txt"
+    },
+    {
+      "name": "ZIP_ALIGNMENT.txt",
+      "id": 849758880,
+      "size": 134435,
+      "digest": "sha256:ea4fdb73815d15d87ff20e6773dfd6e48c66551622e22d4811b203320e990026",
+      "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build332-apk/ZIP_ALIGNMENT.txt"
+    }
+  ],
+  "verification": "Release workflow inspected signature/package/version/ABI/ZIP and native alignment. GitHub asset digests recorded via API; APK not independently downloaded/hashed locally. Real Streamplay source and final native-caption runtime revisit not yet verified."
+}

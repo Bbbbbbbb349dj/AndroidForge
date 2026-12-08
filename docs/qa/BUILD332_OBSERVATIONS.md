@@ -59,3 +59,9 @@ The332 update now permits CloudStream access-error re-resolution on observed HTT
 A focused existing test file has a new same-URL/changed-cookie candidate case (not executed by the release-only build). No exact Streamplay provider URL, real extension or provider account was supplied or available in the isolated emulator; this is **not** a confirmed reproduction/fix of all reported upstream failures. Insufficient CDN bandwidth and external restrictions can still cause buffering or blocks. Do not claim blanket Streamplay playback success.
 
 Native-caption correction compile `48024839331` succeeded; the previous session expired successfully before its final native-caption revisit. Signed332 is now being requested with honest release notes; final native-caption/real-provider runtime coverage remains limited.
+
+## Signed delivery
+
+Signed build `48029788041` completed successfully for source `249bde0897773e9332648e838bc91e5bffe3edfe`. Release: https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build332-apk . Package/signing identity remains Player330; versionCode332. Delivery URLs, asset sizes and GitHub SHA256 digests are recorded in `docs/releases/player332-delivery.json`. No local independent APK download/hash is claimed.
+
+A cached native-caption-source session `48029793776` was also used (app `adcb69f`, not the final Streamplay change). Guest profile QA Native Caption reached downloaded episode playback offline, and logs showed selected English SRT and playback advancing without terminal errors. However screencap/hierarchy operations timed out during the final comparison; no after-image sufficient to verify native-caption positioning was obtained. Thus the release notes deliberately retain that runtime limitation. This is not physical-device or real Streamplay certification. Session requested to Back/stop cleanly; no personal data/accounts were used.
