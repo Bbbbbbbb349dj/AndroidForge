@@ -33,7 +33,9 @@ def main():
                         range=range_value if re.fullmatch(r'bytes=\d+-\d*', range_value) else 'none',
                         ua='user-agent' in h, referer='referer' in h, origin='origin' in h,
                         sessionCookie='cookie' in h, auth='authorization' in h,
-                        redirect='redirectResponse' in event))
+                        redirect='redirectResponse' in event, redirectStatus=event.get('redirectResponse', {}).get('status'),
+                        uaKind='chrome' if 'Chrome/' in h.get('user-agent', '') else 'other',
+                        identityEncoding=h.get('accept-encoding', '').lower() == 'identity'))
                 def response(event):
                     r = event['response']; h = {k.lower(): v for k, v in r.get('headers', {}).items()}
                     length = h.get('content-length', '')
@@ -69,7 +71,11 @@ def main():
                 result.update(receivedBytes=progress.get('receivedBytes', 0), totalBytes=progress.get('totalBytes'),
                               downloadState=progress.get('state', 'not-started'))
                 if progress.get('guid') and progress.get('state') == 'inProgress':
-                    browser_cdp.send('Browser.cancelDownload', {'guid': progress['guid']})
+                    try:
+                        browser_cdp.send('Browser.cancelDownload', {'guid': progress['guid']})
+                    except Exception:
+                        # Closing the isolated context is also a bounded-stop mechanism.
+                        result['sampleStop'] = 'context-close'
                 context.close(); browser.close()
         except Exception as error:
             result['errorKind'] = type(error).__name__

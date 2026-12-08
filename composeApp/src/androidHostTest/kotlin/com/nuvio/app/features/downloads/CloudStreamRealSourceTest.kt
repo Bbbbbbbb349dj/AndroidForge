@@ -23,9 +23,14 @@ class CloudStreamRealSourceTest {
         assumeTrue("Encrypted real-source handoff not requested", !url.isNullOrBlank())
         val reportDir = File(requireNotNull(System.getenv("NUVIO_SOURCE_RESULT_DIR"))).apply { mkdirs() }
         val results = mutableListOf<JsonObject>()
-        for (mode in listOf("plain-get", "adaptive")) {
-            val root = java.nio.file.Files.createTempDirectory("nuvio-source-sample").toFile()
+        val roots = listOf("plain-get", "adaptive").associateWith {
+            java.nio.file.Files.createTempDirectory("nuvio-source-sample").toFile()
+        }
+        try { for (mode in listOf("plain-get", "adaptive", "adaptive-resume")) {
+            val root = roots.getValue(if (mode == "adaptive-resume") "adaptive" else mode)
             val output = File(root, "sample")
+            val startOffset = output.takeIf { it.exists() }?.length() ?: 0L
+            if (mode == "adaptive-resume") delay(2_000L)
             val started = System.nanoTime()
             var bytes = 0L
             var total: Long? = null
@@ -46,7 +51,7 @@ class CloudStreamRealSourceTest {
                         DownloadExecution(item, FileDownloadSink(output), null, client,
                             onHeaders = { size, _ -> total = size }, onProgress = { received, _ ->
                                 bytes = received
-                                if (received >= 4 * 1024 * 1024L) throw SampleComplete()
+                                if (received - startOffset >= 4 * 1024 * 1024L) throw SampleComplete()
                             }, onPhase = {}))
                 }
                 outcome = "complete"
@@ -61,17 +66,18 @@ class CloudStreamRealSourceTest {
             } finally {
                 bytes = maxOf(bytes, output.takeIf { it.exists() }?.length() ?: 0L)
                 results += buildJsonObject {
-                    put("mode", mode); put("outcome", outcome); put("bytes", bytes)
+                    put("mode", mode); put("outcome", outcome); put("bytes", bytes); put("startOffset", startOffset)
                     put("elapsedMs", (System.nanoTime() - started) / 1_000_000)
                     total?.let { put("total", it) }; errorKind?.let { put("errorKind", it) }
                     putJsonArray("exchanges") {
                         InAppLogger.entries.value.drop(startLog).filter { it.tag == "DownloadHTTP" }.forEach { add(it.message) }
                     }
                 }
-                // This is only the disposable probe's staging data, never application/user storage.
-                root.deleteRecursively()
             }
+        } } finally {
+            // Disposable probe staging only, never application/user storage.
+            roots.values.forEach { it.deleteRecursively() }
+            File(reportDir, "integrated.json").writeText(JsonArray(results).toString())
         }
-        File(reportDir, "integrated.json").writeText(JsonArray(results).toString())
     }
 }

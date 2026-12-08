@@ -46,8 +46,10 @@ internal fun downloadHttpDiagnostics(): Interceptor {
         val start = System.nanoTime()
         val range = request.header("Range")?.takeIf { Regex("bytes=\\d+-\\d*").matches(it) } ?: "none"
         fun elapsed() = (System.nanoTime() - start) / 1_000_000
+        val agent = request.header("User-Agent").orEmpty()
+        val agentKind = when { "Chrome/" in agent -> "chrome"; agent.startsWith("okhttp/") -> "okhttp"; agent.isEmpty() -> "none"; else -> "source-custom" }
         downloadDiagnostic("request", "exchange=$id method=${request.method} range=$range " +
-            "ua=${request.header("User-Agent") != null} referer=${request.header("Referer") != null} " +
+            "ua=${request.header("User-Agent") != null} uaKind=$agentKind identityEncoding=${request.header("Accept-Encoding").equals("identity", true)} referer=${request.header("Referer") != null} " +
             "origin=${request.header("Origin") != null} sessionCookie=${request.header("Cookie") != null} " +
             "auth=${request.header("Authorization") != null}")
         try {

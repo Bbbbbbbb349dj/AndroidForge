@@ -190,7 +190,7 @@ def main():
         integrated = subprocess.run(['./gradlew', '-Pnuvio.android.distribution=full', '-Pnuvio.apk.abis=x86_64',
             '-Pnuvio.testSuite=downloadEngineV2', ':composeApp:testAndroidHostTest',
             '--tests', 'com.nuvio.app.features.downloads.CloudStreamRealSourceTest',
-            '--no-daemon', '--max-workers=2'], env=environment, capture_output=True, timeout=1000)
+            '--no-daemon', '--max-workers=2', '--no-build-cache'], env=environment, capture_output=True, timeout=1000)
         browser = subprocess.run(['python3', 'qa/browser_download_sample.py'], env=environment,
                                  capture_output=True, timeout=90)
         result = dict(reports=reports, integrated_exit=integrated.returncode, browser_exit=browser.returncode,
