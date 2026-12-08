@@ -71,7 +71,8 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                 if (rep.format.drmInitData != null) throw DownloadResumeException("DRM downloads are not supported")
                 val origin = rep.baseUrls.firstOrNull()?.url ?: throw IOException("Missing DASH base URL")
                 fun add(range: androidx.media3.exoplayer.dash.manifest.RangedUri) {
-                    resources += spec(range.resolveUri(origin), range.start, range.length)
+                    resources += spec(range.resolveUri(origin), range.start, range.length).buildUpon()
+                        .setKey(DashUtil.resolveCacheKey(rep, range)).build()
                 }
                 rep.initializationUri?.let(::add)
                 rep.indexUri?.let(::add)

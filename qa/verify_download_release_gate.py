@@ -17,6 +17,10 @@ REQUIRED = (
 def fingerprint():
     patterns = [
         'composeApp/src/*/kotlin/com/nuvio/app/features/downloads/*',
+        'composeApp/src/*/kotlin/com/nuvio/app/thirdparty/cloudstream/*',
+        'composeApp/src/commonMain/kotlin/com/nuvio/app/features/details/components/BatchDownload*',
+        'composeApp/build.gradle.kts',
+        'gradle/libs.versions.toml',
         'composeApp/src/androidMain/kotlin/com/nuvio/app/NuvioApplication.kt',
         'composeApp/src/androidMain/AndroidManifest.xml',
         'gradle.properties', 'iosApp/Configuration/Version.xcconfig',

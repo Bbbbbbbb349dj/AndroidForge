@@ -77,13 +77,14 @@ internal class CloudStreamDownloadBackend(
             // Retain cache indexes, but retire the previous per-span digest ledger in one metadata write.
             if (journal.record.spans.isNotEmpty()) journal.update { it.copy(spans = emptyMap()) }
             r.onPhase("Connecting to CloudStream downloader…")
+            val cacheKeys = DownloadCacheKeys(cache)
             val factory = CacheDataSource.Factory().setCache(cache)
-                .setCacheKeyFactory { spec -> spec.key ?: downloadDigest(canonicalDownloadUri(spec.uri.toString())) }
+                .setCacheKeyFactory(cacheKeys)
                 .setCacheWriteDataSinkFactory(CacheDataSink.Factory().setCache(cache).setFragmentSize(2L * 1024 * 1024))
                 // Do not block on a shared cache lock. Each execution has its own cache and disjoint ranges.
                 .setFlags(0)
             val offline = CacheDataSource.Factory().setCache(cache)
-                .setCacheKeyFactory { spec -> spec.key ?: downloadDigest(canonicalDownloadUri(spec.uri.toString())) }
+                .setCacheKeyFactory(cacheKeys)
                 .setUpstreamDataSourceFactory(null).setCacheWriteDataSinkFactory(null)
             val persistedFormat = journal.record.adaptiveMime?.let { if (it.contains("dash")) "dash" else "hls" }
             val execution = if (r.item.streamFormat == null && persistedFormat != null) r.copy(item = r.item.copy(streamFormat = persistedFormat)) else r

@@ -78,8 +78,9 @@ class CloudStreamAdaptiveResourcesTest {
             }
             val cache = SimpleCache(temporary.newFolder(), NoOpCacheEvictor())
             try {
+                val keysFactory = DownloadCacheKeys(cache)
                 val factory = CacheDataSource.Factory().setCache(cache)
-                    .setCacheKeyFactory { it.key ?: downloadDigest(canonicalDownloadUri(it.uri.toString())) }
+                    .setCacheKeyFactory(keysFactory)
                     .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(downloadHttpClient.newBuilder()
                         .addNetworkInterceptor(cloudStreamHttpSafety()).build()))
                 val keys = if (dash) listOf(StreamKey(0,0,0), StreamKey(0,1,0)) else emptyList()
@@ -92,9 +93,10 @@ class CloudStreamAdaptiveResourcesTest {
                     MediaItem.Builder().setUri(item.sourceUrl).setStreamKeys(keys).build(), keys, dash, factory, cache)
                 val requests = server.requestCount
                 val offline = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(null)
-                    .setCacheKeyFactory { it.key ?: downloadDigest(canonicalDownloadUri(it.uri.toString())) }
+                    .setCacheKeyFactory(keysFactory)
                 payloads.forEach { (name, expected) ->
-                    DataSourceInputStream(offline.createDataSource(), DataSpec.Builder().setUri(server.url("/real/$name").toString()).build()).use {
+                    DataSourceInputStream(offline.createDataSource(), DataSpec.Builder().setUri(server.url("/real/$name").toString())
+                        .setKey(if (dash) server.url("/real/$name").toString() else null).build()).use {
                         assertContentEquals(expected, it.readBytes(), name)
                     }
                 }
