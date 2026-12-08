@@ -72,17 +72,13 @@
     "MP4/MKV/recovery/renewal/upgrade scope is disclosed in the release notes."
   ],
   "observer": {
-    "run_id": 48159804552,
-    "source_commit": "a9e804f",
-    "mode": "authenticated automatically refreshed screenshot dashboard, NOT real-time video",
-    "port": 8765,
-    "read_only": true,
-    "access": "Generated private fragment credential exchanged for temporary secure cookie; no credential is stored in this record.",
-    "same_emulator": true,
-    "no_public_adb_or_appium": true,
-    "local_integration": "Unauthenticated state rejected; valid temporary view login and actual current-run JPEG/state retrieval succeeded. Operator launch/Downloads/Settings/back navigation observations succeeded.",
-    "test_results": "20/20 combined observer protocol/security and fixture tests passed; JavaScript syntax check passed.",
-    "limitations": "External Android phone rendering is not automated. Frame publication can be delayed; stale frame age is displayed. Captures auto-request only while an authenticated page is watching.",
-    "external_access_status": "User reported the raw e2b.app target was blocked by the sandbox traffic-token gateway. External browser access is not verified; use the authenticated Arena LIVE PREVIEW, or request platform gateway access repair if that also fails."
+    "status": "removed-at-user-request",
+    "viewer_process": "stopped; previous view credential no longer provides access",
+    "remote_session": 48159804552,
+    "remote_session_status": "cancelled",
+    "source_extension": "removed; original non-browser QA console retained",
+    "evidence_cleanup": "local preview observations removed; GitHub check-record redaction and screenshot-artifact deletion requested through dedicated cleanup workflow",
+    "application_downloads_and_history": "untouched",
+    "limitations": "Provider caches/backups and content already retrieved by a viewer cannot be guaranteed erased."
   }
 }
