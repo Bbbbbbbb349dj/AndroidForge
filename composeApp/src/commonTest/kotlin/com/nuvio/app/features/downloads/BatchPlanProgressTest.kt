@@ -20,7 +20,7 @@ class BatchPlanProgressTest {
             seasonPlans = grouped.mapValues { (season, videos) -> PlannedSeasonEpisodes(season, videos.mapNotNull { video ->
                 val n = video.id.substringAfter(':').toInt()
                 status(n)?.let { state -> PlannedEpisodeItem(video, state,
-                    streamCandidate = if (state == EpisodePlanStatus.Ready) StreamItem(name = "Fixture", url = "https://fixture.invalid/$n") else null,
+                    streamCandidate = if (state == EpisodePlanStatus.Ready) StreamItem(name = "Fixture", url = "https://fixture.invalid/$n", addonName = "Fixture", addonId = "fixture") else null,
                     isWaitingForScan = state == EpisodePlanStatus.Loading)
                 }
             }) },
