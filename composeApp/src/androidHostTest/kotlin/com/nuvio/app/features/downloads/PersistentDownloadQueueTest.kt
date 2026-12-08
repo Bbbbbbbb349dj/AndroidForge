@@ -43,6 +43,33 @@ class PersistentDownloadQueueTest {
         }
     }
 
+    @Test fun upgradeImportsUnstartedHistoryAcrossProfilesOnlyOnceAndPreservesOwnedJobs() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication<Application>()
+        val preferences = context.getSharedPreferences("nuvio_downloads", android.content.Context.MODE_PRIVATE)
+        preferences.edit().clear()
+            .putString("downloads_payload_1", DownloadsCodec.encodePayload(listOf(item(1), item(2))))
+            .putString("downloads_payload_2", DownloadsCodec.encodePayload(listOf(item(3).copy(status = DownloadStatus.Paused))))
+            .putString("download_location_uri_2", "content://fixture/second-profile")
+            .commit()
+        val directory = temporary.newFolder()
+        val queue = store(directory)
+        val active = queue.begin(item(1))
+        queue.update(active.item.fileName, active.generation) { it.copy(item = it.item.copy(downloadedBytes = 6543)) }
+        queue.importLegacyHistory(context)
+        assertEquals(3, queue.transfers.value.size)
+        assertEquals(active.generation, queue.get(active.item.fileName)?.generation)
+        assertEquals(6543L, queue.get(active.item.fileName)?.item?.downloadedBytes)
+        assertEquals(DownloadStatus.Queued, queue.get(item(2).fileName)?.item?.status)
+        assertEquals(2, queue.get(item(3).fileName)?.ownerProfileId)
+        assertEquals(DownloadStatus.Paused, queue.get(item(3).fileName)?.item?.status)
+        assertEquals("content://fixture/second-profile", queue.get(item(3).fileName)?.exportTreeUri)
+        queue.remove(item(2).fileName)
+        store(directory).also { recreated ->
+            recreated.importLegacyHistory(context)
+            assertNull(recreated.get(item(2).fileName), "A deleted row must not be resurrected from the retained migration backup")
+        }
+    }
+
     @Test fun pauseAndRetryInvalidateOldExecutionGenerationWithoutDiscardingSavedBytes() {
         val dir = temporary.newFolder(); val first = store(dir)
         first.importQueue(listOf(item(1)), 1, "content://fixture/location")
