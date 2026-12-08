@@ -6,6 +6,9 @@ import okhttp3.Interceptor
 /** Explicit safety differences from upstream CloudStream: never accept wrong resume offsets. */
 internal fun cloudStreamHttpSafety() = Interceptor { chain ->
     val response = chain.proceed(chain.request())
+    // Network interceptors see redirect exchanges too. Let OkHttp follow legitimate redirects;
+    // apply status/range/representation checks to the final media response instead.
+    if (response.isRedirect) return@Interceptor response
     try {
         if (!response.isSuccessful) throw DownloadHttpException(response.code)
         val contentType = response.header("Content-Type").orEmpty().lowercase()

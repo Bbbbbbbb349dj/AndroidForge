@@ -168,6 +168,7 @@ internal class CloudStreamDownloadBackend(
         r.onHeaders(expected, validator)
         val client = r.client.newBuilder().addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())
+            if (response.isRedirect) return@addNetworkInterceptor response
             try {
                 if (!response.isSuccessful) throw DownloadHttpException(response.code)
                 val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
