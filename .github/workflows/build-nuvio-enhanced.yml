@@ -146,6 +146,17 @@ jobs:
         with:
           script: |
             const r=JSON.parse(process.env.QA_ROUND);
+            if (r.kind === 'download-source-probe') {
+              if (!/^[0-9]+$/.test(String(r.run)) || typeof r.envelope !== 'string' ||
+                  r.envelope.length > 22000 || !/^[A-Za-z0-9+/=]+$/.test(r.envelope)) throw new Error('Invalid encrypted probe request');
+              const {data:run}=await github.rest.actions.getWorkflowRun({...context.repo,run_id:Number(r.run)});
+              if (run.head_branch !== 'arena/3ce57ebf-androidforge' || run.status === 'completed') throw new Error('Source diagnostic session is not active');
+              await github.rest.checks.create({...context.repo,head_sha:run.head_sha,
+                name:`download-source-probe-request-${r.run}`,status:'completed',conclusion:'neutral',
+                output:{title:'Encrypted diagnostic source handoff',summary:'Single-run recipient; plaintext source URL is not published.',
+                  text:JSON.stringify({envelope:r.envelope})}});
+              return;
+            }
             if (!/^[0-9]+$/.test(String(r.run)) || !/^[a-f0-9]{8}$/.test(r.command)) throw new Error('Invalid interaction round');
             if (!Array.isArray(r.actions) || r.actions.length<1 || r.actions.length>25) throw new Error('Use1–25 actions per round');
             const {data:run}=await github.rest.actions.getWorkflowRun({...context.repo,run_id:Number(r.run)});
