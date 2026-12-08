@@ -1,0 +1,278 @@
+{
+  "source_sha": "d518389e79d67d0c589f1c55fbd45eff09897561",
+  "run_id": 48171163836,
+  "status": "host-regressions-only",
+  "passed": 66,
+  "skipped": 1,
+  "failures": 0,
+  "cases": [
+    {
+      "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.pauseAndRetryInvalidateOldExecutionGenerationWithoutDiscardingSavedBytes",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.upgradeImportsUnstartedHistoryAcrossProfilesOnlyOnceAndPreservesOwnedJobs",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.batches28And48And100SurviveStoreRecreationAndDrainDespiteOneBadEpisode",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.fortyEightRowsScrollWithoutLosingTheFixedQueueAction",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.deviceSourceAndLanguageFiltersRemainReachableWithoutClippingTheQueue",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.landscapeKeepsQueueReachableWithoutAClippedEpisodeList",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.pendingEpisodesKeepQueueDisabled",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchWorkspace336Test.missingSourceFilterAndPartialConsentAreExplicit",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.network policy blocks starts",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.per show limit blocks starts",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.configured totals above three are honoured independently of per show and show count",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.total limit blocks starts",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.next queued is oldest eligible and skips blocked item",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.max shows blocks new show",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.queued items remain queued while network policy disallows downloads",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.movie with null show key may start",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadQueuePolicyTest.a failed episode releases its slot and does not freeze the season",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamAdaptiveResourcesTest.hlsRelativeManifestInitKeyAndSegmentsAreCachedForNetworkFreeExport",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamAdaptiveResourcesTest.dashVideoAndAudioInitializationAndSegmentsAreCachedForNetworkFreeExport",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchDownloadFiltersTest.sourceFilterIsStableAcrossEpisodeNumbersButNotAcrossExtractors",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchDownloadFiltersTest.labelledUnsupportedCodecsHdrAndResolutionAreExcludedForDevice",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchDownloadFiltersTest.languageFilterRequiresReportedLanguageRatherThanTreatingMultiAsEveryLanguage",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.partialQueueRequiresExplicitConsentAfterAllScansSettle",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.unopenedSeasonsAreCountedAsWaitingRatherThanLost",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.allTwentyEightAndFortyEightEpisodeTargetsAreRepresented",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.existingDownloadsDoNotBecomeMissingOrPendingWork",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchPlanProgressTest.twoReadyEpisodesCannotSilentlyQueueAndDiscardFortySixPendingOnes",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.rejectedParallelWorkerDowngradesToOneOpenEndedConnection",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.stalledTransferDoesNotBlockAnotherActiveDownload",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.retryAfterDeltaAndDateAreParsedWithoutLoggingValues",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.range403And416FallbackAreRealPlainGets",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.redirectAcrossHostsDoesNotForwardExplicitSessionOrAuthorization",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.redirectCookieAndSourceHeadersSurviveWithoutCrossHostCredentialLeak",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.initialProbeSuccessDoesNotForceRangesOnSmallFile",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamRealSourceTest.realSourceAdaptiveAndPlainGetSamples",
+      "status": "skipped"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchScanJobsTest.replacingOneEpisodeCancelsOnlyItsOldWorkerAndPreservesOtherEpisodes",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.finalCopyUsesDurableOffsetWithoutOpeningSavedDestinationForReading",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.interruptedCloudStreamWorkersResumeWithStableValidator",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.validatorlessServerIgnoringRangesStillAllowsFreshDownload",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.validatorlessResumeWithIgnoredRangesRetainsPartialWithoutPrefixReplay",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.validatorlessChangedUrlKeepsPartialAndRefusesMixing",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.validatorlessChangedLengthKeepsPartialAndRefusesMixing",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.cloudStreamForkProducesExactBytesWithoutVerificationPhase",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.changedStrongValidatorIsStillRejectedWithoutDiscardingBytes",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.validatorlessFreshSourceDownloadsNormally",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.completedCacheCanBeSavedOfflineAfterDestinationWriteFailureWithoutPrefixReread",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.pauseCancelsCloudStreamWorkersAndReleasesCacheForResume",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest.validatorlessSameUrlPartialResumesWithoutWholePrefixNetworkReread",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchSourcePreferenceTest.chosenSourceMatchesOtherEpisodesWithoutCopyingTheirUrls",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchSourcePreferenceTest.sameExtensionIsNotEnoughToSelectAnUnrelatedExtractor",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchSourcePreferenceTest.differentQualityDoesNotMakeSameProviderDisappear",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.largeSourceUsesCloudStreamTenMiBParallelRanges",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.cancellingARequestReleasesTheCacheForSubsequentResume",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.progressiveUsesActualMedia3CacheAndProducesExactFinalFile",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.recreatedEngineRetriesMissingRangesWithoutStartingFromZero",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.validatedLegacyPartialIsImportedLocallyWithoutOriginReplay",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.serverIgnoringRangesUsesSafeSingleConnectionCompatibility",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.validatorlessChangedSourceUrlDoesNotMixWithCommittedRanges",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.interruptedTransferRetriesWithinItsOwnerThenSettles",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.pauseCancelsBackoffWithoutStartingAnotherTransfer",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.stuckOptionalSubtitlesReleaseCompletionAndNextSlotWithinBudget",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.unrecoverableTransferCannotRemainInAnInfiniteRetryLoop",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.wholeLookupHasDeadlineEvenBeforeFirstProgressAndRetainsPartialResults",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.unrelatedPartialResultsDoNotEndSearchForChosenSourceEarly",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.twentyEightAndFortyEightEpisodeBatchesSettleWithoutExceedingScanConcurrency",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.cancellingChosenEpisodeImmediatelyReleasesSlotForNextEpisode",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest.fiveEpisodesAdvancePastTwoExtractorsThatNeverFinish",
+      "status": "success"
+    }
+  ]
+}
