@@ -126,6 +126,7 @@ internal class PlayerScreenRuntime(
 
     var controlsActivityTick by mutableStateOf(0)
     var controlsVisible by mutableStateOf(false)
+    var subtitleControlsBottomPx by mutableStateOf(0f)
     var showRemainingTime by mutableStateOf(false)
     var playerControlsLocked by mutableStateOf(false)
     // Live TV plays an HLS master as it is, so ExoPlayer can switch quality with the connection.

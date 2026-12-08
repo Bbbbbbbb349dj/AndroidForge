@@ -230,6 +230,7 @@ internal fun playerToolbarActionMap(
             PlayerToolbarButton.SPEED to PlayerControlAction(
                 "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
                 onSpeedClick, icon = Icons.Rounded.Speed,
+                label = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
                 popup = {
                     PlayerSpeedPopup(
                         visible = speedPickerVisible,
@@ -499,6 +500,7 @@ internal fun playerControlActions(
             "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
             onSpeedClick, icon = Icons.Rounded.Speed,
             button = PlayerToolbarButton.SPEED,
+            label = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
             ),
         PlayerControlAction(
             stringResource(resizeMode.labelRes), onResizeModeClick,
@@ -542,4 +544,5 @@ internal data class PlayerControlAction(
     val popup: (@Composable () -> Unit)? = null,
     val tint: Color? = null,
     val button: PlayerToolbarButton? = null,
+    val label: String? = null,
 )

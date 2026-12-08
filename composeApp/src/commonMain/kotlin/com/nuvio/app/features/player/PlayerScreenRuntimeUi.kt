@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -259,6 +261,16 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
     BindAutoSyncRuntimeEffects() // AutoSync hook
 
+    val subtitleClearance = if (controlsVisible && !playerControlsLocked && !isInPip && !isMiniPresentation) {
+        with(LocalDensity.current) { subtitleControlsBottomPx.toDp() } + 8.dp
+    } else 0.dp
+    val reportSubtitleClearance: (Float) -> Unit = remember(runtime) {
+        { value -> runtime.subtitleControlsBottomPx = value }
+    }
+    CompositionLocalProvider(
+        LocalPlayerSubtitleBottomClearance provides subtitleClearance,
+        LocalPlayerSubtitleClearanceReporter provides reportSubtitleClearance,
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -466,6 +478,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             panelVisible = showPartyPanel && !isInPip,
         )
         }
+    }
     }
 }
 

@@ -5,6 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -19,7 +22,11 @@ internal fun BottomControlRowSurface(content: @Composable () -> Unit) {
     val s by NuvioEnhancedSettingsRepository.uiState.collectAsState()
     val shape = RoundedCornerShape(s.bottomRowRadius.dp)
     val color = Color(0xFF000000L or (s.bottomRowColor.toLong() and 0xFFFFFF))
-    var surface = Modifier.fillMaxWidth().clip(shape)
+    val reportClearance = LocalPlayerSubtitleClearanceReporter.current
+    var surface = Modifier.fillMaxWidth().onGloballyPositioned { coordinates ->
+        // Include actual row height, custom surface padding and the safe-area offset below it.
+        reportClearance((coordinates.findRootCoordinates().size.height - coordinates.positionInRoot().y).coerceAtLeast(0f))
+    }.clip(shape)
     val opacity = s.bottomRowOpacity.coerceIn(0f, 1f)
     surface = when (s.bottomRowStyle) {
         "Solid" -> surface.background(color.copy(alpha = opacity))

@@ -467,7 +467,7 @@ private fun ActionTile(action: PlayerControlAction, onClick: () -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = action.description,
+                text = action.label ?: action.description,
                 style = MaterialTheme.nuvioTypeScale.labelSm.copy(fontSize = 11.sp, lineHeight = 13.sp),
                 color = Color.White.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center,

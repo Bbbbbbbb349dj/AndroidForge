@@ -5,6 +5,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,14 +49,14 @@ internal fun PlayerBottomActionRow(
             rowActions.forEach { action ->
                 TextButton(
                     onClick = { onInteraction(); action.onClick() },
-                    modifier = Modifier.width(64.dp).heightIn(min = 48.dp),
+                    modifier = Modifier.width(64.dp).heightIn(min = 48.dp).semantics { contentDescription = action.description },
                     contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val tint = action.tint ?: playerControlForeground
                         if (action.painter != null) Icon(action.painter, null, Modifier.size(20.dp), tint)
                         else action.icon?.let { Icon(it, null, Modifier.size(20.dp), tint) }
-                        Text(action.description, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(action.label ?: action.description, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

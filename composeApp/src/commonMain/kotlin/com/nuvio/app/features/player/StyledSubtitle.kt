@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
 
+// Transient control avoidance, not a persisted change to the user's subtitle position.
+internal val LocalPlayerSubtitleBottomClearance = staticCompositionLocalOf { 0.dp }
+internal val LocalPlayerSubtitleClearanceReporter = staticCompositionLocalOf<(Float) -> Unit> { {} }
+
 private const val TOP_SUBTITLE_INSET_FRACTION = 0.08f
 private const val SIDE_SUBTITLE_INSET_FRACTION = 0.05f
 
@@ -52,6 +57,7 @@ internal fun StyledSubtitleOverlay(
     val fontFamily = rememberSubtitleFontFamily(style.appearance.fontId)
     if (cues.isEmpty) return
     val density = LocalDensity.current
+    val controlsClearance = LocalPlayerSubtitleBottomClearance.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val fittedVideoBounds = subtitleVideoBoundsPx(
             containerWidthPx = with(density) { maxWidth.toPx() },
@@ -60,7 +66,8 @@ internal fun StyledSubtitleOverlay(
             resizeMode = videoResizeMode,
         )
         val scale = (maxHeight / 360.dp).coerceAtMost(1f)
-        val bottomInset = maxHeight * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f)
+        val preferredBottomInset = maxHeight * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f)
+        val bottomInset = maxOf(preferredBottomInset, controlsClearance.coerceAtMost(maxHeight * 0.65f))
         val topInset = maxHeight * TOP_SUBTITLE_INSET_FRACTION
         val sideInset = maxWidth * SIDE_SUBTITLE_INSET_FRACTION
         cues.blocks.forEach { block ->
