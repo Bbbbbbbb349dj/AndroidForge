@@ -62,9 +62,9 @@ class LocalPlaybackMatrixTest {
                     val logStart = com.nuvio.app.core.logging.InAppLogger.entries.value.size
                     try {
                         compose.runOnIdle {
-                            // OFF on High10 deliberately starts without extensions. On platforms
-                            // lacking High10 MediaCodec, the actual decoder-error ladder must recover.
-                            PlayerSettingsRepository.setDecoderPriority(if (name == "h264-10.mkv" && transport != "http") 0 else 1)
+                            // Start local High10/Main10 with extensions OFF so an actual platform
+                            // decoder failure must reach the production software recovery ladder.
+                            PlayerSettingsRepository.setDecoderPriority(if (name in setOf("h264-10.mkv", "hevc-10.mkv") && transport != "http") 0 else 1)
                             controller = null; snapshot = PlayerPlaybackSnapshot(); error = null
                             source.value = when (transport) {
                                 "file" -> Uri.fromFile(local).toString()
