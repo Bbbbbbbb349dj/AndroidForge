@@ -141,3 +141,8 @@ Additional integration risks to resolve: normalize nested Media3 HTTP exceptions
 - SQLite uses WAL/FULL commits and encrypted serialized records; import retains legacy records/media, and a one-time per-install history import covers unstarted episodes for every profile without opening Downloads. WorkManager provides constrained recovery; UIDT jobs remain the API34+ execution owner. Android force-stop and OEM restrictions remain platform limitations, not guaranteed background execution.
 - API36 full-app session `48120670654` uses synthetic local media and the real Downloads UI. Its outcome is pending; the seeded paused 28/48/100 fixtures alone are not batch-transfer evidence. The first setup run `48120093541` was cancelled to correct preference value types before emulator execution.
 - Local fixture protocol checks: `python3 -m unittest discover -s qa -p test_download_engine_fixture.py -v` — 5 passed. This verifies the disposable test server only, not production download behavior.
+
+
+## Explicit build-only delivery
+
+At the user's subsequent “Just build it” request, signed ARM64 version1.35/code338 was built from `26c159b6b51abf6094feb59fa4445569f1c9c406` in successful run `48127392605` and published as an **unvalidated prerelease**. Signing identity, package/version/ABI and native packaging checks passed; full runtime acceptance was explicitly not required for this test-build delivery. See `docs/releases/player338-delivery.json`. The first UI attempt found a paired-track MP4 defect; its fix is included but device retesting is incomplete. Do not represent this release as completing the original acceptance matrix.

@@ -1,0 +1,25 @@
+{
+  "versionName": "1.35",
+  "versionCode": 338,
+  "status": "signed-unvalidated-test-build",
+  "package": "com.nuvio.enhanced.player330",
+  "source": "26c159b6b51abf6094feb59fa4445569f1c9c406",
+  "run": 48127392605,
+  "release": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build338-apk",
+  "apk": {
+    "url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build338-apk/Nuvio-Player330-v1.35-full-arm64-v8a-release.apk",
+    "bytes": 103660187
+  },
+  "checksums": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build338-apk/SHA256SUMS.txt",
+  "verification": {
+    "compilation": "passed",
+    "pinnedSignerPackageVersionAbiAndNativePackaging": "passed in CI",
+    "fullRuntimeAcceptance": "not complete; skipped at explicit user build-only request"
+  },
+  "limitations": [
+    "Corrected paired-track mux has not passed device retesting",
+    "Successful renewal, in-flight network interruption and reboot acceptance incomplete",
+    "No physical ARM64 installation validation in this build"
+  ],
+  "install": "Update existing Player330 without uninstalling or clearing data"
+}
