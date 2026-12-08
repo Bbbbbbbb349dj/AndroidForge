@@ -83,8 +83,13 @@ class LocalPlaybackMatrixTest {
                             assertEquals(AndroidPlaybackEngine.ExoPlayer, controller?.playbackEngine)
                             assertNotNull(snapshot.startupProgress?.videoDecoderInitializedAtMs)
                             assertNotNull(snapshot.startupProgress?.firstFrameAtMs)
+                            val media = JSONObject(snapshot.mediaInfoJson)
+                            val codecs = JSONObject()
+                            for (field in listOf("videoDecoder", "audioDecoder", "videoCodec", "audioCodec", "hwdecCurrent", "videoWidth", "videoHeight")) {
+                                if (media.has(field)) codecs.put(field, media.get(field))
+                            }
                             row.put("positionMs", snapshot.positionMs).put("firstFrame", true)
-                                .put("decoderInitialized", true).put("media", JSONObject(snapshot.mediaInfoJson))
+                                .put("decoderInitialized", true).put("media", codecs)
                             if (name == "multi-audio.mkv") {
                                 val tracks = requireNotNull(controller).getAudioTracks()
                                 assertTrue("Both audio tracks must be exposed", tracks.size >= 2)
@@ -105,7 +110,7 @@ class LocalPlaybackMatrixTest {
                             .filter { it.tag == "ExoPlayer/Android" && (it.message.contains("videoDecoder=") ||
                                 it.message.contains("videoFormat ") || it.message.contains("Decoder ladder") ||
                                 it.message.contains("Playback error") || it.message.contains("firstFrame")) }
-                            .takeLast(8).map { it.message }
+                            .takeLast(4).map { it.message.take(600) }
                         row.put("decoderEvents", JSONArray(diagnostics))
                         row.put("elapsedMs", android.os.SystemClock.elapsedRealtime() - started)
                         result.put(row)

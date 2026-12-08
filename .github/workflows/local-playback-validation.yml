@@ -82,7 +82,7 @@ jobs:
                   'scope':'Disposable x86_64 emulator, production composable and actual renderer callbacks. No target-phone hardware certification, preview, screenshots or user media.'}
           good=len(rows)==24 and all(r['status']=='passed' for r in rows)
           payload=dict(name='local-playback-api36-matrix',head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='success' if good else 'failure',
-              output=dict(title='Actual API36 local playback outcomes',summary='24 synthetic codec/container/URI cases expected; no missing cases inferred.',text=json.dumps(record)[-60000:]))
+              output=dict(title='Actual API36 local playback outcomes',summary='24 synthetic codec/container/URI cases expected; no missing cases inferred.',text=json.dumps(record)))
           subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/check-runs','--method','POST','--input','-'],input=json.dumps(payload),text=True,check=True)
           PY
       - uses: actions/upload-artifact@v4
