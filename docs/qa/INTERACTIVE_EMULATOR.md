@@ -30,8 +30,10 @@ Use small batches: failures halt that batch for inspection. A screenshot, UIAuto
 foreground activity and logs are captured after **every** action, including errors. Time spent dumping
 hierarchy/capturing is included in reported round time; it is not an app-load benchmark.
 
-`record_start`, `record_stop` and `install_from_run` were added after the initial baseline workflow
-was dispatched; that initial session only supports short `record` clips. New sessions use the full set.
+`send` falls back to a lightweight Actions relay when the Arena integration lacks check-write permission.
+Each relay submits one chosen batch to the same running environment, without a build/boot/install.
+`qa_compile_only=true` compiles a replacement APK without interrupting that environment;
+`qa_source=EXACT_SHA` reuses its cached APK when newer console infrastructure is dispatched.
 The QA debug signer cache is not the production Player330 key. For same-session updates both QA APKs
 must share this debug key; the first baseline session predates that cache. Never uninstall a user's app.
 
@@ -57,7 +59,7 @@ must share this debug key; the first baseline session predates that cache. Never
 Full PNGs/XML/logcat/videos are uploaded under `exploratory-RUN_ID-evidence` at session end.
 Scaled JPEGs, hierarchy/log excerpts and observations are also transported through repository checks so
 an agent can inspect them **during the same running session**, even when direct artifact storage is blocked.
-Only authenticated holders of repository check-write access can submit actions. Check contents are public
+Only authenticated holders of repository check-write access, or authorized Actions dispatch access through the guarded batch relay, can submit actions. Check contents are public
 in a public repository: use synthetic QA data only. No personal credentials should ever enter this emulator.
 No unauthenticated ADB, Appium, VNC or emulator service is exposed. The fixture HTTP server is hosted only
 on the ephemeral runner, never a public forwarding service. No persistent tunnel is available in the current

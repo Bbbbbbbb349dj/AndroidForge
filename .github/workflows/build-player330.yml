@@ -1,4 +1,4 @@
-name: Build separately signed Player330 APK
+name: Build pinned-signer Player330 APK
 
 on:
   workflow_call:
@@ -42,7 +42,7 @@ jobs:
         with:
           path: ~/.nuvio-player330-signing
           key: nuvio-player330-release-keystore-v1
-      - name: Configure new separate-install signing and encrypted backup
+      - name: Restore pinned Player330 signing and encrypted backup
         env:
           RECIPIENT: ${{ inputs.backup_recipient }}
           KEYSTORE_B64: ${{ secrets.NUVIO_PLAYER330_KEYSTORE_BASE64 }}
