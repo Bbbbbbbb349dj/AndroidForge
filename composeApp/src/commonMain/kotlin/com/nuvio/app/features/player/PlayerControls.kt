@@ -361,7 +361,8 @@ internal fun PlayerControlsShell(
                         metrics = metrics, onScrubChange = onScrubChange, onScrubFinished = onScrubFinished,
                         seekPreview = seekPreview, onTouchChange = onTimelineTouchChange, showTimeRow = false,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    // The seekbar already reserves its own touch area; avoid a second large gap.
+                    Spacer(Modifier.height(4.dp))
                     PlayerControlActions(
                         showRuntime = false,
                         additionalOverflowActions = listOfNotNull(onLiveChannelsClick?.let {
@@ -431,7 +432,8 @@ internal fun PlayerControlsShell(
                         },
                         onTouchChange = onTimelineTouchChange,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    // The seekbar already reserves its own touch area; avoid a second large gap.
+                    Spacer(Modifier.height(4.dp))
                     PlayerControlActions(
                         showRuntime = false,
                         extraActions = bottomActions,
