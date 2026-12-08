@@ -3,11 +3,19 @@ name: Build pinned-signer Player330 APK
 on:
   workflow_call:
     inputs:
+      build_only:
+        description: Explicit user-authorized unvalidated test build; skip runtime gates, retain signer and package verification
+        type: boolean
+        default: false
       backup_recipient:
         type: string
         required: true
   workflow_dispatch:
     inputs:
+      build_only:
+        description: Explicit user-authorized unvalidated test build; skip runtime gates, retain signer and package verification
+        type: boolean
+        default: false
       backup_recipient:
         description: Public X509 certificate for encrypted key backup; NEVER a private key
         type: string
@@ -33,7 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Require matching complete API36 Downloads evidence before signing
+        if: ${{ inputs.build_only != true }}
         run: python3 qa/verify_download_release_gate.py
+      - name: Record explicitly requested unvalidated build
+        if: ${{ inputs.build_only == true }}
+        run: echo '::warning::User requested build-only. Full API36 validation is incomplete; publish as an unvalidated prerelease, not a certified fix.'
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
@@ -156,6 +168,7 @@ jobs:
               || cargo install cargo-ndk --locked
           fi
       - name: Verify targeted download recovery, notification and batch regressions
+        if: ${{ inputs.build_only != true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -246,7 +259,7 @@ jobs:
               assert native and all(p.startswith('lib/arm64-v8a/') for p in native)
           PY
           git archive --format=zip HEAD -o output/Nuvio-Player330-v1.35-source.zip
-          printf 'Source: %s\nVersion: 1.35 (338)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nTests: focused download recovery and batch gate passed; local HTTP only, no physical device runs\n' "$GITHUB_SHA" > output/BUILD.txt
+          printf 'Source: %s\nVersion: 1.35 (338)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nValidation: build-only=${{ inputs.build_only }}; signature/package/ABI verified; full runtime acceptance incomplete. See docs/qa/API36_DOWNLOAD_ENGINE_FIRST_ATTEMPT.json\n' "$GITHUB_SHA" > output/BUILD.txt
           (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.35-source.zip > SHA256SUMS.txt)
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
@@ -275,14 +288,15 @@ jobs:
           - Integrated Media3 download execution behind the existing Downloads UI, with SQLite-owned episode acceptance and Android-constrained lifecycle recovery. Playback engine/network admission remain unchanged.
           - Progressive range verification and cached missing-range resume; automatically detected HLS/DASH; offline adaptive export and separate video/audio muxing. Failed episodes settle independently; renewal never substitutes another provider/account/release.
           - VersionName1.35 is intentional; versionCode338 is newer than337 for an in-place Player330 update. Do not uninstall or clear app data.
-          - Actual host checks and full Downloads UI/API36 evidence, including exact scenario results and limitations, are recorded in `docs/qa/API36_DOWNLOAD_ENGINE_VALIDATION.json` in the matching source archive. The signing workflow fails closed without that matching evidence.
+          - **Unvalidated test build, explicitly requested before full API36 acceptance.** Earlier host checks and the first full Downloads UI attempt are recorded in `docs/qa/MEDIA3_INTEGRATED_HOST_VALIDATION.json` and `docs/qa/API36_DOWNLOAD_ENGINE_FIRST_ATTEMPT.json`. Those are not proof that every current feature passes.
+          - The first UI attempt completed the 48- and 100-episode batches, exercised process death and offline HLS/DASH playback, but exposed a malformed paired-track MP4. This build includes the negative-AAC-preroll mux fix and stronger track validation; its device retest, successful renewal, in-flight network interruption and reboot acceptance are still incomplete.
 
           Android force-stop suspends automatic work until the user reopens the app; reboot, background quotas and OEM policies can delay execution. Synthetic authorized fixtures do not certify every provider, codec, server, removable-storage provider or physical device. Live/DRM downloads and access restriction bypass are not supported.
           NOTES
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
           gh release create nuvio-player330-build338-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 1.35 build338 — persistent Media3 downloads' \
+            --title 'Nuvio Player330 1.35 build338 — unvalidated download-engine test build' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             "output/$APK_NAME" output/Nuvio-Player330-v1.35-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/BUILD.txt output/SIGNATURE.txt \

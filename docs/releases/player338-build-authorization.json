@@ -1,0 +1,13 @@
+{
+  "status": "unvalidated-test-build-requested",
+  "versionName": "1.35",
+  "versionCode": 338,
+  "request": "Just build it",
+  "runtimeAcceptance": "Incomplete; explicit build-only override, not fabricated validation",
+  "applicationSource": "f18ac9f461646787e70849d2d5ac0f54e9cd8207",
+  "limitations": [
+    "Paired-track fix has not completed device retesting",
+    "Network interruption, reboot recovery and successful renewal acceptance incomplete"
+  ],
+  "preservation": "Same Player330 package, increasing versionCode, pinned existing signer; do not uninstall or clear data"
+}

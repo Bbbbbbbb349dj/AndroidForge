@@ -1,0 +1,576 @@
+{
+  "status": "failed-release-blocked",
+  "run": 48120670654,
+  "source": "b92fa9050446efac79042ee84b454d7ba64dfe25",
+  "reports": [
+    {
+      "label": "3516c783-02",
+      "action": {
+        "op": "engine_report"
+      },
+      "report": {
+        "groups": {
+          "28": {
+            "Queued": 22,
+            "Downloading": 3,
+            "Completed": 1,
+            "Failed": 2
+          },
+          "48": {
+            "Queued": 48
+          },
+          "100": {
+            "Queued": 100
+          }
+        },
+        "special_cases": [
+          {
+            "file": "engine-28-007.mp4",
+            "status": "Queued",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-008.mp4",
+            "status": "Queued",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-009.mp4",
+            "status": "Queued",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-010.mp4",
+            "status": "Queued",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-011.mp4",
+            "status": "Queued",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-012.mp4",
+            "status": "Queued",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-013.mp4",
+            "status": "Queued",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-014.mp4",
+            "status": "Queued",
+            "bytes": 0,
+            "phase": null
+          }
+        ],
+        "total_records": 179,
+        "cache": "92520\tno_backup/download-engine-v2\n",
+        "last_requests": [
+          {
+            "path": "/engine/large.mp4",
+            "range": "bytes=50331648-58720255",
+            "start": 50331648,
+            "end": 58720255,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752349.7351143
+          },
+          {
+            "path": "/engine/large.mp4",
+            "range": "bytes=67108864-75497471",
+            "start": 67108864,
+            "end": 75497471,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752355.676065
+          },
+          {
+            "path": "/engine/large.mp4",
+            "range": "bytes=58720256-67108863",
+            "start": 58720256,
+            "end": 67108863,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752355.6791482
+          },
+          {
+            "path": "/engine/large.mp4",
+            "range": "bytes=83886080-92274687",
+            "start": 83886080,
+            "end": 92274687,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752361.5517416
+          },
+          {
+            "path": "/engine/large.mp4",
+            "range": "bytes=75497472-83886079",
+            "start": 75497472,
+            "end": 83886079,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752361.5530996
+          },
+          {
+            "path": "/engine/hls/index.m3u8",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752366.191618
+          },
+          {
+            "path": "/engine/hls/index.m3u8",
+            "range": null,
+            "start": 0,
+            "end": 115,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752366.314653
+          },
+          {
+            "path": "/engine/hls/index.m3u8",
+            "range": null,
+            "start": 0,
+            "end": 115,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752366.5026944
+          },
+          {
+            "path": "/engine/hls/index.m3u8",
+            "range": null,
+            "start": 0,
+            "end": 115,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752366.7838645
+          },
+          {
+            "path": "/engine/hls/index0.ts",
+            "range": null,
+            "start": 0,
+            "end": 380323,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752366.8939424
+          },
+          {
+            "path": "/engine/large.mp4",
+            "range": "bytes=100663296-101011917",
+            "start": 100663296,
+            "end": 101011917,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752367.5184765
+          },
+          {
+            "path": "/engine/large.mp4",
+            "range": "bytes=92274688-100663295",
+            "start": 92274688,
+            "end": 100663295,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752367.5475397
+          }
+        ]
+      }
+    },
+    {
+      "label": "89f69ae5-03",
+      "action": {
+        "op": "engine_report"
+      },
+      "report": {
+        "groups": {
+          "28": {
+            "Completed": 26,
+            "Failed": 2
+          },
+          "48": {
+            "Completed": 48
+          },
+          "100": {
+            "Queued": 57,
+            "Completed": 40,
+            "Downloading": 3
+          }
+        },
+        "special_cases": [
+          {
+            "file": "engine-28-002.mp4",
+            "status": "Completed",
+            "bytes": 348622,
+            "phase": null
+          },
+          {
+            "file": "engine-28-004.mp4",
+            "status": "Failed",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-005.mp4",
+            "status": "Failed",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-006.mp4",
+            "status": "Completed",
+            "bytes": 349806,
+            "phase": null
+          },
+          {
+            "file": "engine-28-007.mp4",
+            "status": "Completed",
+            "bytes": 349896,
+            "phase": null
+          },
+          {
+            "file": "engine-28-001.mp4",
+            "status": "Completed",
+            "bytes": 101011918,
+            "phase": null
+          },
+          {
+            "file": "engine-28-009.mp4",
+            "status": "Completed",
+            "bytes": 348622,
+            "phase": null
+          },
+          {
+            "file": "engine-28-010.mp4",
+            "status": "Completed",
+            "bytes": 348622,
+            "phase": null
+          }
+        ],
+        "total_records": 179,
+        "cache": "84\tno_backup/download-engine-v2\n",
+        "last_requests": [
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752412.8856912
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752412.9052896
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752412.9076695
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752412.9332676
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752412.9388993
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752413.094385
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752413.1313424
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752413.143063
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752413.1549363
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752413.176011
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752413.2045233
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752413.368343
+          }
+        ]
+      }
+    },
+    {
+      "label": "f748f5d8-01",
+      "action": {
+        "op": "engine_report"
+      },
+      "report": {
+        "groups": {
+          "28": {
+            "Completed": 26,
+            "Failed": 2
+          },
+          "48": {
+            "Completed": 48
+          },
+          "100": {
+            "Completed": 100
+          }
+        },
+        "special_cases": [
+          {
+            "file": "engine-28-002.mp4",
+            "status": "Completed",
+            "bytes": 348622,
+            "phase": null
+          },
+          {
+            "file": "engine-28-004.mp4",
+            "status": "Failed",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-005.mp4",
+            "status": "Failed",
+            "bytes": 0,
+            "phase": null
+          },
+          {
+            "file": "engine-28-006.mp4",
+            "status": "Completed",
+            "bytes": 349806,
+            "phase": null
+          },
+          {
+            "file": "engine-28-007.mp4",
+            "status": "Completed",
+            "bytes": 349896,
+            "phase": null
+          },
+          {
+            "file": "engine-28-001.mp4",
+            "status": "Completed",
+            "bytes": 101011918,
+            "phase": null
+          },
+          {
+            "file": "engine-28-009.mp4",
+            "status": "Completed",
+            "bytes": 348622,
+            "phase": null
+          },
+          {
+            "file": "engine-28-010.mp4",
+            "status": "Completed",
+            "bytes": 348622,
+            "phase": null
+          }
+        ],
+        "total_records": 179,
+        "cache": "48\tno_backup/download-engine-v2\n",
+        "last_requests": [
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752463.2095141
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752463.2204993
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752463.2515385
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752463.2735786
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752463.8545523
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752464.0755546
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752464.1199772
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752464.1804063
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752464.2635832
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752464.3144069
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": "bytes=0-0",
+            "start": 0,
+            "end": 0,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752464.8768544
+          },
+          {
+            "path": "/engine/sample.mp4",
+            "range": null,
+            "start": 0,
+            "end": 348621,
+            "disconnect": false,
+            "stall": false,
+            "time": 1796752464.932259
+          }
+        ]
+      }
+    }
+  ],
+  "passed": [
+    "Downloads UI Resume all accepted176 paused records, three preexisting completed fixtures retained",
+    "48/48 and100/100 completed;26/28 with404 and account-mismatched410 safely isolated",
+    "Queue continued following HOME and kill-9 before launcher reopened",
+    "HLS and DASH exported files reached end-of-stream offline with selected AAC audio"
+  ],
+  "failure": {
+    "case": "paired video/audio episode8",
+    "ui": "Malformed sample table (stbl) missing sample description (stsd)",
+    "observation": "1988c093-02",
+    "hypothesis": "Negative AAC preroll was filtered as EOF, leaving empty audio track; fixed candidate awaits rerun"
+  },
+  "notRun": [
+    "Network interruption during transfer",
+    "Reboot recovery",
+    "Successful legitimate URL renewal",
+    "Corrected paired-track playback",
+    "Signed release upgrade"
+  ]
+}
