@@ -1,0 +1,20 @@
+{
+  "status": "completed",
+  "viewer": "removed from current checkout; process stopped and port8765 closed",
+  "remote_preview_run": 48159804552,
+  "remote_status": "cancelled",
+  "cleanup_run": 48164819156,
+  "redacted_check_records": 128,
+  "deleted_evidence_artifacts": 1,
+  "verification": "All128 check output bodies rechecked as redacted; evidence artifact absent from workflow run listing.",
+  "local": "Cached preview observations and observer logs removed.",
+  "preserved": [
+    "User application downloads and history",
+    "Published APK/source/signing identity",
+    "Original non-browser interactive QA infrastructure"
+  ],
+  "limitations": [
+    "GitHub/provider backup retention, old caches and content already fetched by a viewer cannot be guaranteed erased.",
+    "No live emulator or browser observer will be restarted without user authorization."
+  ]
+}
