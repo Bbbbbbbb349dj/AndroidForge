@@ -62,6 +62,7 @@ internal class AndroidDownloadStore(
 
     fun command(item: DownloadItem) = synchronized(lock) {
         val old = get(item.fileName) ?: return@synchronized
+        if (old.item.status == DownloadStatus.Completed) return@synchronized
         if (item.status !in setOf(DownloadStatus.Queued, DownloadStatus.Paused)) return@synchronized
         val next = old.copy(
             item = old.item.copy(status = item.status, errorMessage = null, transferMessage = null,

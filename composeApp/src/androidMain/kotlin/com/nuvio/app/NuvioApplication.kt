@@ -51,6 +51,10 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 android.util.Log.w("StorageMigration", "Could not remove legacy media cache")
             }
         }
+        com.nuvio.app.features.addons.AddonStorage.initialize(this)
+        com.nuvio.app.features.plugins.PluginStorage.initialize(this)
+        com.nuvio.app.core.auth.AuthStorage.initialize(this)
+        com.nuvio.app.features.profiles.ProfileStorage.initialize(this)
         com.nuvio.app.features.downloads.DownloadsPlatformDownloader.initialize(this)
         DnsPlatform.initialize(this)
         com.nuvio.app.features.settings.NuvioEnhancedSettingsStorage.initialize(this)

@@ -93,6 +93,7 @@ jobs:
           python3 -m pip install Pillow==11.3.0
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           python3 qa/exploratory_fixture.py prepare
+          python3 qa/download_engine_fixture.py prepare
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
           org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8

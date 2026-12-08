@@ -812,8 +812,9 @@ object DownloadsRepository {
         val indexed = items.associateBy { it.id }
         val updated = _uiState.value.items.map { old -> indexed[old.id]?.takeIf { it.fileName == old.fileName } ?: old }
         if (updated != _uiState.value.items) {
+            val statesChanged = updated.zip(_uiState.value.items).any { (next, old) -> next.status != old.status }
             publish(updated, synchronize = false)
-            if (updated.any { it.status != DownloadStatus.Downloading }) persist()
+            if (statesChanged) persist()
         }
     }
 

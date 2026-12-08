@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Disposable API36 Downloads-interface fixtures. Never targets a release/physical device.
+Media is generated locally. No public ADB, real account, copyrighted episode or provider token.
+"""
+import hashlib
+import json
+from pathlib import Path
+import re
+import socket
+import sqlite3
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+from urllib.parse import urlsplit
+import exploratory_fixture as fixture
+
+LOCK = threading.Lock()
+COUNTS = {}
+EVENTS = []
+ROOT = fixture.DATA / 'engine'
+
+
+def prepare():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    def ff(*args):
+        subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *map(str,args)], check=True)
+    sample = ROOT/'sample.mp4'
+    if not sample.exists():
+        ff('-f','lavfi','-i','testsrc2=size=320x180:rate=24','-f','lavfi','-i','sine=frequency=660:sample_rate=48000',
+           '-t','8','-c:v','libx264','-preset','ultrafast','-crf','34','-c:a','aac','-b:a','48k','-movflags','+faststart',sample)
+    if not (ROOT/'large.mp4').exists():
+        with (ROOT/'large.mp4').open('wb') as output:
+            output.write(sample.read_bytes())
+            size=96*1024*1024
+            output.write(struct.pack('>I4s',size,b'free'))
+            output.truncate(output.tell()+size-8)
+    if not (ROOT/'hls'/'index.m3u8').exists():
+        (ROOT/'hls').mkdir(exist_ok=True)
+        ff('-i',sample,'-c','copy','-f','hls','-hls_time','2','-hls_list_size','0',ROOT/'hls'/'index.m3u8')
+    if not (ROOT/'dash'/'index.mpd').exists():
+        (ROOT/'dash').mkdir(exist_ok=True)
+        ff('-i',sample,'-c','copy','-f','dash','-seg_duration','2',ROOT/'dash'/'index.mpd')
+    ff('-i',sample,'-an','-c','copy',ROOT/'video.mp4')
+    ff('-i',sample,'-vn','-c','copy',ROOT/'audio.m4a')
+    (ROOT/'manifest.json').write_text(json.dumps({p.relative_to(ROOT).as_posix():dict(bytes=p.stat().st_size,
+        sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in ROOT.rglob('*') if p.is_file() and p.name!='manifest.json'},indent=2))
+
+
+def items():
+    now=int(time.time()*1000)
+    result=[]
+    for count in (28,48,100):
+        for number in range(1,count+1):
+            name=f'engine-{count}-{number:03}'
+            url=f'{fixture.BASE}/engine/sample.mp4?episode={name}'
+            audio=None; kind=None
+            if count==28:
+                if number==1: url=f'{fixture.BASE}/engine/large.mp4'
+                elif number==2: url=f'{fixture.BASE}/engine/disconnect.mp4'
+                elif number==3: url=f'{fixture.BASE}/engine/stall.mp4'
+                elif number==4: url=f'{fixture.BASE}/engine/unavailable.mp4'
+                elif number==5: url=f'{fixture.BASE}/engine/expired.mp4'
+                elif number==6: url=f'{fixture.BASE}/engine/opaque-hls'
+                elif number==7: url=f'{fixture.BASE}/engine/opaque-dash'
+                elif number==8: url=f'{fixture.BASE}/engine/video.mp4';audio=f'{fixture.BASE}/engine/audio.m4a'
+            item=dict(id=name,contentType='series',parentMetaId=f'qa:engine:{count}',parentMetaType='series',
+                videoId=f'qa:engine:{count}:1:{number}',title=f'QA Engine Batch {count}',seasonNumber=1,episodeNumber=number,
+                episodeTitle=f'Episode {number}',streamTitle='QA Synthetic1080p',providerName='Nuvio Isolated QA',
+                providerAddonId='org.nuvio.qa.synthetic',sourceUrl=url,sourceAudioUrl=audio,streamFormat=kind,
+                fileName=name+'.mp4',status='Paused',createdAtEpochMs=now+len(result),updatedAtEpochMs=now,
+                sourceProfileId=1,sourceAccountId='local_user',sourceResolvedAtEpochMs=now)
+            if count==28 and number==5:
+                item['sourceRefreshPreference']=dict(addonId='org.nuvio.qa.synthetic',addonName='Nuvio Isolated QA',
+                    sourceName=None,releaseName='qa synthetic',sourceHost='10.0.2.2',quality='1080p',audioVariant=None)
+            result.append(item)
+    return result
+
+
+def seed():
+    fixture.adb('shell','am','force-stop',fixture.PACKAGE)
+    # Preserve fixture.seed's existing completed files/history; append only authorized paused rows.
+    import xml.etree.ElementTree as ET
+    raw=fixture.adb('exec-out','run-as',fixture.PACKAGE,'cat','shared_prefs/nuvio_downloads.xml')
+    xml=ET.fromstring(raw)
+    old=json.loads(next(x.text for x in xml if x.get('name')=='downloads_payload_1'))
+    old['items'] += items()
+    fixture.pref('nuvio_downloads',{'downloads_payload_1':old})
+    fixture.pref('nuvio_downloads_settings',{'max_download_concurrency':'3','max_series_episode_concurrency':'3',
+        'max_concurrent_shows':'3','allow_mobile_data_downloads':True})
+    (fixture.DATA/'engine-seed.json').write_text(json.dumps(dict(counts=[28,48,100],accepted=176,
+        entry='Paused fixtures imported through existing download history; actual queue starts only through Downloads UI Resume controls.',
+        cases={i['id']:i['sourceUrl'].split('/engine/')[-1] for i in items()[:8]}),indent=2))
+
+
+def handle(handler):
+    path=urlsplit(handler.path).path
+    if not path.startswith('/engine/'): return False
+    with LOCK:
+        COUNTS[path]=COUNTS.get(path,0)+1; count=COUNTS[path]
+    if path=='/engine/unavailable.mp4' or path=='/engine/expired.mp4':
+        handler.send_error(404 if 'unavailable' in path else 410);return True
+    target=path.removeprefix('/engine/')
+    if target in ('disconnect.mp4','stall.mp4','renewed.mp4'): target='sample.mp4'
+    if target=='opaque-hls':target='hls/index.m3u8'
+    if target=='opaque-dash':target='dash/index.mpd'
+    # Relative references in opaque manifests need their original directory as a redirect base.
+    if path in ('/engine/opaque-hls','/engine/opaque-dash'):
+        handler.send_response(302);handler.send_header('Location','/engine/'+target);handler.send_header('Content-Length','0');handler.end_headers();return True
+    file=(ROOT/target).resolve()
+    if not file.is_relative_to(ROOT.resolve()) or not file.is_file(): handler.send_error(404);return True
+    size=file.stat().st_size
+    match=re.fullmatch(r'bytes=(\d+)-(\d*)',handler.headers.get('Range',''))
+    start=int(match[1]) if match else 0;end=min(int(match[2]) if match and match[2] else size-1,size-1)
+    if start>=size: handler.send_error(416);return True
+    handler.send_response(206 if match else 200)
+    types={'.m3u8':'application/vnd.apple.mpegurl','.mpd':'application/dash+xml','.ts':'video/mp2t','.m4a':'audio/mp4','.m4s':'video/iso.segment'}
+    handler.send_header('Content-Type',types.get(file.suffix,'video/mp4'))
+    handler.send_header('Content-Length',str(end-start+1));handler.send_header('Accept-Ranges','bytes')
+    handler.send_header('ETag','"qa-'+str(size)+'-'+file.name+'"')
+    if match:handler.send_header('Content-Range',f'bytes {start}-{end}/{size}')
+    handler.end_headers()
+    fail=path=='/engine/disconnect.mp4' and end-start>1 and count<=2
+    stall=path=='/engine/stall.mp4' and end-start>1 and count<=2
+    with LOCK: EVENTS.append(dict(path=path,range=handler.headers.get('Range'),start=start,end=end,disconnect=fail,stall=stall,time=time.time()))
+    try:
+        with file.open('rb') as media:
+            media.seek(start);remaining=end-start+1;sent=0
+            while remaining:
+                block=media.read(min(65536,remaining))
+                if not block:break
+                handler.wfile.write(block);handler.wfile.flush();sent+=len(block);remaining-=len(block)
+                if stall and sent>=65536: time.sleep(67);stall=False
+                if fail and sent>=(end-start+1)//2:
+                    handler.connection.shutdown(socket.SHUT_RDWR);handler.connection.close();break
+                if file.name=='large.mp4':time.sleep(.045)
+    except (BrokenPipeError,ConnectionResetError,OSError):pass
+    return True
+
+
+def report():
+    root=Path('emulator-evidence');root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory() as temp:
+        base=Path(temp)/'queue-v2.db'
+        for suffix in ('','-wal','-shm'):
+            p=subprocess.run(['adb','exec-out','run-as',fixture.PACKAGE,'cat','files/download-transfers/queue-v2.db'+suffix],capture_output=True)
+            if p.returncode==0:(Path(str(base)+suffix)).write_bytes(p.stdout)
+        connection=sqlite3.connect(base)
+        rows=connection.execute('select filename,status,bytes,phase from transfers').fetchall();connection.close()
+    grouped={str(size):{} for size in (28,48,100)}
+    for filename,status,bytes_,phase in rows:
+        for size in grouped:
+            if filename.startswith('engine-'+size+'-'):grouped[size][status]=grouped[size].get(status,0)+1
+    result=dict(groups=grouped,rows=[dict(file=r[0],status=r[1],bytes=r[2],phase=r[3]) for r in rows if r[0].startswith('engine-')],
+        files=fixture.adb('shell','run-as',fixture.PACKAGE,'ls','-l','files/downloads')[-14000:],
+        cache=fixture.adb('shell','run-as',fixture.PACKAGE,'du','-sk','no_backup/download-engine-v2'),
+        events=EVENTS[-50:], fixture_network_counts=COUNTS.copy())
+    (root/'download-engine-report.json').write_text(json.dumps(result,indent=2))
+    return json.dumps(result)
+
+
+if __name__=='__main__':
+    import sys
+    {'prepare':prepare,'seed':seed,'report':lambda:print(report())}[sys.argv[1]]()

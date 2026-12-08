@@ -38,6 +38,9 @@ class Handler(SimpleHTTPRequestHandler):
         pass
     def do_GET(self):
         path=unquote(urlsplit(self.path).path)
+        if path.startswith('/engine/'):
+            import download_engine_fixture
+            if download_engine_fixture.handle(self): return
         value=None
         if path=='/manifest.json':
             value=dict(id='org.nuvio.qa.synthetic',version='1.0.0',name='Nuvio Isolated QA',
@@ -50,7 +53,7 @@ class Handler(SimpleHTTPRequestHandler):
             value=dict(meta=next((m for m in metas() if m['id']==ident),None))
         elif path.startswith('/stream/'):
             value=dict(streams=[dict(name='QA Synthetic1080p',title='Authorized generated test pattern',
-                url=f'{BASE}/media/qa-pattern-180.mp4',behaviorHints=dict(filename='QA.Pattern.2025.1080p.mp4'),
+                url=f'{BASE}/engine/renewed.mp4' if 'qa:engine:28:1:5' in path else f'{BASE}/media/qa-pattern-180.mp4',behaviorHints=dict(filename='QA.Pattern.2025.1080p.mp4'),
                 subtitles=[dict(id='qa-en',url=f'{BASE}/media/qa-en.srt',lang='en')])])
         elif path.startswith('/subtitles/'):
             value=dict(subtitles=[dict(id='qa-en',url=f'{BASE}/media/qa-en.srt',lang='en')])

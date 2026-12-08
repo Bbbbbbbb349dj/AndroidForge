@@ -101,6 +101,15 @@ def snapshot(folder, immediate_image=False):
 def perform(action):
     global RECORDING
     op = action['op']
+    if op == 'engine_report':
+        import download_engine_fixture
+        return download_engine_fixture.report()
+    if op == 'process_kill':
+        pid = adb('shell','pidof',PACKAGE).strip()
+        if not re.fullmatch(r'[0-9]+',pid): raise ValueError('Expected one isolated QA application process')
+        return adb('shell','run-as',PACKAGE,'kill','-9',pid)
+    if op == 'screen_power':
+        return adb('shell','input','keyevent','KEYCODE_WAKEUP' if action.get('awake',True) else 'KEYCODE_SLEEP')
     if op == 'launch':
         return adb('shell', 'monkey', '-p', PACKAGE, '-c', 'android.intent.category.LAUNCHER', '1')
     if op == 'tap':
