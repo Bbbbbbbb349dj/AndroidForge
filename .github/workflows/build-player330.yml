@@ -162,6 +162,7 @@ jobs:
             --tests 'com.nuvio.app.features.downloads.BatchEpisodeSourceScanTest' \
             --tests 'com.nuvio.app.features.downloads.BatchSourcePreferenceTest' \
             --tests 'com.nuvio.app.features.downloads.BatchTargetsV125Test' \
+            --tests 'com.nuvio.app.features.downloads.BatchPlanProgressTest' \
             --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player334-batch-tests.log"
       - name: Preserve focused batch-check results
         if: always()
@@ -241,9 +242,10 @@ jobs:
           # Nuvio Player330 —1.33 /334 fixes
           **Separate install:** package `com.nuvio.enhanced.player330`, with a new signing key explicitly authorized by the user. Does not update/overwrite Enhanced320 or Recovery321. Settings/data are not automatically shared.
 
-          Full ARM64 release from the linked source commit. Three focused batch download test classes gate this release (not a broad test suite). Release checks inspect the pinned APK signature, package/version/ABI, ZIP and native ELF alignment. No broad test suites, benchmarks or physical-device certification are claimed.
+          Full ARM64 release from the linked source commit. Four focused batch download test classes gate this release (not a broad test suite). Release checks inspect the pinned APK signature, package/version/ABI, ZIP and native ELF alignment. No broad test suites, benchmarks or physical-device certification are claimed.
 
           Included work:
+          - Large-batch planning checks cover28/48 episodes with bounded concurrency and unavailable sources. Every selected season is scheduled. Overall ready/scanning/waiting/unavailable counts include not-yet-started episodes; Queue cannot silently close the plan while episodes are pending. Partial queueing is explicitly labelled and requires opt-in. Per-episode queue-resolution deadlines prevent one resolver from indefinitely blocking later downloads. These are synthetic planning checks, not a guarantee of live provider availability or physical-device background persistence.
           - Batch episode source choices cancel that episode's scan and free its slot. Each episode has an independent scan job; pending rows are labelled as waiting rather than actively scanning.
           - Five-episode planning can advance past extractors that keep emitting without finishing:12s grace after usable results, with an outer90s no-result budget including provider setup. Partial results are retained. A pending chosen-provider match still receives the full budget rather than stopping on another provider's result.
           - Apply the chosen source across selected episodes and seasons using each episode's own link. Source identity ignores episode/quality decorations, quality is preferred rather than mandatory, known audio variants remain constrained, and a different extractor/extension is not substituted. Open source pickers track incoming results live.

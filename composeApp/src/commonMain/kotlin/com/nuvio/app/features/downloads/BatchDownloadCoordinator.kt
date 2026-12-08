@@ -110,6 +110,13 @@ data class PlannedSeasonEpisodes(
         get() = episodes.count { it.status == EpisodePlanStatus.Ready && it.streamCandidate != null }
 }
 
+data class BatchSourceProgress(
+    val total: Int, val ready: Int, val waiting: Int, val scanning: Int, val missing: Int, val skipped: Int,
+) {
+    val pending: Int get() = waiting + scanning
+    val canQueue: Boolean get() = pending == 0 && ready > 0
+}
+
 data class BatchDownloadPlan(
     val meta: MetaDetails,
     val availableSeasons: List<Int> = emptyList(),
@@ -129,6 +136,29 @@ data class BatchDownloadPlan(
     val totalSelectedCount: Int
         get() = selectedEpisodeKeys.size
 
+    /** Count every selected episode, including seasons whose scans have not started yet. */
+    val sourceProgress: BatchSourceProgress
+        get() {
+            var total = 0; var ready = 0; var waiting = 0; var scanning = 0; var missing = 0; var skipped = 0
+            for (season in seasonsToSource) {
+                val items = seasonPlans[season]?.episodes.orEmpty().associateBy { it.episode }
+                for (episode in episodesBySeason[season].orEmpty()) {
+                    if (!isSingleTitle && episode.batchKey(season) !in selectedEpisodeKeys) continue
+                    total++
+                    val item = items[episode]
+                    when {
+                        item == null -> waiting++
+                        item.isWaitingForScan -> waiting++
+                        item.isScanningMore || item.status == EpisodePlanStatus.Loading -> scanning++
+                        item.status == EpisodePlanStatus.AlreadyDownloaded || item.status == EpisodePlanStatus.AlreadyInProgress -> skipped++
+                        item.status == EpisodePlanStatus.Ready && item.streamCandidate != null -> ready++
+                        else -> missing++
+                    }
+                }
+            }
+            return BatchSourceProgress(total, ready, waiting, scanning, missing, skipped)
+        }
+
     fun isSeasonSelected(season: Int): Boolean =
         episodesBySeason[season].orEmpty().any { it.batchKey(season) in selectedEpisodeKeys }
 
@@ -138,6 +168,17 @@ data class BatchDownloadPlan(
 enum class BatchQueueResult {
     Queued,
     NothingToQueue,
+    StillScanning,
+    MissingSources,
+}
+
+internal fun BatchDownloadPlan.queueBlockReason(allowPartial: Boolean): BatchQueueResult? {
+    val progress = sourceProgress
+    return when {
+        progress.pending > 0 -> BatchQueueResult.StillScanning
+        progress.missing > 0 && !allowPartial -> BatchQueueResult.MissingSources
+        else -> null
+    }
 }
 
 fun batchEpisodeKey(season: Int, episode: Int?): String = "${season}_${episode ?: 0}"
@@ -513,7 +554,8 @@ object BatchDownloadCoordinator {
                 step = BatchDialogStep.SourceSelection(seasonIndex = 0),
             )
         }
-        loadSourcesForSeason(seasonsToSource.first())
+        // Queue every selected season now; the shared semaphore still bounds provider load.
+        seasonsToSource.forEach(::loadSourcesForSeason)
     }
 
     private fun loadSourcesForSeason(season: Int) {
@@ -825,21 +867,23 @@ object BatchDownloadCoordinator {
     }
 
     /** Closes the dialog and queues every planned episode that has a source. */
-    fun queuePlan(): BatchQueueResult {
+    fun queuePlan(allowPartial: Boolean = false): BatchQueueResult {
         val plan = _activePlan.value ?: return BatchQueueResult.NothingToQueue
+        // Never cancel 46 pending episodes just because two rows already have links.
+        plan.queueBlockReason(allowPartial)?.let { return it }
         val itemsToQueue = plan.seasonsToSource
             .flatMap { season ->
                 plan.seasonPlans[season]?.episodes.orEmpty().mapNotNull { item ->
                     val key = item.episode.batchKey(season)
                     if (!plan.isSingleTitle && key !in plan.selectedEpisodeKeys) return@mapNotNull null
-                    item.streamCandidate?.let { stream -> BatchQueueItem(season, item.episode, stream) }
+                    item.streamCandidate?.takeIf { item.status == EpisodePlanStatus.Ready }
+                        ?.let { stream -> BatchQueueItem(season, item.episode, stream) }
                 }
             }
             .sortedWith(compareBy({ it.episode.season ?: 0 }, { it.episode.episode ?: 0 }))
 
-        closePlan()
         if (itemsToQueue.isEmpty()) return BatchQueueResult.NothingToQueue
-
+        closePlan()
         BatchDownloadQueuer.queue(plan.meta, itemsToQueue)
         return BatchQueueResult.Queued
     }

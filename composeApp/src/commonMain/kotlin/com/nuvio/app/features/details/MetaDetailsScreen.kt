@@ -238,7 +238,7 @@ fun MetaDetailsScreen(
         BatchDownloadDialog(
             plan = plan,
             onDismissRequest = BatchDownloadCoordinator::closePlan,
-            onConfirm = { BatchDownloadCoordinator.queuePlan() },
+            onConfirm = { allowPartial -> BatchDownloadCoordinator.queuePlan(allowPartial) },
         )
     }
     val metaScreenSettingsUiState by remember {

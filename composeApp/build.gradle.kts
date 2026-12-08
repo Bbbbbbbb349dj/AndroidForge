@@ -696,7 +696,7 @@ kotlin {
             named("androidHostTest") { kotlin.include("**/MediaResponseValidationIntegrationTest.kt") }
         }
         if (providers.gradleProperty("nuvio.testSuite").orNull == "batchDownloads") {
-            named("commonTest") { kotlin.include("**/BatchEpisodeSourceScanTest.kt", "**/BatchSourcePreferenceTest.kt", "**/BatchTargetsV125Test.kt") }
+            named("commonTest") { kotlin.include("**/BatchEpisodeSourceScanTest.kt", "**/BatchSourcePreferenceTest.kt", "**/BatchTargetsV125Test.kt", "**/BatchPlanProgressTest.kt") }
             named("androidHostTest") { kotlin.include("**/BatchDownloadsNoHostTests.kt") }
         }
         commonTest.dependencies {

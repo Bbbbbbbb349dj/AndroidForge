@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.downloads_preparing_batch
 import nuvio.composeapp.generated.resources.downloads_batch_ready
 import nuvio.composeapp.generated.resources.Res
@@ -54,7 +55,9 @@ internal object BatchDownloadQueuer {
                 if (ProfileRepository.activeProfileId != startingProfileId) break
                 val target = meta.batchTargetFor(item.episode, item.season)
                 val resolution = try {
-                    resolveDownloadableStream(item.stream, target)
+                    // A resolver that never returns must not block all remaining28/48 episodes.
+                    withTimeoutOrNull(90_000L) { resolveDownloadableStream(item.stream, target) }
+                        ?: StreamCandidateResolution.Failed("Source resolution timed out; remaining episodes will continue")
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {

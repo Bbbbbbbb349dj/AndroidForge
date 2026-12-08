@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,6 +41,34 @@ class BatchEpisodeSourceScanTest {
         assertEquals((5..9).toSet(), results.keys)
         results.forEach { (ep, streams) -> assertEquals("https://fixture.invalid/episode-$ep", streams.single().url) }
         assertEquals(2, slots.availablePermits)
+    }
+
+    @Test fun twentyEightAndFortyEightEpisodeBatchesSettleWithoutExceedingScanConcurrency() = runTest {
+        for (count in listOf(28, 48)) {
+            val slots = Semaphore(2)
+            var active = 0
+            var peak = 0
+            val settled = mutableMapOf<Int, List<StreamItem>>()
+            (1..count).forEach { episode -> launch {
+                slots.withPermit {
+                    active++; peak = maxOf(peak, active)
+                    try {
+                        settled[episode] = scanBatchEpisodeSources(90_000, 1_000, { it.isNotEmpty() }, {}) { progress ->
+                            // One genuinely unavailable episode gets its full bounded budget.
+                            if (episode != 3) progress(listOf(link(episode)))
+                            awaitCancellation()
+                        }
+                    } finally { active-- }
+                }
+            } }
+            advanceUntilIdle()
+            assertEquals(count, settled.size)
+            assertTrue(settled.getValue(3).isEmpty())
+            assertEquals(count - 1, settled.values.count { it.isNotEmpty() })
+            assertEquals(2, peak)
+            assertEquals(0, active)
+            assertEquals(2, slots.availablePermits)
+        }
     }
 
     @Test fun cancellingChosenEpisodeImmediatelyReleasesSlotForNextEpisode() = runTest {

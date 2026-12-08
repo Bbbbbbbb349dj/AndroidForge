@@ -92,7 +92,7 @@ fun BatchDownloadDialog(
     plan: BatchDownloadPlan,
     isEpisodeWatched: (MetaVideo) -> Boolean = { false },
     onDismissRequest: () -> Unit,
-    onConfirm: () -> Unit,
+    onConfirm: (allowPartial: Boolean) -> Unit,
 ) {
     var overrideTargetItem by remember { mutableStateOf<PlannedEpisodeItem?>(null) }
 
@@ -374,7 +374,7 @@ private fun SourceSelectionDialog(
     plan: BatchDownloadPlan,
     seasonIndex: Int,
     onDismissRequest: () -> Unit,
-    onConfirm: () -> Unit,
+    onConfirm: (allowPartial: Boolean) -> Unit,
     onOverrideClicked: (PlannedEpisodeItem) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -382,6 +382,7 @@ private fun SourceSelectionDialog(
     val currentSeason = plan.seasonsToSource[seasonIndex]
     val currentSeasonPlan = plan.seasonPlans[currentSeason]
     val isPlanning = currentSeasonPlan?.isPlanning == true
+    val progress = plan.sourceProgress
 
     val dialogTitle = if (plan.isSingleTitle) {
         plan.meta.name
@@ -479,6 +480,13 @@ private fun SourceSelectionDialog(
                 }
             }
 
+            Text(
+                "${progress.ready}/${progress.total} ready · ${progress.scanning} scanning · ${progress.waiting} waiting" +
+                    if (progress.missing > 0 || progress.skipped > 0) " · ${progress.missing} unavailable · ${progress.skipped} already downloaded/queued" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textSecondary,
+            )
+
             BatchSourceFilterBar(
                 selected = plan.sourceFilter,
                 nuvioCount = nuvioStreamCount,
@@ -500,7 +508,7 @@ private fun SourceSelectionDialog(
             ) {
                 items(
                     items = episodes,
-                    key = { it.episode.id.ifBlank { "${it.episode.season}_${it.episode.episode}" } },
+                    key = { it.episode.batchKey(currentSeason) },
                 ) { item ->
                     EpisodeSourcePlanRow(
                         item = item,
@@ -535,7 +543,7 @@ private fun SourceSelectionDialog(
                 style = DialogButtonStyle.Secondary,
             )
 
-            val totalReadyAcrossPlan = plan.seasonPlans.values.sumOf { it.readyToDownloadCount }
+            val totalReadyAcrossPlan = progress.ready
             if (!isLastSeason && !plan.isSingleTitle) {
                 DialogButton(
                     text = stringResource(Res.string.downloads_next_season),
@@ -546,15 +554,15 @@ private fun SourceSelectionDialog(
                 )
             } else {
                 DialogButton(
-                    text = if (totalReadyAcrossPlan > 0 && !plan.isSingleTitle) {
-                        "${stringResource(Res.string.downloads_action_queue)} ($totalReadyAcrossPlan)"
-                    } else {
-                        stringResource(Res.string.downloads_action_queue)
+                    text = when {
+                        progress.pending > 0 -> "Finding sources (${progress.total - progress.pending}/${progress.total})"
+                        progress.missing > 0 -> "Queue $totalReadyAcrossPlan ready only (${progress.missing} unavailable)"
+                        else -> "${stringResource(Res.string.downloads_action_queue)} ($totalReadyAcrossPlan)"
                     },
-                    onClick = onConfirm,
+                    onClick = { onConfirm(progress.missing > 0) },
                     style = DialogButtonStyle.Primary,
-                    enabled = totalReadyAcrossPlan > 0,
-                    loading = isPlanning && totalReadyAcrossPlan == 0,
+                    enabled = progress.canQueue,
+                    loading = progress.pending > 0,
                 )
             }
         }
