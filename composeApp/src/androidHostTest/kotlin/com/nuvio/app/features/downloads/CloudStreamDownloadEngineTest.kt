@@ -28,8 +28,9 @@ class CloudStreamDownloadEngineTest {
         item, FileDownloadSink(output), null, downloadHttpClient.newBuilder().readTimeout(2, TimeUnit.SECONDS).build(),
         onHeaders = { _, _ -> }, onProgress = { _, _ -> }, onPhase = { synchronized(phases) { phases += it } })
     private fun backend(root: File) = CloudStreamDownloadBackend(RuntimeEnvironment.getApplication(), root)
-    private class Origin(val bytes: ByteArray, val validator: Boolean = true) : Dispatcher() {
+    private class Origin(@Volatile var bytes: ByteArray, val validator: Boolean = true) : Dispatcher() {
         val requests = ConcurrentHashMap<String, Int>()
+        @Volatile var etag = "\"cloudstream-fixture-v1\""
         @Volatile var disconnect = false
         @Volatile var stall = false
         override fun dispatch(request: RecordedRequest): MockResponse {
@@ -39,7 +40,7 @@ class CloudStreamDownloadEngineTest {
             val start = parsed?.groupValues?.get(1)?.toInt() ?: 0
             val end = minOf(parsed?.groupValues?.get(2)?.toIntOrNull() ?: bytes.lastIndex, bytes.lastIndex)
             val response = MockResponse().setHeader("Content-Type", "video/mp4")
-            if (validator) response.setHeader("ETag", "\"cloudstream-fixture-v1\"")
+            if (validator) response.setHeader("ETag", etag)
             if (parsed != null) response.setResponseCode(206).setHeader("Content-Range", "bytes $start-$end/${bytes.size}")
             response.setBody(Buffer().write(bytes, start, end-start+1))
             if (end > start && disconnect) { disconnect = false; response.setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY) }
@@ -74,17 +75,77 @@ class CloudStreamDownloadEngineTest {
         } }
     }
 
-    @Test fun validatorlessPartialSettlesWithoutWholePrefixNetworkReread(): Unit = runBlocking {
+    @Test fun validatorlessSameUrlPartialResumesWithoutWholePrefixNetworkReread(): Unit = runBlocking {
+        withTimeout(20_000) { MockWebServer().use { server ->
+            val bytes = ByteArray(6*1024*1024) { (it % 239).toByte() }
+            val origin = Origin(bytes, validator = false).apply { disconnect = true }
+            server.dispatcher = origin
+            val root = temporary.newFolder(); val output = File(temporary.newFolder(), "result")
+            val execution = request(item(server.url("/video").toString()), output)
+            assertFailsWith<IOException> { backend(root).transfer(execution) }
+            assertTrue(output.length() > 0)
+            val zeroBodyRequests = origin.requests.filterKeys { it.startsWith("bytes=0-") && it != "bytes=0-0" }.values.sum()
+            backend(root).transfer(execution)
+            assertContentEquals(bytes, output.readBytes())
+            assertEquals(zeroBodyRequests, origin.requests.filterKeys { it.startsWith("bytes=0-") && it != "bytes=0-0" }.values.sum())
+            assertTrue(origin.requests.keys.any { it.startsWith("bytes=") && !it.startsWith("bytes=0-") })
+        } }
+    }
+
+    @Test fun validatorlessFreshSourceDownloadsNormally(): Unit = runBlocking {
+        withTimeout(20_000) { MockWebServer().use { server ->
+            val bytes = ByteArray(500_000) { (it % 251).toByte() }
+            server.dispatcher = Origin(bytes, validator = false)
+            val output = File(temporary.newFolder(), "result")
+            backend(temporary.newFolder()).transfer(request(item(server.url("/video").toString()), output))
+            assertContentEquals(bytes, output.readBytes())
+        } }
+    }
+
+    @Test fun validatorlessChangedUrlKeepsPartialAndRefusesMixing(): Unit = runBlocking {
         withTimeout(20_000) { MockWebServer().use { server ->
             val origin = Origin(ByteArray(6*1024*1024) { 17 }, validator = false).apply { disconnect = true }
             server.dispatcher = origin
             val root = temporary.newFolder(); val output = File(temporary.newFolder(), "result")
             val execution = request(item(server.url("/video").toString()), output)
             assertFailsWith<IOException> { backend(root).transfer(execution) }
+            val saved = output.length()
             val bodyRequests = origin.requests.filterKeys { it != "bytes=0-0" }.values.sum()
-            assertFailsWith<DownloadResumeException> { backend(root).transfer(execution) }
+            assertFailsWith<DownloadResumeException> {
+                backend(root).transfer(execution.copy(item = execution.item.copy(sourceUrl = server.url("/changed").toString())))
+            }
+            assertEquals(saved, output.length())
             assertEquals(bodyRequests, origin.requests.filterKeys { it != "bytes=0-0" }.values.sum())
-            assertTrue(root.walk().any { it.name.endsWith(".v3.exo") })
+        } }
+    }
+
+    @Test fun validatorlessChangedLengthKeepsPartialAndRefusesMixing(): Unit = runBlocking {
+        withTimeout(20_000) { MockWebServer().use { server ->
+            val origin = Origin(ByteArray(6*1024*1024) { 17 }, validator = false).apply { disconnect = true }
+            server.dispatcher = origin
+            val root = temporary.newFolder(); val output = File(temporary.newFolder(), "result")
+            val execution = request(item(server.url("/video").toString()), output)
+            assertFailsWith<IOException> { backend(root).transfer(execution) }
+            val saved = output.length()
+            val bodyRequests = origin.requests.filterKeys { it != "bytes=0-0" }.values.sum()
+            origin.bytes = ByteArray(origin.bytes.size + 100) { 42 }
+            assertFailsWith<DownloadResumeException> { backend(root).transfer(execution) }
+            assertEquals(saved, output.length())
+            assertEquals(bodyRequests, origin.requests.filterKeys { it != "bytes=0-0" }.values.sum())
+        } }
+    }
+
+    @Test fun changedStrongValidatorIsStillRejectedWithoutDiscardingBytes(): Unit = runBlocking {
+        withTimeout(20_000) { MockWebServer().use { server ->
+            val origin = Origin(ByteArray(6*1024*1024) { 17 }).apply { disconnect = true }
+            server.dispatcher = origin
+            val root = temporary.newFolder(); val output = File(temporary.newFolder(), "result")
+            val execution = request(item(server.url("/video").toString()), output)
+            assertFailsWith<IOException> { backend(root).transfer(execution) }
+            val saved = output.length()
+            origin.etag = "\"different-release\""
+            assertFailsWith<DownloadResumeException> { backend(root).transfer(execution) }
+            assertEquals(saved, output.length())
         } }
     }
 

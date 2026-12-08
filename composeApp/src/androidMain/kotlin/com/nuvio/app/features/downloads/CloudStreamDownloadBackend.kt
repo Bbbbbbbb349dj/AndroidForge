@@ -147,18 +147,28 @@ internal class CloudStreamDownloadBackend(
         if (saved == 0L && legacyBytes < r.item.downloadedBytes && legacyBytes == 0L) throw DownloadResumeException(
             "Recorded partial data is unavailable. Restore the download location or explicitly restart; progress was not reset.")
         val oldValidator = journal.record.validator ?: r.validator
-        if ((saved > 0 || legacyBytes > 0) && oldValidator == null) throw DownloadResumeException(
-            "This server provides no stable resume validator. Saved data was kept; choose a resumable source or explicitly restart. No full-file reread was performed.")
-        if ((saved > 0 || legacyBytes > 0) && (total != null && expected != null && total != expected || oldValidator != null && oldValidator != validator)) {
+        val sourceIdentity = downloadDigest(r.item.sourceUrl)
+        val hasPartial = saved > 0 || legacyBytes > 0
+        // Many direct-media servers implement exact ranges without ETag/Last-Modified.
+        // Resume their *same checkpointed URL* by range and known length, without replaying
+        // or hashing saved bytes. This is best effort: a same-size replacement at the same
+        // URL cannot be detected without a server validator or the forbidden prefix reread.
+        val sameUrlRangeResume = oldValidator == null && validator == null && supportsRanges &&
+            total != null && expected == total && journal.record.sourceIdentity == sourceIdentity
+        if (hasPartial && (total != null && expected != null && total != expected ||
+                oldValidator != null && oldValidator != validator)) {
             throw DownloadResumeException("The selected file changed. Saved data was retained; choose a matching release or explicitly restart.")
         }
-        val sourceIdentity = downloadDigest(r.item.sourceUrl)
+        if (hasPartial && oldValidator == null && !sameUrlRangeResume) {
+            throw DownloadResumeException(
+                "Cannot resume this partial safely: its original URL, known file size and byte-range support must match when the server has no ETag/Last-Modified. Saved data was kept; no full-file reread was performed.")
+        }
         if (saved > 0 && journal.record.sourceIdentity.isNotEmpty() && journal.record.sourceIdentity != sourceIdentity &&
             (oldValidator == null || oldValidator != validator)) {
             throw DownloadResumeException("The source URL changed without a matching file validator. Saved data was kept; automatic unsafe resume was refused.")
         }
         if (legacyBytes > 0 && !cache.isCached(PROGRESSIVE_KEY, 0, legacyBytes)) {
-            if (oldValidator == null || oldValidator != validator || expected != null && legacyBytes > expected!!) {
+            if ((!sameUrlRangeResume && (oldValidator == null || oldValidator != validator)) || expected != null && legacyBytes > expected!!) {
                 throw DownloadResumeException("Cannot establish the identity of this older partial file without rereading it from origin. It was retained; choose the matching source or explicitly restart.")
             }
             importLocalPartial(r, cache, legacyBytes)

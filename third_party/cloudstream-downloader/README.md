@@ -26,10 +26,14 @@ ports these actual CloudStream routines, rather than merely using its name:
 - HTTP, storage, source identity, progress and cancellation use adapters to the
   existing app queue and Android UIDT/WorkManager lifecycle. No installed
   CloudStream app, CloudStream UI, account or playback engine is required.
-- TLS verification stays enabled. Range offsets/lengths and stable resume
+- TLS verification stays enabled. Range offsets/lengths and available resume
   validators are checked. No whole-prefix origin replay or span hashing occurs.
-  A validatorless or changed partial is kept and refused rather than silently
-  combined with another release or automatically deleted.
+  Servers without ETag/Last-Modified can resume a checkpointed identical URL when
+  its known total length matches and exact byte ranges are supported. This is
+  best effort: a same-size replacement at the same URL is not detectable without
+  server identity metadata or rereading saved bytes. Changed URLs/lengths/known
+  validators, unknown identity/length and ignored resume ranges retain the partial
+  and refuse unsafe appends. Headerless sources keep single-connection transfers.
 - Range requests have exact end boundaries. Truncated final chunks fail rather
   than counting EOF as success. Cancellation propagates, and socket calls close.
 - The upstream progressive pending-data map is bounded with backpressure, using

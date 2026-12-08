@@ -97,7 +97,7 @@ class Media3DownloadEngineTest {
         }
     }
 
-    @Test fun validatorlessChangedReleaseDoesNotMixWithCommittedRanges(): Unit = runBlocking {
+    @Test fun validatorlessChangedSourceUrlDoesNotMixWithCommittedRanges(): Unit = runBlocking {
         withTimeout(20_000) {
             MockWebServer().use { server ->
                 val payload = ByteArray(6 * 1024 * 1024) { (it % 239).toByte() }
@@ -106,7 +106,9 @@ class Media3DownloadEngineTest {
                 val task = item(server.url("/video").toString())
                 assertFailsWith<IOException> { engine(root).transfer(request(task, output)) }
                 fixture.payload = ByteArray(payload.size) { 42 }
-                assertFailsWith<DownloadResumeException> { engine(root).transfer(request(task, output)) }
+                assertFailsWith<DownloadResumeException> {
+                    engine(root).transfer(request(task.copy(sourceUrl = server.url("/different-release").toString()), output))
+                }
                 assertTrue(output.length() < payload.size)
             }
         }
