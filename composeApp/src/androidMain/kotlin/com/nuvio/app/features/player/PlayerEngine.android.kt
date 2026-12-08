@@ -1213,8 +1213,8 @@ private fun ExoPlayerSurface(
 
         fun reportPlayerError(error: PlaybackException) {
             if (startupProgress.snapshot().terminal) return
-            // Initial streaming/local renderer configuration is shared. After an actual
-            // local decoder error, prefer bundled software, then framework software.
+            // Initial streaming/local renderer configuration and actual decoder-error
+            // recovery are shared. Network/read failures never enter this ladder.
             val decoderClassFailure = error.isDecoderFailure() ||
                 (error.localizedMessage ?: error.message)?.contains(
                     Regex(
@@ -1222,7 +1222,7 @@ private fun ExoPlayerSurface(
                         RegexOption.IGNORE_CASE,
                     ),
                 ) == true
-            if (isLocalFileSource && decoderRetryCount < 2 && decoderClassFailure) {
+            if (decoderRetryCount < 2 && decoderClassFailure) {
                 val nextMode = if (decoderRetryCount == 0) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                 decoderRetryCount++
                 Log.w(
