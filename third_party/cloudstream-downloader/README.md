@@ -4,6 +4,8 @@ Upstream: https://github.com/recloudstream/cloudstream
 
 Pinned revision: `90b6d99b5361e56d15506e5fb94200c850a6cf49`
 
+Reference file Git blob: `2bad4e2dcdd93369122755a7792eb07e3625c554` (matches the pinned upstream revision).
+
 License: GPL-3.0 (see `LICENSE`). The unmodified reference file is retained in
 `upstream/DownloadManager.kt`; it is not an Android compilation source directory.
 
@@ -57,6 +59,12 @@ can still defer jobs and impose platform limits; configured slots are not a
 promise of that many simultaneously runnable OS jobs.
 
 ## Validation status
+
+Host run 48146250324/source `3efd742` passed 47 checks, including overlapping
+progressive range requests, saved-prefix resume, HLS/DASH cache-only resource
+access and metadata-only skipping of completed adaptive media. This is not
+decoded-media or device-concurrency certification. See
+`docs/qa/CLOUDSTREAM_FORK_ADAPTIVE_HOST_CHECKS.json`.
 
 Work in progress. This fork has not yet passed the complete API36 acceptance
 matrix or been released in a signed APK. Do not treat the rejected, abandoned

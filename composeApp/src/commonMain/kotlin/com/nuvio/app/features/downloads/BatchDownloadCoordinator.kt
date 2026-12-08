@@ -536,6 +536,7 @@ object BatchDownloadCoordinator {
         val updated = _activePlan.value ?: return
         updated.seasonPlans.forEach { (season, seasonPlan) ->
             seasonPlan.episodes.filter { it.userOverridden && it.streamCandidate != null }.forEach {
+                episodeRescanJobs.remove(season to it.episode)?.cancel()
                 episodeScanJobs.remove(season to it.episode)?.cancel()
             }
         }
