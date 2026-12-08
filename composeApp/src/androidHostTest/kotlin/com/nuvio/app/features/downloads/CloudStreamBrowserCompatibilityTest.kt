@@ -72,6 +72,37 @@ class CloudStreamBrowserCompatibilityTest {
         }
     }
 
+    @Test fun redirectAcrossHostsDoesNotForwardExplicitSessionOrAuthorization(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            val bytes = ByteArray(1000) { 17 }
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.path == "/start") return MockResponse().setResponseCode(302)
+                        .setHeader("Location", server.url("/video").newBuilder().host("127.0.0.1").build())
+                    if (request.getHeader("Cookie") != null || request.getHeader("Authorization") != null)
+                        return MockResponse().setResponseCode(403)
+                    return MockResponse().setHeader("Content-Type", "video/mp4").setBody(Buffer().write(bytes))
+                }
+            }
+            val output = File(temporary.newFolder(), "result")
+            val r = request(server.url("/start").toString(), output)
+            backend().transfer(r.copy(item = r.item.copy(sourceHeaders = mapOf("Cookie" to "private_session=secret-cookie",
+                "Authorization" to "Bearer secret-authorization"))))
+            assertContentEquals(bytes, output.readBytes())
+            val logs = com.nuvio.app.core.logging.InAppLogger.entries.value.filter { it.tag == "DownloadHTTP" }.joinToString { it.message }
+            assertFalse(logs.contains("secret-cookie")); assertFalse(logs.contains("secret-authorization"))
+            assertFalse(logs.contains("/start")); assertFalse(logs.contains("/video"))
+        }
+    }
+
+    @Test fun retryAfterDeltaAndDateAreParsedWithoutLoggingValues() {
+        fun response(value: String) = okhttp3.Response.Builder().request(okhttp3.Request.Builder().url("https://fixture.invalid/").build())
+            .protocol(okhttp3.Protocol.HTTP_1_1).code(429).message("rate limited").header("Retry-After", value).build()
+        assertEquals(2000L, downloadRetryAfter(response("2")))
+        assertEquals(0L, downloadRetryAfter(response("Wed, 21 Oct 2015 07:28:00 GMT")))
+        assertNull(downloadRetryAfter(response("invalid")))
+    }
+
     @Test fun rejectedParallelWorkerDowngradesToOneOpenEndedConnection(): Unit = runBlocking {
         withTimeout(30_000) { MockWebServer().use { server ->
             val bytes = ByteArray(22*1024*1024) { (it % 251).toByte() }
@@ -95,6 +126,25 @@ class CloudStreamBrowserCompatibilityTest {
             assertContentEquals(bytes, output.readBytes())
             assertTrue(openEnded.get() > 0)
         } }
+    }
+
+    @Test fun initialProbeSuccessDoesNotForceRangesOnSmallFile(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            val bytes = ByteArray(100_000) { 17 }
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val range = request.getHeader("Range")
+                    if (range == "bytes=0-0") return MockResponse().setResponseCode(206)
+                        .setHeader("Content-Type", "video/mp4").setHeader("Content-Range", "bytes 0-0/${bytes.size}")
+                        .setBody(Buffer().writeByte(17))
+                    if (range != null) return MockResponse().setResponseCode(403)
+                    return MockResponse().setHeader("Content-Type", "video/mp4").setBody(Buffer().write(bytes))
+                }
+            }
+            val output = File(temporary.newFolder(), "result")
+            backend().transfer(request(server.url("/video").toString(), output))
+            assertContentEquals(bytes, output.readBytes())
+        }
     }
 
     @Test fun stalledTransferDoesNotBlockAnotherActiveDownload(): Unit = runBlocking {

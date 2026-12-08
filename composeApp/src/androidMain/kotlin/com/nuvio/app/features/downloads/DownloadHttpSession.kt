@@ -52,9 +52,20 @@ internal fun downloadHttpDiagnostics(): Interceptor {
             "auth=${request.header("Authorization") != null}")
         try {
             val response = chain.proceed(request)
+            val returnedRange = response.header("Content-Range")?.takeIf {
+                Regex("bytes (?:\\d+-\\d+|\\*)/(?:\\d+|\\*)").matches(it)
+            } ?: "none"
+            val mime = response.header("Content-Type").orEmpty().substringBefore(';').trim().lowercase()
+            val kind = when {
+                mime.startsWith("video/") -> "video"
+                mime.startsWith("audio/") -> "audio"
+                "mpegurl" in mime || "dash+xml" in mime -> "manifest"
+                mime in setOf("text/html", "application/json") -> "error-document"
+                else -> "other"
+            }
             downloadDiagnostic("response", "exchange=$id status=${response.code} headersMs=${elapsed()} " +
                 "redirect=${response.isRedirect} length=${response.body?.contentLength()} " +
-                "partial=${response.code == 206} rangeAdvertised=${response.header("Accept-Ranges").equals("bytes", true)} " +
+                "protocol=${response.protocol} contentKind=$kind returnedRange=$returnedRange partial=${response.code == 206} rangeAdvertised=${response.header("Accept-Ranges").equals("bytes", true)} " +
                 "validator=${response.header("ETag") != null || response.header("Last-Modified") != null} " +
                 "newCookies=${response.headers.values("Set-Cookie").size}")
             response

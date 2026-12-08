@@ -130,9 +130,10 @@ internal class CloudStreamDownloadBackend(
         var supportsRanges = false
         // Servers frequently reject a Range header even though a plain GET works.
         // A failed capability probe must never veto that ordinary browser path.
-        var plainOnly = false
+        val sameCheckpointUrl = journal.record.sourceIdentity == downloadDigest(r.item.sourceUrl)
+        var plainOnly = sameCheckpointUrl && journal.record.progressiveStrategy == "plain-get"
         val probe = try {
-            r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = 0L to 0L)).execute()
+            r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = if (plainOnly) null else 0L to 0L)).execute()
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: IOException) {
             currentCoroutineContext().ensureActive()
@@ -191,14 +192,22 @@ internal class CloudStreamDownloadBackend(
             importLocalPartial(r, cache, legacyBytes)
             if (expected != null) journal.update { it.copy(copyIdentity = "progressive:${expected}", copiedBytes = legacyBytes) }
         }
-        journal.update { it.copy(sourceIdentity = sourceIdentity, total = expected, validator = validator) }
+        journal.update { it.copy(sourceIdentity = sourceIdentity, total = expected, validator = validator,
+            progressiveStrategy = if (plainOnly) "plain-get" else if (sameCheckpointUrl) it.progressiveStrategy else null) }
         r.onHeaders(expected, validator)
+        var singleConnection = true
         val client = r.client.newBuilder().addInterceptor { chain ->
             val original = chain.request()
-            // Media3's cache adapter may synthesize bytes=0-N even for one worker.
-            // Plain mode MUST be an actual unbounded GET, not just parallelConnections=1.
-            if (plainOnly && original.header("Range")?.startsWith("bytes=0-") == true) {
-                chain.proceed(original.newBuilder().removeHeader("Range").removeHeader("If-Range").build())
+            // The cache can bound an upstream request at its next saved span even when
+            // DataSpec is unbounded. Single mode uses open-ended HTTP ranges, closes the
+            // response at the gap boundary and reads the next span locally. No replay of
+            // the committed prefix, deletion of ahead spans or simultaneous sockets.
+            val range = original.header("Range")?.let { Regex("bytes=(\\d+)-\\d*").matchEntire(it) }
+            if (singleConnection && range != null) {
+                val start = range.groupValues[1].toLong()
+                val builder = original.newBuilder().removeHeader("Range").removeHeader("If-Range")
+                if (start > 0L || !plainOnly) builder.header("Range", "bytes=$start-")
+                chain.proceed(builder.build())
             } else chain.proceed(original)
         }.addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())
@@ -234,6 +243,7 @@ internal class CloudStreamDownloadBackend(
             throw DownloadResumeException("This server does not support resume. Saved data was kept; no saved-prefix network replay was attempted.")
         }
         suspend fun runTransfer(startAt: Long, parallel: Boolean): Long {
+            singleConnection = !parallel
             val items = CloudStreamTransfer.streamLazy(startAt, expected, parallel) { start, end ->
                 // An unbounded DataSpec avoids a synthetic bounded range on the single stream.
                 val length = if (parallel) end?.minus(start) ?: C.LENGTH_UNSET.toLong() else C.LENGTH_UNSET.toLong()
@@ -249,7 +259,8 @@ internal class CloudStreamDownloadBackend(
                 } finally { output.fd.sync() }
             }
         }
-        val parallel = supportsRanges && validator != null && (expected ?: 0L) >= CloudStreamTransfer.CHUNK_SIZE * 2
+        val parallel = supportsRanges && validator != null && (expected ?: 0L) >= CloudStreamTransfer.CHUNK_SIZE * 2 &&
+            journal.record.progressiveStrategy !in setOf("single-range", "plain-get")
         downloadDiagnostic("strategy", "mode=${if (parallel) "parallel" else if (plainOnly) "plain-get" else "single-range"} offset=$retained total=$expected")
         val bytes = try { runTransfer(retained, parallel) }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -257,12 +268,15 @@ internal class CloudStreamDownloadBackend(
             currentCoroutineContext().ensureActive()
             val causes = generateSequence<Throwable>(error) { it.cause }.toList()
             // Never turn identity changes or disk/permission failures into a redownload.
-            if (!parallel || causes.any { it is DownloadResumeException && it !is DownloadRangeException }) throw error
+            if (causes.any { it is DownloadResumeException && it !is DownloadRangeException }) throw error
             val http = causes.filterIsInstance<DownloadHttpException>().firstOrNull()
             if (http != null && http.statusCode !in setOf(403, 408, 416, 429, 500, 502, 503, 504)) throw error
             if (error is java.io.FileNotFoundException) throw error
             val committed = r.sink.length()
-            downloadDiagnostic("fallback", "from=parallel to=single offset=$committed status=${http?.statusCode} kind=${error.javaClass.simpleName}")
+            val noSavedBytes = committed == 0L && cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong()) == 0L
+            val rangeRejected = http?.statusCode in setOf(403, 416) || causes.any { it is DownloadRangeException }
+            if (!parallel && (plainOnly || !noSavedBytes || !rangeRejected)) throw error
+            downloadDiagnostic("fallback", "from=${if (parallel) "parallel" else "single-range"} to=single offset=$committed status=${http?.statusCode} kind=${error.javaClass.simpleName}")
             r.onPhase("Server limited parallel connections · continuing with one connection…")
             // All sibling workers have been cancelled/joined by coroutineScope before this point.
             // The cache retains out-of-order spans; the sink is only the contiguous committed prefix.
@@ -272,8 +286,8 @@ internal class CloudStreamDownloadBackend(
                 if (wait > 60_000L) throw error // outer Android retry owns long server cooldowns
                 delay(wait)
             }
-            if (committed == 0L && cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong()) == 0L &&
-                (http?.statusCode in setOf(403, 416) || causes.any { it is DownloadRangeException })) plainOnly = true
+            if (noSavedBytes && rangeRejected) plainOnly = true
+            journal.update { it.copy(progressiveStrategy = if (plainOnly) "plain-get" else "single-range") }
             runTransfer(committed, false)
         }
         if (expected != null && bytes != expected || r.sink.length() != bytes) throw IOException("CloudStream transfer length mismatch; saved data retained")

@@ -23,6 +23,7 @@ internal data class Media3DownloadRecord(
     val validator: String? = null,
     val total: Long? = null,
     val complete: Boolean = false,
+    val progressiveStrategy: String? = null,
     val manifests: Map<String, String> = emptyMap(),
     val spans: Map<String, String> = emptyMap(),
     val adaptiveMime: String? = null,
