@@ -52,7 +52,7 @@ class Handler(SimpleHTTPRequestHandler):
             ident=path.rsplit('/',1)[-1].removesuffix('.json')
             value=dict(meta=next((m for m in metas() if m['id']==ident),None))
         elif path.startswith('/stream/'):
-            value=dict(streams=[dict(name='QA Synthetic1080p',title='Authorized generated test pattern',
+            value=dict(streams=[dict(name='QA Synthetic 1080p',title='Authorized generated test pattern',
                 url=f'{BASE}/engine/renewed.mp4' if 'qa:engine:28:1:5' in path else f'{BASE}/media/qa-pattern-180.mp4',behaviorHints=dict(filename='QA.Pattern.2025.1080p.mp4'),
                 subtitles=[dict(id='qa-en',url=f'{BASE}/media/qa-en.srt',lang='en')])])
         elif path.startswith('/subtitles/'):
@@ -104,6 +104,7 @@ def pref(name,values):
     root=ET.Element('map')
     for key,value in values.items():
         if isinstance(value,bool): ET.SubElement(root,'boolean',name=key,value=str(value).lower())
+        elif isinstance(value,int): ET.SubElement(root,'int',name=key,value=str(value))
         else: ET.SubElement(root,'string',name=key).text=value if isinstance(value,str) else json.dumps(value)
     write_private('shared_prefs/'+name+'.xml',ET.tostring(root,encoding='utf-8',xml_declaration=True))
 

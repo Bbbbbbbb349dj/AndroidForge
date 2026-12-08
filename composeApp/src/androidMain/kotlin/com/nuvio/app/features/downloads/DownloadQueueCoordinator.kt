@@ -27,6 +27,7 @@ internal object DownloadQueueCoordinator {
         DownloadsStorage.initialize(context)
         DownloadNetworkGuard.initialize(context)
         scope.launch {
+            instance.store.importLegacyHistory(context.applicationContext)
             instance.store.transfers.collect { values ->
                 withContext(Dispatchers.Main.immediate) {
                     DownloadsRepository.onPersistentTransfers(values.values.filter { it.ownerProfileId == ProfileRepository.activeProfileId }.map { it.item })

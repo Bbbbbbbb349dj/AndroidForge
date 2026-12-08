@@ -60,6 +60,20 @@ internal class AndroidDownloadStore(
         state.value = state.value + assigned.associateBy { it.item.fileName }
     }
 
+    /** Upgrade queued history as well as formerly running jobs, without opening the Downloads screen. */
+    fun importLegacyHistory(context: android.content.Context) = synchronized(lock) {
+        if (database.rawQuery("SELECT value FROM metadata WHERE name='history-import'", null).use { it.moveToFirst() }) return@synchronized
+        val prefs = context.getSharedPreferences("nuvio_downloads", android.content.Context.MODE_PRIVATE)
+        for (profileId in 1..com.nuvio.app.features.profiles.MAX_PROFILES) {
+            val key = com.nuvio.app.core.storage.ProfileScopedKey.of("downloads_payload", profileId)
+            val raw = prefs.getString(key, null) ?: continue
+            val items = DownloadsCodec.decodePayload(decrypt(raw)).items
+            val folder = prefs.getString(com.nuvio.app.core.storage.ProfileScopedKey.of("download_location_uri", profileId), null)
+            importQueue(items, profileId, folder)
+        }
+        database.execSQL("INSERT OR REPLACE INTO metadata VALUES ('history-import','1')")
+    }
+
     fun command(item: DownloadItem) = synchronized(lock) {
         val old = get(item.fileName) ?: return@synchronized
         if (old.item.status == DownloadStatus.Completed) return@synchronized

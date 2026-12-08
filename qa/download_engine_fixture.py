@@ -67,7 +67,7 @@ def items():
                 elif number==8: url=f'{fixture.BASE}/engine/video.mp4';audio=f'{fixture.BASE}/engine/audio.m4a'
             item=dict(id=name,contentType='series',parentMetaId=f'qa:engine:{count}',parentMetaType='series',
                 videoId=f'qa:engine:{count}:1:{number}',title=f'QA Engine Batch {count}',seasonNumber=1,episodeNumber=number,
-                episodeTitle=f'Episode {number}',streamTitle='QA Synthetic1080p',providerName='Nuvio Isolated QA',
+                episodeTitle=f'Episode {number}',streamTitle='QA Synthetic 1080p',providerName='Nuvio Isolated QA',
                 providerAddonId='org.nuvio.qa.synthetic',sourceUrl=url,sourceAudioUrl=audio,streamFormat=kind,
                 fileName=name+'.mp4',status='Paused',createdAtEpochMs=now+len(result),updatedAtEpochMs=now,
                 sourceProfileId=1,sourceAccountId='local_user',sourceResolvedAtEpochMs=now)
@@ -87,8 +87,8 @@ def seed():
     old=json.loads(next(x.text for x in xml if x.get('name')=='downloads_payload_1'))
     old['items'] += items()
     fixture.pref('nuvio_downloads',{'downloads_payload_1':old})
-    fixture.pref('nuvio_downloads_settings',{'max_download_concurrency':'3','max_series_episode_concurrency':'3',
-        'max_concurrent_shows':'3','allow_mobile_data_downloads':True})
+    fixture.pref('nuvio_downloads_settings',{'max_download_concurrency':3,'max_series_episode_concurrency':3,
+        'max_concurrent_shows':3,'allow_mobile_data_downloads':True})
     (fixture.DATA/'engine-seed.json').write_text(json.dumps(dict(counts=[28,48,100],accepted=176,
         entry='Paused fixtures imported through existing download history; actual queue starts only through Downloads UI Resume controls.',
         cases={i['id']:i['sourceUrl'].split('/engine/')[-1] for i in items()[:8]}),indent=2))
@@ -123,7 +123,10 @@ def handle(handler):
     handler.end_headers()
     fail=path=='/engine/disconnect.mp4' and end-start>1 and count<=2
     stall=path=='/engine/stall.mp4' and end-start>1 and count<=2
-    with LOCK: EVENTS.append(dict(path=path,range=handler.headers.get('Range'),start=start,end=end,disconnect=fail,stall=stall,time=time.time()))
+    with LOCK:
+        event=dict(path=path,range=handler.headers.get('Range'),start=start,end=end,disconnect=fail,stall=stall,time=time.time())
+        EVENTS.append(event)
+        with (ROOT/'requests.jsonl').open('a') as log: log.write(json.dumps(event)+'\n')
     try:
         with file.open('rb') as media:
             media.seek(start);remaining=end-start+1;sent=0
@@ -155,9 +158,9 @@ def report():
     result=dict(groups=grouped,rows=[dict(file=r[0],status=r[1],bytes=r[2],phase=r[3]) for r in rows if r[0].startswith('engine-')],
         files=fixture.adb('shell','run-as',fixture.PACKAGE,'ls','-l','files/downloads')[-14000:],
         cache=fixture.adb('shell','run-as',fixture.PACKAGE,'du','-sk','no_backup/download-engine-v2'),
-        events=EVENTS[-50:], fixture_network_counts=COUNTS.copy())
+        events=[json.loads(line) for line in (ROOT/'requests.jsonl').read_text().splitlines()][-50:] if (ROOT/'requests.jsonl').exists() else [])
     (root/'download-engine-report.json').write_text(json.dumps(result,indent=2))
-    return json.dumps(result)
+    return json.dumps(dict(groups=grouped, special_cases=[r for r in result['rows'] if r['file'].startswith('engine-28-')][:8], total_records=len(rows), cache=result['cache'], last_requests=result['events'][-12:]))
 
 
 if __name__=='__main__':
