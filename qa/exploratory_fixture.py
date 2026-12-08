@@ -77,7 +77,7 @@ def prepare():
         subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i','testsrc2=size=640x360:rate=24',
             '-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-f','ffmetadata','-i',str(chapters),'-map_metadata','2','-map_chapters','2','-t','180','-c:v','libx264','-preset','ultrafast',
             '-crf','34','-c:a','aac','-b:a','64k','-movflags','+faststart',str(media)],check=True)
-    (DATA/'media'/'qa-en.srt').write_text('1\n00:00:01,000 --> 00:00:08,000\nAuthorized English QA subtitle.\n\n2\n00:00:12,000 --> 00:00:18,000\nSynthetic media, no personal data.\n')
+    (DATA/'media'/'qa-en.srt').write_text('1\n00:00:01,000 --> 00:01:00,000\nAuthorized English QA subtitle.\n\n2\n00:01:05,000 --> 00:02:30,000\nSynthetic media, no personal data.\n')
 
 
 def adb(*args,input=None,binary=False):
