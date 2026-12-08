@@ -86,6 +86,9 @@ def probe(url, label, method='GET', byte_range=None, budget=20, limit=65536):
         # Only constrained protocol metadata is returned; arbitrary header/body text is not published.
         mime = response.getheader('Content-Type', '').split(';')[0].strip().lower()
         report['content_type'] = mime if re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', mime) else 'unknown'
+        report['has_etag'] = bool(response.getheader('ETag'))
+        report['has_last_modified'] = bool(response.getheader('Last-Modified'))
+        report['accepts_byte_ranges_header'] = response.getheader('Accept-Ranges', '').strip().lower() == 'bytes'
         length = response.getheader('Content-Length', '')
         report['content_length'] = int(length) if length.isdigit() else None
         content_range = response.getheader('Content-Range', '')
@@ -178,10 +181,18 @@ def main():
                    probe(url, 'resume_range', byte_range=(1048576,1114111))]
         # Avoid repeated or sustained requests if even the basic media sample is rejected.
         if any(r.get('status') in (200,206) and r.get('received_bytes',0) > 0 and not r.get('error_document') for r in reports):
-            reports.append(probe(url, 'bounded_stream', budget=90, limit=32*1024*1024))
+            reports.append(probe(url, 'bounded_stream', budget=90, limit=4*1024*1024))
             reports.append(probe(url, 'repeated_initial_range', byte_range=(0,65535)))
+            total = reports[0].get('content_length')
+            if isinstance(total, int) and total > 131072:
+                middle = total // 2
+                reports.append(probe(url, 'middle_file_range', byte_range=(middle,middle+65535)))
+                reports.append(probe(url, 'end_file_range', byte_range=(total-65536,total-1)))
+            # A timed resume sample is not simulated by quickly downloading only the first few MiB.
+            time.sleep(60)
+            reports.append(probe(url, 'resume_after_60s_idle', byte_range=(1048576,1114111)))
         result = dict(reports=reports, privacy='URL, redirect URLs, response bodies and media payload omitted',
-                      scope='At most32MiB streaming sample plus small range reads; not a complete episode or Android lifecycle test')
+                      scope='At most4MiB streaming sample plus small ranges and a60s delayed resume; not a complete episode or Android lifecycle test')
         publish('download-source-probe-result-' + run, result)
     except Exception as error:
         publish('download-source-probe-result-' + run, dict(error_type=type(error).__name__))
