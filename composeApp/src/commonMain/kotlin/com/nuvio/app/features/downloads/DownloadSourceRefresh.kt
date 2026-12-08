@@ -1,0 +1,88 @@
+package com.nuvio.app.features.downloads
+
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.player.sanitizePlaybackHeaders
+import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamSourceLoader
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal fun DownloadItem.needsQueuedSourceRefresh(nowMs: Long): Boolean =
+    sourceRefreshPreference != null && sourceProfileId != null && sourceAccountId != null &&
+        (sourceResolvedAtEpochMs <= 0L || nowMs - sourceResolvedAtEpochMs >= 300_000L)
+
+/** Never use another profile's provider/account configuration to renew a queued link. */
+internal object DownloadSourceRefresh {
+    private val slots = Semaphore(2)
+
+    suspend fun resolve(item: DownloadItem): DownloadItem? {
+        val owner = item.sourceProfileId ?: return null
+        val preference = item.sourceRefreshPreference ?: return null
+        fun ownsRecipe() = owner == ProfileRepository.activeProfileId && item.sourceAccountId != null &&
+            item.sourceAccountId == downloadSourceAccountId()
+        if (!ownsRecipe()) return null
+        return try {
+            withTimeoutOrNull(90_000L) {
+                slots.withPermit {
+                    if (!ownsRecipe()) return@withPermit null
+                    val meta = MetaDetails(id = item.parentMetaId, type = item.parentMetaType, name = item.title,
+                        imdbId = item.subtitleIdentity?.imdbId)
+                    val streams = scanBatchEpisodeSources(
+                        timeoutMs = 85_000L, resultGraceMs = 0L,
+                        isUsable = { renewedDownloadSource(item, it, DownloadsClock.nowEpochMs()) != null },
+                        onProgress = {},
+                    ) { progress ->
+                        StreamSourceLoader.loadStreams(
+                            type = item.contentType, videoId = item.videoId, season = item.seasonNumber,
+                            episode = item.episodeNumber, embeddedStreams = emptyList(), timeoutMs = 85_000L,
+                            meta = meta, parentMetaId = item.parentMetaId, forceRefresh = true, onProgress = progress,
+                            includeAddon = { false }, includePlugin = { it.equals(preference.addonName, ignoreCase = true) },
+                        )
+                    }
+                    if (!ownsRecipe()) return@withPermit null
+                    renewedDownloadSource(item, streams, DownloadsClock.nowEpochMs())
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null // Caller retains the old link or reports the access failure; never switches provider.
+        }
+    }
+}
+
+/** A refreshed URL is not permission to change quality, episode, provider or partial-file identity. */
+internal fun renewedDownloadSource(item: DownloadItem, streams: List<StreamItem>, nowMs: Long): DownloadItem? {
+    val preference = item.sourceRefreshPreference ?: return null
+    val oldKind = downloadTransportKind(item.streamFormat, item.sourceUrl, item.sourceAudioUrl)
+    // Resuming a new adaptive manifest safely requires segment/representation identity, not byte offsets.
+    if (item.downloadedBytes > 0L && oldKind != "direct") return null
+    val stream = streams.firstOrNull {
+        preference.matches(it) && preference.prefers(it) && isDownloadableDirectUrl(it.playableDirectUrl) &&
+            downloadTransportKind(it.streamType, it.playableDirectUrl.orEmpty(), it.behaviorHints.audioUrl) == oldKind
+    } ?: return null
+    return item.copy(
+        sourceUrl = requireNotNull(stream.playableDirectUrl),
+        sourceHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request),
+        sourceResponseHeaders = sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
+        sourceAudioUrl = stream.behaviorHints.audioUrl,
+        sourceSubtitles = stream.externalSubtitles,
+        sourceResolvedAtEpochMs = nowMs,
+        // Preserve the original source title verbatim for notifications and preserve partial progress.
+    )
+}
+
+private fun downloadTransportKind(format: String?, url: String, audioUrl: String?): String = when {
+    audioUrl != null -> "paired"
+    format.equals("hls", true) || url.substringBefore('?').endsWith(".m3u8", true) -> "hls"
+    format.equals("dash", true) || url.substringBefore('?').endsWith(".mpd", true) -> "dash"
+    else -> "direct"
+}
+
+internal fun downloadSourceAccountId(): String =
+    (com.nuvio.app.core.auth.AuthRepository.state.value as? com.nuvio.app.core.auth.AuthState.Authenticated)
+        ?.userId ?: "local_user"

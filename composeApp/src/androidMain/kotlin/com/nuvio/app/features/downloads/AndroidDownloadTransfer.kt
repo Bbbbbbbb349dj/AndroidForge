@@ -20,8 +20,9 @@ import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.buffer
 
-// Budget memory, not episodes: Unlimited transfers remain independently active. A permit
+// Bound adaptive buffers independently of the user's transfer concurrency setting. A permit
 // includes fetch/decrypt/write so queued segment byte arrays cannot accumulate per episode.
 private val hlsBufferPermits = Semaphore(4)
 
@@ -30,6 +31,7 @@ internal val downloadHttpClient = com.nuvio.app.core.network.SharedOkHttpClient.
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
+    .addNetworkInterceptor(downloadProgressInterceptor())
     .followRedirects(true)
     .followSslRedirects(true)
     .dispatcher(okhttp3.Dispatcher().apply {
@@ -555,4 +557,30 @@ internal fun parseDownloadContentRange(value: String): Pair<Long, Long?>? {
     val total = match.groupValues[3].toLongOrNull()
     if (end < start || (total != null && end >= total)) return null
     return start to total
+}
+
+internal fun downloadProgressInterceptor(
+    nowMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+): okhttp3.Interceptor = okhttp3.Interceptor { chain ->
+    val response = chain.proceed(chain.request())
+    val body = response.body
+    if (body == null) response else {
+        // Per response, so waiting for an HLS buffer permit cannot trigger a false stall.
+        // A server sending a tiny trickle must not evade readTimeout indefinitely.
+        val progress = DownloadProgressWindow(nowMs())
+        val watched = object : okio.ForwardingSource(body.source()) {
+            override fun read(sink: okio.Buffer, byteCount: Long): Long {
+                val count = super.read(sink, byteCount)
+                if (count >= 0L && progress.isStalled(count, nowMs())) {
+                    throw IOException("Source stalled: less than 64 KiB received in 3 minutes. Partial data was kept; retry or select another source.")
+                }
+                return count
+            }
+        }.buffer()
+        response.newBuilder().body(object : okhttp3.ResponseBody() {
+            override fun contentType() = body.contentType()
+            override fun contentLength() = body.contentLength()
+            override fun source(): okio.BufferedSource = watched
+        }).build()
+    }
 }

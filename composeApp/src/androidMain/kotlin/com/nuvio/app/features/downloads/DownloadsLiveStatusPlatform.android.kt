@@ -150,9 +150,9 @@ internal actual object DownloadsLiveStatusPlatform {
 
         val notificationBuilder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
-            .setContentTitle(item.title)
+            .setContentTitle(item.notificationSourceTitle)
             .setContentText(subtitle)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(subtitle))
+            .setStyle(NotificationCompat.BigTextStyle().bigContentTitle(item.notificationSourceTitle).bigText("${item.notificationSourceTitle}\n$subtitle"))
             .setOnlyAlertOnce(true)
             .setContentIntent(launchPendingIntent)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
@@ -226,11 +226,8 @@ internal actual object DownloadsLiveStatusPlatform {
     private fun buildSubtitle(item: DownloadItem): String {
         // Section 9: "Title — S04E01 / Source: Provider | 1080p | SUB / progress".
         val sourceLine = item.sourceInfoLine
-        val detail = when {
-            sourceLine.isBlank() -> item.displaySubtitle
-            item.displaySubtitle.isBlank() -> sourceLine
-            else -> "${item.displaySubtitle}\n$sourceLine"
-        }
+        val episode = listOfNotNull(item.seasonNumber?.let { "S$it" }, item.episodeNumber?.let { "E$it" }).joinToString(" ")
+        val detail = listOf(item.title, episode, item.displaySubtitle, sourceLine).filter { it.isNotBlank() }.joinToString(" · ")
         return when (item.status) {
             DownloadStatus.Downloading -> {
                 val downloaded = formatBytes(item.downloadedBytes)
@@ -250,9 +247,9 @@ internal actual object DownloadsLiveStatusPlatform {
             }
 
             DownloadStatus.Paused -> runBlocking { getString(Res.string.downloads_live_paused, detail) }
-            DownloadStatus.Failed -> item.errorMessage?.takeIf { it.isNotBlank() } ?: runBlocking { getString(Res.string.downloads_live_failed) }
-            DownloadStatus.Completed -> runBlocking { getString(Res.string.downloads_live_completed) }
-            DownloadStatus.Queued -> runBlocking { getString(Res.string.downloads_status_queued) }
+            DownloadStatus.Failed -> "$detail\n${item.errorMessage?.takeIf { it.isNotBlank() } ?: runBlocking { getString(Res.string.downloads_live_failed) }}"
+            DownloadStatus.Completed -> "$detail\n${runBlocking { getString(Res.string.downloads_live_completed) }}"
+            DownloadStatus.Queued -> "$detail\n${runBlocking { getString(Res.string.downloads_status_queued) }}"
         }
     }
 

@@ -296,6 +296,10 @@ object DownloadsRepository {
             providerAddonId = stream.addonId,
             bingeGroup = stream.behaviorHints.bingeGroup?.trim()?.takeIf { it.isNotEmpty() },
             sourceUrl = sourceUrl,
+            sourceRefreshPreference = if (stream.isCloudStreamBatchSource()) BatchSourcePreference.from(stream) else null,
+            sourceProfileId = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
+            sourceAccountId = downloadSourceAccountId(),
+            sourceResolvedAtEpochMs = now,
             sourceAudioUrl = stream.behaviorHints.audioUrl,
             streamFormat = stream.streamType,
             subtitleIdentity = stream.behaviorHints.subtitleIdentity ?: com.nuvio.app.features.player.InternetMediaIdentity(
@@ -420,15 +424,11 @@ object DownloadsRepository {
         ensureLoaded()
         val policy = DownloadQueuePolicy.current()
         val items = _uiState.value.items.toMutableList()
-        val started = mutableListOf<DownloadItem>()
-        while (true) {
-            val next = policy.nextToStart(items) ?: break
-            val replacement = next.copy(status = DownloadStatus.Downloading, updatedAtEpochMs = DownloadsClock.nowEpochMs(), errorMessage = null)
-            val index = items.indexOfFirst { it.id == next.id }
-            if (index < 0) break
-            items[index] = replacement
-            started += replacement
-        }
+        val selected = policy.itemsToStart(items)
+        val selectedIds = selected.mapTo(hashSetOf()) { it.id }
+        val started = selected.map { it.copy(status = DownloadStatus.Downloading, updatedAtEpochMs = DownloadsClock.nowEpochMs(), errorMessage = null) }
+        val replacements = started.associateBy { it.id }
+        items.indices.forEach { index -> if (items[index].id in selectedIds) items[index] = replacements.getValue(items[index].id) }
         if (started.isNotEmpty()) {
             publish(items)
             persist()

@@ -281,6 +281,7 @@ internal object StreamSourceLoader {
         includeAddon: (addonName: String) -> Boolean = { true },
         includePlugin: (scraperName: String) -> Boolean = { true },
         includeOtherSourcesWithEmbedded: Boolean = false,
+        forceRefresh: Boolean = false,
     ): List<StreamItem> {
         val streamBadgeRules = StreamBadgeSettingsRepository.snapshot()
         val debridSettings = DebridSettingsRepository.snapshot()
@@ -291,7 +292,7 @@ internal object StreamSourceLoader {
             return present(group).streams
         }
 
-        val targets = resolveTargets(type = type, videoId = videoId, season = season, episode = episode, parentMetaId = parentMetaId)
+        val targets = resolveTargets(type = type, videoId = videoId, season = season, episode = episode, parentMetaId = parentMetaId, forceRefresh = forceRefresh)
         val directCloudRoute = parseCloudStreamRouteId(videoId)
             ?: meta?.id?.takeIf { type.equals("movie", ignoreCase = true) }?.let(::parseCloudStreamRouteId)
         val cloudStreamSearchRequest = if (AppFeaturePolicy.pluginsEnabled) {
@@ -351,6 +352,7 @@ internal object StreamSourceLoader {
                         providerId = directCloudRoute.providerId,
                         providerName = directName,
                         linkData = directCloudRoute.data,
+                        forceRefresh = forceRefresh,
                         onProgress = { partialItems ->
                             if (partialItems.isNotEmpty()) {
                                 emissions.trySend(
@@ -384,7 +386,7 @@ internal object StreamSourceLoader {
         val addonSources = targets.streamAddons.filter { includeAddon(it.addonName) }.map { addon ->
             nextSourceIndex++
             StreamSource(addon.addonName, addon.addonId) {
-                val group = fetchAddonGroup(addon, type, videoId, forceRefresh = false)
+                val group = fetchAddonGroup(addon, type, videoId, forceRefresh = forceRefresh)
                 checkDebridCache(group, targets.streamAddonIds)
             }
         }
@@ -412,6 +414,7 @@ internal object StreamSourceLoader {
                     resolveCloudStreamProviderStreams(
                         providerGroup = csGroup,
                         request = cloudStreamSearchRequest,
+                        forceRefresh = forceRefresh,
                         onProgress = { partialItems ->
                             if (partialItems.isNotEmpty()) {
                                 emissions.trySend(

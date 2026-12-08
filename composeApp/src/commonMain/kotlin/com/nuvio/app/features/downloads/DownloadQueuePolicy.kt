@@ -19,11 +19,26 @@ internal data class DownloadQueuePolicy(
 
     /** The oldest queued download that may start now, or null when none can. */
     fun nextToStart(items: List<DownloadItem>): DownloadItem? {
-        val downloading = items.filter { it.status == DownloadStatus.Downloading }
-        return items
-            .filter { it.status == DownloadStatus.Queued }
-            .sortedWith(queueOrder)
-            .firstOrNull { canStart(it.showKey, downloading) }
+        return itemsToStart(items).firstOrNull()
+    }
+
+    /** One ordered pass, not repeated sorting/scanning for every slot in a 1000-item queue. */
+    fun itemsToStart(items: List<DownloadItem>): List<DownloadItem> {
+        if (!isNetworkAllowed) return emptyList()
+        val running = items.filter { it.status == DownloadStatus.Downloading }
+        var activeCount = running.size
+        val perShow = running.mapNotNull { it.showKey }.groupingBy { it }.eachCount().toMutableMap()
+        val picked = mutableListOf<DownloadItem>()
+        for (item in items.filter { it.status == DownloadStatus.Queued }.sortedWith(queueOrder)) {
+            if (activeCount >= maxDownloads) break
+            val show = item.showKey
+            if (show != null && ((show !in perShow && perShow.size >= maxShows) ||
+                    (perShow[show] ?: 0) >= maxEpisodesPerShow)) continue
+            picked += item
+            activeCount++
+            if (show != null) perShow[show] = (perShow[show] ?: 0) + 1
+        }
+        return picked
     }
 
     companion object {

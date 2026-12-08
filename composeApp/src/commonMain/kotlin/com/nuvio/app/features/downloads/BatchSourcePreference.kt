@@ -4,6 +4,7 @@ import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamBadgePresentation
 
 /** A release/source recipe, NEVER an episode's URL. An extension can return many sources. */
+@kotlinx.serialization.Serializable
 data class BatchSourcePreference(
     val addonId: String,
     val addonName: String,

@@ -215,12 +215,21 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 
     suspend fun execute(
-        transfer: AndroidDownloadTransfer,
+        initialTransfer: AndroidDownloadTransfer,
         network: Network? = null,
         onProgress: (AndroidDownloadTransfer) -> Unit,
-    ): Boolean = lock(transfer.item.fileName).withLock {
-        val fileName = transfer.item.fileName
+    ): Boolean = lock(initialTransfer.item.fileName).withLock {
+        val fileName = initialTransfer.item.fileName
+        var transfer = store.get(fileName)?.takeIf { it.generation == initialTransfer.generation } ?: return@withLock false
         if (!isActive(transfer)) return@withLock false
+        if (transfer.item.needsQueuedSourceRefresh(System.currentTimeMillis())) {
+            DownloadSourceRefresh.resolve(transfer.item)?.let { refreshed ->
+                // Do not trust validators across renewed URLs: replay/compare an existing direct prefix.
+                val updated = updateActive(transfer) { it.copy(item = refreshed, validator = null) }
+                if (updated != null) transfer = updated
+            }
+            if (!isActive(transfer)) return@withLock false
+        }
         val destination = File(directory, fileName)
         val client = if (network != null) {
             downloadHttpClient.newBuilder()
@@ -359,6 +368,18 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
+            if (error is DownloadHttpException && error.statusCode in setOf(401, 403, 404, 410) && transfer.retryCount < 4) {
+                val current = store.get(fileName)?.takeIf { it.generation == transfer.generation } ?: return@withLock false
+                val refreshed = DownloadSourceRefresh.resolve(current.item)
+                currentCoroutineContext().ensureActive()
+                if (!isActive(transfer)) return@withLock false
+                if (refreshed != null) {
+                    updateActive(transfer) { it.copy(item = refreshed, validator = null, retryCount = it.retryCount + 1) }
+                    return@withLock true
+                }
+                fail(transfer, IOException("Source access failed (HTTP ${error.statusCode}); no safe matching renewal was available. Partial data was kept. Open sources to reselect, or explicitly restart."))
+                return@withLock false
+            }
             val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
             if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
             else fail(transfer, error)

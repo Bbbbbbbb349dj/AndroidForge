@@ -122,6 +122,10 @@ data class DownloadItem(
     val selectedVideoHeight: Int? = null,
     val selectedAudioLanguage: String? = null,
     val sourceUrl: String,
+    val sourceRefreshPreference: BatchSourcePreference? = null,
+    val sourceProfileId: Int? = null,
+    val sourceAccountId: String? = null,
+    val sourceResolvedAtEpochMs: Long = 0L,
     val sourceHeaders: Map<String, String> = emptyMap(),
     val sourceResponseHeaders: Map<String, String> = emptyMap(),
     val subtitleRequests: List<SubtitleAddonRequest> = emptyList(),
@@ -137,6 +141,9 @@ data class DownloadItem(
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
 ) {
+    /** Preserve the selected source label verbatim, including case, symbols and line breaks. */
+    val notificationSourceTitle: String get() = streamTitle.takeIf { it.isNotBlank() } ?: title
+
     val contentId: String
         get() = parentMetaId.trim().ifBlank { id }
 
