@@ -20,7 +20,7 @@ This is an observation log, **not** an app-wide verification or release acceptan
 
 **Cause:** ProfileSelectionScreen counted the Add Profile tile only when `isEditMode`, even for an empty profile list.
 
-**Change:** Also show the tile when `profiles.isEmpty()`; existing populated pickers retain their behavior. **Rebuild/revisit pending.**
+**Change:** Also show the tile when `profiles.isEmpty()`; existing populated pickers retain their behavior. **Rebuilt and revisited on API36:** run `48012372235`, application source `53c315ef3db6f6f1e67398629b1961a88cc5572b`, command `b8d46b3c`: Add Profile is visible immediately without Manage Profiles. Creating QA Explorer enters Home successfully. After image/XML: `evidence/player331-after/guest-add-profile.*`.
 
 ### Downloads label is truncated in five-tab phone navigation
 
@@ -30,7 +30,7 @@ This is an observation log, **not** an app-wide verification or release acceptan
 
 **Cause:** The expanded floating bar reserves28dp at each side and each label reserves another4dp per side within equal-width slots.
 
-**Change:** Expanded outer inset16dp and label inset2dp; the collapsed bar keeps its original58dp outer inset. **Rebuild/revisit pending.** No player/decoder change made for this issue.
+**Change:** Expanded outer inset16dp and label inset2dp; the collapsed bar keeps its original58dp outer inset. **Rebuilt and revisited on API36:** run `48012372235`, same application source, command `cba85838-05`: selected Downloads label is fully readable. After image/XML: `evidence/player331-after/downloads-readable-navigation.*`. No player/decoder change made for this issue.
 
 ### Synthetic profile loads real UI content
 
@@ -52,4 +52,11 @@ Downloads storage accepts the legacy plaintext payload form and migrates on save
 
 ## Still required
 
-Updated-source build and emulator revisits; player eight-action overflow/timestamps/material/settings; subtitles and downloaded episode/skip behavior; collections/folder layouts and import; remaining settings/search/navigation/orientation exploration; relevant after evidence; final signed release APK retaining the pinned Player330 identity. Compilation alone does not satisfy any of these runtime checks.
+Further runtime exploration of player eight-action overflow/timestamps/material/settings; subtitles and downloaded episode/skip behavior; collections/folder layouts and import; remaining settings/search/navigation/orientation exploration; relevant after evidence; final signed release APK retaining the pinned Player330 identity. Compilation alone does not satisfy any of these runtime checks.
+
+
+## Rebuild/revisit provenance
+
+Updated x86_64 FullDebug compile-only run `48010177698` completed successfully. Session `48012372235` reused that APK/cache rather than rebuilding. Its newer console infrastructure is at `8c6a225b148c240bf942b596c3240d36a78e1069`; the **application** remains source `53c315ef3db6f6f1e67398629b1961a88cc5572b`. The two UI corrections above were actually observed again, not inferred from compilation.
+
+Signed ARM64 code331 assembly was started separately in run `48013181026`, using the existing pinned Player330 release identity. At the time of this entry it is still running; no new signed APK availability or full-device validation is claimed.
