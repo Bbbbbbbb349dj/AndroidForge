@@ -81,8 +81,24 @@ jobs:
             standalone-apk-${{ runner.os }}-
             renderer-fixtures-${{ runner.os }}-
             source-repair-${{ runner.os }}-
-      - name: Reuse a QA-only debug signer for same-session APK replacement
-        uses: actions/cache@v4
+      - name: Restore the QA-only signer (never a production release key)
+        id: qa-signer
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nuvio-exploratory-debug-signer-v1
+      - name: Create a missing QA signer before any APK cache lookup is used
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.android
+          if [[ ! -f ~/.android/debug.keystore ]]; then
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+              -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+          fi
+      - name: Persist QA signer before the long emulator session
+        if: steps.qa-signer.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
         with:
           path: ~/.android/debug.keystore
           key: nuvio-exploratory-debug-signer-v1
@@ -127,6 +143,18 @@ jobs:
         with:
           path: qa-cached-apk
           key: exploratory-x86-api36-${{ steps.source.outputs.sha }}-v1
+      - name: Normalize cached and newly built QA APK signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          # APK caches predate signer reuse. Never install one with its embedded, potentially
+          # different debug key. Re-sign only this isolated com.nuviodebug.com QA artifact.
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          [[ -n "$APKSIGNER" ]]
+          "$APKSIGNER" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android --out qa-cached-apk/normalized.apk qa-cached-apk/app.apk
+          mv qa-cached-apk/normalized.apk qa-cached-apk/app.apk
+          "$APKSIGNER" verify --print-certs qa-cached-apk/app.apk | tee qa-cached-apk/qa-signer.txt
       - name: Preserve compiled QA APK for same-session app replacement
         uses: actions/upload-artifact@v4
         with:
@@ -134,6 +162,7 @@ jobs:
           path: |
             qa-cached-apk/app.apk
             qa-cached-apk/source-sha.txt
+            qa-cached-apk/qa-signer.txt
           retention-days: 14
       - name: Enable KVM hardware acceleration (ADB remains private)
         run: |

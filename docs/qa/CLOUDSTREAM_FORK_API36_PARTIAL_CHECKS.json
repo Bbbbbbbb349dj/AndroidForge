@@ -1,0 +1,582 @@
+{
+  "status": "partial-not-release-acceptance",
+  "run_id": 48149607744,
+  "workflow_head_sha": "60ce7212a2d6949f3f57487782b6f83e98313c6a",
+  "application_source_sha": "e4d611e64d1ca2bc5a7b4200ede84b7d9699273c",
+  "environment": "API36 x86_64 isolated debug emulator; synthetic local fixtures",
+  "entry": "176 paused fixture rows appended alongside three existing completed rows; Resume all pressed through Downloads UI",
+  "settings": {
+    "total": 8,
+    "per_series": 4,
+    "distinct_shows": 3,
+    "mobile_data": true
+  },
+  "active_observation": {
+    "groups": {
+      "28": {
+        "Queued": 3,
+        "Downloading": 4,
+        "Completed": 19,
+        "Failed": 2
+      },
+      "48": {
+        "Completed": 48
+      },
+      "100": {
+        "Queued": 75,
+        "Completed": 21,
+        "Downloading": 4
+      }
+    },
+    "special_cases": [
+      {
+        "file": "engine-28-001.mp4",
+        "status": "Downloading",
+        "bytes": 98893824,
+        "phase": null
+      },
+      {
+        "file": "engine-28-002.mp4",
+        "status": "Completed",
+        "bytes": 358359,
+        "phase": null
+      },
+      {
+        "file": "engine-28-003.mp4",
+        "status": "Downloading",
+        "bytes": 1440,
+        "phase": null
+      },
+      {
+        "file": "engine-28-004.mp4",
+        "status": "Failed",
+        "bytes": 0,
+        "phase": null
+      },
+      {
+        "file": "engine-28-005.mp4",
+        "status": "Failed",
+        "bytes": 0,
+        "phase": null
+      },
+      {
+        "file": "engine-28-006.mp4",
+        "status": "Completed",
+        "bytes": 359667,
+        "phase": null
+      },
+      {
+        "file": "engine-28-007.mp4",
+        "status": "Completed",
+        "bytes": 359633,
+        "phase": null
+      },
+      {
+        "file": "engine-28-008.mp4",
+        "status": "Completed",
+        "bytes": 359852,
+        "phase": null
+      }
+    ],
+    "media_probes": {
+      "engine-28-002.mp4": {
+        "bytes": 358359,
+        "sha256": "57132fd6f334491abe295a3119d2a6ae1901918484541c69de14bb73ea04a11e",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "8.000000"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.000000"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      },
+      "engine-28-006.mp4": {
+        "bytes": 359667,
+        "sha256": "c394a4a504f75e5c66941e963fa30e0f3a6091286d619bf7dd8a23e9749eef7f",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "7.958333"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.000000"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      },
+      "engine-28-007.mp4": {
+        "bytes": 359633,
+        "sha256": "a2bbe2917a0d20ca1d94c4741fc3d59d53b95058c930c67f2144eb0b5547c1e8",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "8.000000"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.000000"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      },
+      "engine-28-008.mp4": {
+        "bytes": 359852,
+        "sha256": "6184edb06dc58e1dc36b5908d51a6890f0b8ab4191bc5abb1e395f70862bdf67",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "8.000000"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.021333"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      }
+    },
+    "total_records": 179,
+    "cache": "99164\tno_backup/download-engine-v2\n",
+    "last_requests": [
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760834.6653
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760834.7682087
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760834.8318777
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760834.8332314
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760834.9396338
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760835.0481665
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760835.166997
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760835.2928572
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760835.4104612
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760835.5677202
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760835.6857293
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760835.7399635
+      }
+    ]
+  },
+  "completed_observation": {
+    "groups": {
+      "28": {
+        "Completed": 26,
+        "Failed": 2
+      },
+      "48": {
+        "Completed": 48
+      },
+      "100": {
+        "Completed": 100
+      }
+    },
+    "special_cases": [
+      {
+        "file": "engine-28-001.mp4",
+        "status": "Completed",
+        "bytes": 101021655,
+        "phase": null
+      },
+      {
+        "file": "engine-28-002.mp4",
+        "status": "Completed",
+        "bytes": 358359,
+        "phase": null
+      },
+      {
+        "file": "engine-28-003.mp4",
+        "status": "Completed",
+        "bytes": 358359,
+        "phase": null
+      },
+      {
+        "file": "engine-28-004.mp4",
+        "status": "Failed",
+        "bytes": 0,
+        "phase": null
+      },
+      {
+        "file": "engine-28-005.mp4",
+        "status": "Failed",
+        "bytes": 0,
+        "phase": null
+      },
+      {
+        "file": "engine-28-006.mp4",
+        "status": "Completed",
+        "bytes": 359667,
+        "phase": null
+      },
+      {
+        "file": "engine-28-007.mp4",
+        "status": "Completed",
+        "bytes": 359633,
+        "phase": null
+      },
+      {
+        "file": "engine-28-008.mp4",
+        "status": "Completed",
+        "bytes": 359852,
+        "phase": null
+      }
+    ],
+    "media_probes": {
+      "engine-28-002.mp4": {
+        "bytes": 358359,
+        "sha256": "57132fd6f334491abe295a3119d2a6ae1901918484541c69de14bb73ea04a11e",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "8.000000"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.000000"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      },
+      "engine-28-003.mp4": {
+        "bytes": 358359,
+        "sha256": "57132fd6f334491abe295a3119d2a6ae1901918484541c69de14bb73ea04a11e",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "8.000000"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.000000"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      },
+      "engine-28-006.mp4": {
+        "bytes": 359667,
+        "sha256": "c394a4a504f75e5c66941e963fa30e0f3a6091286d619bf7dd8a23e9749eef7f",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "7.958333"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.000000"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      },
+      "engine-28-007.mp4": {
+        "bytes": 359633,
+        "sha256": "a2bbe2917a0d20ca1d94c4741fc3d59d53b95058c930c67f2144eb0b5547c1e8",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "8.000000"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.000000"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      },
+      "engine-28-008.mp4": {
+        "bytes": 359852,
+        "sha256": "6184edb06dc58e1dc36b5908d51a6890f0b8ab4191bc5abb1e395f70862bdf67",
+        "probe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "duration": "8.000000"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "duration": "8.021333"
+            }
+          ]
+        },
+        "decode_exit": 0,
+        "decode_errors": ""
+      }
+    },
+    "total_records": 179,
+    "cache": "48\tno_backup/download-engine-v2\n",
+    "last_requests": [
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760856.6393523
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760856.7871275
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760856.8035302
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760856.8167691
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760857.0480568
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760857.1069722
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760857.4901245
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760857.5857425
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760857.6284132
+      },
+      {
+        "path": "/engine/sample.mp4",
+        "range": "bytes=0-358358",
+        "start": 0,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760857.7697186
+      },
+      {
+        "path": "/engine/stall.mp4",
+        "range": "bytes=0-0",
+        "start": 0,
+        "end": 0,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760872.387952
+      },
+      {
+        "path": "/engine/stall.mp4",
+        "range": "bytes=65536-358358",
+        "start": 65536,
+        "end": 358358,
+        "disconnect": false,
+        "stall": false,
+        "time": 1796760872.9104848
+      }
+    ]
+  },
+  "limitations": [
+    "Downloading status is admission evidence, not a server-side measurement of eight simultaneous active HTTP bodies.",
+    "Batch 28 has 26 completed and two failed: intentional HTTP404 and HTTP410. The latter did not renew; expired-source renewal is NOT passed.",
+    "HLS, DASH and separate audio/video outputs decode with ffmpeg (exit0, H264+AAC); in-app offline playback is not yet accepted.",
+    "Returning Home occurred only after all successful transfers completed; this is NOT a background-transfer recovery test.",
+    "No process-death, reboot, active-transfer network loss, migration or upgrade acceptance.",
+    "A matching-source clean emulator session is not an upgrade test; the previous install-r signature failure remains unresolved.",
+    "Application source predates the subsequent batch-filter workspace change.",
+    "No saved media was read back by the production downloader for verification. External ffprobe/ffmpeg are QA-only output checks."
+  ]
+}
