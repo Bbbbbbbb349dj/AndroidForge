@@ -9,10 +9,21 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class LocalPlaybackMimeTest {
+    @Test fun downloadsProviderAndRawPathsUseTheSameLocalPipeline() {
+        for (url in listOf("content://com.android.providers.downloads.documents/document/msf%3A1",
+            "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fvideo.mkv",
+            "file:///storage/emulated/0/Download/video.mkv", "/storage/emulated/0/Download/video.mkv")) {
+            assertTrue(androidx.media3.common.MediaItem.fromUri(url).isLocalFileSource())
+        }
+        assertFalse(androidx.media3.common.MediaItem.fromUri("https://fixture.invalid/video.mkv").isLocalFileSource())
+    }
+
     @Test fun actualLocalMkvWinsOverOriginalAdaptiveHintsAndWrongExtension() {
         val file = File.createTempFile("local-container-", ".mp4")
         val executor = Executors.newSingleThreadExecutor()

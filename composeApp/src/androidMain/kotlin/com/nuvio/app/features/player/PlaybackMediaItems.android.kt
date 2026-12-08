@@ -32,7 +32,7 @@ private fun inferPlaybackMimeType(
     responseHeaders: Map<String, String>,
     streamType: String?,
 ): String? =
-    if (isLocalUri(url)) {
+    if (isLocalPlaybackUri(url)) {
         // A downloaded/muxed file is a new local representation. Original HLS/DASH
         // and proxy response hints must not override its actual container.
         inferMimeTypeFromLocalContent(url) ?: inferMimeTypeFromPath(url)
@@ -48,7 +48,7 @@ private fun inferPlaybackMimeType(
  * Falls back to the extension based derivation whenever the content cannot be inspected.
  */
 private fun inferMimeTypeFromLocalContent(url: String): String? {
-    if (!isLocalUri(url)) return null
+    if (!isLocalPlaybackUri(url)) return null
     localMimeTypeCache[url]?.let { return it }
     // content:// can be a slow document/cloud provider. A synchronous MediaItem
     // builder must never block the UI waiting for that provider.
@@ -90,7 +90,7 @@ private fun sniffLocalMimeType(url: String): String? {
 private fun readLocalHeaderBytes(url: String): ByteArray? = runCatching {
     val uri = Uri.parse(url)
     when (uri.scheme?.lowercase(Locale.US)) {
-        "file" -> uri.path?.let { path ->
+        null, "file" -> uri.path?.let { path ->
             FileInputStream(File(path)).use { it.readHeaderBytes() }
         }
         "content" -> {

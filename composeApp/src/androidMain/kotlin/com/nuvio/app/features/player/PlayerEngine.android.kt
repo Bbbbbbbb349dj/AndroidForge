@@ -508,7 +508,7 @@ private fun ExoPlayerSurface(
     // Warm local container metadata off the UI thread before creating the engine.
     // Remote streams still prepare immediately, without an extra HEAD/probe request.
     var localHeaderReady by remember(sourceUrl) {
-        mutableStateOf(!sourceUrl.startsWith("file:", true) && !sourceUrl.startsWith("content:", true))
+        mutableStateOf(!isLocalPlaybackUri(sourceUrl))
     }
     LaunchedEffect(sourceUrl) {
         if (!localHeaderReady) {
@@ -4508,18 +4508,9 @@ private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHei
     }
 }
 
-/**
- * A downloaded file is read from disk, so it needs a much smaller buffer than a stream.
- * `content:` URIs that do not come from a download provider point at local files too.
- */
-private fun MediaItem.isLocalFileSource(): Boolean {
-    val uri = localConfiguration?.uri ?: return false
-    return when (uri.scheme?.lowercase()) {
-        "file" -> true
-        "content" -> !uri.authority.orEmpty().contains("downloads", ignoreCase = true)
-        else -> false
-    }
-}
+/** Match DefaultDataSource URI dispatch, not the document provider's name. */
+internal fun MediaItem.isLocalFileSource(): Boolean =
+    localConfiguration?.uri?.toString()?.let(::isLocalPlaybackUri) == true
 
 /**
  * Cheap fingerprint of the player's audio groups and their selection. The full track list is
