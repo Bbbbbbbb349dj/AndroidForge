@@ -71,3 +71,10 @@ At episode end, the controls and three-dot menu remained inspectable. Seven appl
 The synthetic skip button did not appear at6s in the paused episode. Source investigation found a **fixture error**: the generated video is120s, but the app intentionally treats durations below121s as service/error placeholders and suppresses skip actions. This is not evidence of broken offline skip logic. The fixture generator is being corrected to180s with matching persisted duration; no production duration guard is being weakened.
 
 Updated player captures: `evidence/player331-after/offline-movie-playing.jpg`, `offline-episode-overflow.*`, `offline-playback-log-excerpt.txt`. Full recording and logs are preserved in session evidence, not committed as large video files.
+
+
+### Collections and settings actually visited
+
+The same updated session navigated Profile → Layout → Collections. The management page reported2 collections/6 folders, including QA Cinema Shelf and QA Evening Picks. Editing QA Cinema Shelf displayed Tabs/Rows choices, Pin Above Catalogs, Show All Tab, and the seeded folders with Poster/Wide artwork modes and one catalog source each. No personal or production collection was touched and no destructive action was used. This validates persisted schema/UI loading, **not** the full JSON paste/import interaction or every possible layout. Captures: `collections-imported-list.jpg`, `collection-editor.jpg`, and `offline-subtitle-picker.jpg` in the after-evidence folder.
+
+The first updated session was ended normally so full PNGs/XML/logcat and the interaction recording could upload. A further session will reuse the exact same compiled app cache with corrected180s/chaptered synthetic media; another app rebuild is not needed. The repository has Issues disabled, so an issue-comment command transport was not available; no repository feature setting was changed. The authenticated lightweight grouped relay remains the available interaction channel.

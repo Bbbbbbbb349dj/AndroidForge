@@ -116,7 +116,7 @@ def seed():
     for i,m in enumerate(metas()):
         cat=['watching','completed','on_hold','plan_to_watch','dropped','favourites'][i]
         library.append(dict(id=m['id'],type=m['type'],name=m['name'],poster=m['poster'],banner=m['background'],
-            description=m['description'],savedAtEpochMs=now-i*1000,listKeys=['local:'+cat]))
+            description=m['description'],mediaCategory='anime' if i==2 else None,savedAtEpochMs=now-i*1000,listKeys=['local:'+cat]))
         if i<3:
             series=m['type']=='series'; video=m['id']+(':1:1' if series else '')
             progress.append(dict(contentType=m['type'],parentMetaId=m['id'],parentMetaType=m['type'],videoId=video,
