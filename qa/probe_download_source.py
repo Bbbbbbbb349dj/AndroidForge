@@ -183,7 +183,7 @@ def main():
         if any(r.get('status') in (200,206) and r.get('received_bytes',0) > 0 and not r.get('error_document') for r in reports):
             reports.append(probe(url, 'bounded_stream', budget=90, limit=4*1024*1024))
             reports.append(probe(url, 'repeated_initial_range', byte_range=(0,65535)))
-            total = reports[0].get('content_length')
+            total = next((r['returned_range'][2] for r in reports if r.get('returned_range') and r['returned_range'][2]), reports[0].get('content_length'))
             if isinstance(total, int) and total > 131072:
                 middle = total // 2
                 reports.append(probe(url, 'middle_file_range', byte_range=(middle,middle+65535)))
