@@ -49,6 +49,7 @@ internal object MediaRequestScheduler {
         // Interrupt old-network DNS/connect/body work. Owners remain usable for bounded retries.
         obsolete.forEach(Call::cancel)
     }
+    fun hasPlaybackDemand(): Boolean = synchronized(monitor) { starting.isNotEmpty() || buffers.isNotEmpty() }
     fun canPrefetch(owner: Long): Boolean = synchronized(monitor) {
         starting.isEmpty() && (buffers[owner] ?: 0L) >= 5_000L && active.size < 4
     }

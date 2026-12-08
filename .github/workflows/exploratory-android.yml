@@ -108,6 +108,35 @@ jobs:
             rustup target add x86_64-linux-android
             if ! command -v cargo-ndk >/dev/null; then cargo install cargo-ndk --version 3.5.4 --locked; fi
           fi
+      - name: Validate replacement download engine before packaging any candidate
+        if: inputs.compile_only == true
+        working-directory: qa-app-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 \
+            -Pnuvio.testSuite=downloadEngineV2 :composeApp:testAndroidHostTest \
+            --tests 'com.nuvio.app.features.downloads.Media3DownloadEngineTest' \
+            --tests 'com.nuvio.app.features.downloads.DownloadExecution336Test' \
+            --no-daemon --max-workers=2 2>&1 | tee ../qa-engine-tests.log
+      - name: Publish replacement-engine test evidence
+        if: always() && inputs.compile_only == true
+        shell: bash
+        run: |
+          python3 - <<'PYENGINE'
+          import json, os, subprocess, xml.etree.ElementTree as ET
+          from pathlib import Path
+          cases=[]
+          for p in Path('qa-app-source/composeApp/build/test-results/testAndroidHostTest').glob('TEST-*.xml'):
+              root=ET.parse(p).getroot()
+              for case in root.findall('testcase'):
+                  cases.append(dict(name=case.get('classname')+'.'+case.get('name'), status='failure' if case.find('failure') is not None else 'skipped' if case.find('skipped') is not None else 'success', details=''.join(case.itertext())[-4000:]))
+          log=Path('qa-engine-tests.log')
+          record=dict(cases=cases, log_tail=log.read_text()[-24000:] if log.exists() else 'No test log')
+          body=dict(name='replacement-download-engine-validation',head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='neutral',output=dict(title='Replacement engine fixtures',summary='Host engine checks, not physical device certification.',text=json.dumps(record)[-60000:]))
+          subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/check-runs','--method','POST','--input','-'],input=json.dumps(body),text=True,check=True)
+          PYENGINE
       - name: Build only the actual emulator application (no unit/instrumentation suites)
         if: steps.apk-cache.outputs.cache-hit != 'true'
         working-directory: qa-app-source
