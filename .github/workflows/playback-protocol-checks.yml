@@ -2,6 +2,10 @@ name: Playback protocol and state checks
 # Focused real-dependency execution supplements the unfiltered Android host suite.
 on:
   workflow_dispatch:
+    inputs:
+      local_only:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,7 +44,12 @@ jobs:
       - name: Execute actual common production tests with project dependencies
         run: |
           set -o pipefail
-          python3 qa/run_protocol_checks.py 2>&1 | tee protocol-checks.log
+          if [[ '${{ inputs.local_only }}' == true ]]; then
+            ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 -Pnuvio.testSuite=localPlayback \
+              :composeApp:testAndroidHostTest --no-daemon --max-workers=2 2>&1 | tee protocol-checks.log
+          else
+            python3 qa/run_protocol_checks.py 2>&1 | tee protocol-checks.log
+          fi
       - name: Publish actual execution output
         if: always()
         uses: actions/github-script@v7

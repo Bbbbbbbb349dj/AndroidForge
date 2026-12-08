@@ -39,6 +39,23 @@ class PlaybackAdaptiveLoadControlTest {
         }
     }
 
+    @Test fun fullLocalByteBudgetStartsEvenBeforeFiveHundredMilliseconds() {
+        val delegate = DefaultLoadControl.Builder().setTargetBufferBytes(64 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false).build()
+        val control = PlaybackAdaptiveLoadControl(delegate, local = true)
+        val id = PlayerId.UNSET
+        val parameters = LoadControl.Parameters(id, Timeline.EMPTY, MediaSource.MediaPeriodId(Any()),
+            0L, 100_000L, 1f, true, false, C.TIME_UNSET, C.TIME_UNSET)
+        control.onPrepared(id)
+        control.onTracksSelected(parameters, TrackGroupArray.EMPTY, emptyArray<ExoTrackSelection?>())
+        val allocation = control.allocator.allocate()
+        try {
+            assertTrue(delegate.shouldStartPlayback(parameters), "Filled byte budget must allow playback")
+            assertFalse(control.shouldContinueLoading(parameters), "Loader must honor byte budget")
+            assertTrue(control.shouldStartPlayback(parameters), "Do not deadlock local startup waiting for more bytes")
+        } finally { control.allocator.release(allocation); control.onReleased(id) }
+    }
+
     @Test fun allModernMedia3CallbacksAreExplicitlyOverridden() {
         val callbacks = LoadControl::class.java.declaredMethods.filter {
             Modifier.isPublic(it.modifiers) && !Modifier.isStatic(it.modifiers) &&

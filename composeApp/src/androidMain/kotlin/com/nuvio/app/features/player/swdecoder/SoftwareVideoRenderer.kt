@@ -21,6 +21,7 @@ internal class SoftwareVideoRenderer(
     maxDroppedFramesToNotify: Int,
 ) : DecoderVideoRenderer(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify) {
     private var decoder: SoftwareVideoDecoder? = null
+    internal var forceFallback: Boolean = false
 
     override fun getName(): String = TAG
 
@@ -34,7 +35,7 @@ internal class SoftwareVideoRenderer(
         if (!SoftwareVideoDecoder.isAvailable) {
             return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
         }
-        val formatSupport = if (SoftwareVideoDecoder.needsSoftwareDecoding(format)) {
+        val formatSupport = if (forceFallback || SoftwareVideoDecoder.needsSoftwareDecoding(format)) {
             C.FORMAT_HANDLED
         } else {
             C.FORMAT_EXCEEDS_CAPABILITIES

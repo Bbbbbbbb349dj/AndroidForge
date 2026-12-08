@@ -32,10 +32,15 @@ private fun inferPlaybackMimeType(
     responseHeaders: Map<String, String>,
     streamType: String?,
 ): String? =
-    inferMimeTypeFromStreamType(streamType)
-        ?: inferMimeTypeFromResponseHeaders(responseHeaders)
-        ?: inferMimeTypeFromLocalContent(url)
-        ?: inferMimeTypeFromPath(url)
+    if (isLocalUri(url)) {
+        // A downloaded/muxed file is a new local representation. Original HLS/DASH
+        // and proxy response hints must not override its actual container.
+        inferMimeTypeFromLocalContent(url) ?: inferMimeTypeFromPath(url)
+    } else {
+        inferMimeTypeFromStreamType(streamType)
+            ?: inferMimeTypeFromResponseHeaders(responseHeaders)
+            ?: inferMimeTypeFromPath(url)
+    }
 
 /**
  * Local files can carry a misleading extension (downloads keep the extension derived from the

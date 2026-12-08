@@ -63,6 +63,17 @@ class PlaybackStartupProgressTest {
         assertNull(p.deadline())
     }
 
+    @Test fun decoderRebuildClearsOldObservationsWithoutExtendingHardDeadline() {
+        val p = progress()
+        p.tracks(); p.decoder(video = true)
+        now = 10_000; p.decoderRetry()
+        assertFalse(p.snapshot().decoderInitialized)
+        assertFalse(p.snapshot().tracksKnown)
+        assertNull(p.snapshot().videoDecoderInitializedAtMs)
+        now = 90_000
+        assertTrue(assertNotNull(p.deadline()).hardCap)
+    }
+
     @Test fun cancelledSessionCannotBeRevivedByLateCallbacksOrRetry() {
         val old = progress(1)
         val current = progress(2)

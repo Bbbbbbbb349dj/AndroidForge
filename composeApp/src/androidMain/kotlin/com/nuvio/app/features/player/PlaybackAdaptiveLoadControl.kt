@@ -70,6 +70,9 @@ internal class PlaybackAdaptiveLoadControl(
             PlaybackTransferStats.rangeLatencyMs > 800 -> 2500
             else -> 1000
         }
-        return bufferedMs >= target || (PlaybackTransferStats.memoryLow && delegate.shouldStartPlayback(parameters))
+        // A local byte budget may be full before 500 ms of a high-bitrate/10-bit
+        // stream fits. The delegate then stops loading AND explicitly permits start.
+        // Discarding that decision deadlocks startup with initialized decoders but no frame.
+        return bufferedMs >= target || delegate.shouldStartPlayback(parameters)
     }
 }

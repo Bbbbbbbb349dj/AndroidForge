@@ -103,6 +103,15 @@ internal class PlaybackStartupProgress(sessionId: Long, private val clock: () ->
         return snapshot().startupDeadline(clock(), settings.hardCapSeconds * 1000L, settings)
     }
 
+    /** Rebuild renderer observations, not the overall hard deadline or saved media position. */
+    fun decoderRetry() {
+        val now = clock()
+        state.update { if (it.terminal) it else it.copy(stage = PlaybackStartupStage.RECOVERING,
+            stageStartedAtMs = now, lastProgressAtMs = now, decoderInitialized = false,
+            videoDecoderInitializedAtMs = null, audioDecoderInitializedAtMs = null, tracksKnown = false,
+            recoveryStartedAtMs = if (it.playbackEstablished) it.recoveryStartedAtMs ?: now else null) }
+    }
+
     fun retry() {
         val now = clock()
         state.update { if (it.stage == PlaybackStartupStage.CANCELLED || it.stage == PlaybackStartupStage.COMPLETED) it else it.copy(stage = PlaybackStartupStage.RECOVERING,

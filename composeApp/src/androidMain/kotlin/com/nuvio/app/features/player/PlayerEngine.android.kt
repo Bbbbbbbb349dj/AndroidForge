@@ -480,7 +480,6 @@ private fun ExoPlayerSurface(
     val subtitlePresenter = remember(playerSourceKey) { SubtitleCuePresenter { currentSubtitleStyle } }
     var sidecarControllerRef by remember { mutableStateOf<SidecarSubtitleController?>(null) }
     val subtitleStyleGuard = remember { SubtitleStyleGuard() }
-    var decoderPriorityOverride by remember(playerSourceKey) { mutableStateOf<Int?>(null) }
     // Player Core v2: finite decoder ladder — one re-prepare per rung, per source.
     var decoderRetryCount by remember(playerSourceKey) { mutableStateOf(0) }
     var fallbackStartPositionMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
@@ -493,7 +492,13 @@ private fun ExoPlayerSurface(
     val centerMixLevelDb = remember { AtomicInteger(0) }
     val ffmpegAudioRenderer = remember { AtomicReference<FfmpegAudioRenderer?>(null) }
     val nightMode = remember { AtomicReference(playerSettings.effectiveNightMode) }
-    val effectiveDecoderPriority = decoderPriorityOverride ?: playerSettings.decoderPriority
+    val effectiveDecoderPriority = when (decoderRetryCount) {
+        1 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+        2 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+        else -> playerSettings.decoderPriority
+    }
+    val effectiveTunneling = playerSettings.tunnelingEnabled && decoderRetryCount == 0
+    val forceSoftwareVideo = decoderRetryCount == 1
     val volumeBoostAudioProcessor = remember(playerSourceKey) {
         PlayerOutputAudioProcessor(stereoDownmixEnabled = !playerSettings.androidAudioPassthroughEnabled)
     }
@@ -583,7 +588,7 @@ private fun ExoPlayerSurface(
             settings = playerSettings,
             callScope = playbackCallScope,
             defaultRequestHeaders = sanitizedSourceHeaders,
-            bufferedUrls = if (liveStream || useYoutubeChunkedPlayback || isLoopbackPlaybackSource(sourceUrl)) {
+            bufferedUrls = if (isLocalFileSource || liveStream || useYoutubeChunkedPlayback || isLoopbackPlaybackSource(sourceUrl)) {
                 emptySet()
             } else {
                 listOfNotNull(sourceUrl, sourceAudioUrl?.takeIf { it.isNotBlank() })
@@ -612,7 +617,7 @@ private fun ExoPlayerSurface(
                 settings = playerSettings,
                 callScope = indexCalls,
                 defaultRequestHeaders = sanitizedSourceHeaders,
-                bufferedUrls = setOf(sourceUrl),
+                bufferedUrls = if (isLocalFileSource) emptySet() else setOf(sourceUrl),
             ).countingNetworkBytes(networkBytesRead)
         }
     }
@@ -726,6 +731,7 @@ private fun ExoPlayerSurface(
         normalizedStreamType,
         useYoutubeChunkedPlayback,
         effectiveDecoderPriority,
+        decoderRetryCount,
         initialPositionRequestKey,
         liveStream,
         videoEffectsNeeded,
@@ -768,7 +774,8 @@ private fun ExoPlayerSurface(
             audioDelayUsProvider = audioDelayUs::get,
             audioAmplificationDbProvider = audioAmplificationDb::get,
             audioDownmix = audioDownmix,
-            preferAppAudioDecoder = bluetoothOutput,
+            preferAppAudioDecoder = bluetoothOutput || decoderRetryCount > 0,
+            forceSoftwareVideo = forceSoftwareVideo,
             centerMixLevelDbProvider = centerMixLevelDb::get,
             onFfmpegAudioRenderer = ffmpegAudioRenderer::set,
             presentCues = { cues ->
@@ -784,13 +791,16 @@ private fun ExoPlayerSurface(
         )
             .setExtensionRendererMode(effectiveDecoderPriority)
             .setEnableDecoderFallback(true)
-            .setMediaCodecSelector(PlaybackCodecRegistry.get(context).selector)
+            .setMediaCodecSelector(if (decoderRetryCount >= 2) MediaCodecSelector { mime, secure, tunnel ->
+                PlaybackCodecRegistry.get(context).selector.getDecoderInfos(mime, secure, tunnel)
+                    .sortedBy { if (it.softwareOnly) 0 else 1 }
+            } else PlaybackCodecRegistry.get(context).selector)
             .setMapDV7ToHevc(playerSettings.mapDV7ToHevc)
 
         val trackSelector = DefaultTrackSelector(context).apply {
             var parameters = buildUponParameters()
                 .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
-            if (playerSettings.tunnelingEnabled) {
+            if (effectiveTunneling) {
                 parameters = parameters.setTunnelingEnabled(true)
             }
             val captioningManager = context.getSystemService(Context.CAPTIONING_SERVICE)
@@ -823,14 +833,14 @@ private fun ExoPlayerSurface(
         InAppLogger.info(
             "ExoPlayer/Android",
             "Initializing ExoPlayer decoderPriority=${effectiveDecoderPriority.decoderPriorityName()} " +
-                "decoderFallback=true tunneling=${playerSettings.tunnelingEnabled} libass=$useLibass " +
+                "decoderFallback=true tunneling=$effectiveTunneling softwareFallback=$forceSoftwareVideo libass=$useLibass " +
                 "libassRenderMode=$libassRenderMode mapDV7ToHevc=${playerSettings.mapDV7ToHevc}",
         )
 
         val liveAnimeSettings = PlayerSettingsRepository.uiState.value
         val animeUpscaleEnabled = latestAnimeContent.value && liveAnimeSettings.androidAnimeUpscaleEnabled
         val animeLineSharpenEnabled = latestAnimeContent.value && liveAnimeSettings.androidAnimeLineSharpenEnabled
-        val animeVideoEffects = if (playerSettings.tunnelingEnabled) {
+        val animeVideoEffects = if (effectiveTunneling || decoderRetryCount > 0) {
             emptyList()
         } else {
             com.nuvio.app.features.player.anime.AnimeShaders.exoVideoEffects(
@@ -1203,13 +1213,8 @@ private fun ExoPlayerSurface(
 
         fun reportPlayerError(error: PlaybackException) {
             if (startupProgress.snapshot().terminal) return
-            // Nuvio Enhanced Player Core v2: finite decoder ladder for LOCAL/offline files
-            // (streams switch source first at the runtime layer instead). Every decoder-class
-            // failure re-creates ExoPlayer with the next decoder configuration, position
-            // preserved, before any engine switch or user-visible error:
-            //   ON -> OFF  (hardware / framework-software MediaCodec path)
-            //   OFF -> PREFER (extension decoders first, e.g. libgav1)
-            //   two rungs exhausted -> codec-gated engine switch (runtime) -> clear error.
+            // Initial streaming/local renderer configuration is shared. After an actual
+            // local decoder error, prefer bundled software, then framework software.
             val decoderClassFailure = error.isDecoderFailure() ||
                 (error.localizedMessage ?: error.message)?.contains(
                     Regex(
@@ -1218,11 +1223,7 @@ private fun ExoPlayerSurface(
                     ),
                 ) == true
             if (isLocalFileSource && decoderRetryCount < 2 && decoderClassFailure) {
-                val nextMode = if (effectiveDecoderPriority == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF) {
-                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
-                } else {
-                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
-                }
+                val nextMode = if (decoderRetryCount == 0) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                 decoderRetryCount++
                 Log.w(
                     TAG,
@@ -1235,7 +1236,7 @@ private fun ExoPlayerSurface(
                         "cause=${error.cause?.let(InAppLogger::throwableSummary) ?: InAppLogger.throwableSummary(error)}",
                 )
                 fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                decoderPriorityOverride = nextMode
+                startupProgress.decoderRetry()
                 latestOnError.value(null)
                 return
             }
@@ -1742,6 +1743,16 @@ private fun ExoPlayerSurface(
                 override fun startupDeadline(): PlaybackStartupDeadline? = startupProgress.deadline()
                 override fun retry() {
                     if (startupProgress.snapshot().stage == PlaybackStartupStage.CANCELLED) return
+                    val stalledAt = startupProgress.snapshot().stage
+                    if (isLocalFileSource && decoderRetryCount < 2 && stalledAt in setOf(
+                        PlaybackStartupStage.INITIALIZING_DECODER, PlaybackStartupStage.WAITING_FOR_FIRST_FRAME,
+                    )) {
+                        fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        decoderRetryCount++
+                        startupProgress.decoderRetry()
+                        latestOnError.value(null)
+                        return
+                    }
                     startupProgress.retry()
                     InAppLogger.info("ExoPlayer/Android", "control retry positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)}")
                     val resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
@@ -4899,6 +4910,7 @@ private class SubtitleOffsetRenderersFactory(
     private val nightModeProvider: () -> NightMode,
     private val audioDownmix: FfmpegAudioDownmix?,
     private val preferAppAudioDecoder: Boolean,
+    private val forceSoftwareVideo: Boolean,
     private val centerMixLevelDbProvider: () -> Int,
     private val onFfmpegAudioRenderer: (FfmpegAudioRenderer?) -> Unit,
     private val shouldNormalizeCuePositionProvider: () -> Boolean,
@@ -4937,6 +4949,7 @@ private class SubtitleOffsetRenderersFactory(
         allowedVideoJoiningTimeMs: Long,
         out: ArrayList<Renderer>,
     ) {
+        val firstVideoRenderer = out.size
         super.buildVideoRenderers(
             context,
             extensionRendererMode,
@@ -4948,14 +4961,13 @@ private class SubtitleOffsetRenderersFactory(
             out,
         )
         if (extensionRendererMode == EXTENSION_RENDERER_MODE_OFF) return
-        out.add(
-            SoftwareVideoRenderer(
-                allowedVideoJoiningTimeMs,
-                eventHandler,
-                eventListener,
-                MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
-            ),
-        )
+        val software = SoftwareVideoRenderer(
+            allowedVideoJoiningTimeMs, eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+        ).apply { forceFallback = forceSoftwareVideo }
+        // PREFER must mean before MediaCodec, not appended after a FORMAT_HANDLED
+        // platform renderer. OFF leaves the original platform-only behavior intact.
+        if (extensionRendererMode == EXTENSION_RENDERER_MODE_PREFER) out.add(firstVideoRenderer, software)
+        else out.add(software)
     }
 
     override fun buildAudioRenderers(
