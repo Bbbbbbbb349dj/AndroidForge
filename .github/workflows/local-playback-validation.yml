@@ -48,8 +48,18 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 -Pnuvio.localPlaybackMatrix=true \
-            :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest --no-daemon --max-workers=2 2>&1 | tee local-build.log
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 -Pnuvio.localPlaybackMatrix=true \
+              :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest --no-daemon --max-workers=2 2>&1 | tee local-build.log
+            code=${PIPESTATUS[0]}
+            set -e
+            if [[ "$code" == 0 ]]; then exit 0; fi
+            # Retry dependency throttling only, never compilation or playback test failures.
+            if [[ "$attempt" == 3 ]] || grep -q '^e:' local-build.log || ! grep -q '429.*Too Many Requests' local-build.log; then exit "$code"; fi
+            echo 'Maven dependency service requested cooldown; retrying build resolution in 30 seconds'
+            sleep 30
+          done
       - name: Enable private KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
