@@ -1,0 +1,279 @@
+{
+  "source": "User-supplied URL intentionally omitted",
+  "source_sha": "316cc5459efb0ec0e1a83282e976ea35955ffeeb",
+  "run_id": 48172992833,
+  "scope": "Actual integrated backend and fresh-profile Chrome; bounded samples, not complete-file playback or phone lifecycle certification",
+  "evidence": {
+    "reports": [
+      {
+        "probe": "plain_single_connection",
+        "request_method": "GET",
+        "status": 200,
+        "redirects": 0,
+        "headers_ms": 635,
+        "content_type": "video/x-matroska",
+        "has_etag": false,
+        "has_last_modified": false,
+        "accepts_byte_ranges_header": true,
+        "content_length": 794816587,
+        "received_bytes": 4194304,
+        "elapsed_seconds": 0.74,
+        "capped": true,
+        "time_budget_reached": false,
+        "samples": []
+      },
+      {
+        "probe": "initial_range",
+        "request_method": "GET",
+        "requested_range": [
+          0,
+          65535
+        ],
+        "status": 206,
+        "redirects": 0,
+        "headers_ms": 545,
+        "content_type": "video/x-matroska",
+        "has_etag": false,
+        "has_last_modified": false,
+        "accepts_byte_ranges_header": true,
+        "content_length": 65536,
+        "returned_range": [
+          0,
+          65535,
+          794816587
+        ],
+        "range_start_matches": true,
+        "ignored_range": false,
+        "received_bytes": 65536,
+        "elapsed_seconds": 0.55,
+        "capped": true,
+        "time_budget_reached": false,
+        "samples": []
+      },
+      {
+        "probe": "resume_range",
+        "request_method": "GET",
+        "requested_range": [
+          1048576,
+          1114111
+        ],
+        "status": 206,
+        "redirects": 0,
+        "headers_ms": 442,
+        "content_type": "video/x-matroska",
+        "has_etag": false,
+        "has_last_modified": false,
+        "accepts_byte_ranges_header": true,
+        "content_length": 65536,
+        "returned_range": [
+          1048576,
+          1114111,
+          794816587
+        ],
+        "range_start_matches": true,
+        "ignored_range": false,
+        "received_bytes": 65536,
+        "elapsed_seconds": 0.45,
+        "capped": true,
+        "time_budget_reached": false,
+        "samples": []
+      },
+      {
+        "probe": "concurrent_range_0",
+        "request_method": "GET",
+        "requested_range": [
+          0,
+          65535
+        ],
+        "status": 206,
+        "redirects": 0,
+        "headers_ms": 542,
+        "content_type": "video/x-matroska",
+        "has_etag": false,
+        "has_last_modified": false,
+        "accepts_byte_ranges_header": true,
+        "content_length": 65536,
+        "returned_range": [
+          0,
+          65535,
+          794816587
+        ],
+        "range_start_matches": true,
+        "ignored_range": false,
+        "received_bytes": 65536,
+        "elapsed_seconds": 0.56,
+        "capped": true,
+        "time_budget_reached": false,
+        "samples": []
+      },
+      {
+        "probe": "concurrent_range_1",
+        "request_method": "GET",
+        "requested_range": [
+          1048576,
+          1114111
+        ],
+        "status": 206,
+        "redirects": 0,
+        "headers_ms": 541,
+        "content_type": "video/x-matroska",
+        "has_etag": false,
+        "has_last_modified": false,
+        "accepts_byte_ranges_header": true,
+        "content_length": 65536,
+        "returned_range": [
+          1048576,
+          1114111,
+          794816587
+        ],
+        "range_start_matches": true,
+        "ignored_range": false,
+        "received_bytes": 65536,
+        "elapsed_seconds": 0.55,
+        "capped": true,
+        "time_budget_reached": false,
+        "samples": []
+      },
+      {
+        "probe": "concurrent_range_2",
+        "request_method": "GET",
+        "requested_range": [
+          2097152,
+          2162687
+        ],
+        "status": 206,
+        "redirects": 0,
+        "headers_ms": 535,
+        "content_type": "video/x-matroska",
+        "has_etag": false,
+        "has_last_modified": false,
+        "accepts_byte_ranges_header": true,
+        "content_length": 65536,
+        "returned_range": [
+          2097152,
+          2162687,
+          794816587
+        ],
+        "range_start_matches": true,
+        "ignored_range": false,
+        "received_bytes": 65536,
+        "elapsed_seconds": 0.56,
+        "capped": true,
+        "time_budget_reached": false,
+        "samples": []
+      }
+    ],
+    "integrated_exit": 0,
+    "browser_exit": 0,
+    "privacy": "URL, redirect URLs, header/cookie values, bodies and media payload omitted; samples removed",
+    "scope": "Real integrated backend and fresh-profile actual Chrome, bounded samples; not user-session or full-file playback validation",
+    "integrated": [
+      {
+        "mode": "plain-get",
+        "outcome": "sample-limit-reached",
+        "bytes": 4199708,
+        "startOffset": 0,
+        "elapsedMs": 1392,
+        "total": 794816587,
+        "exchanges": [
+          "request exchange=1 method=GET range=none ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "response exchange=1 status=200 headersMs=527 redirect=false length=794816587 protocol=h2 contentKind=video returnedRange=none partial=false rangeAdvertised=true validator=false newCookies=0",
+          "strategy mode=plain-get offset=0 total=794816587",
+          "request exchange=2 method=GET range=none ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "response exchange=2 status=200 headersMs=389 redirect=false length=794816587 protocol=h2 contentKind=video returnedRange=none partial=false rangeAdvertised=true validator=false newCookies=0"
+        ]
+      },
+      {
+        "mode": "adaptive",
+        "outcome": "sample-limit-reached",
+        "bytes": 4200943,
+        "startOffset": 0,
+        "elapsedMs": 1037,
+        "total": 794816587,
+        "exchanges": [
+          "request exchange=1 method=GET range=bytes=0-0 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "response exchange=1 status=206 headersMs=385 redirect=false length=1 protocol=h2 contentKind=video returnedRange=bytes 0-0/794816587 partial=true rangeAdvertised=true validator=false newCookies=0",
+          "strategy mode=parallel offset=0 total=794816587",
+          "request exchange=2 method=GET range=bytes=20971520-31457279 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "request exchange=3 method=GET range=bytes=10485760-20971519 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "request exchange=4 method=GET range=bytes=0-10485759 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "response exchange=3 status=206 headersMs=326 redirect=false length=10485760 protocol=h2 contentKind=video returnedRange=bytes 10485760-20971519/794816587 partial=true rangeAdvertised=true validator=false newCookies=0",
+          "response exchange=4 status=206 headersMs=419 redirect=false length=10485760 protocol=h2 contentKind=video returnedRange=bytes 0-10485759/794816587 partial=true rangeAdvertised=true validator=false newCookies=0",
+          "response exchange=2 status=206 headersMs=422 redirect=false length=10485760 protocol=h2 contentKind=video returnedRange=bytes 20971520-31457279/794816587 partial=true rangeAdvertised=true validator=false newCookies=0"
+        ]
+      },
+      {
+        "mode": "adaptive-resume",
+        "outcome": "sample-limit-reached",
+        "bytes": 8396800,
+        "startOffset": 4200943,
+        "elapsedMs": 1292,
+        "total": 794816587,
+        "exchanges": [
+          "request exchange=1 method=GET range=bytes=0-0 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "response exchange=1 status=206 headersMs=346 redirect=false length=1 protocol=h2 contentKind=video returnedRange=bytes 0-0/794816587 partial=true rangeAdvertised=true validator=false newCookies=0",
+          "strategy mode=parallel offset=4200943 total=794816587",
+          "request exchange=3 method=GET range=bytes=25172463-35658222 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "request exchange=2 method=GET range=bytes=4200943-10485759 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "request exchange=4 method=GET range=bytes=16785408-20971519 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "response exchange=4 status=206 headersMs=352 redirect=false length=4186112 protocol=h2 contentKind=video returnedRange=bytes 16785408-20971519/794816587 partial=true rangeAdvertised=true validator=false newCookies=0",
+          "response exchange=3 status=206 headersMs=467 redirect=false length=10485760 protocol=h2 contentKind=video returnedRange=bytes 25172463-35658222/794816587 partial=true rangeAdvertised=true validator=false newCookies=0",
+          "request exchange=5 method=GET range=bytes=24190976-25172462 ua=true uaKind=okhttp identityEncoding=true referer=false origin=false sessionCookie=false auth=false",
+          "response exchange=2 status=206 headersMs=477 redirect=false length=6284817 protocol=h2 contentKind=video returnedRange=bytes 4200943-10485759/794816587 partial=true rangeAdvertised=true validator=false newCookies=0",
+          "response exchange=5 status=206 headersMs=407 redirect=false length=981487 protocol=h2 contentKind=video returnedRange=bytes 24190976-25172462/794816587 partial=true rangeAdvertised=true validator=false newCookies=0"
+        ]
+      }
+    ],
+    "chrome": {
+      "browser": "actual-headless-Chrome",
+      "profile": "fresh-no-user-session",
+      "exchanges": [
+        {
+          "event": "request",
+          "method": "GET",
+          "range": "none",
+          "ua": true,
+          "referer": false,
+          "origin": false,
+          "sessionCookie": false,
+          "auth": false,
+          "redirect": false,
+          "redirectStatus": null,
+          "uaKind": "chrome",
+          "identityEncoding": false
+        },
+        {
+          "event": "wire-credentials",
+          "sessionCookie": false,
+          "auth": false,
+          "setCookie": false,
+          "status": null
+        },
+        {
+          "event": "wire-credentials",
+          "sessionCookie": false,
+          "auth": false,
+          "setCookie": false,
+          "status": 200
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "length": 794816587,
+          "partial": false,
+          "rangeAdvertised": true,
+          "validator": false,
+          "newCookies": false
+        }
+      ],
+      "navigationExceptionKind": "Error",
+      "downloadStarted": true,
+      "receivedBytes": 44014769,
+      "totalBytes": 794816587,
+      "downloadState": "inProgress",
+      "sampleStop": "context-close",
+      "elapsedMs": 11914,
+      "scope": "Bounded fresh-profile browser download, not the user phone browser/session or completed file validation"
+    }
+  }
+}

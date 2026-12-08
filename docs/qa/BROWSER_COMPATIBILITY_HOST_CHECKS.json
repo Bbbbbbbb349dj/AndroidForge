@@ -1,10 +1,10 @@
 {
-  "source_sha": "d518389e79d67d0c589f1c55fbd45eff09897561",
-  "run_id": 48171163836,
-  "status": "host-regressions-only",
-  "passed": 66,
-  "skipped": 1,
+  "source_sha": "316cc5459efb0ec0e1a83282e976ea35955ffeeb",
+  "run_id": 48172904213,
+  "passed": 67,
   "failures": 0,
+  "skipped": 1,
+  "scope": "Host regressions. Opt-in real-source test skipped here; executed separately in real-source workflow.",
   "cases": [
     {
       "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.pauseAndRetryInvalidateOldExecutionGenerationWithoutDiscardingSavedBytes",
@@ -116,6 +116,10 @@
     },
     {
       "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.rejectedParallelWorkerDowngradesToOneOpenEndedConnection",
+      "status": "success"
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.CloudStreamBrowserCompatibilityTest.rateLimitedProbeIsNotImmediatelyBypassedWithPlainGet",
       "status": "success"
     },
     {

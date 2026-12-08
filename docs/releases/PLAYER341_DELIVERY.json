@@ -1,0 +1,13 @@
+{
+  "version": "1.39",
+  "version_code": 341,
+  "source_sha": "be1135bc78a025921171e8d2625b323877d46c65",
+  "build_run_id": 48173350996,
+  "build_conclusion": "success",
+  "package": "com.nuvio.enhanced.player330",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build341-apk",
+  "apk_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build341-apk/Nuvio-Player330-v1.39-full-arm64-v8a-release.apk",
+  "validation": "Signed test prerelease. 67 host regressions passed; actual-source plain, parallel and interrupted-resume samples succeeded. Complete-file playback and full Android lifecycle validation remain incomplete.",
+  "installation": "Install over Player330 without uninstalling or clearing data. Same pinned package and signer.",
+  "privacy": "No emulator or live preview restarted. Source URL omitted from delivery/evidence; local plaintext handoff removed."
+}
