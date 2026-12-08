@@ -81,4 +81,18 @@ class BatchWorkspace336Test {
         compose.onNodeWithText("Fixture source E1 ·1080p").assertIsDisplayed()
         screenshot("landscape-ready")
     }
+    @Test
+    @Config(qualifiers = "w720dp-h360dp-land")
+    fun deviceSourceAndLanguageFiltersRemainReachableWithoutClippingTheQueue() {
+        show(plan { EpisodePlanStatus.Ready })
+        compose.onNodeWithTag("rescan-episode-1").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithText("Source filters").performClick()
+        compose.onNodeWithText("Batch source filters").assertIsDisplayed()
+        compose.onNodeWithText("Source: All sources").assertIsDisplayed()
+        compose.onNodeWithText("Language: All languages").assertIsDisplayed()
+        compose.onNodeWithText("Suitable for this device").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Queue 48 downloads").assertIsDisplayed().assertIsEnabled()
+    }
+
 }

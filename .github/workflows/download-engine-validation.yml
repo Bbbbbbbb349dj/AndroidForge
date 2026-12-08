@@ -45,6 +45,7 @@ jobs:
             --tests 'com.nuvio.app.features.downloads.DownloadExecution336Test' \
             --tests 'com.nuvio.app.features.downloads.Batch*Test' \
             --tests 'com.nuvio.app.features.downloads.DownloadQueuePolicyTest' \
+            --tests 'com.nuvio.app.features.downloads.BatchWorkspace336Test' \
             --no-daemon --max-workers=2 2>&1 | tee qa-engine-tests.log
       - name: Publish replacement-engine test evidence
         if: always()
@@ -71,4 +72,5 @@ jobs:
           path: |
             composeApp/build/test-results/testAndroidHostTest/
             qa-engine-tests.log
+            composeApp/build/reports/batch336/
           retention-days: 14

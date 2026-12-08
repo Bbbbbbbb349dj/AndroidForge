@@ -3,6 +3,8 @@ package com.nuvio.app.features.details.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -401,7 +404,7 @@ private fun SourceSelectionDialog(
     }
 
     var rowFilter by remember(currentSeason) { mutableStateOf("All") }
-    var showSourceTools by remember { mutableStateOf(true) }
+    var showSourceTools by remember { mutableStateOf(false) }
     val visibleEpisodes = when (rowFilter) {
         "Ready" -> episodes.filter { it.status == EpisodePlanStatus.Ready }
         "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound || it.status == EpisodePlanStatus.Loading }
@@ -439,11 +442,23 @@ private fun SourceSelectionDialog(
                 else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
             }
             if (showSourceTools) {
-                BatchDownloadFilterControls(plan.downloadFilters, allStreamsAcrossSeason, BatchDownloadCoordinator::setDownloadFilters)
-                BatchSourceFilterBar(selected = plan.sourceFilter, nuvioCount = nuvioStreamCount,
-                    cloudStreamCount = cloudStreamCount, onSelect = BatchDownloadCoordinator::setSourceFilter)
-                BatchSearchAndQualityBar(query = plan.searchQuery, onQueryChange = BatchDownloadCoordinator::setSearchQuery,
-                    placeholder = "Quality, provider or language…")
+                // Keep filters available on phones and in landscape without consuming the fixed
+                // episode list/queue action's entire height.
+                AlertDialog(
+                    onDismissRequest = { showSourceTools = false },
+                    title = { Text("Batch source filters") },
+                    text = {
+                        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BatchDownloadFilterControls(plan.downloadFilters, allStreamsAcrossSeason, BatchDownloadCoordinator::setDownloadFilters)
+                            BatchSourceFilterBar(selected = plan.sourceFilter, nuvioCount = nuvioStreamCount,
+                                cloudStreamCount = cloudStreamCount, onSelect = BatchDownloadCoordinator::setSourceFilter)
+                            BatchSearchAndQualityBar(query = plan.searchQuery, onQueryChange = BatchDownloadCoordinator::setSearchQuery,
+                                placeholder = "Quality, provider or language…")
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showSourceTools = false }) { Text("Done") } },
+                )
             }
             if (!LocalBatchCompact.current) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("All", "Ready", "Needs source")) { filter ->
