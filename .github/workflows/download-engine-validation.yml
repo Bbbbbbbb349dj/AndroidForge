@@ -58,7 +58,7 @@ jobs:
           for p in Path('composeApp/build/test-results/testAndroidHostTest').glob('TEST-*.xml'):
               root=ET.parse(p).getroot()
               for case in root.findall('testcase'):
-                  cases.append(dict(name=case.get('classname')+'.'+case.get('name'), status='failure' if case.find('failure') is not None else 'skipped' if case.find('skipped') is not None else 'success', details=''.join(case.itertext())[-4000:]))
+                  cases.append(dict(name=case.get('classname')+'.'+case.get('name'), status='failure' if case.find('failure') is not None else 'skipped' if case.find('skipped') is not None else 'success', details=(''.join(case.itertext())[:2800]+'\n...\n'+''.join(case.itertext())[-1200:])))
           log=Path('qa-engine-tests.log')
           record=dict(cases=cases, log_tail=log.read_text()[-24000:] if log.exists() else 'No test log')
           body=dict(name='replacement-download-engine-validation',head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='neutral',output=dict(title='Replacement engine fixtures',summary='Host engine checks, not physical device certification.',text=json.dumps(record)[-60000:]))
