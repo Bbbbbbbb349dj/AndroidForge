@@ -12,7 +12,7 @@ import time
 from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 
-PACKAGE='com.nuvio.enhanced.player330'
+PACKAGE='com.nuviodebug.com'
 BASE='http://10.0.2.2:8090'
 DATA=Path('qa-fixture-data')
 TITLES=[('qa:movie:harbor','movie','Harbor Lights'),('qa:series:orbit','series','Orbit Station'),
@@ -79,7 +79,9 @@ def prepare():
 
 
 def adb(*args,input=None,binary=False):
-    p=subprocess.run(['adb',*args],input=input,capture_output=True,check=True)
+    p=subprocess.run(['adb',*args],input=input,capture_output=True)
+    if p.returncode:
+        raise RuntimeError('ADB fixture operation failed: '+p.stderr.decode(errors='replace')+' '+p.stdout.decode(errors='replace'))
     return p.stdout if binary else p.stdout.decode()
 
 

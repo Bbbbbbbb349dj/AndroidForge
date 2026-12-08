@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 160
     env:
       GH_TOKEN: ${{ github.token }}
-      QA_PACKAGE: com.nuvio.enhanced.player330
+      QA_PACKAGE: com.nuviodebug.com
     steps:
       - uses: actions/checkout@v4
       - name: Select matching application source without changing the session branch
@@ -137,13 +137,7 @@ jobs:
           ram-size: 3072M
           heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
-          script: |
-            adb install -r qa-cached-apk/app.apk
-            adb shell wm size 1080x2400
-            adb shell wm density 420
-            python3 qa/exploratory_fixture.py seed
-            python3 qa/exploratory_fixture.py serve > qa-fixture-server.log 2>&1 &
-            python3 qa/emulator_console.py serve --minutes '${{ inputs.minutes }}'
+          script: bash qa/start_exploration.sh '${{ inputs.minutes }}'
       - name: Preserve full screenshots, hierarchy, recordings, logcat and fixture provenance
         if: always()
         uses: actions/upload-artifact@v4
@@ -155,13 +149,14 @@ jobs:
             qa-emulator-build.log
             qa-cached-apk/source-sha.txt
             qa-fixture-server.log
+            qa-session.log
           retention-days: 14
       - name: Publish infrastructure failure details, not a feature pass/fail report
         if: failure()
         uses: actions/github-script@v7
         with:
           script: |
-            const fs=require('fs'); const p='qa-emulator-build.log';
-            const text=fs.existsSync(p)?fs.readFileSync(p,'utf8').split('\n').slice(-100).join('\n'):'Build log absent. Inspect runner setup steps.';
+            const fs=require('fs');
+            const text=['qa-emulator-build.log','qa-session.log'].filter(p=>fs.existsSync(p)).map(p=>p+'\n'+fs.readFileSync(p,'utf8').split('\n').slice(-100).join('\n')).join('\n');
             await github.rest.checks.create({...context.repo,head_sha:context.sha,name:'exploratory-environment-diagnostics',
               status:'completed',conclusion:'neutral',output:{title:'Environment setup diagnostics',summary:'No acceptance claim.',text:text.slice(-60000)}});

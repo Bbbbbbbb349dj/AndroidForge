@@ -38,6 +38,7 @@ must share this debug key; the first baseline session predates that cache. Never
 ## Isolation and data
 
 - KVM API36 google_apis x86_64, local ADB, UIAutomator2 tooling from the SDK,1080×2400/420dpi.
+- Actual debug application ID is `com.nuviodebug.com` (the Gradle debug-variant override), distinct from every release package.
 - Production source is built as an explicitly debuggable QA APK; no release/device equivalence claim.
 - `baseline=true` builds original330 source7a3b07d. Otherwise builds the dispatched source commit.
 - Generated test pattern+sine audio, subtitle cues and fictional title artwork; no downloaded commercial media.

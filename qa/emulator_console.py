@@ -18,7 +18,7 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
-PACKAGE = 'com.nuvio.enhanced.player330'
+PACKAGE = 'com.nuviodebug.com'
 ROOT = Path('emulator-evidence')
 RECORDING = None
 
