@@ -572,11 +572,42 @@
   "limitations": [
     "Downloading status is admission evidence, not a server-side measurement of eight simultaneous active HTTP bodies.",
     "Batch 28 has 26 completed and two failed: intentional HTTP404 and HTTP410. The latter did not renew; expired-source renewal is NOT passed.",
-    "HLS, DASH and separate audio/video outputs decode with ffmpeg (exit0, H264+AAC); in-app offline playback is not yet accepted.",
+    "HLS, DASH and separate audio/video outputs decode with ffmpeg (exit0, H264+AAC) and each reached ENDED in the app with networking disabled; this covers only the included simple eight-second synthetic fixtures.",
     "Returning Home occurred only after all successful transfers completed; this is NOT a background-transfer recovery test.",
     "No process-death, reboot, active-transfer network loss, migration or upgrade acceptance.",
     "A matching-source clean emulator session is not an upgrade test; the previous install-r signature failure remains unresolved.",
     "Application source predates the subsequent batch-filter workspace change.",
     "No saved media was read back by the production downloader for verification. External ffprobe/ffmpeg are QA-only output checks."
-  ]
+  ],
+  "offline_playback": {
+    "hls": {
+      "episode": 6,
+      "observation": "25e19c92-02",
+      "terminal_diagnostic": "12-08 20:18:01.573  3875  3875 I NuvioPlayerDiag: state=ENDED attempt=1 elapsedMs=10562 positionMs=8007 bufferedMs=8000 durationMs=8000 playWhenReady=true terminalError=none",
+      "network_control": "offline enabled=true before all three UI opens; no re-enable between checks",
+      "scope": "8-second synthetic 180p H264/AAC export opened from Downloads. Not encrypted/multi-period/alternate-track/long-form acceptance."
+    },
+    "dash": {
+      "episode": 7,
+      "observation": "1926812a-05",
+      "terminal_diagnostic": "12-08 20:19:26.916  3875  3875 I NuvioPlayerDiag: state=ENDED attempt=1 elapsedMs=9513 positionMs=8010 bufferedMs=8000 durationMs=8000 playWhenReady=true terminalError=none",
+      "network_control": "offline enabled=true before all three UI opens; no re-enable between checks",
+      "scope": "8-second synthetic 180p H264/AAC export opened from Downloads. Not encrypted/multi-period/alternate-track/long-form acceptance."
+    },
+    "paired_audio_video": {
+      "episode": 8,
+      "observation": "961e75f5-04",
+      "terminal_diagnostic": "12-08 20:21:41.554  3875  3875 I NuvioPlayerDiag: state=ENDED attempt=1 elapsedMs=9844 positionMs=8031 bufferedMs=8021 durationMs=8021 playWhenReady=true terminalError=none",
+      "network_control": "offline enabled=true before all three UI opens; no re-enable between checks",
+      "scope": "8-second synthetic 180p H264/AAC export opened from Downloads. Not encrypted/multi-period/alternate-track/long-form acceptance."
+    }
+  },
+  "qa_signer_followup": {
+    "change_source": "31df177b7a0ad3d28ca31a5f74deb15230ed434f",
+    "finding": "Signer cache lookup returned no entries before the change. New workflow explicitly creates and saves QA-only signer before build/session and re-signs cached QA APKs before installation.",
+    "cache_id": 11799557482,
+    "compile_run_id": 48152360355,
+    "status": "cache persistence confirmed; APK normalization/build/install replacement outcome pending; existing-session signature incompatibility not cleared",
+    "production_signer": "untouched"
+  }
 }
