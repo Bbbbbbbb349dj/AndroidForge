@@ -176,30 +176,37 @@ def main():
         url = decrypted.stdout.decode().strip()
         if not 1 <= len(url) <= 8192:
             raise ValueError('URL size invalid')
-        reports = [probe(url, 'head', method='HEAD'),
+        # Actual plain GET goes first: a server rejecting Range is not a failed download.
+        reports = [probe(url, 'plain_single_connection', budget=25, limit=4*1024*1024),
                    probe(url, 'initial_range', byte_range=(0,65535)),
                    probe(url, 'resume_range', byte_range=(1048576,1114111))]
-        # Avoid repeated or sustained requests if even the basic media sample is rejected.
-        if any(r.get('status') in (200,206) and r.get('received_bytes',0) > 0 and not r.get('error_document') for r in reports):
-            reports.append(probe(url, 'bounded_stream', budget=90, limit=4*1024*1024))
-            reports.append(probe(url, 'repeated_initial_range', byte_range=(0,65535)))
-            total = next((r['returned_range'][2] for r in reports if r.get('returned_range') and r['returned_range'][2]), reports[0].get('content_length'))
-            if isinstance(total, int) and total > 131072:
-                middle = total // 2
-                reports.append(probe(url, 'middle_file_range', byte_range=(middle,middle+65535)))
-                reports.append(probe(url, 'end_file_range', byte_range=(total-65536,total-1)))
-            # A timed resume sample is not simulated by quickly downloading only the first few MiB.
-            time.sleep(60)
-            reports.append(probe(url, 'resume_after_60s_idle', byte_range=(1048576,1114111)))
-        result = dict(reports=reports, privacy='URL, redirect URLs, response bodies and media payload omitted',
-                      scope='At most4MiB streaming sample plus small ranges and a60s delayed resume; not a complete episode or Android lifecycle test')
+        if not any(r.get('status') == 429 for r in reports):
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                reports += list(pool.map(lambda pair: probe(url, 'concurrent_range_' + str(pair[0]),
+                    byte_range=pair[1]), enumerate([(0,65535),(1048576,1114111),(2097152,2162687)])))
+        environment = dict(os.environ, NUVIO_TEST_SOURCE_URL=url, NUVIO_SOURCE_RESULT_DIR=str(folder))
+        # Do not stream test/compiler/Chrome output: an upstream exception can embed signed URLs.
+        integrated = subprocess.run(['./gradlew', '-Pnuvio.android.distribution=full', '-Pnuvio.apk.abis=x86_64',
+            '-Pnuvio.testSuite=downloadEngineV2', ':composeApp:testAndroidHostTest',
+            '--tests', 'com.nuvio.app.features.downloads.CloudStreamRealSourceTest',
+            '--no-daemon', '--max-workers=2'], env=environment, capture_output=True, timeout=1000)
+        browser = subprocess.run(['python3', 'qa/browser_download_sample.py'], env=environment,
+                                 capture_output=True, timeout=90)
+        result = dict(reports=reports, integrated_exit=integrated.returncode, browser_exit=browser.returncode,
+            privacy='URL, redirect URLs, header/cookie values, bodies and media payload omitted; samples removed',
+            scope='Real integrated backend and fresh-profile actual Chrome, bounded samples; not user-session or full-file playback validation')
+        for name in ('integrated', 'chrome'):
+            output = folder / (name + '.json')
+            result[name] = json.loads(output.read_text()) if output.exists() else dict(error='No sanitized result produced')
         publish('download-source-probe-result-' + run, result)
+
     except Exception as error:
         publish('download-source-probe-result-' + run, dict(error_type=type(error).__name__))
         raise SystemExit(1) from None
     finally:
-        private.unlink(missing_ok=True)
-        cert.unlink(missing_ok=True)
+        import shutil
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 if __name__ == '__main__':

@@ -135,10 +135,34 @@ jobs:
   download-source-probe:
     if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe == true) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Probe supplied source without publishing its token or media
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+      - name: Prepare isolated non-emulator browser and integrated source test
+        run: |
+          python3 -m pip install playwright
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          chmod +x gradlew
+      - name: Compare actual downloader and Chrome using encrypted source handoff
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 qa/probe_download_source.py
