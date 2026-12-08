@@ -278,7 +278,7 @@ jobs:
           compression-level: 0
           retention-days: 30
       - name: Require matching real API36 local playback matrix before publication
-        run: python3 qa/verify_local_playback_gate.py --run 48181475679 --source 8712af00f8569bc651cbec83a6f5d3a377148b98 --wait-seconds 900
+        run: python3 qa/verify_local_playback_gate.py --run 48184596456 --source a0c352ebfa2060b60f4f2f3824e8014d3c172dca --wait-seconds 900
       - name: Publish installable APK and matching source
         shell: bash
         run: |
