@@ -6,6 +6,10 @@ name: Build Nuvio Enhanced APK
 on:
   workflow_dispatch:
     inputs:
+      download_engine_validation:
+        description: Run only replacement-engine recovery fixtures; no signing, APK or emulator preparation
+        type: boolean
+        default: false
       download_source_probe:
         description: "Bounded payload-free diagnostics using an encrypted source handoff; no APK build"
         type: boolean
@@ -124,8 +128,12 @@ permissions:
   checks: write
 
 jobs:
+  download-engine-validation:
+    if: ${{ inputs.download_engine_validation == true }}
+    uses: ./.github/workflows/download-engine-validation.yml
+
   download-source-probe:
-    if: ${{ inputs.download_source_probe == true }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -136,7 +144,7 @@ jobs:
         run: python3 qa/probe_download_source.py
 
   relay-qa-round:
-    if: ${{ inputs.qa_round != '' }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.qa_round != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -166,7 +174,7 @@ jobs:
               output:{title:'Authenticated exploratory interaction round',summary:'No emulator restart/build/tests.',text:JSON.stringify({actions:r.actions})}});
 
   interactive-qa:
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa == true }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa == true) }}
     uses: ./.github/workflows/exploratory-android.yml
     with:
       source_sha: ${{ inputs.qa_source }}
@@ -176,14 +184,14 @@ jobs:
     secrets: inherit
 
   build-player330:
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk == true }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk == true) }}
     uses: ./.github/workflows/build-player330.yml
     with:
       backup_recipient: ${{ inputs.recovery_signing_recipient }}
     secrets: inherit
 
   player330-backup-record:
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_record_run != '' }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_record_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -223,7 +231,7 @@ jobs:
   export-nuvio-source:
     name: Export Sanitized Nuvio Enhanced v1.25 Source
     needs: [build-nuvio-apk]
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && always() && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && (inputs.export_source_only == true || contains(github.event.head_commit.message, '[source-export]') || needs.build-nuvio-apk.result == 'success') }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && always() && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && (inputs.export_source_only == true || contains(github.event.head_commit.message, '[source-export]') || needs.build-nuvio-apk.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -382,7 +390,7 @@ jobs:
 
   build-nuvio-apk:
     name: Build Nuvio Enhanced v1.25 Signed APK
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && github.event_name == 'workflow_dispatch' && inputs.publish_delivery_records != true && inputs.compiler_log_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]') }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && github.event_name == 'workflow_dispatch' && inputs.publish_delivery_records != true && inputs.compiler_log_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk != true && inputs.build_repaired_apk != true && inputs.validate_source_only != true && inputs.export_source_only != true && !contains(github.event.head_commit.message, '[source-export]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -1019,7 +1027,7 @@ jobs:
 
   validate-standalone-source:
     name: Source and host-test audit (no publication)
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && (inputs.validate_source_only == true || inputs.audit_interface_only == true) && inputs.build_only != true && inputs.compiler_log_run == '' }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && (inputs.validate_source_only == true || inputs.audit_interface_only == true) && inputs.build_only != true && inputs.compiler_log_run == '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -1625,12 +1633,12 @@ jobs:
         git archive --format=zip HEAD -o output/Nuvio-Enhanced-v1.28-source.zip
         gh release upload nuvio-enhanced-v1.28-apk output/Nuvio-Enhanced-v1.28-source.zip --clobber
 
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.audit_interface_only != true && inputs.build_repaired_apk == true }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.audit_interface_only != true && inputs.build_repaired_apk == true) }}
 
 
   build-interface-apk:
     name: Build Enhanced integration v1.33 APK (build only)
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk == true && inputs.publish_interface_run == '' }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.audit_interface_only != true && inputs.build_interface_apk == true && inputs.publish_interface_run == '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:
@@ -1987,7 +1995,7 @@ jobs:
 
   compile-enhanced-merge:
     name: Compile Enhanced source merge (no tests)
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.validate_source_only == true && inputs.build_only == true }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.validate_source_only == true && inputs.build_only == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -2055,7 +2063,7 @@ jobs:
 
   publish-interface-apk:
     name: Publish existing signed integration APK (no rebuild)
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.build_interface_apk == true && inputs.publish_interface_run != '' }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.build_interface_apk == true && inputs.publish_interface_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -2275,7 +2283,7 @@ jobs:
                 text: '```text\n' + text.slice(-50000) + '\n```'}});
 
   recover-release-diagnostics:
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.compiler_log_run != '' && inputs.build_interface_apk != true && inputs.validate_source_only != true }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.compiler_log_run != '' && inputs.build_interface_apk != true && inputs.validate_source_only != true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -2297,7 +2305,7 @@ jobs:
             }
 
   publish-delivery-records:
-    if: ${{ inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.publish_delivery_records == true }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk != true && inputs.player330_record_run == '' && inputs.publish_delivery_records == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

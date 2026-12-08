@@ -49,7 +49,14 @@ internal class Media3DownloadBackend(
                 override fun callFailed(call: Call, ioe: IOException) { calls.remove(call) }
             }
         }.build()
-        val job = async(Dispatchers.IO) { execute(request.copy(client = client)) }
+        val job = async(Dispatchers.IO) {
+            try { execute(request.copy(client = client)) }
+            catch (error: Exception) {
+                // Closing a blocking socket during pause must remain cancellation, not fail its owner.
+                currentCoroutineContext().ensureActive()
+                throw error
+            }
+        }
         try { job.await() } finally { calls.forEach(Call::cancel) }
     }
 

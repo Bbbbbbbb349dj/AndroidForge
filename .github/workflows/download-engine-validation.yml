@@ -1,0 +1,70 @@
+name: Replacement download engine validation
+on:
+  workflow_call:
+permissions:
+  contents: read
+  checks: write
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+      - name: Exercise actual replacement backend, not the legacy downloader
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          chmod +x gradlew
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 \
+            -Pnuvio.testSuite=downloadEngineV2 :composeApp:testAndroidHostTest \
+            --tests 'com.nuvio.app.features.downloads.Media3DownloadEngineTest' \
+            --tests 'com.nuvio.app.features.downloads.DownloadExecution336Test' \
+            --no-daemon --max-workers=2 2>&1 | tee qa-engine-tests.log
+      - name: Publish replacement-engine test evidence
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PYENGINE'
+          import json, os, subprocess, xml.etree.ElementTree as ET
+          from pathlib import Path
+          cases=[]
+          for p in Path('composeApp/build/test-results/testAndroidHostTest').glob('TEST-*.xml'):
+              root=ET.parse(p).getroot()
+              for case in root.findall('testcase'):
+                  cases.append(dict(name=case.get('classname')+'.'+case.get('name'), status='failure' if case.find('failure') is not None else 'skipped' if case.find('skipped') is not None else 'success', details=''.join(case.itertext())[-4000:]))
+          log=Path('qa-engine-tests.log')
+          record=dict(cases=cases, log_tail=log.read_text()[-24000:] if log.exists() else 'No test log')
+          body=dict(name='replacement-download-engine-validation',head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='neutral',output=dict(title='Replacement engine fixtures',summary='Host engine checks, not physical device certification.',text=json.dumps(record)[-60000:]))
+          subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/check-runs','--method','POST','--input','-'],input=json.dumps(body),text=True,check=True)
+          PYENGINE
+      - name: Preserve exact engine test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: replacement-download-engine-validation
+          path: |
+            composeApp/build/test-results/testAndroidHostTest/
+            qa-engine-tests.log
+          retention-days: 14
