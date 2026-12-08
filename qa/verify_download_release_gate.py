@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = (
     'fullUiBatches', 'foregroundBackground', 'processDeath', 'networkRecovery',
     'rebootRecovery', 'expiredSourceRenewal', 'adaptiveOfflinePlayback',
-    'pairedTrackOfflinePlayback', 'storageCleanup', 'upgradePreservesDownloads',
+    'pairedTrackOfflinePlayback', 'directMp4OfflinePlayback', 'mkvOfflinePlayback',
+    'configuredConcurrency', 'storageCleanup', 'upgradePreservesDownloads',
 )
 
 
