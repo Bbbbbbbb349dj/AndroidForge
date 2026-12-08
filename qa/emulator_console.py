@@ -84,15 +84,21 @@ def snapshot(folder, immediate_image=False):
                     scrollable=a.get('scrollable'), selected=a.get('selected'), checked=a.get('checked')))
     except ET.ParseError:
         pass
-    logs = adb('logcat', '-d', '-t', '220', '-v', 'threadtime')
+    def diagnostic(*args):
+        try:
+            return adb(*args, timeout=12)
+        except Exception as exc:
+            errors.append('Diagnostic capture: '+str(exc))
+            return ''
+    logs = diagnostic('logcat', '-d', '-t', '220', '-v', 'threadtime')
     (folder / 'logcat.txt').write_text(logs)
     # Preserve decoder/player context instead of losing it to UIAutomator system noise.
-    app_logs = adb('logcat', '-d', '-t', '1500', '-v', 'threadtime')
+    app_logs = diagnostic('logcat', '-d', '-t', '1500', '-v', 'threadtime')
     (folder / 'logcat-context.txt').write_text(app_logs)
     relevant = [line for line in app_logs.splitlines() if any(t.casefold() in line.casefold()
         for t in ('nuvio','exoplayer','mediacodec','codec2','EGL','vulkan','fatal exception','surfaceflinger'))]
     logs += '\n--- player/render context ---\n'+'\n'.join(relevant[-100:])
-    foreground = adb('shell', 'dumpsys', 'activity', 'activities')
+    foreground = diagnostic('shell', 'dumpsys', 'activity', 'activities')
     foreground = '\n'.join(x for x in foreground.splitlines() if 'ResumedActivity' in x or 'topResumed' in x)
     return dict(nodes=nodes, foreground=foreground, image_base64=encoded_image, capture_errors=errors, image_precedes_hierarchy=immediate_image,
                 image_format='jpeg', hierarchy=xml[:26000], logs=logs[-12000:])
