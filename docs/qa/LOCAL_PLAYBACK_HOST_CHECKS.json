@@ -1,6 +1,6 @@
 {
   "baseline": "8f949af",
-  "playback_source": "8712af00f8569bc651cbec83a6f5d3a377148b98",
+  "playback_source": "e0214033119766ab824b8c495f895502e22e8152",
   "downloader_unchanged": [
     {
       "path": "composeApp/src/androidMain/kotlin/com/nuvio/app/features/downloads",
@@ -24,14 +24,21 @@
     }
   ],
   "host_validation": {
+    "run_id": 48185577256,
+    "source_sha": "e0214033119766ab824b8c495f895502e22e8152",
+    "passed": 15,
+    "failures": 0,
+    "scope": "9 startup state tests, 4 actual load-control tests, 2 local MIME/Downloads-provider URI tests; not Android device playback"
+  },
+  "initial_host_infrastructure_failure": {
+    "run_id": 48180304080,
+    "reason": "Robolectric dependency fetch failed before host classes could execute; subsequent run with restored dependency cache passed."
+  },
+  "previous_host_validation": {
     "run_id": 48181470657,
     "source_sha": "8712af00f8569bc651cbec83a6f5d3a377148b98",
     "passed": 14,
     "failures": 0,
     "scope": "9 startup state tests, 4 actual load-control tests, 1 local MIME test; not Android device playback"
-  },
-  "initial_host_infrastructure_failure": {
-    "run_id": 48180304080,
-    "reason": "Robolectric dependency fetch failed before host classes could execute; subsequent run with restored dependency cache passed."
   }
 }
