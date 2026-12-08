@@ -1,0 +1,63 @@
+ying=true attempt=1 elapsedMs=8312 positionMs=30976
+12-08 07:45:47.109  3704  3704 D NuvioPlayer: getSubtitleTracks: found 1 tracks
+12-08 07:45:47.109  3704  3704 D NuvioPlayer:   track idx=0 id=1: label='English (SRT) - QA English' lang=en selected=false
+12-08 07:45:47.236  5978  5978 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-08 07:45:47.318  1167  1167 W MediaPlayerWrapper: onMetadataChanged(): com.nuviodebug.com tried to update with no new data
+12-08 07:45:47.477  5978  5978 I AconfigPackage: com.android.graphics.surfaceflinger.flags is mapped to system
+12-08 07:45:47.477  5978  5978 I AconfigPackage: com.android.graphics.libvulkan.flags is mapped to system
+12-08 07:45:47.478  5978  5978 I AconfigPackage: com.android.graphics.egl.flags is mapped to system
+12-08 07:45:47.504  1167  1167 W MediaPlayerWrapper: onMetadataChanged(): com.nuviodebug.com tried to update with no new data
+12-08 07:45:47.522  1269  1269 I NotificationListener: received notification removed event - com.nuviodebug.com#UserHandle{0},category=-1
+12-08 07:45:47.523  3704  3704 D NuvioPlayer: getSubtitleTracks: found 1 tracks
+12-08 07:45:47.523  3704  3704 D NuvioPlayer:   track idx=0 id=1: label='English (SRT) - QA English' lang=en selected=false
+12-08 07:45:47.533  3704  3715 I .nuviodebug.com: Compiler allocated 4345KB to compile void com.nuvio.app.features.player.PlayerPlaybackOverlaysKt.PlayerPlaybackOverlays-k5DZd3g(androidx.compose.foundation.layout.BoxScope, boolean, boolean, boolean, boolean, com.nuvio.app.features.player.PlayerPlaybackSnapshot, long, com.nuvio.app.features.player.PlayerLayoutMetrics, float, kotlin.jvm.functions.Function0, boolean, java.lang.String, java.lang.String, java.lang.String, kotlin.jvm.functions.Function0, java.lang.String, java.lang.String, java.lang.Float, boolean, java.lang.String, java.lang.Float, com.nuvio.app.features.player.GestureFeedbackState, com.nuvio.app.features.player.GestureFeedbackState, boolean, boolean, com.nuvio.app.features.player.skip.SkipInterval, boolean, boolean, boolean, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function0, float, float, boolean, com.nuvio.app.features.player.skip.NextEpisodeInfo, boolean, boolean, java.lang.String, java.lang.Integer, boolean, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, java.util.List, boolean, int, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, java.lang.String, int, boolean, java.lang.String, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int, int, int, int, int, int, int, int)
+12-08 07:45:47.597  3704  3704 D NuvioPlayer: getSubtitleTracks: found 1 tracks
+12-08 07:45:47.597  3704  3704 D NuvioPlayer:   track idx=0 id=1: label='English (SRT) - QA English' lang=en selected=false
+12-08 07:45:47.720  1269  1269 I NotificationListener: received notification removed event - com.nuviodebug.com#UserHandle{0},category=-1
+12-08 07:45:47.966   604   767 I ImeTracker: com.nuviodebug.com:c0513ddf: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-08 07:45:48.061  1493  1493 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1293 onStartInput(EditorInfo{EditorInfo{packageName=com.nuviodebug.com, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-08 07:45:48.090   604   733 W PackageConfigPersister: App-specific configuration not found for packageName: com.nuviodebug.com and userId: 0
+12-08 07:45:48.425  3704  3704 I ImeTracker: com.nuviodebug.com:c0513ddf: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-08 07:45:48.458  3704  3704 D NuvioPlayer: getSubtitleTracks: found 1 tracks
+12-08 07:45:48.462  3704  3704 D NuvioPlayer:   track idx=0 id=1: label='English (SRT) - QA English' lang=en selected=false
+12-08 07:45:49.112  3704  3704 D NuvioPlayer: getSubtitleTracks: found 1 tracks
+12-08 07:45:49.112  3704  3704 D NuvioPlayer:   track idx=0 id=1: label='English (SRT) - QA English' lang=en selected=false
+12-08 07:45:49.305  3704  3704 D NuvioPlayer: selectSubtitleTrack: index=0
+12-08 07:45:49.338  3704  3704 D NuvioPlayer: selectTrack: type=TEXT target=index=0
+12-08 07:45:49.388  3704  3704 D NuvioPlayer: selectTrack: found group at idx=0, format.id=1:, lang=en, label=QA English
+12-08 07:45:49.391  3704  3704 D NuvioPlayer: selectTrack: override applied
+12-08 07:45:49.412  3704  3704 D NuvioPlayer: selectSubtitleTrack: after selection, textDisabled=false
+12-08 07:45:49.412  3704  3704 D NuvioPlayer: --- logCurrentTracks (after selectSubtitleTrack) ---
+12-08 07:45:49.412  3704  3704 D NuvioPlayer:   textDisabled=false
+12-08 07:45:49.413  3704  3704 D NuvioPlayer:   group type=VIDEO selected=true supported=true mime=video/avc codec=avc1.42C01E id=0:1 lang=und resolution=640x360 fps=24.0 bitrate=803.5Kbps dynamicRange=transfer=-1 space=-1 range=-1
+12-08 07:45:49.413  3704  3704 D NuvioPlayer:   group type=AUDIO selected=true supported=true mime=audio/mp4a-latm codec=mp4a.40.2 id=0:2 lang=und channels=1 sampleRate=48000Hz bitrate=64.3Kbps
+12-08 07:45:49.413  3704  3704 D NuvioPlayer:   group type=TEXT selected=false supported=true mime=application/x-media3-cues codec=application/x-subrip id=1: label=QA English lang=en
+12-08 07:45:49.413  3704  3704 D NuvioPlayer: --- end logCurrentTracks ---
+12-08 07:45:49.438   604   733 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=32042, buffered position=49958, speed=1.0, updated=308959, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:45:49.526  3704  3704 D NuvioPlayer: getSubtitleTracks: found 1 tracks
+12-08 07:45:49.531  3704  3704 D NuvioPlayer:   track idx=0 id=1: label='English (SRT) - QA English' lang=en selected=false
+12-08 07:45:49.753  3704  3704 D NuvioPlayer: onTracksChanged: 3 groups total
+12-08 07:45:49.757  3704  3704 D NuvioPlayer: --- logCurrentTracks (onTracksChanged) ---
+12-08 07:45:49.757  3704  3704 D NuvioPlayer:   textDisabled=false
+12-08 07:45:49.757  3704  3704 D NuvioPlayer:   group type=VIDEO selected=true supported=true mime=video/avc codec=avc1.42C01E id=0:1 lang=und resolution=640x360 fps=24.0 bitrate=803.5Kbps dynamicRange=transfer=-1 space=-1 range=-1
+12-08 07:45:49.757  3704  3704 D NuvioPlayer:   group type=AUDIO selected=true supported=true mime=audio/mp4a-latm codec=mp4a.40.2 id=0:2 lang=und channels=1 sampleRate=48000Hz bitrate=64.3Kbps
+12-08 07:45:49.757  3704  3704 D NuvioPlayer:   group type=TEXT selected=true supported=true mime=application/x-media3-cues codec=application/x-subrip id=1: label=QA English lang=en
+12-08 07:45:49.757  3704  3704 D NuvioPlayer: --- end logCurrentTracks ---
+12-08 07:45:51.053   604  1702 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=33334, buffered position=49958, speed=1.0, updated=310565, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:45:51.946  6027  6027 W screencap: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: SurfaceFlingerAIDL
+12-08 07:45:52.358  3704  3716 W .nuviodebug.com: Suspending all threads took: 29.110ms
+12-08 07:45:53.199   604  1702 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=34581, buffered position=49958, speed=1.0, updated=312720, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:45:53.228  3704  3716 I .nuviodebug.com: Background concurrent mark compact GC freed 24MB AllocSpace bytes, 28(1684KB) LOS objects, 47% free, 26MB/50MB, paused 30.924ms,172.054ms total 1.879s
+12-08 07:45:54.552   604  1776 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=35648, buffered position=49958, speed=1.0, updated=314036, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:45:55.985   604  1776 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=36777, buffered position=49958, speed=1.0, updated=315483, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:45:57.305   604   733 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=38025, buffered position=49958, speed=1.0, updated=316726, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:45:59.351  6060  6060 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-08 07:45:59.655  6060  6060 I AconfigPackage: com.android.graphics.surfaceflinger.flags is mapped to system
+12-08 07:45:59.655  6060  6060 I AconfigPackage: com.android.graphics.libvulkan.flags is mapped to system
+12-08 07:45:59.656  6060  6060 I AconfigPackage: com.android.graphics.egl.flags is mapped to system
+12-08 07:45:59.790   604   733 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=40000, buffered position=49958, speed=1.0, updated=319297, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:46:02.071   604   733 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=41088, buffered position=49958, speed=1.0, updated=321594, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:46:03.125  6087  6087 W screencap: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: SurfaceFlingerAIDL
+12-08 07:46:04.578   604   733 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=42176, buffered position=49958, speed=1.0, updated=324101, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:46:05.925   604  1083 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=43223, buffered position=49958, speed=1.0, updated=325438, actions=847, custom actions=[], active item id=-1, error=null}
+12-08 07:46:07.018   604  1083 D MediaSessionService: onSessionPlaybackStateChanged: record=com.nuviodebug.com/NuvioNowPlaying/6 (userId=0) playbackState=PlaybackState {state=PLAYING(3), position=44224, buffered position=49958, speed=1.0, updated=326525, actions=847, custom actions=[], active item id=-1, error=null}

@@ -1,0 +1,29 @@
+{
+  "versionName": "1.33",
+  "versionCode": 331,
+  "package": "com.nuvio.enhanced.player330",
+  "signerSha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "sourceCommit": "f2e8b9510c0a5e722d767bd26d4487e56ae89054",
+  "buildRun": 48013181026,
+  "apk": {
+    "browser_download_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build331-apk/Nuvio-Player330-v1.33-full-arm64-v8a-release.apk",
+    "digest": "sha256:f8e9223028e050a6000b1ea057971fdc459f9a4071376887da9db9634b7fda76",
+    "id": 849397023,
+    "name": "Nuvio-Player330-v1.33-full-arm64-v8a-release.apk",
+    "size": 103561582
+  },
+  "source": {
+    "browser_download_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build331-apk/Nuvio-Player330-v1.33-source.zip",
+    "digest": "sha256:e1dbbba6cc29b25a3b096abc1cb32ffb1861bee99afcd757044d6c17c2442baf",
+    "id": 849397025,
+    "name": "Nuvio-Player330-v1.33-source.zip",
+    "size": 69341751
+  },
+  "qa": {
+    "applicationSource": "53c315ef3db6f6f1e67398629b1961a88cc5572b",
+    "baselineRun": 48008661786,
+    "revisitRun": 48012372235,
+    "scope": "Synthetic x86_64 API36 exploratory interaction; not physical ARM64/external-provider certification",
+    "notes": "docs/qa/EXPLORATION_NOTES.md"
+  }
+}

@@ -46,10 +46,16 @@ def adb(*args, binary=False, timeout=30):
     return p.stdout if binary else p.stdout.decode(errors='replace')
 
 
-def snapshot(folder):
+def snapshot(folder, immediate_image=False):
     from PIL import Image
     errors = []
     folder.mkdir(parents=True, exist_ok=True)
+    immediate_png = None
+    if immediate_image:
+        try:
+            immediate_png = adb('exec-out', 'screencap', '-p', binary=True, timeout=15)
+        except Exception as exc:
+            errors.append('Immediate screenshot: '+str(exc))
     xml = '<hierarchy/>'
     try:
         adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml', timeout=20)
@@ -59,7 +65,7 @@ def snapshot(folder):
     (folder / 'hierarchy.xml').write_text(xml)
     encoded_image = ''
     try:
-        png = adb('exec-out', 'screencap', '-p', binary=True, timeout=15)
+        png = immediate_png if immediate_png is not None else adb('exec-out', 'screencap', '-p', binary=True, timeout=15)
         (folder / 'screen.png').write_bytes(png)
         image = Image.open(io.BytesIO(png)).convert('RGB')
         image.thumbnail((960, 960))
@@ -88,7 +94,7 @@ def snapshot(folder):
     logs += '\n--- player/render context ---\n'+'\n'.join(relevant[-100:])
     foreground = adb('shell', 'dumpsys', 'activity', 'activities')
     foreground = '\n'.join(x for x in foreground.splitlines() if 'ResumedActivity' in x or 'topResumed' in x)
-    return dict(nodes=nodes, foreground=foreground, image_base64=encoded_image, capture_errors=errors,
+    return dict(nodes=nodes, foreground=foreground, image_base64=encoded_image, capture_errors=errors, image_precedes_hierarchy=immediate_image,
                 image_format='jpeg', hierarchy=xml[:26000], logs=logs[-12000:])
 
 
@@ -113,12 +119,23 @@ def perform(action):
         if len(bounds) != 4:
             raise ValueError('Element has no bounds')
         return adb('shell', 'input', 'tap', (bounds[0]+bounds[2])//2, (bounds[1]+bounds[3])//2)
+    if op == 'tap_sequence':
+        taps = action['taps']
+        if not isinstance(taps,list) or not 1 <= len(taps) <= 8:
+            raise ValueError('Use1–8 previously observed tap coordinates')
+        for tap in taps:
+            x,y = int(tap['x']),int(tap['y'])
+            if not 0<=x<=3000 or not 0<=y<=3000:
+                raise ValueError('Tap outside QA display')
+            adb('shell','input','tap',x,y)
+            time.sleep(min(1,max(0,float(tap.get('after',.15)))))
+        return 'Grouped taps; inspect the final screenshot/recording, not intermediate assertions'
     if op == 'swipe':
         coords = [int(action[k]) for k in ('x1','y1','x2','y2')]
         return adb('shell', 'input', 'swipe', *coords, min(2000, max(100, int(action.get('ms', 400)))))
     if op == 'key':
         key = action['key'].upper()
-        if key not in ('BACK','HOME','ENTER','DEL','TAB','DPAD_DOWN','DPAD_UP','DPAD_LEFT','DPAD_RIGHT','DPAD_CENTER'):
+        if key not in ('BACK','HOME','ENTER','DEL','TAB','DPAD_DOWN','DPAD_UP','DPAD_LEFT','DPAD_RIGHT','DPAD_CENTER','SPACE'):
             raise ValueError('Key not permitted')
         return adb('shell', 'input', 'keyevent', 'KEYCODE_' + key)
     if op == 'text':
@@ -156,7 +173,8 @@ def perform(action):
     if op == 'record_stop':
         if RECORDING is None:
             raise ValueError('No recording started')
-        adb('shell','pkill','-2','screenrecord')
+        if RECORDING.poll() is None:
+            adb('shell','pkill','-2','screenrecord')
         RECORDING.wait(timeout=10)
         adb('pull','/sdcard/nuvio-qa-live.mp4',str(ROOT / ('interaction-'+str(time.time_ns())+'.mp4')))
         RECORDING = None
@@ -223,7 +241,7 @@ def serve(minutes):
                     except Exception as exc:
                         output, error = '', str(exc)
                     time.sleep(min(3, float(action.get('settle', .7))))
-                    evidence = snapshot(folder)
+                    evidence = snapshot(folder, immediate_image=bool(action.get('immediate_image',False)))
                     record = dict(command=ident, step=number, action=action,
                         elapsed_seconds=round(time.monotonic()-started,3), output=str(output)[-24000:], error=error, **evidence)
                     (folder / 'observation.json').write_text(json.dumps({k:v for k,v in record.items() if k!='image_base64'},indent=2))

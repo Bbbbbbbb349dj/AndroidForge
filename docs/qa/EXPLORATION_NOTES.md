@@ -59,4 +59,15 @@ Further runtime exploration of player eight-action overflow/timestamps/material/
 
 Updated x86_64 FullDebug compile-only run `48010177698` completed successfully. Session `48012372235` reused that APK/cache rather than rebuilding. Its newer console infrastructure is at `8c6a225b148c240bf942b596c3240d36a78e1069`; the **application** remains source `53c315ef3db6f6f1e67398629b1961a88cc5572b`. The two UI corrections above were actually observed again, not inferred from compilation.
 
-Signed ARM64 code331 assembly was started separately in run `48013181026`, using the existing pinned Player330 release identity. At the time of this entry it is still running; no new signed APK availability or full-device validation is claimed.
+Signed ARM64 code331 assembly was started separately in run `48013181026`, using the existing pinned Player330 release identity. It completed successfully and published the installable prerelease. Package/version, pinned signature, ARM64 and alignment verification passed. Public delivery hashes/URLs are in `docs/releases/player331-delivery.json`; no full-device validation is claimed.
+
+
+### Offline player follow-up and fixture limitation
+
+With emulator Vulkan disabled in the next session, screenshot capture worked. The local movie and episode played with Wi-Fi/data disabled; logs reported progressing PLAYING position, AVC/AAC tracks, and a selected English SRT track. The subtitle picker displayed both built-in external-SRT and Local cache groups. These observations establish local playback/track availability, **not** a rendered-cue or external-provider success claim.
+
+At episode end, the controls and three-dot menu remained inspectable. Seven applicable primary actions (Sources, Fit, Subtitles, Audio, Quality, Episodes, Speed) fitted with a separate overflow button; Chapters had no applicable chapter data. Overflow included the disabled Local file download action rather than removing it. This does **not** yet exercise eight applicable actions simultaneously. The long Playback speed label still truncates visually and remains a minor known issue.
+
+The synthetic skip button did not appear at6s in the paused episode. Source investigation found a **fixture error**: the generated video is120s, but the app intentionally treats durations below121s as service/error placeholders and suppresses skip actions. This is not evidence of broken offline skip logic. The fixture generator is being corrected to180s with matching persisted duration; no production duration guard is being weakened.
+
+Updated player captures: `evidence/player331-after/offline-movie-playing.jpg`, `offline-episode-overflow.*`, `offline-playback-log-excerpt.txt`. Full recording and logs are preserved in session evidence, not committed as large video files.
