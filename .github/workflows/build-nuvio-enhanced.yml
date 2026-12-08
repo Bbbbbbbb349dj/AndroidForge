@@ -6,6 +6,10 @@ name: Build Nuvio Enhanced APK
 on:
   workflow_dispatch:
     inputs:
+      qa_source:
+        description: "Reuse an exact prior QA source SHA/cache with newer interaction infrastructure"
+        type: string
+        default: ""
       qa_compile_only:
         description: "Compile replacement exploratory APK without starting or interrupting an emulator"
         type: boolean
@@ -139,6 +143,7 @@ jobs:
     if: ${{ inputs.qa_round == '' && inputs.exploratory_qa == true }}
     uses: ./.github/workflows/exploratory-android.yml
     with:
+      source_sha: ${{ inputs.qa_source }}
       compile_only: ${{ inputs.qa_compile_only == true }}
       minutes: ${{ fromJSON(inputs.qa_minutes || '55') }}
       baseline: ${{ inputs.qa_baseline == true }}

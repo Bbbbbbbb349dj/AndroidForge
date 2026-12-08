@@ -2,6 +2,9 @@ name: Nuvio interactive product exploration
 on:
   workflow_call:
     inputs:
+      source_sha:
+        type: string
+        default: ""
       compile_only:
         type: boolean
         default: false
@@ -13,6 +16,9 @@ on:
         default: false
   workflow_dispatch:
     inputs:
+      source_sha:
+        type: string
+        default: ""
       compile_only:
         type: boolean
         default: false
@@ -46,7 +52,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SHA="$GITHUB_SHA"
+          SHA='${{ inputs.source_sha || github.sha }}'
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
           if [[ '${{ inputs.baseline }}' == true ]]; then SHA=7a3b07d37b32683f4d144ea22730f55beedf358c; fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           mkdir -p qa-app-source
@@ -143,7 +150,7 @@ jobs:
           disable-animations: false
           ram-size: 3072M
           heap-size: 512M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           script: bash qa/start_exploration.sh '${{ inputs.minutes }}'
       - name: Preserve full screenshots, hierarchy, recordings, logcat and fixture provenance
         if: always()

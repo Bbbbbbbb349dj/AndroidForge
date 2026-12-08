@@ -48,16 +48,26 @@ def adb(*args, binary=False, timeout=30):
 
 def snapshot(folder):
     from PIL import Image
+    errors = []
     folder.mkdir(parents=True, exist_ok=True)
-    adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml', timeout=25)
-    xml = adb('exec-out', 'cat', '/sdcard/window.xml')
+    xml = '<hierarchy/>'
+    try:
+        adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml', timeout=20)
+        xml = adb('exec-out', 'cat', '/sdcard/window.xml', timeout=5)
+    except Exception as exc:
+        errors.append('Hierarchy: '+str(exc))
     (folder / 'hierarchy.xml').write_text(xml)
-    png = adb('exec-out', 'screencap', '-p', binary=True)
-    (folder / 'screen.png').write_bytes(png)
-    image = Image.open(io.BytesIO(png)).convert('RGB')
-    image.thumbnail((960, 960))
-    out = io.BytesIO()
-    image.save(out, format='JPEG', quality=62)
+    encoded_image = ''
+    try:
+        png = adb('exec-out', 'screencap', '-p', binary=True, timeout=15)
+        (folder / 'screen.png').write_bytes(png)
+        image = Image.open(io.BytesIO(png)).convert('RGB')
+        image.thumbnail((960, 960))
+        out = io.BytesIO()
+        image.save(out, format='JPEG', quality=62)
+        encoded_image = base64.b64encode(out.getvalue()).decode()
+    except Exception as exc:
+        errors.append('Screenshot: '+str(exc))
     nodes = []
     try:
         for i, n in enumerate(ET.fromstring(xml).iter('node')):
@@ -70,9 +80,15 @@ def snapshot(folder):
         pass
     logs = adb('logcat', '-d', '-t', '220', '-v', 'threadtime')
     (folder / 'logcat.txt').write_text(logs)
+    # Preserve decoder/player context instead of losing it to UIAutomator system noise.
+    app_logs = adb('logcat', '-d', '-t', '1500', '-v', 'threadtime')
+    (folder / 'logcat-context.txt').write_text(app_logs)
+    relevant = [line for line in app_logs.splitlines() if any(t.casefold() in line.casefold()
+        for t in ('nuvio','exoplayer','mediacodec','codec2','EGL','vulkan','fatal exception','surfaceflinger'))]
+    logs += '\n--- player/render context ---\n'+'\n'.join(relevant[-100:])
     foreground = adb('shell', 'dumpsys', 'activity', 'activities')
     foreground = '\n'.join(x for x in foreground.splitlines() if 'ResumedActivity' in x or 'topResumed' in x)
-    return dict(nodes=nodes, foreground=foreground, image_base64=base64.b64encode(out.getvalue()).decode(),
+    return dict(nodes=nodes, foreground=foreground, image_base64=encoded_image, capture_errors=errors,
                 image_format='jpeg', hierarchy=xml[:26000], logs=logs[-12000:])
 
 

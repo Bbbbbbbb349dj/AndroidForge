@@ -147,7 +147,7 @@ def seed():
     pref('nuvio_collections',{'collections_payload_1':collections})
     pref('nuvio_enhanced_settings',{'enhanced_settings_payload_1':dict(bottomRowStyle='Frosted Glass',bottomRowOpacity=.65,playerBackButtonOnRight=False)})
     pref('nuvio_player_settings',{'toolbar_layout_1':'sources:v,resize:v,subtitles:v,audio:v,quality:v,episodes:v,speed:v,chapters:v,download:o;v2;align=center',
-        'player_show_end_time':True})
+        'player_show_end_time_1':True})
     (DATA/'seed-manifest.json').write_text(json.dumps(dict(package=PACKAGE,profile='disposable guest profile1',
         library=library,collections=collections,downloads=len(downloads),continue_watching=len(progress),
         limitations=['No personal accounts. No OpenSubtitles key/account configured. No real CloudStream extension configured.',
