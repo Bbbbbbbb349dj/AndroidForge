@@ -43,7 +43,7 @@ internal class AndroidDownloadScheduler(
     private val prepareSubtitles: suspend (DownloadItem, String) -> Unit = { item, uri -> DownloadSubtitles.prepare(item, uri) },
     private val sidecarGraceMs: Long = 10_000L,
     transferStore: AndroidDownloadStore? = null,
-    private val backend: DownloadBackend = Media3DownloadBackend(context),
+    private val backend: DownloadBackend = NativeDownloadManagerBackend(context),
     private val networkAllowed: () -> Boolean = { DownloadQueueCoordinator.networkAllowed(context) },
 ) {
     val store = transferStore ?: AndroidDownloadStore(File(context.filesDir, "download-transfers"))
@@ -348,7 +348,7 @@ internal class AndroidDownloadScheduler(
                 updateActive(transfer) { current ->
                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
-                    if (backend is Media3DownloadBackend) verifyOfflineContainer(context, android.net.Uri.parse(finalUri))
+                    if ((backend is Media3DownloadBackend || backend is NativeDownloadManagerBackend)) verifyOfflineContainer(context, android.net.Uri.parse(finalUri))
                     val bytes = AndroidDownloadExport.sink(finalUri).length()
                     if (bytes <= 0L || (current.item.totalBytes != null && bytes != current.item.totalBytes)) {
                         throw IOException("Final document size does not match the complete transfer")
@@ -390,7 +390,7 @@ internal class AndroidDownloadScheduler(
             if (!destination.isFile && !partialFile.renameTo(destination)) {
                 throw IOException("Could not finalize the downloaded file")
             }
-            if (backend is Media3DownloadBackend) verifyOfflineContainer(destination)
+            if ((backend is Media3DownloadBackend || backend is NativeDownloadManagerBackend)) verifyOfflineContainer(destination)
             val bytes = destination.length()
             val expected = store.get(fileName)?.item?.totalBytes
             if (bytes <= 0L || (expected != null && bytes != expected)) {

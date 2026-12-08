@@ -1,0 +1,42 @@
+package com.nuvio.app.features.downloads
+
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.SmartCodec
+import com.nuvio.app.features.streams.SmartDeviceProfile
+import com.nuvio.app.features.streams.SmartStreamQuality
+import com.nuvio.app.features.streams.currentSmartDeviceProfile
+
+/** Filters are constraints on automatic picks, manual picks and the final queue submission. */
+data class BatchDownloadFilters(
+    val deviceSuitableOnly: Boolean = false,
+    val sourceKey: String? = null,
+    val languageCode: String? = null,
+)
+
+fun StreamItem.batchFilterSourceKey(): String =
+    addonId + "\u0000" + (BatchSourcePreference.from(this).sourceName ?: "")
+
+fun StreamItem.batchFilterSourceLabel(): String =
+    BatchSourcePreference.from(this).sourceName?.takeIf { it.isNotBlank() }
+        ?.let { "$addonName · $it" } ?: addonName
+
+fun StreamItem.batchFilterLanguages(): Set<String> = SmartStreamQuality.cached(this).languages.codes
+
+/** Unknown metadata remains visible; explicitly unsupported labelled formats are excluded. */
+internal fun StreamItem.isBatchDeviceSuitable(device: SmartDeviceProfile): Boolean {
+    val info = SmartStreamQuality.cached(this)
+    if ((info.resolution?.lines ?: 0) > device.maxComfortableLines) return false
+    if (info.codec == SmartCodec.HEVC && !device.screen.hevcHardware) return false
+    if (info.codec == SmartCodec.AV1 && !device.screen.av1Hardware) return false
+    if (info.hdr != null && info.hdr !in device.screen.hdrFormats) return false
+    return true
+}
+
+fun StreamItem.matchesBatchDownloadFilters(filters: BatchDownloadFilters): Boolean =
+    (filters.sourceKey == null || batchFilterSourceKey() == filters.sourceKey) &&
+        (filters.languageCode == null || filters.languageCode in batchFilterLanguages()) &&
+        (!filters.deviceSuitableOnly || isBatchDeviceSuitable(currentSmartDeviceProfile()))
+
+internal fun BatchDownloadPlan.acceptsBatchStream(stream: StreamItem): Boolean =
+    stream.matchesBatchSourceFilter(sourceFilter) && stream.matchesBatchSearchQuery(searchQuery) &&
+        stream.matchesBatchDownloadFilters(downloadFilters)

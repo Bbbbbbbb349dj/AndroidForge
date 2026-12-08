@@ -1,0 +1,277 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.nuvio.app.features.downloads
+
+import android.content.Context
+import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.datasource.DataSourceInputStream
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.cache.CacheDataSink
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.NoOpCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.*
+import okhttp3.Call
+import okhttp3.EventListener
+import okhttp3.OkHttpClient
+
+private const val PROGRESSIVE_KEY = "progressive"
+
+
+
+/** Native DownloadManager owns transfers/index/retries; the app retains its queue, cache and files. */
+internal class NativeDownloadManagerBackend(
+    context: Context,
+    private val root: File = File(context.noBackupFilesDir, "download-engine-v2"),
+) : DownloadBackend {
+    private val context = context.applicationContext
+    companion object {
+        fun cleanup(context: Context, fileName: String) {
+            File(context.noBackupFilesDir, "download-engine-v2/${downloadDigest(fileName)}").deleteRecursively()
+        }
+        fun stagingBytes(context: Context, fileName: String): Long = File(context.noBackupFilesDir, "download-engine-v2/${downloadDigest(fileName)}")
+            .walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    override suspend fun transfer(request: DownloadExecution): Unit = coroutineScope {
+        val calls = ConcurrentHashMap.newKeySet<Call>()
+        val client = request.client.newBuilder().eventListenerFactory {
+            object : EventListener() {
+                override fun callStart(call: Call) { calls.add(call) }
+                override fun callEnd(call: Call) { calls.remove(call) }
+                override fun callFailed(call: Call, ioe: IOException) { calls.remove(call) }
+            }
+        }.dispatcher(okhttp3.Dispatcher().apply { maxRequests = 4; maxRequestsPerHost = 4 }).build()
+        val job = async(Dispatchers.IO) {
+            try { execute(request.copy(client = client)) }
+            catch (error: Exception) {
+                // Closing a blocking socket during pause must remain cancellation, not fail its owner.
+                currentCoroutineContext().ensureActive()
+                val causes = generateSequence<Throwable>(error) { it.cause }.toList()
+                causes.filterIsInstance<DownloadResumeException>().firstOrNull()?.let { throw it }
+                causes.filterIsInstance<DownloadHttpException>().firstOrNull()?.let { throw it }
+                causes.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                    .firstOrNull()?.let { throw DownloadHttpException(it.responseCode) }
+                throw error
+            }
+        }
+        try { job.await() } finally { calls.forEach(Call::cancel) }
+    }
+
+    private suspend fun execute(r: DownloadExecution) {
+        val folder = File(root, downloadDigest(r.item.fileName)).apply { mkdirs() }
+        val identity = downloadDigest(listOf(r.item.id, r.item.videoId, r.item.providerName,
+            r.item.streamTitle, r.item.selectedVideoRepresentation, r.item.selectedVideoHeight,
+            r.item.selectedAudioLanguage, r.item.audioVariant, r.item.providerAddonId,
+            r.item.sourceProfileId, r.item.sourceAccountId).joinToString("\u0000"))
+        val journal = Media3DownloadJournal(folder, identity)
+        // Keys are opaque hashes. The cache is app-private and non-evicting, separate from playback.
+        val cache = SimpleCache(File(folder, "spans"), NoOpCacheEvictor())
+        try {
+            // Retain cache indexes, but retire the previous per-span digest ledger in one metadata write.
+            if (journal.record.spans.isNotEmpty()) journal.update { it.copy(spans = emptyMap()) }
+            r.onPhase("Connecting to download manager…")
+            val factory = CacheDataSource.Factory().setCache(cache)
+                .setCacheKeyFactory { spec -> spec.key ?: downloadDigest(canonicalDownloadUri(spec.uri.toString())) }
+                .setCacheWriteDataSinkFactory(CacheDataSink.Factory().setCache(cache).setFragmentSize(2L * 1024 * 1024))
+                // Do not block on a shared cache lock. Each execution has its own cache and disjoint ranges.
+                .setFlags(0)
+            val offline = CacheDataSource.Factory().setCache(cache)
+                .setCacheKeyFactory { spec -> spec.key ?: downloadDigest(canonicalDownloadUri(spec.uri.toString())) }
+                .setUpstreamDataSourceFactory(null).setCacheWriteDataSinkFactory(null)
+            val persistedFormat = journal.record.adaptiveMime?.let { if (it.contains("dash")) "dash" else "hls" }
+            val execution = if (r.item.streamFormat == null && persistedFormat != null) r.copy(item = r.item.copy(streamFormat = persistedFormat)) else r
+            val adaptive = r.item.sourceAudioUrl != null || execution.item.streamFormat in setOf("hls", "dash") ||
+                r.item.sourceUrl.substringBefore('?').endsWith(".m3u8", true) || r.item.sourceUrl.substringBefore('?').endsWith(".mpd", true)
+            if (r.item.sourceAudioUrl != null) {
+                transferPaired(r, folder, journal)
+            } else if (adaptive) {
+                factory.setUpstreamDataSourceFactory(OkHttpDataSource.Factory(r.client).setDefaultRequestProperties(sourceHeaders(r)))
+                transferMedia3Adaptive(context, execution, folder, cache, factory, offline, journal)
+            } else {
+                try { progressive(r, cache, factory, offline, journal) }
+                catch (detected: DetectedAdaptive) {
+                    factory.setUpstreamDataSourceFactory(OkHttpDataSource.Factory(r.client).setDefaultRequestProperties(sourceHeaders(r)))
+                    transferMedia3Adaptive(context, r.copy(item = r.item.copy(streamFormat = detected.format)), folder, cache, factory, offline, journal)
+                }
+            }
+        } finally { cache.release() }
+    }
+
+    private fun sourceHeaders(r: DownloadExecution) = r.item.sourceHeaders.filterKeys {
+        !it.equals("Range", true) && !it.equals("If-Range", true) && !it.equals("Accept-Encoding", true)
+    } + ("Accept-Encoding" to "identity")
+
+    private suspend fun progressive(r: DownloadExecution, cache: SimpleCache, factory: CacheDataSource.Factory,
+        offline: CacheDataSource.Factory, journal: Media3DownloadJournal) {
+        val total = journal.record.total
+        if (journal.record.complete && total != null && cache.isCached(PROGRESSIVE_KEY, 0, total)) {
+            saveProgressive(r, offline, total, journal)
+            return
+        }
+        r.onPhase("Connecting…")
+        var expected: Long? = null
+        var validator: String? = null
+        r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = 0L to 0L)).execute().use { response ->
+            if (!response.isSuccessful) throw DownloadHttpException(response.code)
+            val type = response.header("Content-Type").orEmpty().lowercase()
+            if (type.contains("mpegurl") || type.contains("dash+xml")) throw DetectedAdaptive(if (type.contains("dash")) "dash" else "hls")
+            if (type.contains("text/html") || type.contains("application/json")) throw IOException("Source returned a page instead of media")
+            val range = Regex("""bytes 0-0/(\d+)""").matchEntire(response.header("Content-Range").orEmpty())
+            if (response.code == 206 && range == null) throw IOException("Source returned an invalid byte range")
+            expected = range?.groupValues?.get(1)?.toLong() ?: response.body?.contentLength()?.takeIf { it > 0 }
+            validator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
+                ?: response.header("Last-Modified")?.let { "last-modified:$it" }
+            val first = response.peekBody(32).string().trimStart()
+            if (first.startsWith("#") || first.startsWith("<")) {
+                r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = 0L to 4095L)).execute().use { sniff ->
+                    if (!sniff.isSuccessful) throw DownloadHttpException(sniff.code)
+                    val prefix = sniff.peekBody(4096).string().trimStart()
+                    if (prefix.startsWith("#EXTM3U")) throw DetectedAdaptive("hls")
+                    if (prefix.contains("<MPD") || prefix.contains(":MPD")) throw DetectedAdaptive("dash")
+                }
+            }
+        }
+        val saved = cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong())
+        val legacyBytes = r.sink.length()
+        if (saved == 0L && legacyBytes < r.item.downloadedBytes && legacyBytes == 0L) throw DownloadResumeException(
+            "Recorded partial data is unavailable. Restore the download location or explicitly restart; progress was not reset.")
+        val oldValidator = journal.record.validator ?: r.validator
+        if ((saved > 0 || legacyBytes > 0) && oldValidator == null) throw DownloadResumeException(
+            "This server provides no stable resume validator. Saved data was kept; choose a resumable source or explicitly restart. No full-file reread was performed.")
+        if ((saved > 0 || legacyBytes > 0) && (total != null && expected != null && total != expected || oldValidator != null && oldValidator != validator)) {
+            throw DownloadResumeException("The selected file changed. Saved data was retained; choose a matching release or explicitly restart.")
+        }
+        val sourceIdentity = downloadDigest(r.item.sourceUrl)
+        if (saved > 0 && journal.record.sourceIdentity.isNotEmpty() && journal.record.sourceIdentity != sourceIdentity &&
+            (oldValidator == null || oldValidator != validator)) {
+            throw DownloadResumeException("The source URL changed without a matching file validator. Saved data was kept; automatic unsafe resume was refused.")
+        }
+        if (legacyBytes > 0 && !cache.isCached(PROGRESSIVE_KEY, 0, legacyBytes)) {
+            if (r.validator == null || r.validator != validator || expected != null && legacyBytes > expected!!) {
+                throw DownloadResumeException("Cannot establish the identity of this older partial file without rereading it from origin. It was retained; choose the matching source or explicitly restart.")
+            }
+            importLocalPartial(r, cache, legacyBytes)
+            if (expected != null) journal.update { it.copy(copyIdentity = "progressive:${expected}", copiedBytes = legacyBytes) }
+        }
+        journal.update { it.copy(sourceIdentity = sourceIdentity, total = expected, validator = validator) }
+        r.onHeaders(expected, validator)
+        val client = r.client.newBuilder().addNetworkInterceptor { chain ->
+            val response = chain.proceed(chain.request())
+            try {
+                if (!response.isSuccessful) throw DownloadHttpException(response.code)
+                val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
+                    ?: response.header("Last-Modified")?.let { "last-modified:$it" }
+                if (validator != null && responseValidator != validator) throw DownloadResumeException("The source file changed during download")
+                val requested = chain.request().header("Range")?.let { Regex("""bytes=(\d+)-(\d*)""").matchEntire(it) }
+                if (requested != null && requested.groupValues[1].toLong() > 0 && response.code != 206) {
+                    throw DownloadResumeException("This source ignored the resume range. Saved data was kept; no whole-prefix network replay was attempted.")
+                }
+                if (requested != null && response.code == 206) {
+                    val actual = Regex("""bytes (\d+)-(\d+)/(\d+)""").matchEntire(response.header("Content-Range").orEmpty())
+                        ?: throw IOException("Invalid Content-Range")
+                    if (actual.groupValues[1] != requested.groupValues[1] ||
+                        actual.groupValues[2].toLong() < actual.groupValues[1].toLong() ||
+                        actual.groupValues[2].toLong() >= actual.groupValues[3].toLong() ||
+                        requested.groupValues[2].isNotEmpty() && actual.groupValues[2] != requested.groupValues[2] ||
+                        expected != null && actual.groupValues[3].toLong() != expected) throw IOException("Source returned a different byte range")
+                }
+                response
+            } catch (error: Exception) { response.close(); throw error }
+        }.build()
+        factory.setUpstreamDataSourceFactory(OkHttpDataSource.Factory(client).setDefaultRequestProperties(
+            sourceHeaders(r) + (validator?.let {
+                if (it.startsWith("last-modified:")) mapOf("If-Unmodified-Since" to it.removePrefix("last-modified:")) else mapOf("If-Match" to it)
+            } ?: emptyMap())))
+        r.onPhase(null)
+        val native = runNativeDownloadManager(context, r.copy(onProgress = { bytes, length -> r.onProgress(bytes, length ?: expected) }),
+            File(root, downloadDigest(r.item.fileName)), factory,
+            androidx.media3.exoplayer.offline.DownloadRequest.Builder(r.item.id, Uri.parse(r.item.sourceUrl))
+                .setCustomCacheKey(PROGRESSIVE_KEY).build())
+        val size = expected ?: native.contentLength.takeIf { it > 0 } ?:
+            androidx.media3.datasource.cache.ContentMetadata.getContentLength(cache.getContentMetadata(PROGRESSIVE_KEY))
+        if (size <= 0 || !cache.isCached(PROGRESSIVE_KEY, 0, size)) throw IOException("Download manager did not save every byte; partial data retained")
+        journal.update { it.copy(total = size, complete = true) }
+        saveProgressive(r, offline, size, journal)
+    }
+
+    private suspend fun saveProgressive(r: DownloadExecution, offline: CacheDataSource.Factory, size: Long, journal: Media3DownloadJournal) {
+        copyManagedDownloadOutput(r, journal, size, "progressive:$size") { offset ->
+            DataSourceInputStream(offline.createDataSource(), DataSpec.Builder().setUri(r.item.sourceUrl)
+                .setKey(PROGRESSIVE_KEY).setPosition(offset).setLength(size - offset).build())
+        }
+    }
+
+    /** One-time local migration only, protected by the original queue validator. No remote replay. */
+    private suspend fun importLocalPartial(r: DownloadExecution, cache: SimpleCache, size: Long) {
+        r.onPhase("Importing existing local partial…")
+        r.sink.input().use { input ->
+            val buffer = ByteArray(128 * 1024)
+            var position = 0L
+            while (position < size) {
+                currentCoroutineContext().ensureActive()
+                val cached = cache.getCachedLength(PROGRESSIVE_KEY, position, size - position)
+                if (cached > 0) {
+                    var remaining = cached
+                    while (remaining > 0) {
+                        val skipped = input.skip(remaining)
+                        if (skipped <= 0) throw IOException("Existing local partial is shorter than recorded")
+                        remaining -= skipped
+                    }
+                    position += cached
+                } else {
+                    val length = -cached
+                    val hole = cache.startReadWriteNonBlocking(PROGRESSIVE_KEY, position, length)
+                        ?: throw IOException("Local partial cache is busy")
+                    try {
+                        val target = CacheDataSink(cache, 2L * 1024 * 1024)
+                        target.open(DataSpec.Builder().setUri(r.item.sourceUrl).setKey(PROGRESSIVE_KEY)
+                            .setPosition(position).setLength(length).setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build())
+                        try {
+                            var remaining = length
+                            while (remaining > 0) {
+                                currentCoroutineContext().ensureActive()
+                                val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                                if (count <= 0) throw IOException("Existing local partial is shorter than recorded")
+                                target.write(buffer, 0, count); remaining -= count; position += count
+                                r.onPhase("Importing existing local partial · ${formatBytes(position)} / ${formatBytes(size)}")
+                            }
+                        } finally { target.close() }
+                    } finally { cache.releaseHoleSpan(hole) }
+                }
+            }
+        }
+    }
+
+    private suspend fun transferPaired(r: DownloadExecution, folder: File, journal: Media3DownloadJournal) {
+        val tracks = listOf(r.item.sourceUrl to "video", requireNotNull(r.item.sourceAudioUrl) to "audio")
+        val files = mutableListOf<File>()
+        for ((url, role) in tracks) {
+            val file = File(folder, "$role.track")
+            val child = r.item.copy(id = r.item.id + ":" + role, fileName = r.item.fileName + "." + role,
+                sourceUrl = url, sourceAudioUrl = null, streamFormat = null, downloadedBytes = 0, totalBytes = null)
+            r.onPhase("Downloading separate $role track")
+            NativeDownloadManagerBackend(context, File(folder, "tracks")).transfer(r.copy(item = child,
+                sink = FileDownloadSink(file), validator = null,
+                onHeaders = { _, _ -> r.onHeaders(null, null) }, onProgress = { bytes, _ ->
+                    r.onProgress(files.sumOf { it.length() } + bytes, null)
+                }))
+            files += file
+        }
+        val output = File(folder, "export.mp4")
+        if (journal.record.outputSize == 0L || !output.isFile || output.length() != journal.record.outputSize) {
+            r.onPhase("Merging video and audio · offline mux")
+            muxDownloadTracks(files, output, separateAudio = true)
+            verifyOfflineContainer(output, requireVideo = true, requireAudio = true)
+            journal.update { it.copy(outputHash = null, outputSize = output.length(), complete = true) }
+        }
+        copyManagedDownloadOutput(r, journal, output.length(), "paired:${output.length()}:${output.lastModified()}") { offset ->
+            output.inputStream().apply { channel.position(offset) }
+        }
+    }
+}

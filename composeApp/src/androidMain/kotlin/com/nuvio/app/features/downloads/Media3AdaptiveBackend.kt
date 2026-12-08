@@ -13,17 +13,13 @@ import androidx.media3.common.util.Clock
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
-import androidx.media3.exoplayer.dash.offline.DashDownloader
-import androidx.media3.exoplayer.hls.offline.HlsDownloader
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
-import androidx.media3.exoplayer.offline.Downloader
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.transformer.*
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.Executors
 import kotlinx.coroutines.*
 
 /** Actual Media3 segment downloaders, followed by offline-only Media3 export. No network in finalization. */
@@ -112,45 +108,25 @@ internal suspend fun transferMedia3Adaptive(context: Context, r: DownloadExecuti
     val mediaItem = MediaItem.Builder().setUri(r.item.sourceUrl)
         .setMimeType(if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8)
         .setStreamKeys(keys).build()
-    val executor = Executors.newFixedThreadPool(if (downloadPlaybackBusy()) 1 else 2) { task ->
-        Thread(task, "media3-download-segment").apply { isDaemon = true }
-    }
-    try {
         if (!journal.record.complete) {
-            val downloader: Downloader = if (isDash) DashDownloader.Factory(factory).setExecutor(executor).create(mediaItem)
-                else HlsDownloader.Factory(factory).setExecutor(executor).create(mediaItem)
             r.onPhase(null)
-            // Media3 reports total only when known. Never turn segment count into an invented byte total.
-            coroutineScope {
-                val work = async(Dispatchers.IO) { downloader.download { total, downloaded, _ ->
-                    r.onHeaders(total.takeIf { it >= 0 }, null)
-                    r.onProgress(downloaded, total.takeIf { it >= 0 })
-                } }
-                try { work.await() } finally { downloader.cancel() }
-            }
+            runNativeDownloadManager(context, r, folder, factory,
+                androidx.media3.exoplayer.offline.DownloadRequest.Builder(r.item.id, Uri.parse(r.item.sourceUrl))
+                    .setMimeType(if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8)
+                    .setStreamKeys(keys).build())
             journal.update { it.copy(complete = true) }
         }
         val output = File(folder, "export.mp4")
         r.onPhase("Merging video and audio · preparing offline file")
-        if (!output.isFile || journal.record.outputHash == null || downloadFileDigest(output) != journal.record.outputHash) {
+        if (!output.isFile || journal.record.outputSize <= 0 || output.length() != journal.record.outputSize) {
             exportCachedMedia(context, mediaItem, offline, output)
             currentCoroutineContext().ensureActive()
             verifyOfflineContainer(output)
-            journal.update { it.copy(outputHash = downloadFileDigest(output), outputSize = output.length()) }
+            journal.update { it.copy(outputHash = null, outputSize = output.length()) }
         }
-        val size = output.length()
-        r.onHeaders(size, null)
-        r.onPhase("Finalizing · saving verified offline video")
-        output.inputStream().use { input ->
-            VerifiedDownloadAppender(r.sink, verifyPrefix = true).use { target ->
-                val buffer = ByteArray(128 * 1024)
-                while (true) { currentCoroutineContext().ensureActive(); val count = input.read(buffer); if (count < 0) break; target.write(buffer.copyOf(count)) }
-                target.finish()
-            }
+        copyManagedDownloadOutput(r, journal, output.length(), "adaptive:${output.length()}:${output.lastModified()}") { offset ->
+            output.inputStream().apply { channel.position(offset) }
         }
-        if (r.sink.length() != size) throw IOException("Finalized adaptive file size mismatch; cached segments were kept")
-        r.onProgress(size, size)
-    } finally { executor.shutdownNow() }
 }
 
 private fun validateOfflinePlaylist(playlist: HlsMediaPlaylist?) {

@@ -696,11 +696,11 @@ kotlin {
             named("androidHostTest") { kotlin.include("**/MediaResponseValidationIntegrationTest.kt") }
         }
         if (providers.gradleProperty("nuvio.testSuite").orNull == "downloadEngineV2") {
-            named("commonTest") { kotlin.include("**/DownloadExecution336Test.kt") }
-            named("androidHostTest") { kotlin.include("**/Media3DownloadEngineTest.kt", "**/PersistentDownloadQueueTest.kt") }
+            named("commonTest") { kotlin.include("**/DownloadExecution336Test.kt", "**/BatchDownloadFiltersTest.kt", "**/BatchEpisodeSourceScanTest.kt", "**/BatchPlanProgressTest.kt", "**/BatchSourcePreferenceTest.kt") }
+            named("androidHostTest") { kotlin.include("**/NativeDownloadManagerTest.kt", "**/PersistentDownloadQueueTest.kt") }
         }
         if (providers.gradleProperty("nuvio.testSuite").orNull == "batchDownloads") {
-            named("commonTest") { kotlin.include("**/BatchEpisodeSourceScanTest.kt", "**/BatchSourcePreferenceTest.kt", "**/BatchTargetsV125Test.kt", "**/BatchPlanProgressTest.kt", "**/DownloadQueuePolicyTest.kt", "**/DownloadRecovery335Test.kt", "**/DownloadExecution336Test.kt") }
+            named("commonTest") { kotlin.include("**/BatchDownloadFiltersTest.kt", "**/BatchEpisodeSourceScanTest.kt", "**/BatchSourcePreferenceTest.kt", "**/BatchTargetsV125Test.kt", "**/BatchPlanProgressTest.kt", "**/DownloadQueuePolicyTest.kt", "**/DownloadRecovery335Test.kt", "**/DownloadExecution336Test.kt") }
             named("androidHostTest") { kotlin.include("**/DownloadTransfer335Test.kt", "**/DownloadStall336Test.kt", "**/DownloadNetwork337Test.kt", "**/BatchWorkspace336Test.kt") }
         }
         commonTest.dependencies {

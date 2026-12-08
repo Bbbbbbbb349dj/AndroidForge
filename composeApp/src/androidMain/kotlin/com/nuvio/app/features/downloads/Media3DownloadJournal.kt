@@ -41,6 +41,8 @@ internal data class Media3DownloadRecord(
     val streamKeys: List<String> = emptyList(),
     val outputHash: String? = null,
     val outputSize: Long = 0,
+    val copyIdentity: String? = null,
+    val copiedBytes: Long = 0,
 )
 
 internal class Media3DownloadJournal(private val root: File, identity: String) : Cache.Listener {

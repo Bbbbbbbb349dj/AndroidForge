@@ -64,6 +64,8 @@ import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.seasonLabel
 import com.nuvio.app.features.downloads.BatchDialogStep
 import com.nuvio.app.features.downloads.BatchDownloadCoordinator
+import com.nuvio.app.features.downloads.BatchDownloadFilters
+import com.nuvio.app.features.downloads.matchesBatchDownloadFilters
 import com.nuvio.app.features.downloads.BatchDownloadPlan
 import com.nuvio.app.features.downloads.BatchSourceFilter
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -131,6 +133,7 @@ fun BatchDownloadDialog(
             target = overrideItem,
             initialFilter = plan.sourceFilter,
             initialQuery = plan.searchQuery,
+            downloadFilters = plan.downloadFilters,
             showSyncSeasonAction = !plan.isSingleTitle && plan.totalSelectedCount > 1,
             onSelectAndApplySeason = { stream ->
                 BatchDownloadCoordinator.overrideEpisodeStream(
@@ -398,7 +401,7 @@ private fun SourceSelectionDialog(
     }
 
     var rowFilter by remember(currentSeason) { mutableStateOf("All") }
-    var showSourceTools by remember { mutableStateOf(false) }
+    var showSourceTools by remember { mutableStateOf(true) }
     val visibleEpisodes = when (rowFilter) {
         "Ready" -> episodes.filter { it.status == EpisodePlanStatus.Ready }
         "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound || it.status == EpisodePlanStatus.Loading }
@@ -426,7 +429,7 @@ private fun SourceSelectionDialog(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${seasonLabel(currentSeason)} · ${episodes.size} episodes", style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textSecondary, modifier = Modifier.weight(1f))
-                if (!LocalBatchCompact.current) TextButton(onClick = { showSourceTools = !showSourceTools }) {
+                TextButton(onClick = { showSourceTools = !showSourceTools }) {
                     Text(if (showSourceTools) "Hide filters" else "Source filters")
                 }
                 if (LocalBatchCompact.current) TextButton(onClick = { rowFilter = if (rowFilter == "Needs source") "All" else "Needs source" }) {
@@ -435,7 +438,8 @@ private fun SourceSelectionDialog(
                 if (progress.pending > 0) TextButton(onClick = BatchDownloadCoordinator::stopActiveScan) { Text("Stop scans") }
                 else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
             }
-            if (showSourceTools && !LocalBatchCompact.current) {
+            if (showSourceTools) {
+                BatchDownloadFilterControls(plan.downloadFilters, allStreamsAcrossSeason, BatchDownloadCoordinator::setDownloadFilters)
                 BatchSourceFilterBar(selected = plan.sourceFilter, nuvioCount = nuvioStreamCount,
                     cloudStreamCount = cloudStreamCount, onSelect = BatchDownloadCoordinator::setSourceFilter)
                 BatchSearchAndQualityBar(query = plan.searchQuery, onQueryChange = BatchDownloadCoordinator::setSearchQuery,
@@ -464,6 +468,7 @@ private fun SourceSelectionDialog(
                         activeFilter = plan.sourceFilter,
                         activeQuery = plan.searchQuery,
                         onChangeSource = { onOverrideClicked(item) },
+                        onRescan = { BatchDownloadCoordinator.rescanEpisode(currentSeason, item.episode) },
                     )
                 }
             }
@@ -650,6 +655,7 @@ private fun EpisodeSourcePlanRow(
     activeFilter: BatchSourceFilter,
     activeQuery: String,
     onChangeSource: () -> Unit,
+    onRescan: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val episodeTitle = item.episode.title?.takeIf { it.isNotBlank() } ?: defaultTitle
@@ -671,6 +677,9 @@ private fun EpisodeSourcePlanRow(
                         EpisodePlanStatus.NoSourceFound -> "No matching source"
                     }
                     Text(sourceText, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (item.status !in setOf(EpisodePlanStatus.AlreadyDownloaded, EpisodePlanStatus.AlreadyInProgress)) {
+                    TextButton(onClick = onRescan, modifier = Modifier.testTag("rescan-episode-${item.episode.episode}")) { Text("Rescan") }
                 }
                 if (item.streamCandidate != null || item.allAvailableStreams.isNotEmpty()) TextButton(onClick = onChangeSource) { Text("Change") }
             }
@@ -704,6 +713,9 @@ private fun EpisodeSourcePlanRow(
                     overflow = TextOverflow.Ellipsis,
                 )
 
+                if (item.status !in setOf(EpisodePlanStatus.AlreadyDownloaded, EpisodePlanStatus.AlreadyInProgress)) {
+                    TextButton(onClick = onRescan, modifier = Modifier.testTag("rescan-episode-${item.episode.episode}")) { Text("Rescan") }
+                }
                 if (item.status == EpisodePlanStatus.Ready || item.allAvailableStreams.isNotEmpty()) {
                     OutlinedButton(
                         onClick = onChangeSource,
@@ -823,6 +835,7 @@ private fun StreamOverrideDialog(
     target: PlannedEpisodeItem,
     initialFilter: BatchSourceFilter,
     initialQuery: String = "",
+    downloadFilters: BatchDownloadFilters = BatchDownloadFilters(),
     showSyncSeasonAction: Boolean = false,
     onSelectAndApplySeason: ((StreamItem) -> Unit)? = null,
     onSelect: (StreamItem) -> Unit,
@@ -847,9 +860,9 @@ private fun StreamOverrideDialog(
     }
     val nuvioCount = remember(allStreams) { allStreams.count { !it.isCloudStreamBatchSource() } }
     val cloudStreamCount = remember(allStreams) { allStreams.count { it.isCloudStreamBatchSource() } }
-    val filteredStreams = remember(allStreams, filter, searchQuery, audioVariantFilter) {
+    val filteredStreams = remember(allStreams, filter, searchQuery, audioVariantFilter, downloadFilters) {
         allStreams.filter { stream ->
-            stream.matchesBatchSourceFilter(filter) && stream.matchesBatchSearchQuery(searchQuery)
+            stream.matchesBatchSourceFilter(filter) && stream.matchesBatchSearchQuery(searchQuery) && stream.matchesBatchDownloadFilters(downloadFilters)
         }.filter { stream ->
             when (audioVariantFilter) {
                 "SUB" -> when (StreamBadgePresentation.audioVariantOf(stream)) {
