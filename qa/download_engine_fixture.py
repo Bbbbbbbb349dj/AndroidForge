@@ -221,10 +221,13 @@ def preservation_checkpoint():
         original_hashes[name]=fixture.adb('shell','run-as',fixture.PACKAGE,'sha256sum','files/downloads/'+name).split()[0]
     identities=sorted((x['id'],x['fileName'],x['videoId']) for x in downloads)
     identity_digest=hashlib.sha256(json.dumps(identities,separators=(',',':')).encode()).hexdigest()
-    return json.dumps(dict(preferences=records,download_record_count=len(downloads),
+    result=dict(preferences=records,download_record_count=len(downloads),
         download_identities_sha256=identity_digest,original_completed_files=original_hashes,
         recovery_records=[dict(id=x['id'],status=x['status'],bytes=x.get('downloadedBytes',0)) for x in downloads if x['id'].startswith('engine-recovery-')],
-        file_listing=files[-14000:]))
+        file_listing=files[-14000:])
+    destination=Path('emulator-evidence');destination.mkdir(exist_ok=True)
+    (destination/f'preservation-{time.time_ns()}.json').write_text(json.dumps(result,indent=2))
+    return json.dumps(result)
 
 
 def report():
