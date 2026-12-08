@@ -64,8 +64,8 @@ import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.seasonLabel
 import com.nuvio.app.features.downloads.BatchDialogStep
 import com.nuvio.app.features.downloads.BatchDownloadCoordinator
+import com.nuvio.app.features.downloads.batchDownloadFilterPredicate
 import com.nuvio.app.features.downloads.BatchDownloadFilters
-import com.nuvio.app.features.downloads.matchesBatchDownloadFilters
 import com.nuvio.app.features.downloads.BatchDownloadPlan
 import com.nuvio.app.features.downloads.BatchSourceFilter
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -860,9 +860,11 @@ private fun StreamOverrideDialog(
     }
     val nuvioCount = remember(allStreams) { allStreams.count { !it.isCloudStreamBatchSource() } }
     val cloudStreamCount = remember(allStreams) { allStreams.count { it.isCloudStreamBatchSource() } }
-    val filteredStreams = remember(allStreams, filter, searchQuery, audioVariantFilter, downloadFilters) {
+    val filteredStreams = remember(allStreams, filter, searchQuery, audioVariantFilter, downloadFilters, initialFilter, initialQuery) {
+        val advancedFilter = batchDownloadFilterPredicate(downloadFilters)
         allStreams.filter { stream ->
-            stream.matchesBatchSourceFilter(filter) && stream.matchesBatchSearchQuery(searchQuery) && stream.matchesBatchDownloadFilters(downloadFilters)
+            stream.matchesBatchSourceFilter(initialFilter) && stream.matchesBatchSearchQuery(initialQuery) &&
+                stream.matchesBatchSourceFilter(filter) && stream.matchesBatchSearchQuery(searchQuery) && advancedFilter(stream)
         }.filter { stream ->
             when (audioVariantFilter) {
                 "SUB" -> when (StreamBadgePresentation.audioVariantOf(stream)) {

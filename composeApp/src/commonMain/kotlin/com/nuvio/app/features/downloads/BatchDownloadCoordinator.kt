@@ -140,6 +140,7 @@ data class BatchDownloadPlan(
     /** Count every selected episode, including seasons whose scans have not started yet. */
     val sourceProgress: BatchSourceProgress
         get() {
+            val accepts = batchStreamPredicate()
             var total = 0; var ready = 0; var waiting = 0; var scanning = 0; var missing = 0; var skipped = 0
             for (season in seasonsToSource) {
                 val items = seasonPlans[season]?.episodes.orEmpty().associateBy { it.episode }
@@ -152,7 +153,7 @@ data class BatchDownloadPlan(
                         item.isWaitingForScan -> waiting++
                         item.isScanningMore || item.status == EpisodePlanStatus.Loading -> scanning++
                         item.status == EpisodePlanStatus.AlreadyDownloaded || item.status == EpisodePlanStatus.AlreadyInProgress -> skipped++
-                        item.status == EpisodePlanStatus.Ready && item.streamCandidate != null -> ready++
+                        item.status == EpisodePlanStatus.Ready && item.streamCandidate?.let(accepts) == true -> ready++
                         else -> missing++
                     }
                 }
@@ -279,8 +280,8 @@ object BatchDownloadCoordinator {
     /** Parent of the open plan's source loading; cancelled when the plan closes. */
     private var planJob: Job? = null
     private val seasonScanJobs = mutableMapOf<Int, Job>()
-    private val episodeScanJobs = mutableMapOf<Pair<Int, MetaVideo>, Job>()
-    private val episodeRescanJobs = mutableMapOf<Pair<Int, MetaVideo>, Job>()
+    private val episodeScanJobs = BatchScanJobs<Pair<Int, MetaVideo>>()
+    private val episodeRescanJobs = BatchScanJobs<Pair<Int, MetaVideo>>()
 
 
     fun openPlan(
@@ -543,7 +544,8 @@ object BatchDownloadCoordinator {
     }
 
     private fun PlannedEpisodeItem.selectMatchingSource(preference: BatchSourcePreference): PlannedEpisodeItem {
-        val matching = allAvailableStreams.filter { preference.matches(it) && _activePlan.value?.acceptsBatchStream(it) != false }
+        val accepts = _activePlan.value?.batchStreamPredicate() ?: { _: StreamItem -> true }
+        val matching = allAvailableStreams.filter { preference.matches(it) && accepts(it) }
         val exact = matching.filter(preference::prefers)
         val selection = StreamSourcePrefillSelector.selectForBatch(exact.ifEmpty { matching },
             DownloadsSettingsRepository.preferredResolution.value)
@@ -644,9 +646,10 @@ object BatchDownloadCoordinator {
         val currentPlan = _activePlan.value
         val activeFilter = currentPlan?.sourceFilter ?: BatchSourceFilter.All
         val activeQuery = currentPlan?.searchQuery.orEmpty()
+        val advancedFilter = batchDownloadFilterPredicate(currentPlan?.downloadFilters ?: BatchDownloadFilters())
         val filteredStreams = presentedStreams.filter {
             it.matchesBatchSourceFilter(activeFilter) && it.matchesBatchSearchQuery(activeQuery) &&
-                it.matchesBatchDownloadFilters(currentPlan?.downloadFilters ?: BatchDownloadFilters())
+                advancedFilter(it)
         }
         val selection = StreamSourcePrefillSelector.selectForBatch(filteredStreams, preferredResolution)
 
@@ -798,6 +801,7 @@ object BatchDownloadCoordinator {
     private fun applyFilterAndQuery(filter: BatchSourceFilter, query: String,
         advanced: BatchDownloadFilters = _activePlan.value?.downloadFilters ?: BatchDownloadFilters()) {
         val preferredResolution = DownloadsSettingsRepository.preferredResolution.value
+        val advancedFilter = batchDownloadFilterPredicate(advanced)
         _activePlan.update { current ->
             if (current == null || (current.sourceFilter == filter && current.searchQuery == query && current.downloadFilters == advanced)) {
                 return@update current
@@ -807,13 +811,13 @@ object BatchDownloadCoordinator {
                     episodes = seasonPlan.episodes.map { item ->
                         if (item.status == EpisodePlanStatus.AlreadyDownloaded ||
                             item.status == EpisodePlanStatus.AlreadyInProgress ||
-                            (item.userOverridden && item.streamCandidate?.let { it.matchesBatchSourceFilter(filter) && it.matchesBatchSearchQuery(query) && it.matchesBatchDownloadFilters(advanced) } == true) ||
+                            (item.userOverridden && item.streamCandidate?.let { it.matchesBatchSourceFilter(filter) && it.matchesBatchSearchQuery(query) && advancedFilter(it) } == true) ||
                             (item.status == EpisodePlanStatus.Loading && item.allAvailableStreams.isEmpty())
                         ) {
                             item
                         } else {
                             val filtered = item.allAvailableStreams.filter {
-                                it.matchesBatchSourceFilter(filter) && it.matchesBatchSearchQuery(query) && it.matchesBatchDownloadFilters(advanced) &&
+                                it.matchesBatchSourceFilter(filter) && it.matchesBatchSearchQuery(query) && advancedFilter(it) &&
                                     (item.preferredSource?.matches(it) != false)
                             }
                             val selection = StreamSourcePrefillSelector.selectForBatch(filtered, preferredResolution)
@@ -916,12 +920,13 @@ object BatchDownloadCoordinator {
         val plan = _activePlan.value ?: return BatchQueueResult.NothingToQueue
         // Never cancel 46 pending episodes just because two rows already have links.
         plan.queueBlockReason(allowPartial)?.let { return it }
+        val accepts = plan.batchStreamPredicate()
         val itemsToQueue = plan.seasonsToSource
             .flatMap { season ->
                 plan.seasonPlans[season]?.episodes.orEmpty().mapNotNull { item ->
                     val key = item.episode.batchKey(season)
                     if (!plan.isSingleTitle && key !in plan.selectedEpisodeKeys) return@mapNotNull null
-                    item.streamCandidate?.takeIf { item.status == EpisodePlanStatus.Ready && plan.acceptsBatchStream(it) }
+                    item.streamCandidate?.takeIf { item.status == EpisodePlanStatus.Ready && accepts(it) }
                         ?.let { stream -> BatchQueueItem(season, item.episode, stream) }
                 }
             }

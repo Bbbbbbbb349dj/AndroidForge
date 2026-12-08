@@ -102,4 +102,45 @@ class CloudStreamDownloadEngineTest {
             assertContentEquals(bytes, output.readBytes())
         } }
     }
+    @Test fun completedCacheCanBeSavedOfflineAfterDestinationWriteFailureWithoutPrefixReread(): Unit = runBlocking {
+        withTimeout(20_000) { MockWebServer().use { server ->
+            val bytes = ByteArray(1000) { (it % 251).toByte() }; server.dispatcher = Origin(bytes)
+            val root = temporary.newFolder(); val output = File(temporary.newFolder(), "result")
+            val execution = request(item(server.url("/video").toString()), output)
+            val failingSink = object : DownloadSink {
+                override fun length() = output.takeIf { it.exists() }?.length() ?: 0L
+                override fun input(): java.io.InputStream = error("Destination prefix must not be reread")
+                override fun open(append: Boolean): java.io.FileOutputStream = object : java.io.FileOutputStream(output, append) {
+                    override fun write(bytes: ByteArray, offset: Int, count: Int) { throw IOException("Fixture destination unavailable") }
+                }
+            }
+            assertFailsWith<IOException> { backend(root).transfer(execution.copy(sink = failingSink)) }
+            val requests = server.requestCount
+            server.dispatcher = object : Dispatcher() { override fun dispatch(request: RecordedRequest) = MockResponse().setResponseCode(503) }
+            backend(root).transfer(execution)
+            assertEquals(requests, server.requestCount)
+            assertContentEquals(bytes, output.readBytes())
+        } }
+    }
+
+    @Test fun finalCopyUsesDurableOffsetWithoutOpeningSavedDestinationForReading(): Unit = runBlocking {
+        val bytes = ByteArray(500_000) { (it % 251).toByte() }
+        val output = File(temporary.newFolder(), "result").apply { writeBytes(bytes.copyOf(123_456)) }
+        val journal = Media3DownloadJournal(temporary.newFolder(), "fixture-release")
+        journal.update { it.copy(copyIdentity = "fixture-copy", copiedBytes = output.length()) }
+        var openedAt = -1L
+        val sink = object : DownloadSink {
+            override fun length() = output.length()
+            override fun input(): java.io.InputStream = error("Saved destination must not be reread")
+            override fun open(append: Boolean) = java.io.FileOutputStream(output, append)
+        }
+        copyManagedDownloadOutput(request(item("https://fixture.invalid/video"), output).copy(sink = sink),
+            journal, bytes.size.toLong(), "fixture-copy") { offset ->
+            openedAt = offset
+            bytes.inputStream(offset.toInt(), bytes.size - offset.toInt())
+        }
+        assertEquals(123_456L, openedAt)
+        assertContentEquals(bytes, output.readBytes())
+    }
+
 }

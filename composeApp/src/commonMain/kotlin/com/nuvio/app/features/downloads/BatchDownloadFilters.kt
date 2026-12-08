@@ -32,11 +32,21 @@ internal fun StreamItem.isBatchDeviceSuitable(device: SmartDeviceProfile): Boole
     return true
 }
 
-fun StreamItem.matchesBatchDownloadFilters(filters: BatchDownloadFilters): Boolean =
-    (filters.sourceKey == null || batchFilterSourceKey() == filters.sourceKey) &&
-        (filters.languageCode == null || filters.languageCode in batchFilterLanguages()) &&
-        (!filters.deviceSuitableOnly || isBatchDeviceSuitable(currentSmartDeviceProfile()))
+/** Capture device capabilities once for a complete list, not once per candidate. */
+fun batchDownloadFilterPredicate(filters: BatchDownloadFilters): (StreamItem) -> Boolean {
+    val device = if (filters.deviceSuitableOnly) currentSmartDeviceProfile() else null
+    return { stream ->
+        (filters.sourceKey == null || stream.batchFilterSourceKey() == filters.sourceKey) &&
+            (filters.languageCode == null || filters.languageCode in stream.batchFilterLanguages()) &&
+            (device == null || stream.isBatchDeviceSuitable(device))
+    }
+}
 
-internal fun BatchDownloadPlan.acceptsBatchStream(stream: StreamItem): Boolean =
-    stream.matchesBatchSourceFilter(sourceFilter) && stream.matchesBatchSearchQuery(searchQuery) &&
-        stream.matchesBatchDownloadFilters(downloadFilters)
+fun StreamItem.matchesBatchDownloadFilters(filters: BatchDownloadFilters): Boolean = batchDownloadFilterPredicate(filters)(this)
+
+internal fun BatchDownloadPlan.batchStreamPredicate(): (StreamItem) -> Boolean {
+    val advanced = batchDownloadFilterPredicate(downloadFilters)
+    return { stream -> stream.matchesBatchSourceFilter(sourceFilter) && stream.matchesBatchSearchQuery(searchQuery) && advanced(stream) }
+}
+
+internal fun BatchDownloadPlan.acceptsBatchStream(stream: StreamItem): Boolean = batchStreamPredicate()(stream)

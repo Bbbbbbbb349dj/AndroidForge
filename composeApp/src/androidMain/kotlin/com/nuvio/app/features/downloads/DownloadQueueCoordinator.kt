@@ -13,6 +13,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collect
 
 /** The database, not an Activity or UI handle, owns every accepted episode. Android owns execution. */
@@ -41,6 +42,7 @@ internal object DownloadQueueCoordinator {
         scope.launch { for (signal in signals) runCatching { pump(instance) }.onFailure {
             android.util.Log.e("DownloadQueue", "Queue scheduling failed; retained for Android retry", it)
         } }
+        scope.launch { DownloadsSettingsRepository.concurrencyLimits.drop(1).collect { kick() } }
         scope.launch { while (isActive) { delay(20_000); signals.trySend(Unit) } }
         val wm = WorkManager.getInstance(context)
         wm.enqueueUniquePeriodicWork("nuvio-durable-queue-watch", ExistingPeriodicWorkPolicy.KEEP,
