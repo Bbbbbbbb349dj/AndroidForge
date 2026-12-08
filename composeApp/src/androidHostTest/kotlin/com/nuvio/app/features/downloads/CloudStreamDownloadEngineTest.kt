@@ -33,17 +33,19 @@ class CloudStreamDownloadEngineTest {
         @Volatile var etag = "\"cloudstream-fixture-v1\""
         @Volatile var disconnect = false
         @Volatile var stall = false
+        @Volatile var ignoreRanges = false
         override fun dispatch(request: RecordedRequest): MockResponse {
             val range = request.getHeader("Range").orEmpty()
             requests.merge(range, 1, Int::plus)
             val parsed = Regex("bytes=(\\d+)-(\\d*)").matchEntire(range)
-            val start = parsed?.groupValues?.get(1)?.toInt() ?: 0
-            val end = minOf(parsed?.groupValues?.get(2)?.toIntOrNull() ?: bytes.lastIndex, bytes.lastIndex)
+            val effectiveRange = parsed?.takeUnless { ignoreRanges }
+            val start = effectiveRange?.groupValues?.get(1)?.toInt() ?: 0
+            val end = minOf(effectiveRange?.groupValues?.get(2)?.toIntOrNull() ?: bytes.lastIndex, bytes.lastIndex)
             val response = MockResponse().setHeader("Content-Type", "video/mp4")
             if (validator) response.setHeader("ETag", etag)
-            if (parsed != null) response.setResponseCode(206).setHeader("Content-Range", "bytes $start-$end/${bytes.size}")
+            if (effectiveRange != null) response.setResponseCode(206).setHeader("Content-Range", "bytes $start-$end/${bytes.size}")
             response.setBody(Buffer().write(bytes, start, end-start+1))
-            if (end > start && disconnect) { disconnect = false; response.setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY) }
+            if (range != "bytes=0-0" && end > start && disconnect) { disconnect = false; response.setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY) }
             if (end > start && stall) response.throttleBody(1024, 1, TimeUnit.SECONDS)
             return response
         }
@@ -99,6 +101,32 @@ class CloudStreamDownloadEngineTest {
             val output = File(temporary.newFolder(), "result")
             backend(temporary.newFolder()).transfer(request(item(server.url("/video").toString()), output))
             assertContentEquals(bytes, output.readBytes())
+        } }
+    }
+
+    @Test fun validatorlessServerIgnoringRangesStillAllowsFreshDownload(): Unit = runBlocking {
+        withTimeout(20_000) { MockWebServer().use { server ->
+            val bytes = ByteArray(500_000) { (it % 251).toByte() }
+            server.dispatcher = Origin(bytes, validator = false).apply { ignoreRanges = true }
+            val output = File(temporary.newFolder(), "result")
+            backend(temporary.newFolder()).transfer(request(item(server.url("/video").toString()), output))
+            assertContentEquals(bytes, output.readBytes())
+        } }
+    }
+
+    @Test fun validatorlessResumeWithIgnoredRangesRetainsPartialWithoutPrefixReplay(): Unit = runBlocking {
+        withTimeout(20_000) { MockWebServer().use { server ->
+            val origin = Origin(ByteArray(6*1024*1024) { 17 }, validator = false).apply { disconnect = true }
+            server.dispatcher = origin
+            val root = temporary.newFolder(); val output = File(temporary.newFolder(), "result")
+            val execution = request(item(server.url("/video").toString()), output)
+            assertFailsWith<IOException> { backend(root).transfer(execution) }
+            val saved = output.length()
+            val bodyRequests = origin.requests.filterKeys { it != "bytes=0-0" }.values.sum()
+            origin.ignoreRanges = true
+            assertFailsWith<DownloadResumeException> { backend(root).transfer(execution) }
+            assertEquals(saved, output.length())
+            assertEquals(bodyRequests, origin.requests.filterKeys { it != "bytes=0-0" }.values.sum())
         } }
     }
 
