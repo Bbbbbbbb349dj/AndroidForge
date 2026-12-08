@@ -3,6 +3,7 @@
 set -euo pipefail
 mkdir -p local-playback-evidence
 capture() {
+  adb logcat -d -s SoftwareVideo:W SoftwareVideoDecoder:W '*:S' | tail -60 > local-playback-evidence/native.txt 2>/dev/null || true
   adb exec-out run-as com.nuviodebug.com cat cache/local-playback-matrix.json > local-playback-evidence/matrix.json 2>/dev/null || true
   if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi
 }

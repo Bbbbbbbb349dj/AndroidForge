@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player.swdecoder
 
 import android.util.Log
+import com.nuvio.app.core.logging.InAppLogger
 import android.view.Surface
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -157,8 +158,13 @@ internal class SoftwareVideoDecoder(
                 System.loadLibrary("swscale")
                 System.loadLibrary("avcodec")
                 System.loadLibrary("nuvio_swvideo")
-                nativeLoad()
-            }.onFailure { Log.w(TAG, "Software video decoding is unavailable", it) }.getOrDefault(false)
+                nativeLoad().also { loaded ->
+                    if (!loaded) InAppLogger.warn(TAG, "Bundled video decoder rejected FFmpeg ABI or symbols")
+                }
+            }.onFailure {
+                Log.w(TAG, "Software video decoding is unavailable", it)
+                InAppLogger.warn(TAG, "Bundled video decoder unavailable: ${InAppLogger.throwableSummary(it)}")
+            }.getOrDefault(false)
         }
 
         /** Candidate FFmpeg decoder names, tried in order until one opens successfully. */

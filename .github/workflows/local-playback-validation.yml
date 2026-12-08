@@ -60,6 +60,16 @@ jobs:
             echo 'Maven dependency service requested cooldown; retrying build resolution in 30 seconds'
             sleep 30
           done
+      - name: Record packaged native playback library names
+        run: |
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          apk=next(Path('androidApp/build/outputs/apk/full/debug').glob('*.apk'))
+          with zipfile.ZipFile(apk) as z:
+              names=[n for n in z.namelist() if n.startswith('lib/x86_64/') and any(t in n for t in ('avcodec','avutil','swscale','swvideo','mpv'))]
+          Path('native-playback-libraries.json').write_text(json.dumps(names))
+          PY
       - name: Enable private KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -88,7 +98,7 @@ jobs:
           log=Path('local-build.log')
           errors=[l for l in log.read_text(errors='replace').splitlines() if l.startswith(('e:','FAILURE:','Execution failed'))] if log.exists() else []
           instrument=Path('local-playback-evidence/instrumentation.txt')
-          record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'rows':rows,'compile_errors':errors[-30:],'build_tail':log.read_text(errors='replace')[-7000:] if log.exists() else '', 'instrumentation':instrument.read_text(errors='replace')[-6000:] if instrument.exists() else 'not started',
+          record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'rows':rows,'compile_errors':errors[-30:],'native_libraries':json.loads(Path('native-playback-libraries.json').read_text()) if Path('native-playback-libraries.json').exists() else [], 'native_diagnostics':Path('local-playback-evidence/native.txt').read_text(errors='replace')[-5000:] if Path('local-playback-evidence/native.txt').exists() else '', 'build_tail':log.read_text(errors='replace')[-7000:] if log.exists() else '', 'instrumentation':instrument.read_text(errors='replace')[-6000:] if instrument.exists() else 'not started',
                   'scope':'Disposable x86_64 emulator, production composable and actual renderer callbacks. No target-phone hardware certification, preview, screenshots or user media.'}
           good=len(rows)==24 and all(r['status']=='passed' for r in rows)
           payload=dict(name='local-playback-api36-matrix',head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='success' if good else 'failure',
