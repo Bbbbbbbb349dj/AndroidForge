@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.nuvio.app.core.ui.nuvio
@@ -519,16 +521,7 @@ private fun LazyListScope.downloadsShowContent(
         return
     }
 
-    item(key = "summary") {
-        val watchedCount = episodes.count { watchStatusOf(it).isWatched }
-        SummaryText(
-            listOfNotNull(
-                pluralStringResource(Res.plurals.downloads_episodes, episodes.size, episodes.size),
-                formatBytes(episodes.sumOf { it.sizeOnDiskBytes }),
-                stringResource(Res.string.downloads_watched_count, watchedCount).takeIf { watchedCount > 0 },
-            ),
-        )
-    }
+    item(key = "summary") { DownloadBatchOverview(episodes) }
 
     episodes
         .groupBy { it.seasonNumber ?: 0 }
@@ -567,6 +560,32 @@ private fun LazyListScope.downloadsShowContent(
                 }
             }
         }
+}
+
+@Composable
+private fun DownloadBatchOverview(episodes: List<DownloadItem>) {
+    val tokens = MaterialTheme.nuvio
+    val completed = episodes.count { it.status == DownloadStatus.Completed }
+    val active = episodes.count { it.status == DownloadStatus.Downloading }
+    val queued = episodes.count { it.status == DownloadStatus.Queued }
+    val failed = episodes.filter { it.status == DownloadStatus.Failed }
+    val paused = episodes.filter { it.status == DownloadStatus.Paused }
+    Surface(shape = RoundedCornerShape(20.dp), color = tokens.colors.surfaceCard,
+        border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("$completed / ${episodes.size} episodes saved", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            LinearProgressIndicator(progress = { completed.toFloat() / episodes.size.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth(), color = tokens.colors.accent)
+            Text("$active downloading · $queued queued · ${paused.size} paused · ${failed.size} failed",
+                style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+            if (failed.isNotEmpty()) Text("Failed episodes keep their partial files. Retry them without restarting completed episodes.",
+                style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (active > 0 || queued > 0) TextButton(onClick = { DownloadsRepository.pauseDownloads(episodes.filter { it.isActive }.map { it.id }) }) { Text("Pause batch") }
+                if (paused.isNotEmpty()) TextButton(onClick = { DownloadsRepository.resumeDownloads(paused.map { it.id }) }) { Text("Resume paused") }
+                if (failed.isNotEmpty()) TextButton(onClick = { DownloadsRepository.resumeDownloads(failed.map { it.id }) }) { Text("Retry failed (${failed.size})") }
+            }
+        }
+    }
 }
 
 @Composable

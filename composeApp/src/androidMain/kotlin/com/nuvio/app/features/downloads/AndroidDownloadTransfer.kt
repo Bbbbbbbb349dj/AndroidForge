@@ -282,7 +282,9 @@ internal suspend fun transferHlsPlaylistDownload(
     initialPlaylistBody: String? = null,
 ) {
     suspend fun fetchText(url: String): Pair<String, String> {
-        val call = client.newCall(buildDownloadRequest(url, item.sourceHeaders))
+        val call = client.newCall(buildDownloadRequest(url, item.sourceHeaders)).apply {
+            timeout().timeout(90, TimeUnit.SECONDS)
+        }
         activeCall.set(call)
         call.execute().use { response ->
             if (!response.isSuccessful) throw DownloadHttpException(response.code)

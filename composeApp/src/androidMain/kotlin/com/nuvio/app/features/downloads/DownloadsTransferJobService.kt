@@ -35,12 +35,12 @@ class DownloadsTransferJobService : JobService() {
             DownloadsLiveStatusPlatform.buildNotification(this, transfer.item), JOB_END_NOTIFICATION_POLICY_REMOVE)
         val run = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val retry = scheduler.execute(transfer, params.network) { updated ->
+                scheduler.executeUntilSettled(transfer, params.network) { updated ->
                     updated.item.totalBytes?.let { updateEstimatedNetworkBytes(params, it, 0L) }
                     updateTransferredNetworkBytes(params, updated.item.downloadedBytes, 0L)
                     DownloadsLiveStatusPlatform.notifyTransfer(updated.item)
                 }
-                jobFinished(params, retry)
+                jobFinished(params, false)
                 scheduler.notifyCurrent(fileName)
             } finally {
                 if (runs[generation] === currentCoroutineContext()[Job]) runs.remove(generation)
@@ -58,7 +58,7 @@ class DownloadsTransferJobService : JobService() {
         runs.remove(generation)?.cancel()
         val transfer = scheduler.store.get(fileName)?.takeIf { it.generation == generation } ?: return false
         if (params.stopReason == JobParameters.STOP_REASON_USER) {
-            scheduler.reschedule(fileName)
+            scheduler.pause(fileName)
             return false
         }
         return scheduler.isActive(transfer)

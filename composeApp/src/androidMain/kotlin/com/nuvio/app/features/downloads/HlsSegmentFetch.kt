@@ -18,7 +18,8 @@ internal suspend fun fetchHlsSegment(
     request: Request,
     byteRange: Pair<Long, Long>?,
 ): ByteArray = suspendCancellableCoroutine { continuation ->
-    val call = client.newCall(request)
+    // Bound the whole segment, including intermittent reads and dispatcher waiting.
+    val call = client.newCall(request).apply { timeout().timeout(120, java.util.concurrent.TimeUnit.SECONDS) }
     continuation.invokeOnCancellation { call.cancel() }
     call.enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) {

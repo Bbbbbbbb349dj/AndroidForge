@@ -227,7 +227,7 @@ internal actual object DownloadsLiveStatusPlatform {
         // Section 9: "Title — S04E01 / Source: Provider | 1080p | SUB / progress".
         val sourceLine = item.sourceInfoLine
         val episode = listOfNotNull(item.seasonNumber?.let { "S$it" }, item.episodeNumber?.let { "E$it" }).joinToString(" ")
-        val detail = listOf(item.title, episode, item.displaySubtitle, sourceLine).filter { it.isNotBlank() }.joinToString(" · ")
+        val detail = listOf(item.title, episode, item.displaySubtitle, sourceLine, item.transferMessage.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
         return when (item.status) {
             DownloadStatus.Downloading -> {
                 val downloaded = formatBytes(item.downloadedBytes)

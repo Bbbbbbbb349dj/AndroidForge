@@ -25,9 +25,8 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
                     if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
                 ))
             }
-            val retry = scheduler.execute(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
-            scheduler.notifyCurrent(fileName)
-            return if (retry) Result.retry() else Result.success()
+            scheduler.executeUntilSettled(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
+            return Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

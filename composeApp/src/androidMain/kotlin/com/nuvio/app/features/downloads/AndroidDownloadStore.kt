@@ -20,9 +20,14 @@ internal data class AndroidDownloadTransfer(
     val exportTreeUri: String? = null,
     val partialDocumentUri: String? = null,
     val directWrite: Boolean = true,
+    val workManagerFallback: Boolean = false,
 )
 
-internal class AndroidDownloadStore(private val directory: File) {
+internal class AndroidDownloadStore(
+    private val directory: File,
+    private val encrypt: (String) -> String = com.nuvio.app.core.storage.PlaybackPrivateStorage::encrypt,
+    private val decrypt: (String) -> String = com.nuvio.app.core.storage.PlaybackPrivateStorage::decrypt,
+) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Any()
     private val state = MutableStateFlow(load())
@@ -70,7 +75,7 @@ internal class AndroidDownloadStore(private val directory: File) {
         val file = AtomicFile(recordFile(transfer.item.fileName))
         val output = file.startWrite()
         try {
-            output.write(com.nuvio.app.core.storage.PlaybackPrivateStorage.encrypt(json.encodeToString(transfer)).toByteArray())
+            output.write(encrypt(json.encodeToString(transfer)).toByteArray())
             file.finishWrite(output)
         } catch (error: Throwable) {
             file.failWrite(output)
@@ -85,7 +90,7 @@ internal class AndroidDownloadStore(private val directory: File) {
         .distinct()
         .mapNotNull { file ->
             runCatching {
-                json.decodeFromString<AndroidDownloadTransfer>(com.nuvio.app.core.storage.PlaybackPrivateStorage.decrypt(AtomicFile(file).readFully().decodeToString()))
+                json.decodeFromString<AndroidDownloadTransfer>(decrypt(AtomicFile(file).readFully().decodeToString()))
             }.getOrNull()
         }.associateBy { it.item.fileName }
 

@@ -31,6 +31,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -164,12 +166,7 @@ private fun EpisodeSelectionDialog(
     onDismissRequest: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    DialogSurface(
-        onDismissRequest = onDismissRequest,
-        modifier = Modifier.fillMaxWidth(0.94f),
-        title = plan.meta.name,
-        properties = WideBatchDialogProperties,
-    ) {
+    BatchDownloadWorkspace(title = plan.meta.name, step = "Batch download ·1 /2 · Select episodes", onDismissRequest = onDismissRequest) {
         val downloadsUiState by remember {
             DownloadsRepository.ensureLoaded()
             DownloadsRepository.uiState
@@ -183,9 +180,15 @@ private fun EpisodeSelectionDialog(
             isBatchEpisodeDownloaded(currentDownloads, plan.meta.id, episode, season)
 
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Surface(shape = RoundedCornerShape(16.dp), color = tokens.colors.accent.copy(alpha = 0.10f)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${plan.totalSelectedCount} episodes selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (!LocalBatchCompact.current) Text("Choose across seasons. Already saved or queued episodes are kept safe.", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+                }
+            }
             if (plan.availableSeasons.size > 1) {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -240,7 +243,7 @@ private fun EpisodeSelectionDialog(
                         )
                     }
                     listOf(3, 5, 10).forEach { packCount ->
-                        if (currentSeasonEpisodes.size > packCount) {
+                        if (!LocalBatchCompact.current && currentSeasonEpisodes.size > packCount) {
                             TextButton(
                                 onClick = {
                                     BatchDownloadCoordinator.selectNextUnwatchedForSeason(
@@ -271,12 +274,12 @@ private fun EpisodeSelectionDialog(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 280.dp),
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(
                     items = currentSeasonEpisodes,
-                    key = { it.id.ifBlank { "${it.season}_${it.episode}" } },
+                    key = { it.batchKey(plan.visibleSeason) },
                 ) { episode ->
                     val episodeNumber = episode.episode ?: 0
                     val key = episode.batchKey(plan.visibleSeason)
@@ -381,24 +384,7 @@ private fun SourceSelectionDialog(
     val totalSeasons = plan.seasonsToSource.size
     val currentSeason = plan.seasonsToSource[seasonIndex]
     val currentSeasonPlan = plan.seasonPlans[currentSeason]
-    val isPlanning = currentSeasonPlan?.isPlanning == true
     val progress = plan.sourceProgress
-
-    val dialogTitle = if (plan.isSingleTitle) {
-        plan.meta.name
-    } else {
-        stringResource(
-            Res.string.downloads_season_step_indicator,
-            seasonIndex + 1,
-            totalSeasons,
-        )
-    }
-
-    val currentSeasonLabel = if (plan.isSingleTitle) {
-        plan.meta.releaseInfo.orEmpty()
-    } else {
-        seasonLabel(currentSeason)
-    }
 
     val episodes = currentSeasonPlan?.episodes.orEmpty()
     val allStreamsAcrossSeason = remember(episodes) {
@@ -411,82 +397,38 @@ private fun SourceSelectionDialog(
         allStreamsAcrossSeason.count { it.isCloudStreamBatchSource() }
     }
 
-    DialogSurface(
-        onDismissRequest = onDismissRequest,
-        modifier = Modifier.fillMaxWidth(0.94f),
-        title = dialogTitle,
-        properties = WideBatchDialogProperties,
-    ) {
+    var rowFilter by remember(currentSeason) { mutableStateOf("All") }
+    val visibleEpisodes = when (rowFilter) {
+        "Ready" -> episodes.filter { it.status == EpisodePlanStatus.Ready }
+        "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound || it.status == EpisodePlanStatus.Loading }
+        else -> episodes
+    }
+    BatchDownloadWorkspace(title = plan.meta.name, step = "Batch download ·2 /2 · Review sources", onDismissRequest = onDismissRequest) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val readyInSeason = remember(episodes) {
-                episodes.count { it.status == EpisodePlanStatus.Ready && it.streamCandidate != null }
-            }
-            val totalKnownBytes = remember(episodes) {
-                episodes.mapNotNull { ep ->
-                    ep.sizeBytes?.takeIf { ep.status == EpisodePlanStatus.Ready && it > 0L }
-                }.sum()
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    if (currentSeasonLabel.isNotBlank()) {
-                        Text(
-                            text = currentSeasonLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = tokens.colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    if (episodes.isNotEmpty()) {
-                        val sizePart = if (totalKnownBytes > 0L) " · ~${formatBytes(totalKnownBytes)}" else ""
-                        Text(
-                            text = "$readyInSeason/${episodes.size} ready$sizePart",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (readyInSeason > 0) tokens.colors.accent else tokens.colors.textMuted,
-                        )
-                    }
-                }
-                if (isPlanning) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FindingSourceIndicator(compact = true)
-                        Surface(
-                            shape = RoundedCornerShape(NuvioTokens.Radius.full),
-                            color = tokens.colors.surfaceCard,
-                            border = BorderStroke(1.dp, tokens.colors.borderSubtle),
-                            modifier = Modifier.clickable { BatchDownloadCoordinator.stopActiveScan() },
-                        ) {
-                            Text(
-                                text = "Stop scan",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = tokens.colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-                } else {
-                    TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) {
-                        Text("Rescan sources")
-                    }
-                }
-            }
-
-            Text(
-                "${progress.ready}/${progress.total} ready · ${progress.scanning} scanning · ${progress.waiting} waiting" +
-                    if (progress.missing > 0 || progress.skipped > 0) " · ${progress.missing} unavailable · ${progress.skipped} already downloaded/queued" else "",
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.colors.textSecondary,
+            if (LocalBatchCompact.current) Text("${progress.ready} ready · ${progress.pending} pending · ${progress.missing} missing", style = MaterialTheme.typography.bodySmall)
+            else BatchWorkspaceCounts(progress.ready, progress.scanning, progress.waiting, progress.missing)
+            LinearProgressIndicator(
+                progress = { if (progress.total == 0) 0f else (progress.total - progress.pending).toFloat() / progress.total },
+                modifier = Modifier.fillMaxWidth(), color = tokens.colors.accent,
             )
-
+            if (totalSeasons > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(plan.seasonsToSource) { season ->
+                    val count = plan.seasonPlans[season]?.readyToDownloadCount ?: 0
+                    FilterChip(selected = season == currentSeason,
+                        onClick = { BatchDownloadCoordinator.goToSeasonIndex(plan.seasonsToSource.indexOf(season)) },
+                        label = { Text("${seasonLabel(season)} · $count ready") })
+                }
+            }
+            if (!LocalBatchCompact.current) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (progress.pending > 0) "Sources are checked two episodes at a time" else "Review each source before queueing",
+                    style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, modifier = Modifier.weight(1f))
+                if (progress.pending > 0) TextButton(onClick = BatchDownloadCoordinator::stopActiveScan) { Text("Stop scans") }
+                else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan season") }
+            }
             BatchSourceFilterBar(
                 selected = plan.sourceFilter,
                 nuvioCount = nuvioStreamCount,
@@ -500,14 +442,21 @@ private fun SourceSelectionDialog(
                 placeholder = "Search quality, provider, language (e.g. 1080p, HEVC, Hindi)...",
             )
 
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("All", "Ready", "Needs source")) { filter ->
+                    FilterChip(selected = rowFilter == filter, onClick = { rowFilter = filter }, label = { Text(filter) })
+                }
+            }
+            if (visibleEpisodes.isEmpty()) Text("No episodes in this view. Try another filter.", style = MaterialTheme.typography.bodySmall)
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 300.dp),
+                    .testTag("batch-episode-list").fillMaxWidth()
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(
-                    items = episodes,
+                    items = visibleEpisodes,
                     key = { it.episode.batchKey(currentSeason) },
                 ) { item ->
                     EpisodeSourcePlanRow(
@@ -522,49 +471,23 @@ private fun SourceSelectionDialog(
             }
         }
 
-        val isLastSeason = seasonIndex >= totalSeasons - 1
-
+        Text(
+            when {
+                progress.pending > 0 -> "${progress.total - progress.pending}/${progress.total} checked · Queue unlocks when every selected episode settles."
+                progress.missing > 0 -> "${progress.missing} episodes have no matching source. Queueing below includes ONLY the ${progress.ready} ready episodes."
+                else -> "${progress.ready} episodes ready · Each uses its own source link."
+            }, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary,
+        )
         DialogButtons {
-            DialogButton(
-                text = if (plan.isSingleTitle) {
-                    stringResource(Res.string.action_cancel)
-                } else {
-                    stringResource(Res.string.action_back)
-                },
-                onClick = {
-                    if (plan.isSingleTitle) {
-                        onDismissRequest()
-                    } else if (seasonIndex > 0) {
-                        BatchDownloadCoordinator.goToSeasonIndex(seasonIndex - 1)
-                    } else {
-                        BatchDownloadCoordinator.goToEpisodeSelection()
-                    }
-                },
-                style = DialogButtonStyle.Secondary,
-            )
-
-            val totalReadyAcrossPlan = progress.ready
-            if (!isLastSeason && !plan.isSingleTitle) {
-                DialogButton(
-                    text = stringResource(Res.string.downloads_next_season),
-                    onClick = { BatchDownloadCoordinator.goToSeasonIndex(seasonIndex + 1) },
-                    style = DialogButtonStyle.Primary,
-                    enabled = !isPlanning || (currentSeasonPlan?.readyToDownloadCount ?: 0) > 0,
-                    loading = isPlanning && (currentSeasonPlan?.readyToDownloadCount ?: 0) == 0,
-                )
-            } else {
-                DialogButton(
-                    text = when {
-                        progress.pending > 0 -> "Finding sources (${progress.total - progress.pending}/${progress.total})"
-                        progress.missing > 0 -> "Queue $totalReadyAcrossPlan ready only (${progress.missing} unavailable)"
-                        else -> "${stringResource(Res.string.downloads_action_queue)} ($totalReadyAcrossPlan)"
-                    },
-                    onClick = { onConfirm(progress.missing > 0) },
-                    style = DialogButtonStyle.Primary,
-                    enabled = progress.canQueue,
-                    loading = progress.pending > 0,
-                )
-            }
+            DialogButton(text = "Back", onClick = {
+                if (plan.isSingleTitle) onDismissRequest() else BatchDownloadCoordinator.goToEpisodeSelection()
+            }, style = DialogButtonStyle.Secondary)
+            DialogButton(text = when {
+                progress.pending > 0 -> "Checking sources…"
+                progress.missing > 0 -> "Queue ${progress.ready} ready only"
+                else -> "Queue ${progress.ready} downloads"
+            }, onClick = { onConfirm(progress.missing > 0) }, style = DialogButtonStyle.Primary,
+                enabled = progress.canQueue, loading = progress.pending > 0)
         }
     }
 }
@@ -609,7 +532,7 @@ private fun BatchSearchAndQualityBar(
                 }
             } else null,
         )
-        LazyRow(
+        if (!LocalBatchCompact.current) LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -815,7 +738,7 @@ private fun EpisodeSourcePlanRow(
                     val size = item.sizeBytes?.takeIf { it > 0 }?.let(::formatBytes)
                     val streamHeadline = selected.streamLabel
                         .ifBlank { selected.name ?: selected.title.orEmpty() }
-                        .trim()
+
 
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -925,12 +848,7 @@ private fun StreamOverrideDialog(
         }
     }
 
-    DialogSurface(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxWidth(0.94f),
-        title = dialogTitle,
-        properties = WideBatchDialogProperties,
-    ) {
+    BatchDownloadWorkspace(title = dialogTitle, step = "Choose a source", onDismissRequest = onDismiss) {
         BatchSourceFilterBar(
             selected = filter,
             nuvioCount = nuvioCount,
@@ -977,7 +895,7 @@ private fun StreamOverrideDialog(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 330.dp),
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(filteredStreams) { stream ->
@@ -1078,7 +996,7 @@ private fun StreamOverrideDialog(
             }
         }
 
-        if (showSyncSeasonAction) Text(
+        if (showSyncSeasonAction && !LocalBatchCompact.current) Text(
             "Uses this source/provider for every selected episode across seasons, preferring the chosen quality and keeping the audio variant. Each episode gets its own link. Missing matches stay unselected; other providers are never substituted.",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.colors.textSecondary,
