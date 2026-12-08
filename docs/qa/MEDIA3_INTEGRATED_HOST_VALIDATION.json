@@ -1,0 +1,77 @@
+{
+  "cases": [
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.largeValidatedSourceUsesDisjointBoundedRanges",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.validLegacyPartialIsVerifiedAndMigratedWithoutTruncation",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.cancellingARequestReleasesTheCacheForSubsequentResume",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.progressiveUsesActualMedia3CacheAndProducesExactFinalFile",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.recreatedEngineRetriesMissingRangesWithoutStartingFromZero",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.validatorlessChangedReleaseDoesNotMixWithCommittedRanges",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.serverIgnoringRangesUsesSafeSingleConnectionCompatibility",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.Media3DownloadEngineTest.finalizationRetryUsesCommittedCacheWhenOriginIsOffline",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.interruptedTransferRetriesWithinItsOwnerThenSettles",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.pauseCancelsBackoffWithoutStartingAnotherTransfer",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.stuckOptionalSubtitlesReleaseCompletionAndNextSlotWithinBudget",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.DownloadExecution336Test.unrecoverableTransferCannotRemainInAnInfiniteRetryLoop",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.pauseAndRetryInvalidateOldExecutionGenerationWithoutDiscardingSavedBytes",
+      "status": "success",
+      "details": ""
+    },
+    {
+      "name": "com.nuvio.app.features.downloads.PersistentDownloadQueueTest.batches28And48And100SurviveStoreRecreationAndDrainDespiteOneBadEpisode",
+      "status": "success",
+      "details": ""
+    }
+  ],
+  "run": 48119103138,
+  "source": "ffde493e0f04df640bcc3c494cb0a952c881e7d9",
+  "scope": "Host checks only; not full UI, adaptive, playback or lifecycle validation"
+}

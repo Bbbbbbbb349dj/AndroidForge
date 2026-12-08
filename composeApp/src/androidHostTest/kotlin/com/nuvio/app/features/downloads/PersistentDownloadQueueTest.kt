@@ -44,7 +44,7 @@ class PersistentDownloadQueueTest {
     }
 
     @Test fun upgradeImportsUnstartedHistoryAcrossProfilesOnlyOnceAndPreservesOwnedJobs() {
-        val context = org.robolectric.RuntimeEnvironment.getApplication<Application>()
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
         val preferences = context.getSharedPreferences("nuvio_downloads", android.content.Context.MODE_PRIVATE)
         preferences.edit().clear()
             .putString("downloads_payload_1", DownloadsCodec.encodePayload(listOf(item(1), item(2))))

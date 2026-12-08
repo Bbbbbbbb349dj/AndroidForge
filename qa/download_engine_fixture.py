@@ -79,6 +79,9 @@ def items():
 
 
 def seed():
+    if fixture.adb('shell','getprop','ro.kernel.qemu').strip() != '1':
+        raise SystemExit('Refusing to seed a physical device')
+    fixture.adb('shell','run-as',fixture.PACKAGE,'id')
     fixture.adb('shell','am','force-stop',fixture.PACKAGE)
     # Preserve fixture.seed's existing completed files/history; append only authorized paused rows.
     import xml.etree.ElementTree as ET
