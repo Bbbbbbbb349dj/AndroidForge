@@ -1,0 +1,154 @@
+name: Nuvio interactive product exploration
+on:
+  workflow_call:
+    inputs:
+      minutes:
+        type: number
+        default: 55
+      baseline:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to keep one authenticated interaction session alive
+        type: number
+        default: 55
+      baseline:
+        description: Explore original330 source before331 fixes
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+  checks: write
+concurrency:
+  group: exploratory-android-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  environment:
+    name: API36 reusable interaction session (not a test suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    env:
+      GH_TOKEN: ${{ github.token }}
+      QA_PACKAGE: com.nuvio.enhanced.player330
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select matching application source without changing the session branch
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA="$GITHUB_SHA"
+          if [[ '${{ inputs.baseline }}' == true ]]; then SHA=7a3b07d37b32683f4d144ea22730f55beedf358c; fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          mkdir -p qa-app-source
+          git fetch origin "$SHA" --depth=1
+          git archive "$SHA" | tar -x -C qa-app-source
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Reuse exact-source emulator APK
+        id: apk-cache
+        uses: actions/cache@v4
+        with:
+          path: qa-cached-apk
+          key: exploratory-x86-api36-${{ steps.source.outputs.sha }}-v1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+            ~/.cargo/git/db
+          key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            renderer-fixtures-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+      - name: Prepare toolchain and legal synthetic data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install Pillow==11.3.0
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 qa/exploratory_fixture.py prepare
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          if [[ '${{ steps.apk-cache.outputs.cache-hit }}' != true ]]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;3.22.1'
+            rustup toolchain install stable --profile minimal --no-self-update
+            rustup default stable
+            rustup target add x86_64-linux-android
+            if ! command -v cargo-ndk >/dev/null; then cargo install cargo-ndk --version 3.5.4 --locked; fi
+          fi
+      - name: Build only the actual emulator application (no unit/instrumentation suites)
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        working-directory: qa-app-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 -Pnuvio.player330Apk=true \
+            :androidApp:assembleFullDebug --no-daemon --max-workers=2 2>&1 | tee ../qa-emulator-build.log
+          mkdir -p ../qa-cached-apk
+          cp "$(find androidApp/build/outputs/apk/full/debug -name '*.apk' -print -quit)" ../qa-cached-apk/app.apk
+          printf '%s\n' '${{ steps.source.outputs.sha }}' > ../qa-cached-apk/source-sha.txt
+      - name: Save reusable APK before starting a long interaction session
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: qa-cached-apk
+          key: exploratory-x86-api36-${{ steps.source.outputs.sha }}-v1
+      - name: Enable KVM hardware acceleration (ADB remains private)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Keep API36 alive for adaptive repository-authenticated interactions
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          ram-size: 3072M
+          heap-size: 512M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          script: |
+            adb install -r qa-cached-apk/app.apk
+            adb shell wm size 1080x2400
+            adb shell wm density 420
+            python3 qa/exploratory_fixture.py seed
+            python3 qa/exploratory_fixture.py serve > qa-fixture-server.log 2>&1 &
+            python3 qa/emulator_console.py serve --minutes '${{ inputs.minutes }}'
+      - name: Preserve full screenshots, hierarchy, recordings, logcat and fixture provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exploratory-${{ github.run_id }}-evidence
+          path: |
+            emulator-evidence/
+            qa-fixture-data/seed-manifest.json
+            qa-emulator-build.log
+            qa-cached-apk/source-sha.txt
+            qa-fixture-server.log
+          retention-days: 14
+      - name: Publish infrastructure failure details, not a feature pass/fail report
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs=require('fs'); const p='qa-emulator-build.log';
+            const text=fs.existsSync(p)?fs.readFileSync(p,'utf8').split('\n').slice(-100).join('\n'):'Build log absent. Inspect runner setup steps.';
+            await github.rest.checks.create({...context.repo,head_sha:context.sha,name:'exploratory-environment-diagnostics',
+              status:'completed',conclusion:'neutral',output:{title:'Environment setup diagnostics',summary:'No acceptance claim.',text:text.slice(-60000)}});

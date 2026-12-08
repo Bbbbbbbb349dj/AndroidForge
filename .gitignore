@@ -56,3 +56,11 @@ __pycache__/
 !scripts/verify_apk_signer.py
 !scripts/verify_android_install.sh
 !scripts/verify_vlc_native.py
+
+# Disposable emulator QA state and generated media (not production/user data).
+/qa-app-source/
+/qa-cached-apk/
+/qa-fixture-data/
+/emulator-evidence/
+/qa-emulator-build.log
+/qa-fixture-server.log
