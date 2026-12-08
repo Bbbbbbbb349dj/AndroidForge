@@ -579,7 +579,7 @@ private fun DownloadBatchOverview(episodes: List<DownloadItem>) {
                 style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
             if (failed.isNotEmpty()) Text("Failed episodes keep their partial files. Retry them without restarting completed episodes.",
                 style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (active > 0 || queued > 0) TextButton(onClick = { DownloadsRepository.pauseDownloads(episodes.filter { it.isActive }.map { it.id }) }) { Text("Pause batch") }
                 if (paused.isNotEmpty()) TextButton(onClick = { DownloadsRepository.resumeDownloads(paused.map { it.id }) }) { Text("Resume paused") }
                 if (failed.isNotEmpty()) TextButton(onClick = { DownloadsRepository.resumeDownloads(failed.map { it.id }) }) { Text("Retry failed (${failed.size})") }

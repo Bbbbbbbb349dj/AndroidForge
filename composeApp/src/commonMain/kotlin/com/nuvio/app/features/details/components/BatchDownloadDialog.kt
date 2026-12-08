@@ -398,6 +398,7 @@ private fun SourceSelectionDialog(
     }
 
     var rowFilter by remember(currentSeason) { mutableStateOf("All") }
+    var showSourceTools by remember { mutableStateOf(false) }
     val visibleEpisodes = when (rowFilter) {
         "Ready" -> episodes.filter { it.status == EpisodePlanStatus.Ready }
         "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound || it.status == EpisodePlanStatus.Loading }
@@ -422,26 +423,20 @@ private fun SourceSelectionDialog(
                         label = { Text("${seasonLabel(season)} · $count ready") })
                 }
             }
-            if (!LocalBatchCompact.current) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (progress.pending > 0) "Sources are checked two episodes at a time" else "Review each source before queueing",
-                    style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, modifier = Modifier.weight(1f))
+                Text("${seasonLabel(currentSeason)} · ${episodes.size} episodes", style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary, modifier = Modifier.weight(1f))
+                if (!LocalBatchCompact.current) TextButton(onClick = { showSourceTools = !showSourceTools }) {
+                    Text(if (showSourceTools) "Hide filters" else "Source filters")
+                }
                 if (progress.pending > 0) TextButton(onClick = BatchDownloadCoordinator::stopActiveScan) { Text("Stop scans") }
-                else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan season") }
+                else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
             }
-            BatchSourceFilterBar(
-                selected = plan.sourceFilter,
-                nuvioCount = nuvioStreamCount,
-                cloudStreamCount = cloudStreamCount,
-                onSelect = BatchDownloadCoordinator::setSourceFilter,
-            )
-
-            BatchSearchAndQualityBar(
-                query = plan.searchQuery,
-                onQueryChange = BatchDownloadCoordinator::setSearchQuery,
-                placeholder = "Search quality, provider, language (e.g. 1080p, HEVC, Hindi)...",
-            )
-
+            if (showSourceTools && !LocalBatchCompact.current) {
+                BatchSourceFilterBar(selected = plan.sourceFilter, nuvioCount = nuvioStreamCount,
+                    cloudStreamCount = cloudStreamCount, onSelect = BatchDownloadCoordinator::setSourceFilter)
+                BatchSearchAndQualityBar(query = plan.searchQuery, onQueryChange = BatchDownloadCoordinator::setSearchQuery,
+                    placeholder = "Quality, provider or language…")
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("All", "Ready", "Needs source")) { filter ->
@@ -849,7 +844,7 @@ private fun StreamOverrideDialog(
     }
 
     BatchDownloadWorkspace(title = dialogTitle, step = "Choose a source", onDismissRequest = onDismiss) {
-        BatchSourceFilterBar(
+        if (!LocalBatchCompact.current) BatchSourceFilterBar(
             selected = filter,
             nuvioCount = nuvioCount,
             cloudStreamCount = cloudStreamCount,
@@ -862,7 +857,7 @@ private fun StreamOverrideDialog(
             placeholder = "Search ${allStreams.size} streams (quality, scraper, language)...",
         )
 
-        Row(
+        if (!LocalBatchCompact.current) Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1004,13 +999,13 @@ private fun StreamOverrideDialog(
         DialogButtons {
             val activeCandidate = selectedStream
             if (activeCandidate != null) DialogButton(
-                text = if (target.episode.episode != null) "Use for this episode" else "Use this source",
+                text = if (LocalBatchCompact.current) "Use episode" else if (target.episode.episode != null) "Use for this episode" else "Use this source",
                 onClick = { onSelect(activeCandidate) },
                 style = DialogButtonStyle.Primary,
             )
             if (showSyncSeasonAction && onSelectAndApplySeason != null && activeCandidate != null) {
                 DialogButton(
-                    text = "Use same source for all episodes",
+                    text = if (LocalBatchCompact.current) "Use for all" else "Use same source for all episodes",
                     onClick = { onSelectAndApplySeason(activeCandidate) },
                     style = DialogButtonStyle.Secondary,
                 )
