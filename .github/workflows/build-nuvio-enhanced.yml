@@ -119,7 +119,7 @@ on:
         default: false
 
 concurrency:
-  group: build-nuvio-enhanced-${{ github.ref }}-${{ (inputs.qa_round != '' || inputs.qa_compile_only == true || inputs.player330_apk == true || inputs.download_source_probe == true) && github.run_id || 'work' }}
+  group: build-nuvio-enhanced-${{ github.ref }}-${{ (inputs.qa_round != '' || inputs.qa_compile_only == true || inputs.player330_apk == true || inputs.download_source_probe == true || inputs.exploratory_qa == true || inputs.download_engine_validation == true) && github.run_id || 'work' }}
   cancel-in-progress: true
 
 permissions:
