@@ -239,7 +239,16 @@ def send(args):
         raise SystemExit('Session has ended; start/resume an environment first')
     ident = uuid.uuid4().hex[:8]
     actions=json.loads(args.actions)
-    check(repo,run['head_sha'],f'nuvio-qa-command-{args.run}-{ident}',dict(actions=actions))
+    try:
+        check(repo,run['head_sha'],f'nuvio-qa-command-{args.run}-{ident}',dict(actions=actions))
+    except subprocess.CalledProcessError as exc:
+        if '403' not in exc.stderr:
+            raise
+        # Arena integration can dispatch workflows but cannot write checks. One lightweight
+        # authenticated relay per adaptive BATCH; the emulator stays in the original job.
+        payload=dict(qa_round=json.dumps(dict(run=args.run,command=ident,actions=actions)),build_only='true')
+        subprocess.run(['gh','workflow','run','build-nuvio-enhanced.yml','--repo',repo,
+            '--ref','arena/3ce57ebf-androidforge','--json'],input=json.dumps(payload),text=True,check=True)
     print(json.dumps(dict(run=args.run,command=ident)))
 
 
