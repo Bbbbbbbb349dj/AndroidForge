@@ -45,9 +45,9 @@ internal val downloadHttpClient = OkHttpClient.Builder()
     })
     .build()
 
-internal class DownloadResumeException(message: String) : IOException(message)
+internal open class DownloadResumeException(message: String) : IOException(message)
 
-internal class DownloadHttpException(val statusCode: Int) : IOException("Download failed: HTTP $statusCode")
+internal class DownloadHttpException(val statusCode: Int, val retryAfterMs: Long? = null) : IOException("Download failed: HTTP $statusCode")
 
 internal suspend fun transferAndroidDownload(
     item: DownloadItem,

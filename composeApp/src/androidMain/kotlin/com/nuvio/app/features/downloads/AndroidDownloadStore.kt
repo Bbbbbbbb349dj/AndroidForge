@@ -17,6 +17,7 @@ internal data class AndroidDownloadTransfer(
     val generation: String,
     val validator: String? = null,
     val retryCount: Int = 0,
+    val retryNotBeforeEpochMs: Long = 0,
     val exportTreeUri: String? = null,
     val partialDocumentUri: String? = null,
     val directWrite: Boolean = true,

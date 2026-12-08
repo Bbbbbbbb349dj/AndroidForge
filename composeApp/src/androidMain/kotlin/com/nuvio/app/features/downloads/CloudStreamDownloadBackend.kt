@@ -41,7 +41,14 @@ internal class CloudStreamDownloadBackend(
 
     override suspend fun transfer(request: DownloadExecution): Unit = coroutineScope {
         val calls = ConcurrentHashMap.newKeySet<Call>()
-        val client = request.client.newBuilder().addNetworkInterceptor(cloudStreamHttpSafety()).eventListenerFactory {
+        val client = request.client.newBuilder()
+            .cookieJar(DownloadHttpSession(request.item.sourceUrl, request.item.sourceHeaders, request.client.cookieJar))
+            .addInterceptor { chain ->
+                // CookieJar supplies scoped cookies on every redirect; a raw Cookie header can leak cross-origin.
+                chain.proceed(chain.request().newBuilder().removeHeader("Cookie").build())
+            }
+            .addNetworkInterceptor(downloadHttpDiagnostics())
+            .addNetworkInterceptor(cloudStreamHttpSafety()).eventListenerFactory {
             object : EventListener() {
                 override fun callStart(call: Call) { calls.add(call) }
                 override fun callEnd(call: Call) { calls.remove(call) }
@@ -121,26 +128,36 @@ internal class CloudStreamDownloadBackend(
         var expected: Long? = null
         var validator: String? = null
         var supportsRanges = false
-        r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = 0L to 0L)).execute().use { response ->
-            if (!response.isSuccessful) throw DownloadHttpException(response.code)
+        // Servers frequently reject a Range header even though a plain GET works.
+        // A failed capability probe must never veto that ordinary browser path.
+        var plainOnly = false
+        val probe = try {
+            r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = 0L to 0L)).execute()
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
+            val http = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<DownloadHttpException>().firstOrNull()
+            if (http?.statusCode == 429 || http?.statusCode == 503) throw error
+            plainOnly = true
+            downloadDiagnostic("strategy", "probeRejected=true next=plain-get")
+            r.onPhase("Trying a single connection…")
+            r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r))).execute()
+        }
+        probe.use { response ->
+            if (!response.isSuccessful) throw DownloadHttpException(response.code, downloadRetryAfter(response))
             val type = response.header("Content-Type").orEmpty().lowercase()
             if (type.contains("mpegurl") || type.contains("dash+xml")) throw DetectedAdaptive(if (type.contains("dash")) "dash" else "hls")
             if (type.contains("text/html") || type.contains("application/json")) throw IOException("Source returned a page instead of media")
             val range = Regex("""bytes 0-0/(\d+)""").matchEntire(response.header("Content-Range").orEmpty())
             if (response.code == 206 && range == null) throw IOException("Source returned an invalid byte range")
-            supportsRanges = response.code == 206 && range != null
+            supportsRanges = !plainOnly && response.code == 206 && range != null
+            if (!supportsRanges) plainOnly = true
             expected = range?.groupValues?.get(1)?.toLong() ?: response.body?.contentLength()?.takeIf { it > 0 }
             validator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                 ?: response.header("Last-Modified")?.let { "last-modified:$it" }
-            val first = response.peekBody(32).string().trimStart()
-            if (first.startsWith("#") || first.startsWith("<")) {
-                r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = 0L to 4095L)).execute().use { sniff ->
-                    if (!sniff.isSuccessful) throw DownloadHttpException(sniff.code)
-                    val prefix = sniff.peekBody(4096).string().trimStart()
-                    if (prefix.startsWith("#EXTM3U")) throw DetectedAdaptive("hls")
-                    if (prefix.contains("<MPD") || prefix.contains(":MPD")) throw DetectedAdaptive("dash")
-                }
-            }
+            val prefix = response.peekBody(if (supportsRanges) 1L else 4096L).string().trimStart()
+            if (prefix.startsWith("#EXTM3U")) throw DetectedAdaptive("hls")
+            if (prefix.contains("<MPD") || prefix.contains(":MPD")) throw DetectedAdaptive("dash")
         }
         val saved = cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong())
         val legacyBytes = r.sink.length()
@@ -176,17 +193,24 @@ internal class CloudStreamDownloadBackend(
         }
         journal.update { it.copy(sourceIdentity = sourceIdentity, total = expected, validator = validator) }
         r.onHeaders(expected, validator)
-        val client = r.client.newBuilder().addNetworkInterceptor { chain ->
+        val client = r.client.newBuilder().addInterceptor { chain ->
+            val original = chain.request()
+            // Media3's cache adapter may synthesize bytes=0-N even for one worker.
+            // Plain mode MUST be an actual unbounded GET, not just parallelConnections=1.
+            if (plainOnly && original.header("Range")?.startsWith("bytes=0-") == true) {
+                chain.proceed(original.newBuilder().removeHeader("Range").removeHeader("If-Range").build())
+            } else chain.proceed(original)
+        }.addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())
             if (response.isRedirect) return@addNetworkInterceptor response
             try {
-                if (!response.isSuccessful) throw DownloadHttpException(response.code)
+                if (!response.isSuccessful) throw DownloadHttpException(response.code, downloadRetryAfter(response))
                 val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                     ?: response.header("Last-Modified")?.let { "last-modified:$it" }
                 if (validator != null && responseValidator != validator) throw DownloadResumeException("The source file changed during download")
                 val requested = chain.request().header("Range")?.let { Regex("""bytes=(\d+)-(\d*)""").matchEntire(it) }
                 if (requested != null && requested.groupValues[1].toLong() > 0 && response.code != 206) {
-                    throw DownloadResumeException("This source ignored the resume range. Saved data was kept; no whole-prefix network replay was attempted.")
+                    throw DownloadRangeException("This source ignored the resume range. Saved data was kept; no whole-prefix network replay was attempted.")
                 }
                 if (requested != null && response.code == 206) {
                     val actual = Regex("""bytes (\d+)-(\d+)/(\d+)""").matchEntire(response.header("Content-Range").orEmpty())
@@ -209,18 +233,48 @@ internal class CloudStreamDownloadBackend(
         if (retained > 0 && !supportsRanges && !cache.isCached(PROGRESSIVE_KEY, retained, (expected ?: retained) - retained)) {
             throw DownloadResumeException("This server does not support resume. Saved data was kept; no saved-prefix network replay was attempted.")
         }
-        val items = CloudStreamTransfer.streamLazy(retained, expected, supportsRanges && validator != null) { start, end ->
-            val spec = DataSpec.Builder().setUri(r.item.sourceUrl).setKey(PROGRESSIVE_KEY).setPosition(start)
-                .setLength(end?.minus(start) ?: C.LENGTH_UNSET.toLong())
-                .setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build()
-            DataSourceInputStream(factory.createDataSource(), spec)
+        suspend fun runTransfer(startAt: Long, parallel: Boolean): Long {
+            val items = CloudStreamTransfer.streamLazy(startAt, expected, parallel) { start, end ->
+                // An unbounded DataSpec avoids a synthetic bounded range on the single stream.
+                val length = if (parallel) end?.minus(start) ?: C.LENGTH_UNSET.toLong() else C.LENGTH_UNSET.toLong()
+                val spec = DataSpec.Builder().setUri(r.item.sourceUrl).setKey(PROGRESSIVE_KEY).setPosition(start)
+                    .setLength(length).setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build()
+                DataSourceInputStream(factory.createDataSource(), spec)
+            }
+            return r.sink.open(append = startAt > 0).use { output ->
+                try {
+                    CloudStreamTransfer.downloadThing(items, output, startAt, parallelConnections = if (parallel) 3 else 1) { written ->
+                        r.onProgress(written, expected)
+                    }
+                } finally { output.fd.sync() }
+            }
         }
-        val bytes = r.sink.open(append = retained > 0).use { output ->
-            try {
-                CloudStreamTransfer.downloadThing(items, output, retained, parallelConnections = 3) { written ->
-                    r.onProgress(maxOf(written, cache.getCachedBytes(PROGRESSIVE_KEY, 0, expected ?: C.LENGTH_UNSET.toLong())), expected)
-                }
-            } finally { output.fd.sync() }
+        val parallel = supportsRanges && validator != null && (expected ?: 0L) >= CloudStreamTransfer.CHUNK_SIZE * 2
+        downloadDiagnostic("strategy", "mode=${if (parallel) "parallel" else if (plainOnly) "plain-get" else "single-range"} offset=$retained total=$expected")
+        val bytes = try { runTransfer(retained, parallel) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
+            val causes = generateSequence<Throwable>(error) { it.cause }.toList()
+            // Never turn identity changes or disk/permission failures into a redownload.
+            if (!parallel || causes.any { it is DownloadResumeException && it !is DownloadRangeException }) throw error
+            val http = causes.filterIsInstance<DownloadHttpException>().firstOrNull()
+            if (http != null && http.statusCode !in setOf(403, 408, 416, 429, 500, 502, 503, 504)) throw error
+            if (error is java.io.FileNotFoundException) throw error
+            val committed = r.sink.length()
+            downloadDiagnostic("fallback", "from=parallel to=single offset=$committed status=${http?.statusCode} kind=${error.javaClass.simpleName}")
+            r.onPhase("Server limited parallel connections · continuing with one connection…")
+            // All sibling workers have been cancelled/joined by coroutineScope before this point.
+            // The cache retains out-of-order spans; the sink is only the contiguous committed prefix.
+            // No deletion, prefix reread, or per-file/global admission lock is introduced.
+            if (http?.statusCode == 429 || http?.statusCode == 503) {
+                val wait = http.retryAfterMs ?: 2000L
+                if (wait > 60_000L) throw error // outer Android retry owns long server cooldowns
+                delay(wait)
+            }
+            if (committed == 0L && cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong()) == 0L &&
+                (http?.statusCode in setOf(403, 416) || causes.any { it is DownloadRangeException })) plainOnly = true
+            runTransfer(committed, false)
         }
         if (expected != null && bytes != expected || r.sink.length() != bytes) throw IOException("CloudStream transfer length mismatch; saved data retained")
         journal.update { it.copy(total = bytes, complete = true, copyIdentity = "progressive:$bytes", copiedBytes = bytes) }

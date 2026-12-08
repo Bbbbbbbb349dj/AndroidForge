@@ -122,6 +122,13 @@ internal class AndroidDownloadScheduler(
                     updateActive(current) { it.copy(item = it.item.copy(status = DownloadStatus.Queued, transferMessage = "Waiting for network")) }
                     return@runDownloadRetryLoop false
                 }
+                val serverWait = current.retryNotBeforeEpochMs - System.currentTimeMillis()
+                if (serverWait > 0) {
+                    updateActive(current) { it.copy(item = it.item.copy(transferMessage = "Server requested a pause · retrying automatically")) }?.let(onProgress)
+                    kotlinx.coroutines.delay(serverWait)
+                    currentCoroutineContext().ensureActive()
+                    if (store.get(current.item.fileName)?.generation != current.generation || !isActive(current)) return@runDownloadRetryLoop false
+                }
                 val retry = execute(current, network, onProgress)
                 if (retry) {
                     updateActive(current) { it.copy(item = it.item.copy(transferMessage = "Connection interrupted · retry ${store.get(initial.item.fileName)?.retryCount ?: 0}/4")) }
@@ -437,7 +444,8 @@ internal class AndroidDownloadScheduler(
                 return@withLock false
             }
             val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
-            if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
+            if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1,
+                retryNotBeforeEpochMs = System.currentTimeMillis() + ((error as? DownloadHttpException)?.retryAfterMs ?: 0L)) }
             else fail(transfer, error)
             retry
         } finally {

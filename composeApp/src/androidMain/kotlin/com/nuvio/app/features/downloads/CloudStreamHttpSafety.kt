@@ -3,6 +3,8 @@ package com.nuvio.app.features.downloads
 import java.io.IOException
 import okhttp3.Interceptor
 
+internal class DownloadRangeException(message: String) : DownloadResumeException(message)
+
 /** Explicit safety differences from upstream CloudStream: never accept wrong resume offsets. */
 internal fun cloudStreamHttpSafety() = Interceptor { chain ->
     val response = chain.proceed(chain.request())
@@ -10,13 +12,13 @@ internal fun cloudStreamHttpSafety() = Interceptor { chain ->
     // apply status/range/representation checks to the final media response instead.
     if (response.isRedirect) return@Interceptor response
     try {
-        if (!response.isSuccessful) throw DownloadHttpException(response.code)
+        if (!response.isSuccessful) throw DownloadHttpException(response.code, downloadRetryAfter(response))
         val contentType = response.header("Content-Type").orEmpty().lowercase()
         if (contentType.contains("text/html") || contentType.contains("application/json")) throw IOException("Source returned a page instead of media")
         val requested = chain.request().header("Range")?.let { Regex("bytes=(\\d+)-(\\d*)").matchEntire(it) }
         if (requested != null) {
             val start = requested.groupValues[1].toLong()
-            if (response.code != 206 && start > 0) throw DownloadResumeException("Source ignored the resume range. Partial data retained; no prefix replay was performed.")
+            if (response.code != 206 && start > 0) throw DownloadRangeException("Source ignored the resume range. Partial data retained; no prefix replay was performed.")
             if (response.code == 206) {
                 val actual = Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").matchEntire(response.header("Content-Range").orEmpty())
                     ?: throw IOException("Invalid Content-Range")
