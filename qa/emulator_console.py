@@ -101,6 +101,9 @@ def snapshot(folder, immediate_image=False):
 def perform(action):
     global RECORDING
     op = action['op']
+    if op == 'engine_checkpoint':
+        import download_engine_fixture
+        return download_engine_fixture.preservation_checkpoint()
     if op == 'engine_report':
         import download_engine_fixture
         return download_engine_fixture.report()

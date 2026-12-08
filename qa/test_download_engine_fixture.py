@@ -93,5 +93,35 @@ class FixtureTests(unittest.TestCase):
         self.assertTrue(all(item['sourceUrl'].startswith(fixture.BASE+'/engine/') for item in items))
 
 
+    def test_mkv_content_type_and_extension_are_preserved(self):
+        (engine.ROOT/'sample.mkv').write_bytes(b'\x1aE\xdf\xa3MKV fixture')
+        connection,response=self.get('/engine/sample.mkv')
+        with closing(connection):
+            self.assertEqual(response.getheader('Content-Type'),'video/x-matroska')
+            self.assertEqual(response.read(),(engine.ROOT/'sample.mkv').read_bytes())
+        mkv=next(x for x in engine.items() if x['id']=='engine-28-009')
+        self.assertEqual(mkv['fileName'],'engine-28-009.mkv')
+        self.assertTrue(mkv['sourceUrl'].endswith('/sample.mkv'))
+
+    def test_recovery_rows_are_unique_and_initially_paused(self):
+        rows=engine.recovery_items()
+        self.assertEqual(len(rows),8)
+        self.assertEqual(len({x['id'] for x in rows}),8)
+        self.assertEqual({x['status'] for x in rows},{'Paused'})
+        self.assertEqual(len({x['parentMetaId'] for x in rows}),3)
+        self.assertTrue(all(x['fileName'].endswith('.mkv') for x in rows))
+        self.assertFalse({x['id'] for x in rows}&{x['id'] for x in engine.items()})
+
+    def test_overlap_counts_distinct_bodies_not_connections_or_probes(self):
+        def start(ident,episode,t,end=100):
+            return dict(kind='start',request_id=ident,episode=episode,time=t,start=0,end=end)
+        def end(ident,t): return dict(kind='end',request_id=ident,time=t)
+        events=[start('probe','episode-probe',0,0),start('a1','a',1),start('a2','a',2),
+                start('b1','b',3),end('a1',4),end('a2',5),start('c1','c',6),end('b1',7),end('c1',8)]
+        summary=engine.overlap_summary(events)
+        self.assertEqual(summary['max_overlapping_file_bodies'],2)
+        self.assertEqual(summary['episodes_at_peak'],['a','b'])
+
+
 if __name__ == '__main__':
     unittest.main()
