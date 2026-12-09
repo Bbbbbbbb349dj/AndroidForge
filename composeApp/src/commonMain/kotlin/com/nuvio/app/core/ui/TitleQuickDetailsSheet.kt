@@ -304,6 +304,7 @@ internal fun TitleQuickDetailsSheet(
                 OutlinedButton(onClick = { share(titleShareText(item, enrichedDetails?.imdbId)) }) { Text("Share") }
             }
             if (playbackTarget == null && !metadataLoading) Text("No released playable episode could be resolved. Open Details to choose an episode or retry metadata.", style = MaterialTheme.typography.bodySmall)
+            com.nuvio.app.features.collection.PosterFolderMembershipActions(item)
             com.nuvio.app.features.discovery.DiscoveryFeedbackActions(item)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(

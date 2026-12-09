@@ -695,6 +695,9 @@ private fun FolderEditorPage(
                 }
             }
 
+            item(key = "smart-folder-rules") {
+                NuvioSurfaceCard { SmartFolderEditor(folder) }
+            }
             item {
                 FolderEditorSection(title = stringResource(Res.string.collections_editor_section_appearance)) {
                     NuvioSurfaceCard {

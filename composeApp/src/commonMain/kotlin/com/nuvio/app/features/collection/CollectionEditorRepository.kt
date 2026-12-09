@@ -196,6 +196,15 @@ object CollectionEditorRepository {
         _uiState.value = _uiState.value.copy(folders = list)
     }
 
+    fun updateSmartRules(rules: SmartFolderRules?) {
+        val folder = _uiState.value.editingFolder ?: return
+        _uiState.value = _uiState.value.copy(editingFolder = folder.copy(smartRules = rules))
+    }
+    fun removeFolderExclusion(title: FolderTitleRef) {
+        val folder = _uiState.value.editingFolder ?: return
+        _uiState.value = _uiState.value.copy(editingFolder = folder.copy(excludedTitles = folder.excludedTitles.filterNot { it == title }))
+    }
+
     fun updateFolderTitle(title: String) {
         val folder = _uiState.value.editingFolder ?: return
         _uiState.value = _uiState.value.copy(editingFolder = folder.copy(title = title))

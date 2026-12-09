@@ -165,6 +165,7 @@ object DiscoveryRepository {
                     meta.id.takeIf { it.startsWith("tmdb:") }?.substringAfter(':')?.toIntOrNull()),
                 genres = meta.genres, language = meta.language, runtimeMinutes = discoveryRuntimeMinutes(meta.runtime),
                 actors = meta.cast.map { it.name }, directors = meta.director, country = meta.country,
+                platforms = meta.networks.map { it.name },
                 rating = meta.imdbRating?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it in 0.0..10.0 },
                 year = meta.releaseInfo?.let { Regex("\\b(19|20)\\d{2}\\b").find(it)?.value?.toIntOrNull() },
             )

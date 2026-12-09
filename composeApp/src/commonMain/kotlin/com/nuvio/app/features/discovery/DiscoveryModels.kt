@@ -58,6 +58,7 @@ data class DiscoveryFacts(
     val voteCount: Int? = null,
     val popularity: Double? = null,
     val year: Int? = null,
+    val platforms: List<String> = emptyList(),
 )
 
 @Serializable

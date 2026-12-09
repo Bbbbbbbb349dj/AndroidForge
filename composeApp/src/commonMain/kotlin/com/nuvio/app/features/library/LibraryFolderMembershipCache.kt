@@ -52,6 +52,7 @@ internal class LibraryFolderMembershipCache {
                 val items = entries.asSequence()
                     .filter { it.collectionId == collection.id && it.folderId == folder.id && it.source in sources }
                     .flatMap { it.titles.asSequence() }
+                    .filterNot { title -> folder.excludedTitles.any { it.key == libraryMembershipIdentityKey(LibraryContentIdentity(title.id, title.type)) } }
                     .distinctBy { libraryMembershipIdentityKey(LibraryContentIdentity(it.id, it.type)) }
                     .map { LibraryItem(id = it.id, type = it.type, name = "", savedAtEpochMs = 0L) }.toList()
                 if (items.isNotEmpty()) {

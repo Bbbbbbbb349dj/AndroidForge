@@ -197,4 +197,5 @@ internal fun mergeDiscoveryFacts(old: DiscoveryFacts?, fresh: DiscoveryFacts): D
     directors = fresh.directors.ifEmpty { old.directors }, country = fresh.country ?: old.country,
     rating = fresh.rating ?: old.rating, voteCount = fresh.voteCount ?: old.voteCount,
     popularity = fresh.popularity ?: old.popularity, year = fresh.year ?: old.year,
+    platforms = fresh.platforms.ifEmpty { old.platforms },
 )

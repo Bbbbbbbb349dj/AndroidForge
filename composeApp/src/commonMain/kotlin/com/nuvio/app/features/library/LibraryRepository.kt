@@ -67,6 +67,16 @@ object LibraryRepository {
     private val _posterMemberships = MutableStateFlow(LibraryMembershipIndex())
     val posterMemberships: StateFlow<LibraryMembershipIndex> = _posterMemberships.asStateFlow()
 
+    private var derivedFolderProfile: Int = -1
+    private var derivedFolderSections: List<LibrarySection> = emptyList()
+    internal fun setDerivedFolderSections(profileId: Int, sections: List<LibrarySection>) {
+        synchronized(membershipPublishLock) {
+            if (profileId != ProfileRepository.activeProfileId) return
+            derivedFolderProfile = profileId
+            derivedFolderSections = sections
+        }
+        publish()
+    }
     private val membershipPublishLock = SynchronizedObject()
     private val folderMembershipLock = SynchronizedObject()
     private val folderMembershipCache = LibraryFolderMembershipCache()
@@ -830,7 +840,7 @@ object LibraryRepository {
                         folderMembershipProfile == ProfileRepository.activeProfileId) {
                         folderMembershipCache.sections(com.nuvio.app.features.collection.CollectionRepository.collections.value)
                     } else emptyList()
-                },
+                } + if (derivedFolderProfile == localSnapshot.token.profileId) derivedFolderSections else emptyList(),
             )
             localState.runIfCurrent(localSnapshot) {
                 if (localSnapshot.token.profileId == ProfileRepository.activeProfileId) {

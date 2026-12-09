@@ -201,6 +201,9 @@ data class CollectionFolder(
     val heroBackdropUrl: String? = null,
     val heroVideoUrl: String? = null,
     val titleLogoUrl: String? = null,
+    val manualItems: List<com.nuvio.app.features.library.LibraryItem> = emptyList(),
+    val excludedTitles: List<FolderTitleRef> = emptyList(),
+    val smartRules: SmartFolderRules? = null,
 ) {
     val posterShape: PosterShape
         get() = when (tileShape.lowercase()) {

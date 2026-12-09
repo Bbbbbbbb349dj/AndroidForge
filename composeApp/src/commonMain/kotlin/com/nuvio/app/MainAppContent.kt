@@ -332,6 +332,7 @@ internal fun MainAppContent(
             LibraryRepository.ensureLoaded()
             com.nuvio.app.features.details.FavoritePeopleRepository.ensureLoaded()
             com.nuvio.app.features.discovery.DiscoveryRepository.ensureLoaded()
+            com.nuvio.app.features.collection.LocalFolderRepository.start()
             LibraryRepository.uiState
         }.collectAsStateWithLifecycle()
         val discoveryMeta by com.nuvio.app.features.details.MetaDetailsRepository.uiState.collectAsStateWithLifecycle()

@@ -1,6 +1,8 @@
 package com.nuvio.app.features.collection
 
 import co.touchlab.kermit.Logger
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
@@ -45,13 +47,16 @@ object CollectionRepository {
     internal val localChangeEvents: SharedFlow<Unit> = _localChangeEvents.asSharedFlow()
     private var rawCollectionsJson: JsonElement = JsonArray(emptyList())
 
+    private val mutationLock = SynchronizedObject()
+    private var loadFailed = false
     private var hasLoaded = false
 
-    fun initialize() {
-        if (hasLoaded) return
+    fun initialize(): Unit = synchronized(mutationLock) {
+        if (hasLoaded) return@synchronized
         hasLoaded = true
+        loadFailed = false
         val payload = CollectionStorage.loadPayload()
-        if (payload.isNullOrBlank()) return
+        if (payload.isNullOrBlank()) return@synchronized
 
         runCatching {
             val parsed = json.parseToJsonElement(payload)
@@ -63,17 +68,18 @@ object CollectionRepository {
                 persist(sync = false)
             }
         }.onFailure { e ->
+            loadFailed = true
             log.e(e) { "Failed to load collections from storage" }
         }
     }
 
-    fun onProfileChanged() {
+    fun onProfileChanged(): Unit = synchronized(mutationLock) {
         hasLoaded = false
         _collections.value = emptyList()
         rawCollectionsJson = JsonArray(emptyList())
     }
 
-    fun clearLocalState() {
+    fun clearLocalState(): Unit = synchronized(mutationLock) {
         hasLoaded = false
         _collections.value = emptyList()
         rawCollectionsJson = JsonArray(emptyList())
@@ -82,14 +88,14 @@ object CollectionRepository {
     fun getCollection(id: String): Collection? =
         _collections.value.find { it.id == id }
 
-    fun addCollection(collection: Collection) {
+    fun addCollection(collection: Collection): Unit = synchronized(mutationLock) {
         ensureLoaded()
         val decorated = CollectionMobileSettingsRepository.applyToCollection(collection)
         _collections.value = _collections.value.upsertCollectionById(decorated)
         persist()
     }
 
-    fun updateCollection(collection: Collection) {
+    fun updateCollection(collection: Collection): Unit = synchronized(mutationLock) {
         ensureLoaded()
         val decorated = CollectionMobileSettingsRepository.applyToCollection(collection)
         _collections.value = _collections.value.deduplicatedById().map {
@@ -98,13 +104,36 @@ object CollectionRepository {
         persist()
     }
 
-    fun removeCollection(collectionId: String) {
+    internal fun editCollectionLocally(id: String, transform: (Collection) -> Collection): Result<Unit> = mutateLocally { current ->
+        check(current.any { it.id == id }) { "Collection no longer exists" }
+        current.map { if (it.id == id) transform(it) else it }
+    }
+    internal fun addCollectionLocally(collection: Collection): Result<Unit> = mutateLocally { it.upsertCollectionById(collection) }
+
+    /** Durable profile-addressed write before publication; an unreadable store is never replaced. */
+    private fun mutateLocally(transform: (List<Collection>) -> List<Collection>): Result<Unit> = synchronized(mutationLock) {
+        runCatching {
+            ensureLoaded()
+            check(!loadFailed) { "Saved collections could not be read" }
+            val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+            val next = transform(_collections.value)
+            val encoded = CollectionJsonPreserver.merge(json, rawCollectionsJson, next)
+            CollectionStorage.savePayloadForProfile(profile, encoded.toString())
+            if (profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
+                rawCollectionsJson = encoded
+                _collections.value = next
+                _localChangeEvents.tryEmit(Unit)
+            }
+        }
+    }
+
+    fun removeCollection(collectionId: String): Unit = synchronized(mutationLock) {
         ensureLoaded()
         _collections.value = _collections.value.filter { it.id != collectionId }
         persist()
     }
 
-    fun setCollections(collections: List<Collection>) {
+    fun setCollections(collections: List<Collection>): Unit = synchronized(mutationLock) {
         ensureLoaded()
         val normalized = normalizeCollections(collections, source = "setCollections")
         _collections.value = CollectionMobileSettingsRepository.applyToCollections(normalized)
@@ -119,11 +148,11 @@ object CollectionRepository {
         moveByIndex(index, index + 1)
     }
 
-    fun moveByIndex(fromIndex: Int, toIndex: Int) {
+    fun moveByIndex(fromIndex: Int, toIndex: Int): Unit = synchronized(mutationLock) {
         ensureLoaded()
         val list = _collections.value.toMutableList()
-        if (fromIndex == toIndex) return
-        if (fromIndex !in list.indices || toIndex !in list.indices) return
+        if (fromIndex == toIndex) return@synchronized
+        if (fromIndex !in list.indices || toIndex !in list.indices) return@synchronized
         val item = list.removeAt(fromIndex)
         list.add(toIndex, item)
         _collections.value = list

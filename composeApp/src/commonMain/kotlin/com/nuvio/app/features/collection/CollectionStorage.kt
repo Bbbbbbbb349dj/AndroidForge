@@ -5,4 +5,5 @@ internal expect object CollectionStorage {
     fun saveMembershipPayload(profileId: Int, payload: String)
     fun loadPayload(): String?
     fun savePayload(payload: String)
+    fun savePayloadForProfile(profileId: Int, payload: String)
 }

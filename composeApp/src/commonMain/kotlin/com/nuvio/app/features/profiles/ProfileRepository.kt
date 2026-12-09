@@ -204,6 +204,7 @@ object ProfileRepository {
         TrackingSettingsRepository.onProfileChanged()
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.onProfileChanged()
+        com.nuvio.app.features.collection.LocalFolderRepository.pause()
         CollectionRepository.onProfileChanged()
         LibraryRepository.onProfileChanged(profileIndex)
         LibraryDisplaySettingsRepository.onProfileChanged()
@@ -241,6 +242,7 @@ object ProfileRepository {
         ProfileSettingsSync.onProfileChanged()
         com.nuvio.app.features.details.FavoritePeopleRepository.onProfileChanged(profileIndex)
         com.nuvio.app.features.discovery.DiscoveryRepository.onProfileChanged()
+        com.nuvio.app.features.collection.LocalFolderRepository.start()
     }
 
     suspend fun pushProfiles(profiles: List<ProfilePushPayload>) {
