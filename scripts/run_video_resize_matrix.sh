@@ -15,7 +15,10 @@ APP=$(find androidApp/build/outputs/apk/full/debug -name '*.apk' -type f | head 
 TEST=$(find androidApp/build/outputs/apk/androidTest/full/debug -name '*.apk' -type f | head -1)
 AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -1)
 # This harness cannot install/clear/uninstall the user's Player330 package.
-"$AAPT" dump badging "$APP" | grep -q "package: name='com.nuviodebug.com'"
+# Do not pipe this large output to grep -q under pipefail: an early match can
+# SIGPIPE aapt before installation and masquerade as a renderer failure.
+"$AAPT" dump badging "$APP" > playback-renderer-evidence/resize-app-metadata.txt
+grep -q "^package: name='com.nuviodebug.com'" playback-renderer-evidence/resize-app-metadata.txt
 for attempt in $(seq 1 15); do
   if adb shell cmd package path android 2>/dev/null | grep -q '^package:'; then break; fi
   sleep 2

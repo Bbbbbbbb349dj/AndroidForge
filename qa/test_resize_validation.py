@@ -23,6 +23,8 @@ class ResizeHarnessGuards(unittest.TestCase):
         for forbidden in ('screencap', 'screenrecord', 'pm clear', 'uninstall', 'player330', 'appium'):
             self.assertNotIn(forbidden, commands.lower())
         self.assertIn("package: name='com.nuviodebug.com'", script)
+        self.assertNotIn('dump badging "$APP" | grep -q', commands)
+        self.assertIn('resize-app-metadata.txt', commands)
         self.assertIn("grep -q 'OK (1 test)'", script)
         self.assertIn('logcat -d -b crash', script)
 
