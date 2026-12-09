@@ -548,7 +548,8 @@ internal fun PlayerScreenRuntime.persistPlaybackProgressTick() {
 internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
     get() = when (this) {
         AndroidPlaybackEngine.Auto -> AndroidPlaybackEngine.ExoPlayer
-        AndroidPlaybackEngine.ExoPlayer -> AndroidPlaybackEngine.Libmpv
+        AndroidPlaybackEngine.ExoPlayer -> AndroidPlaybackEngine.VLC
+        AndroidPlaybackEngine.VLC -> AndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> AndroidPlaybackEngine.AndroidNative
         AndroidPlaybackEngine.AndroidNative -> AndroidPlaybackEngine.ExoPlayer
     }
@@ -599,7 +600,7 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
         if (Regex("HTTP[ :]+[45][0-9]{2}|HTML response|JSON response|XML error|Content-Range|byte range|truncated (media|range)|unsafe redirect|source (unavailable|expired)", RegexOption.IGNORE_CASE).containsMatchIn(message)) return false
         val looksLikeCodecFailure =
             Regex(
-                "decod|codec|renderer|MediaCodec|OMX|c2\\.|libgav1|unsupported (video|audio|mime)|video format|format not supported",
+                "decod|codec|renderer|MediaCodec|OMX|c2\\.|libgav1|unsupported (video|audio|mime)|video format|format not supported|startup.*(stall|deadline|progress)|severe playback lag",
                 RegexOption.IGNORE_CASE,
             ).containsMatchIn(message)
         if (!looksLikeCodecFailure) return false
@@ -612,10 +613,10 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
         ?: playbackEngineOverride
         ?: resolvedAutoEngine
         ?: playerSettingsUiState.androidPlaybackEngine
-    val target = if (current == AndroidPlaybackEngine.Libmpv) {
+    val target = if (current == AndroidPlaybackEngine.VLC || current == AndroidPlaybackEngine.Libmpv) {
         AndroidPlaybackEngine.ExoPlayer
     } else {
-        AndroidPlaybackEngine.Libmpv
+        AndroidPlaybackEngine.VLC
     }
 
     engineFailoverTriggered = true

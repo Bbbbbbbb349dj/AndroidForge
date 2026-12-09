@@ -1325,7 +1325,7 @@
     <string name="settings_playback_secondary_subtitle_language">Secondary Preferred Language</string>
     <string name="settings_playback_section_decoder">DECODER</string>
     <string name="settings_playback_engine">Playback Engine</string>
-    <string name="settings_playback_engine_auto_description">Use ExoPlayer first and fall back to libmpv if playback fails.</string>
+    <string name="settings_playback_engine_auto_description">VLC for downloaded/local files; Media3 for online streaming. Bounded recovery can switch engines after decoder failure, startup stalls or severe lag.</string>
     <string name="settings_playback_engine_exoplayer_description">Use ExoPlayer and Android Media3 decoders.</string>
     <string name="settings_playback_engine_libmpv_description">Use libmpv for Android playback.</string>
     <string name="settings_playback_libmpv_video_output">libmpv Renderer</string>
@@ -3949,4 +3949,8 @@
     <string name="player_startup_waiting_frame">Waiting for first frame…</string>
     <string name="player_startup_recovering">Recovering playback…</string>
     <string name="settings_playback_engine_android_native_description">Independent Android native decoder and renderer. Uses the shared byte pipeline for progressive media; protected/adaptive media and rich subtitles use the primary renderer.</string>
+    <string name="settings_playback_engine_vlc_description">Embedded VideoLAN VLC playback. Direct native video, hardware acceleration with software fallback; optimized for local/offline media.</string>
+    <string name="vlc_license_title">VideoLAN LibVLC Android</string>
+    <string name="vlc_license_body">Embedded, unmodified org.videolan.android:libvlc-all 3.6.5. Copyright VideoLAN and VLC authors. Source and build instructions: https://code.videolan.org/videolan/libvlcjni/-/tree/3.6.5 and https://code.videolan.org/videolan/vlc. License texts and the source offer are included in the APK assets/licenses/libvlc and the matching source release. This GPLv3 application permits modification, relinking and reverse engineering for debugging modifications under the applicable licenses.</string>
+    <string name="vlc_license_name">LGPL-2.1-or-later (LibVLC/JNI); bundled components retain their respective licenses.</string>
 </resources>

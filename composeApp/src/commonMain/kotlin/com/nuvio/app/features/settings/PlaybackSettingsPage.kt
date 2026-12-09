@@ -2194,6 +2194,7 @@ private fun PlaybackEngineDialog(
 ) {
     val descriptions = mapOf(
         AndroidPlaybackEngine.Auto to Res.string.settings_playback_engine_auto_description,
+        AndroidPlaybackEngine.VLC to Res.string.settings_playback_engine_vlc_description,
         AndroidPlaybackEngine.ExoPlayer to Res.string.settings_playback_engine_exoplayer_description,
         AndroidPlaybackEngine.Libmpv to Res.string.settings_playback_engine_libmpv_description,
         AndroidPlaybackEngine.AndroidNative to Res.string.settings_playback_engine_android_native_description,

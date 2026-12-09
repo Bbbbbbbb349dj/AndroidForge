@@ -308,8 +308,10 @@ internal fun PlayerScreenRuntime.BindSourceFallbackStallWatchdog() {
                     retriedSameSource = true
                     playerController?.retry()
                 } else {
-                    playerController?.abortStartup()
-                    showErrorUnlessSourceFallback(deadline.message)
+                    if (!maybeFailoverPlaybackEngine(null, deadline.message)) {
+                        playerController?.abortStartup()
+                        showErrorUnlessSourceFallback(deadline.message)
+                    }
                 }
                 lastProgressAt = timeSource.markNow()
                 continue

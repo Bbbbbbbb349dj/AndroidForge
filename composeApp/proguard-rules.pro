@@ -124,3 +124,7 @@
 # Speech-recognition JNI reads these fields and classes by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep interface com.k2fsa.sherpa.onnx.** { *; }
+
+# LibVLC JNI resolves Java classes/fields by name.
+-keep class org.videolan.libvlc.** { *; }
+-keep interface org.videolan.libvlc.** { *; }

@@ -67,3 +67,6 @@ __pycache__/
 
 # Headless local-playback regression runner (no preview/capture).
 !scripts/run_local_playback_matrix.sh
+
+# VideoLAN release licensing materials (source tooling).
+!scripts/package_libvlc_source_materials.py

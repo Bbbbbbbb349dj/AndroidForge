@@ -450,6 +450,12 @@ private fun platformLicenseItems(): List<LicenseItem> =
     } else {
         listOf(
             LicenseItem(
+                titleRes = Res.string.vlc_license_title,
+                bodyRes = Res.string.vlc_license_body,
+                licenseRes = Res.string.vlc_license_name,
+                link = "https://code.videolan.org/videolan/libvlcjni/-/tree/3.6.5",
+            ),
+            LicenseItem(
                 titleRes = Res.string.settings_licenses_attributions_exoplayer_title,
                 bodyRes = Res.string.settings_licenses_attributions_exoplayer_body,
                 licenseRes = Res.string.settings_licenses_attributions_exoplayer_license,

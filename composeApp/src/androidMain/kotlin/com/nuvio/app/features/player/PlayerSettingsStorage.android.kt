@@ -958,12 +958,25 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
-    actual fun loadAndroidPlaybackEngine(): String? =
-        preferences?.getString(ProfileScopedKey.of(androidPlaybackEngineKey), null)
+    actual fun loadAndroidPlaybackEngine(): String? {
+        val store = preferences ?: return null
+        val key = ProfileScopedKey.of(androidPlaybackEngineKey)
+        val migrated = ProfileScopedKey.of("vlc_auto_routing_v1")
+        val previous = store.getString(key, null)
+        // Adopt the newly requested local-VLC default once; subsequent explicit
+        // Media3 selections remain Media3 across restarts and profile switches.
+        if (!store.getBoolean(migrated, false)) {
+            val value = if (previous == null || previous == "ExoPlayer") "Auto" else previous
+            store.edit().putBoolean(migrated, true).putString(key, value).apply()
+            return value
+        }
+        return previous
+    }
 
     actual fun saveAndroidPlaybackEngine(engine: String) {
         preferences
             ?.edit()
+            ?.putBoolean(ProfileScopedKey.of("vlc_auto_routing_v1"), true)
             ?.putString(ProfileScopedKey.of(androidPlaybackEngineKey), engine)
             ?.apply()
     }

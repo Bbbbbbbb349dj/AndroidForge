@@ -158,8 +158,9 @@ enum class PlayerResizeMode {
 enum class AndroidPlaybackEngine(
     val label: String,
 ) {
-    Auto("Auto"),
-    ExoPlayer("Nuvio (ExoPlayer)"),
+    Auto("Automatic"),
+    ExoPlayer("Media3"),
+    VLC("VLC"),
     Libmpv("libmpv"),
     AndroidNative("Android native"),
 }

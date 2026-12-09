@@ -68,7 +68,7 @@ data class PlayerSettingsUiState(
     val assSubtitleStyle: SubtitleStyleState = SubtitleStyleState.DEFAULT,
     val streamReuseLastLinkEnabled: Boolean = false,
     val streamReuseLastLinkCacheHours: Int = 24,
-    val androidPlaybackEngine: AndroidPlaybackEngine = AndroidPlaybackEngine.ExoPlayer,
+    val androidPlaybackEngine: AndroidPlaybackEngine = AndroidPlaybackEngine.Auto,
     val autoSwitchPlaybackEngineOnError: Boolean = true,
     val streamAutoPlayFallbackOnFailure: Boolean = false,
     val streamAutoPlayFallbackMaxSources: Int = DEFAULT_SOURCE_FALLBACK_MAX_SOURCES,
@@ -210,7 +210,7 @@ object PlayerSettingsRepository {
     private var assSubtitleStyle = SubtitleStyleState.DEFAULT
     private var streamReuseLastLinkEnabled = false
     private var streamReuseLastLinkCacheHours = 24
-    private var androidPlaybackEngine = AndroidPlaybackEngine.ExoPlayer
+    private var androidPlaybackEngine = AndroidPlaybackEngine.Auto
     private var autoSwitchPlaybackEngineOnError = true
     private var androidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext
     private var androidLibmpvHardwareDecodingEnabled = true
@@ -339,7 +339,7 @@ object PlayerSettingsRepository {
         assSubtitleStyle = SubtitleStyleState.DEFAULT
         streamReuseLastLinkEnabled = false
         streamReuseLastLinkCacheHours = 24
-        androidPlaybackEngine = AndroidPlaybackEngine.ExoPlayer
+        androidPlaybackEngine = AndroidPlaybackEngine.Auto
         autoSwitchPlaybackEngineOnError = true
         androidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext
         androidLibmpvHardwareDecodingEnabled = true
@@ -497,7 +497,7 @@ object PlayerSettingsRepository {
         val storedEngine = PlayerSettingsStorage.loadAndroidPlaybackEngine()
         androidPlaybackEngine = storedEngine
             ?.let { runCatching { AndroidPlaybackEngine.valueOf(it) }.getOrNull() }
-            ?: AndroidPlaybackEngine.ExoPlayer
+            ?: AndroidPlaybackEngine.Auto
         if (storedEngine != null && storedEngine != androidPlaybackEngine.name) {
             PlayerSettingsStorage.saveAndroidPlaybackEngine(androidPlaybackEngine.name)
         }

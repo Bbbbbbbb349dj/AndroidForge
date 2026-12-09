@@ -18,23 +18,9 @@ internal fun resolveAutoPlaybackEngine(
 ): AndroidPlaybackEngine? {
     if (playbackEngineSetting != AndroidPlaybackEngine.Auto) return null
 
-    val streamMetadataText = buildString {
-        streamFilename?.let { appendLine(it) }
-        streamName?.let { appendLine(it) }
-        streamDescription?.let { appendLine(it) }
-        append(contentTitle.orEmpty())
-    }
-
-    // HDR / Dolby Vision takes precedence: libmpv would improperly tonemap it to SDR.
-    if (HDR_OR_DOLBY_VISION_REGEX.containsMatchIn(streamMetadataText)) {
-        return AndroidPlaybackEngine.ExoPlayer
-    }
-
-    if (isAnimeContent(videoId, genres, country)) {
-        return if (animeEnhancementEnabled) AndroidPlaybackEngine.ExoPlayer else AndroidPlaybackEngine.Libmpv
-    }
-
-    return AndroidPlaybackEngine.ExoPlayer
+    // The platform resolves Automatic from the actual source URI, not anime/HDR
+    // filename heuristics: local -> embedded VLC, network -> Media3.
+    return AndroidPlaybackEngine.Auto
 }
 
 internal fun isAnimeContent(

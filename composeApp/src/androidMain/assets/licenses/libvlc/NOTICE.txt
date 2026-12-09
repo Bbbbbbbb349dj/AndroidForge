@@ -1,0 +1,15 @@
+VideoLAN LibVLC Android 3.6.5
+org.videolan.android:libvlc-all:3.6.5 (official Maven Central artifact, unmodified).
+Copyright VideoLAN and VLC authors. LibVLC/JNI: LGPL 2.1 or later; bundled dependencies retain their licenses. Nuvio: GPLv3.
+
+No external VLC installation is used or required. VideoLAN does not endorse this application.
+
+Corresponding source, build scripts and license information:
+https://code.videolan.org/videolan/libvlcjni/-/tree/3.6.5
+https://code.videolan.org/videolan/vlc
+https://repo.maven.apache.org/maven2/org/videolan/android/libvlc-all/3.6.5/
+https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build344-apk
+
+The matching Nuvio source archive and upstream source materials/build instructions accompany the APK release. You may modify, replace and relink the dynamically linked library, and reverse engineer the combined work for debugging those modifications, as permitted by the applicable licenses. No app signing secret is required to build and install your own differently signed or separately named version.
+
+Source offer: for at least three years after distribution of this binary and as long as this version is offered, corresponding machine-readable source for the covered VideoLAN library and any covered modifications, including build scripts and dependency source instructions, will be provided at no charge through this public repository/releases. Request missing corresponding materials via a repository issue referencing build344 and the Maven coordinate. This offer extends to anyone possessing the binary. No LibVLC or VLC source modifications are made by Nuvio.

@@ -215,7 +215,7 @@ actual fun PlatformPlayerSurface(
         if (castBridge != null) castBridge::onLocalSnapshot else onSnapshot
     val requestedEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
     var activeEngine by remember(playerSourceKey, requestedEngine) {
-        mutableStateOf(requestedEngine.initialAndroidEngine())
+        mutableStateOf(requestedEngine.initialAndroidEngine(sourceUrl))
     }
     var engineAutoEscalated by remember(playerSourceKey, requestedEngine) { mutableStateOf(false) }
     val surfaceOnError: (String?) -> Unit = { message ->
@@ -302,6 +302,27 @@ actual fun PlatformPlayerSurface(
         surfaceOnSnapshot(observed.copy(mediaInfoJson = info.toString()))
     }
     when (activeEngine) {
+        ResolvedAndroidPlaybackEngine.VLC -> {
+            val unsupportedHeaders = !isLocalPlaybackUri(sourceUrl) && sourceHeaders.keys.any {
+                it.lowercase() !in setOf("user-agent", "referer", "referrer", "cookie")
+            }
+            if (PlaybackDrmRegistry.forUrl(sourceUrl) != null || useYoutubeChunkedPlayback || unsupportedHeaders) {
+                LaunchedEffect(playerSourceKey) { activeEngine = ResolvedAndroidPlaybackEngine.ExoPlayer }
+            } else VlcPlayerSurface(
+                sourceUrl = effectiveSource, sourceAudioUrl = sourceAudioUrl.takeIf { preparedSource == null }, headers = sourceHeaders,
+                modifier = modifier, playWhenReady = playWhenReady && castBridge?.isCasting != true,
+                initialPositionMs = preparedPosition ?: initialPositionMs, initialPositionRequestKey = initialPositionRequestKey,
+                resizeMode = resizeMode, onInitialPositionHandled = onInitialPositionHandled,
+                onControllerReady = preparationController, onSnapshot = preparationOnSnapshot, onError = { message ->
+                    if (message != null && preparationActiveController?.playbackEngine != AndroidPlaybackEngine.VLC &&
+                        !engineAutoEscalated && playerSettings.autoSwitchPlaybackEngineOnError) {
+                        engineAutoEscalated = true
+                        activeEngine = ResolvedAndroidPlaybackEngine.ExoPlayer
+                        surfaceOnError(null)
+                    } else surfaceOnError(message)
+                },
+            )
+        }
         ResolvedAndroidPlaybackEngine.AndroidNative -> {
             if (PlaybackDrmRegistry.forUrl(sourceUrl) != null || !sourceAudioUrl.isNullOrBlank() ||
                 useYoutubeChunkedPlayback || !isProgressivePlaybackSource(effectiveSource, sourceResponseHeaders, streamType)) {
@@ -372,14 +393,16 @@ actual fun PlatformPlayerSurface(
 }
 
 private enum class ResolvedAndroidPlaybackEngine {
+    VLC,
     AndroidNative,
     ExoPlayer,
     Libmpv,
 }
 
-private fun AndroidPlaybackEngine.initialAndroidEngine(): ResolvedAndroidPlaybackEngine =
+private fun AndroidPlaybackEngine.initialAndroidEngine(source: String): ResolvedAndroidPlaybackEngine =
     when (this) {
-        AndroidPlaybackEngine.Auto,
+        AndroidPlaybackEngine.Auto -> if (isLocalPlaybackUri(source)) ResolvedAndroidPlaybackEngine.VLC else ResolvedAndroidPlaybackEngine.ExoPlayer
+        AndroidPlaybackEngine.VLC -> ResolvedAndroidPlaybackEngine.VLC
         AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
         AndroidPlaybackEngine.AndroidNative -> ResolvedAndroidPlaybackEngine.AndroidNative
@@ -1528,6 +1551,9 @@ private fun ExoPlayerSurface(
 
         val analyticsListener = object : AnalyticsListener {
             private var lastBandwidthLogUptimeMs = 0L
+            private var severeDropCount = 0
+            private var severeDropElapsed = 0L
+            private var lagReported = false
 
             override fun onVideoInputFormatChanged(
                 eventTime: AnalyticsListener.EventTime,
@@ -1621,6 +1647,18 @@ private fun ExoPlayerSurface(
                 // decoder rung, stored settings or downloads to conceal the problem.
                 val fps = exoPlayer.videoFormat?.frameRate?.takeIf { it > 0f } ?: 24f
                 val expected = fps * elapsedMs / 1000f
+                if (startupProgress.snapshot().playbackEstablished && exoPlayer.isPlaying && !lagReported) {
+                    severeDropCount += droppedFrames
+                    severeDropElapsed += elapsedMs
+                    if (severeDropElapsed >= 6000L) {
+                        if (severeDropCount >= 48 && severeDropCount > fps * severeDropElapsed / 2000f) {
+                            lagReported = true
+                            latestOnError.value("Media3 severe playback lag: sustained dropped video frames")
+                        }
+                        severeDropCount = 0; severeDropElapsed = 0L
+                    }
+                }
+
                 if (!performanceDirectOutput && startupProgress.snapshot().playbackEstablished &&
                     exoVideoEffects.pipelineConfigured && droppedFrames >= 12 && elapsedMs >= 1000 &&
                     expected > 0f && droppedFrames / expected >= 0.15f) {
