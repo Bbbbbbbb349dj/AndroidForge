@@ -1,0 +1,323 @@
+{
+  "source_sha": "704f1ed665d5159c792dbea39f8c72ec2977fac6",
+  "api": 36,
+  "rows": [
+    {
+      "case": "offline-vlc-before",
+      "status": "started",
+      "positionMs": 0,
+      "engine": "VLC",
+      "firstFrame": false
+    },
+    {
+      "case": "offline-vlc-before",
+      "status": "passed",
+      "positionMs": 600,
+      "engine": "VLC",
+      "firstFrame": true
+    },
+    {
+      "case": "automatic-online",
+      "status": "started",
+      "positionMs": 600,
+      "engine": "VLC",
+      "firstFrame": true
+    },
+    {
+      "case": "automatic-online",
+      "status": "passed",
+      "positionMs": 530,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "manual-online",
+      "status": "started",
+      "positionMs": 530,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "manual-online",
+      "status": "passed",
+      "positionMs": 712,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "rapid-source-switch",
+      "status": "started",
+      "positionMs": 712,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "rapid-source-switch",
+      "status": "passed",
+      "positionMs": 792,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "position-preserved",
+      "status": "started",
+      "positionMs": 3000,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "position-preserved",
+      "status": "passed",
+      "positionMs": 3046,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "online-vlc-engine",
+      "status": "started",
+      "positionMs": 3046,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "online-vlc-engine",
+      "status": "passed",
+      "positionMs": 650,
+      "engine": "VLC",
+      "firstFrame": true
+    },
+    {
+      "case": "online-media3-engine",
+      "status": "started",
+      "positionMs": 650,
+      "engine": "VLC",
+      "firstFrame": true
+    },
+    {
+      "case": "online-media3-engine",
+      "status": "passed",
+      "positionMs": 884,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "unavailable-404",
+      "status": "started",
+      "positionMs": 884,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "unavailable-404",
+      "status": "passed",
+      "positionMs": 0,
+      "engine": "ExoPlayer",
+      "firstFrame": false
+    },
+    {
+      "case": "html-not-video",
+      "status": "started",
+      "positionMs": 0,
+      "engine": "ExoPlayer",
+      "firstFrame": false
+    },
+    {
+      "case": "html-not-video",
+      "status": "passed",
+      "positionMs": 0,
+      "engine": "ExoPlayer",
+      "firstFrame": false
+    },
+    {
+      "case": "malformed-header",
+      "status": "started",
+      "positionMs": 0,
+      "engine": "ExoPlayer",
+      "firstFrame": false
+    },
+    {
+      "case": "malformed-header",
+      "status": "passed",
+      "positionMs": 0,
+      "engine": "ExoPlayer",
+      "firstFrame": false
+    },
+    {
+      "case": "malformed-url",
+      "status": "started",
+      "positionMs": 0,
+      "engine": "ExoPlayer",
+      "firstFrame": false
+    },
+    {
+      "case": "malformed-url",
+      "status": "passed",
+      "positionMs": 0,
+      "engine": "ExoPlayer",
+      "firstFrame": false
+    },
+    {
+      "case": "online-after-errors",
+      "status": "started",
+      "positionMs": 0,
+      "engine": "ExoPlayer",
+      "firstFrame": false
+    },
+    {
+      "case": "online-after-errors",
+      "status": "passed",
+      "positionMs": 664,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "offline-vlc-after",
+      "status": "started",
+      "positionMs": 664,
+      "engine": "ExoPlayer",
+      "firstFrame": true
+    },
+    {
+      "case": "offline-vlc-after",
+      "status": "passed",
+      "positionMs": 850,
+      "engine": "VLC",
+      "firstFrame": true
+    }
+  ],
+  "compile_errors": [],
+  "crash_evidence": "No fatal Kotlin/Java or native crash observed",
+  "instrumentation": "INSTRUMENTATION_STATUS: class=com.nuvio.android.SourceSwitchRegressionTest\nINSTRUMENTATION_STATUS: current=1\nINSTRUMENTATION_STATUS: id=AndroidJUnitRunner\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS: stream=\ncom.nuvio.android.SourceSwitchRegressionTest:\nINSTRUMENTATION_STATUS: test=sourceAndEngineLifecycle\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_STATUS: class=com.nuvio.android.SourceSwitchRegressionTest\nINSTRUMENTATION_STATUS: current=1\nINSTRUMENTATION_STATUS: id=AndroidJUnitRunner\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS: stream=.\nINSTRUMENTATION_STATUS: test=sourceAndEngineLifecycle\nINSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_RESULT: stream=\n\nTime: 22.494\n\nOK (1 test)\n\n\nINSTRUMENTATION_CODE: -1\n",
+  "screen_rows": [
+    {
+      "case": "Auto-screen-startup",
+      "status": "started"
+    },
+    {
+      "case": "Auto-screen-startup",
+      "status": "passed"
+    },
+    {
+      "case": "Auto-manual-sources",
+      "status": "started"
+    },
+    {
+      "case": "Auto-manual-sources",
+      "status": "passed"
+    },
+    {
+      "case": "Auto-rapid-sources",
+      "status": "started"
+    },
+    {
+      "case": "Auto-rapid-sources",
+      "status": "passed"
+    },
+    {
+      "case": "Auto-unavailable-source",
+      "status": "started"
+    },
+    {
+      "case": "Auto-unavailable-source",
+      "status": "passed"
+    },
+    {
+      "case": "Auto-recovered-source",
+      "status": "started"
+    },
+    {
+      "case": "Auto-recovered-source",
+      "status": "passed"
+    },
+    {
+      "case": "Auto-background-foreground",
+      "status": "passed"
+    },
+    {
+      "case": "ExoPlayer-screen-startup",
+      "status": "started"
+    },
+    {
+      "case": "ExoPlayer-screen-startup",
+      "status": "passed"
+    },
+    {
+      "case": "ExoPlayer-manual-sources",
+      "status": "started"
+    },
+    {
+      "case": "ExoPlayer-manual-sources",
+      "status": "passed"
+    },
+    {
+      "case": "ExoPlayer-rapid-sources",
+      "status": "started"
+    },
+    {
+      "case": "ExoPlayer-rapid-sources",
+      "status": "passed"
+    },
+    {
+      "case": "ExoPlayer-unavailable-source",
+      "status": "started"
+    },
+    {
+      "case": "ExoPlayer-unavailable-source",
+      "status": "passed"
+    },
+    {
+      "case": "ExoPlayer-recovered-source",
+      "status": "started"
+    },
+    {
+      "case": "ExoPlayer-recovered-source",
+      "status": "passed"
+    },
+    {
+      "case": "ExoPlayer-background-foreground",
+      "status": "passed"
+    }
+  ],
+  "screen_instrumentation": "INSTRUMENTATION_STATUS: class=com.nuvio.android.PlayerSourceSelectionScreenTest\nINSTRUMENTATION_STATUS: current=1\nINSTRUMENTATION_STATUS: id=AndroidJUnitRunner\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS: stream=\ncom.nuvio.android.PlayerSourceSelectionScreenTest:\nINSTRUMENTATION_STATUS: test=completeScreenSourceSelectionAndReentry\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_STATUS: class=com.nuvio.android.PlayerSourceSelectionScreenTest\nINSTRUMENTATION_STATUS: current=1\nINSTRUMENTATION_STATUS: id=AndroidJUnitRunner\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS: stream=.\nINSTRUMENTATION_STATUS: test=completeScreenSourceSelectionAndReentry\nINSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_RESULT: stream=\n\nTime: 78.695\n\nOK (1 test)\n\n\nINSTRUMENTATION_CODE: -1\n",
+  "title_rows": [
+    {
+      "case": "Auto-Fixture source A",
+      "status": "started"
+    },
+    {
+      "case": "Auto-Fixture source A",
+      "status": "passed"
+    },
+    {
+      "case": "Auto-Fixture source B",
+      "status": "started"
+    },
+    {
+      "case": "Auto-Fixture source B",
+      "status": "passed"
+    },
+    {
+      "case": "ExoPlayer-Fixture source A",
+      "status": "started"
+    },
+    {
+      "case": "ExoPlayer-Fixture source A",
+      "status": "passed"
+    },
+    {
+      "case": "ExoPlayer-Fixture source B",
+      "status": "started"
+    },
+    {
+      "case": "ExoPlayer-Fixture source B",
+      "status": "passed"
+    }
+  ],
+  "title_instrumentation": "INSTRUMENTATION_STATUS: class=com.nuvio.android.TitleSourceLaunchRegressionTest\nINSTRUMENTATION_STATUS: current=1\nINSTRUMENTATION_STATUS: id=AndroidJUnitRunner\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS: stream=\ncom.nuvio.android.TitleSourceLaunchRegressionTest:\nINSTRUMENTATION_STATUS: test=titlePlaySourcePlayerEntry\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_STATUS: class=com.nuvio.android.TitleSourceLaunchRegressionTest\nINSTRUMENTATION_STATUS: current=1\nINSTRUMENTATION_STATUS: id=AndroidJUnitRunner\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS: stream=.\nINSTRUMENTATION_STATUS: test=titlePlaySourcePlayerEntry\nINSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_RESULT: stream=\n\nTime: 67.355\n\nOK (1 test)\n\n\nINSTRUMENTATION_CODE: -1\n",
+  "run_id": 48278999302,
+  "limitations": [
+    "Unmodified build344 playback code, synthetic fixtures, headless API36 x86_64 debug; not the Motorola ARM64 device.",
+    "All four real title -> Play -> source-card -> PlayerDestination launches passed; emulator did not reproduce the device-reported null unboxing.",
+    "Actual device fatal signature is recorded separately without provider/browsing history."
+  ]
+}
