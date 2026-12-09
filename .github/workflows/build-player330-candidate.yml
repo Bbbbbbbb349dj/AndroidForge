@@ -369,9 +369,13 @@ jobs:
           set -euo pipefail
           cp docs/releases/BUILD348_CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
           printf '\nRevision 2: source %s, recovered from build run %s after release-name collision. Assembly/signature/package checks passed; NO runtime tests.\n' "$SOURCE_SHA" "$BUILD_RUN" >> "$RUNNER_TEMP/release-notes.md"
-          gh release create nuvio-player330-build348-r2-apk --target "$SOURCE_SHA" --prerelease \
-            --title 'Nuvio Player330 1.46 build348 r2 — INCOMPLETE / UNTESTED Eclipse candidate' \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
+          # Arena's authenticated gh client may precreate the exact-source tag: GITHUB_TOKEN
+          # cannot create a new tag targeting a different workflow revision in this repository.
+          # Never overwrite an uploaded APK or accept a mismatched precreated release.
+          TARGET=$(gh release view nuvio-player330-build348-r2-apk --json targetCommitish --jq .targetCommitish)
+          test "$TARGET" = "$SOURCE_SHA"
+          gh release edit nuvio-player330-build348-r2-apk --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release upload nuvio-player330-build348-r2-apk \
             "output/$APK_NAME" output/Nuvio-Player330-v1.46-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/TEST_CANDIDATE_STATUS.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt \
