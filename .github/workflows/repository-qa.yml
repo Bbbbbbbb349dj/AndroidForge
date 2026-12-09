@@ -128,6 +128,29 @@ jobs:
               name: 'repository-host-diagnostics', head_sha: context.sha, status: 'completed',
               conclusion: process.env.HOST_OUTCOME === 'success' ? 'success' : 'failure',
               output: {title: scope + ' diagnostics', summary}});
+      - name: Summarize actual host JUnit XML
+        if: always()
+        run: python3 qa/summarize_test_results.py composeApp/build/test-results --output host-results.json
+      - name: Publish host counts and required interface suites
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          HOST_OUTCOME: ${{ steps.host.outcome }}
+          FOCUSED_INTERFACE: ${{ inputs.interface_controls_only }}
+        with:
+          script: |
+            const fs = require('fs');
+            const report = fs.existsSync('host-results.json') ? JSON.parse(fs.readFileSync('host-results.json', 'utf8')) : {results_present:false,counts:{},suites:[]};
+            const required = ['InterfaceStyleUiTest', 'InterfaceStyleRepairTest', 'InterfacePersistenceRepairTest',
+              'VideoResizeGeometryTest', 'ThemeSettingsStorageTest', 'NuvioScreenHeaderTest',
+              'CloudStreamInlineControlsTest', 'CloudStreamConfigurationPolicyTest'];
+            const suites = report.suites.filter(s => required.some(n => s.name.endsWith('.' + n)));
+            const missing = required.filter(n => !suites.some(s => s.name.endsWith('.' + n) && s.tests > 0 && s.skipped < s.tests));
+            const scope = process.env.FOCUSED_INTERFACE === 'true' ? 'Explicit focused interface supplement, NOT full-suite acceptance' : 'Full host run, NOT native runtime acceptance';
+            const result = {source:context.sha,scope,results_present:report.results_present,counts:report.counts,interface_suites:suites,missing_required_interface_suites:missing};
+            await github.rest.checks.create({...context.repo,head_sha:context.sha,name:'repository-host-test-counts',status:'completed',
+              conclusion: process.env.HOST_OUTCOME === 'success' && report.results_present && missing.length === 0 ? 'success' : 'failure',
+              output:{title:scope,summary:'```json\n' + JSON.stringify(result,null,2) + '\n```'}});
       - name: Publish test XML failure stacks without waiting for artifact recovery
         if: always()
         uses: actions/github-script@v7
@@ -170,6 +193,7 @@ jobs:
           path: |
             repository-audit.json
             host-tests.log
+            host-results.json
             lint.log
             composeApp/build/reports/tests/
             composeApp/build/test-results/
