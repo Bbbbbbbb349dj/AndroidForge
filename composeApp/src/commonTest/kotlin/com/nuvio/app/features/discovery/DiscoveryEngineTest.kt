@@ -131,6 +131,16 @@ class DiscoveryEngineTest {
         assertTrue(visibility.allows(item("tt123", type = "series")))
     }
 
+    @Test fun discoveryCatalogueRoutesApplyExclusionsButExplicitSearchAndLibraryRemainAccessible() {
+        val addon = com.nuvio.app.features.catalog.CatalogTarget.Addon("https://example.invalid/manifest.json", "movie", "top")
+        val library = com.nuvio.app.features.catalog.CatalogTarget.Library("movie", "all")
+        val catalogue = com.nuvio.app.features.catalog.CatalogTarget.CloudStream("provider", "popular", contentType = "movie")
+        assertTrue(catalogUsesDiscoveryExclusions(addon))
+        assertTrue(catalogUsesDiscoveryExclusions(catalogue))
+        assertFalse(catalogUsesDiscoveryExclusions(catalogue.copy(searchQuery = "explicit search")))
+        assertFalse(catalogUsesDiscoveryExclusions(library))
+    }
+
     @Test fun unreadableStateFailsClosedInsteadOfErasingExclusions() {
         assertFails { decodeDiscoveryState("{broken") }
         assertEquals(DiscoveryStoredState(), decodeDiscoveryState(null))

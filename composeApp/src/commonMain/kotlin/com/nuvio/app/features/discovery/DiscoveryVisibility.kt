@@ -33,6 +33,14 @@ internal fun buildDiscoveryVisibility(state: DiscoveryStoredState, library: List
     return DiscoveryVisibility(hidden, ready = true)
 }
 
+/** Discovery catalogues respect feedback; explicit saved/library/search browsing is not erased. */
+internal fun catalogUsesDiscoveryExclusions(target: com.nuvio.app.features.catalog.CatalogTarget): Boolean = when (target) {
+    is com.nuvio.app.features.catalog.CatalogTarget.MoreLikeThis,
+    is com.nuvio.app.features.catalog.CatalogTarget.Addon -> true
+    is com.nuvio.app.features.catalog.CatalogTarget.CloudStream -> target.searchQuery.isNullOrBlank()
+    else -> false
+}
+
 @Composable
 internal fun rememberVisibleRecommendations(items: List<MetaPreview>): List<MetaPreview> {
     val visibility by DiscoveryRepository.visibility.collectAsStateWithLifecycle()

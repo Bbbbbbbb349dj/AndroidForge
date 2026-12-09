@@ -89,7 +89,7 @@ fun CatalogScreen(
 ) {
     val rawUiState by CatalogRepository.uiState.collectAsStateWithLifecycle()
     val visibleRecommendations = com.nuvio.app.features.discovery.rememberVisibleRecommendations(rawUiState.items)
-    val uiState = if (target is CatalogTarget.MoreLikeThis) rawUiState.copy(items = visibleRecommendations) else rawUiState
+    val uiState = if (com.nuvio.app.features.discovery.catalogUsesDiscoveryExclusions(target)) rawUiState.copy(items = visibleRecommendations) else rawUiState
     val homeCatalogSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
     val posterCardStyle = rememberPosterCardStyleUiState()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
