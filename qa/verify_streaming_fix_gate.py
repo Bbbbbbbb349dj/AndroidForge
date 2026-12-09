@@ -27,7 +27,7 @@ def verify(run_id):
     assert workflow['head_branch'] == 'arena/3ce57ebf-androidforge'
     assert workflow['status'] == 'completed' and workflow['conclusion'] == 'success', 'Runtime/host validation incomplete or failed'
     source = workflow['head_sha']
-    checks = api(f'repos/{repository}/commits/{source}/check-runs?per_page=100')['check_runs']
+    checks = api(f'repos/{repository}/commits/{source}/check-runs?filter=all&per_page=100')['check_runs']
     verified = []
     for variant in ('debug', 'playbackRegression'):
         name = 'source-switch-api36-' + variant

@@ -40,3 +40,9 @@ Build345 signing/publication will fail closed unless both API36 variant checks a
 - Debug fixture did not execute application tests: `adb root` returned `unable to connect for root: closed` during adbd restart. Not an application failure or success.
 - Harness correction: retry only adbd transport initialization; the isolated API36 non-debug fixture uses platform java.time (minSdk36 and no core-library desugaring **only with the test property**) to avoid the independently trimmed instrumentation JDK shadow. Shipped release desugaring/minSdk are unchanged. This configuration difference is disclosed; tests are not a bit-identical physical ARM64 reproduction.
 - The APK remains blocked pending a complete successful rerun.
+
+### Non-debug API36 gate passed; transient dependency rerun pending
+
+Run **48286679396**, source `34d43a7f1fa068c3fe90fbf3f36190cd976d9f60`: **playbackRegression passed** all 14 backend, 4 real title-to-player and 12 full PlayerScreen/source-panel cases, with no fatal Java/Kotlin or native crash observed. API36 platform-java.time fixture difference remains explicit in its check evidence.
+
+The debug job exhausted its three bounded dependency retries on Maven HTTP429 (Compose plugin marker HEAD throttled; the repository was disabled before LibVLC resolution). Application compilation/tests were not reached; no app pass/fail is inferred. Only that failed job was rerun, with identical source, using GitHub's failed-job retry. Signing remains blocked until the aggregate run and debug/host evidence pass.
