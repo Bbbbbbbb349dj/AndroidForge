@@ -203,13 +203,13 @@ jobs:
             if (r.kind === 'source-switch-diagnostics') {
               const run_id=Number(r.run);
               const {data:run}=await github.rest.actions.getWorkflowRun({...context.repo,run_id});
-              if (run.head_branch!=='arena/3ce57ebf-androidforge' || run.path!=='.github/workflows/playback-renderer-fixtures.yml' || run.status!=='completed') throw new Error('Only completed synthetic playback runs on this branch');
+              if (run.head_branch!=='arena/3ce57ebf-androidforge' || run.path!=='.github/workflows/playback-renderer-fixtures.yml') throw new Error('Only synthetic playback runs on this branch');
               const {data:jobs}=await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id});
-              for (const job of jobs.jobs.filter(j=>j.name.startsWith('source-switch / local'))) {
+              for (const job of jobs.jobs.filter(j=>j.name.startsWith('source-switch / local') && j.status==='completed')) {
                 const response=await github.rest.actions.downloadJobLogsForWorkflowRun({...context.repo,job_id:job.id});
                 const raw=typeof response.data==='string' ? response.data : Buffer.from(response.data).toString('utf8');
                 const lines=raw.split('\n'); const indices=new Set();
-                lines.forEach((line,i)=> { if (/INSTRUMENTATION_STATUS: stack|INSTRUMENTATION_RESULT: shortMsg|adb:|Error:|FATAL|Exception:|Failed to install|Process completed|adbd|uid=|AndroidJUnitRunner.*FAILED/.test(line)) {
+                lines.forEach((line,i)=> { if (/INSTRUMENTATION_STATUS: stack|INSTRUMENTATION_RESULT: shortMsg|adb:|Error:|FATAL|Exception:|Failed to install|Process completed|adbd|uid=|AndroidJUnitRunner.*FAILED|Execution failed|What went wrong|Caused by/.test(line)) {
                   for (let n=Math.max(0,i-3);n<Math.min(lines.length,i+28);n++) indices.add(n);
                 }});
                 const text=[...indices].sort((a,b)=>a-b).map(i=>lines[i]).join('\n').slice(0,55000)
