@@ -197,7 +197,8 @@ fun HomeScreen(
     }
 
     val addonsUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
-    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
+    val homeUiState by com.nuvio.app.features.discovery.DiscoveryRepository.visibleHome.collectAsStateWithLifecycle()
+    val discoveryVisibility by com.nuvio.app.features.discovery.DiscoveryRepository.visibility.collectAsStateWithLifecycle()
     val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
@@ -680,6 +681,7 @@ fun HomeScreen(
     }
 
     val homeSmartShelves = remember(
+        discoveryVisibility,
         continueWatchingItems,
         libraryUiState.items,
         homeUiState.sections,
@@ -694,11 +696,12 @@ fun HomeScreen(
                 continueWatchingItems = continueWatchingItems,
                 libraryItems = libraryUiState.items,
                 catalogSections = homeUiState.sections,
-            )
+            ).map { it.copy(items = discoveryVisibility.filter(it.items)) }.filter { it.items.isNotEmpty() }
         }
     }
 
     val homeConciergeState = remember(
+        discoveryVisibility,
         activeProfileId,
         profileState.activeProfile?.name,
         continueWatchingItems,
@@ -721,7 +724,10 @@ fun HomeScreen(
                     releaseRadarEnabled = enhancedSettings.releaseRadarHomeSignalsEnabled,
                     profileStatsEnabled = enhancedSettings.profileStatsEnabled,
                 )
-            }.getOrNull()
+            }.getOrNull()?.let { state -> state.copy(cards = state.cards.filter { card ->
+                // Continue Watching is explicit history, not a recommendation.
+                card.continueWatchingItem != null || card.preview?.let(discoveryVisibility::allows) != false
+            }) }
         }
     }
 

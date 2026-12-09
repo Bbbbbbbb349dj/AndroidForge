@@ -109,6 +109,28 @@ class DiscoveryEngineTest {
         assertEquals(45, discoveryRuntimeMinutes("45 min"))
         listOf(null, "unknown", "0", "-2", "9223372036854775807 hours", "999999999999999999999 min", "1h 99m").forEach { assertNull(discoveryRuntimeMinutes(it), it) }
     }
+    @Test fun sharedVisibilityFiltersExistingHomeAndRelatedRailsWithoutMutatingRawSources() {
+        val blocked = item("tt123")
+        val alias = item("tmdb:42")
+        val keep = item("tt456")
+        val state = DiscoveryStoredState(permanentExclusions = listOf(DiscoveryExclusion(DiscoveryTitle("tt123", "movie", "x", "tt123", 42))))
+        val visibility = buildDiscoveryVisibility(state, emptyList(), true)
+        assertEquals(listOf(keep), visibility.filter(listOf(blocked, alias, keep)))
+        val home = com.nuvio.app.features.home.HomeUiState(heroItems = listOf(blocked, keep))
+        assertEquals(listOf(keep), visibility.filter(home).heroItems)
+        assertEquals(2, home.heroItems.size)
+        assertFalse(buildDiscoveryVisibility(state, emptyList(), false).allows(keep))
+    }
+    @Test fun sharedVisibilityLearnsOnlyExplicitLibraryCrosswalksAndNeverUsesNames() {
+        val title = DiscoveryTitle("tt123", "movie", "Identical names are not identities")
+        val state = DiscoveryStoredState(permanentExclusions = listOf(DiscoveryExclusion(title)))
+        val library = listOf(LibraryItem("tmdb:42", "movie", title.name, imdbId = "tt123", tmdbId = 42, savedAtEpochMs = 0))
+        val visibility = buildDiscoveryVisibility(state, library, true)
+        assertFalse(visibility.allows(item("tmdb:42")))
+        assertTrue(visibility.allows(item("provider:42")))
+        assertTrue(visibility.allows(item("tt123", type = "series")))
+    }
+
     @Test fun unreadableStateFailsClosedInsteadOfErasingExclusions() {
         assertFails { decodeDiscoveryState("{broken") }
         assertEquals(DiscoveryStoredState(), decodeDiscoveryState(null))

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       library_badges_only:
-        description: Headless Library repository/badge/style/persistence semantics on disposable API36 debug app; no captures
+        description: Headless Library badge/style and discovery exclusion/persistence tests on disposable API36 debug app; no captures
         type: boolean
         default: false
       resize_only:
@@ -141,7 +141,7 @@ jobs:
               await github.rest.checks.create({...context.repo, head_sha:context.sha,
                 name:'library-badges-api36-evidence',status:'completed',
                 conclusion:process.env.RUNTIME_OUTCOME === 'success' ? 'success' : 'failure',
-                output:{title:'Headless API36 shared-poster/repository/style/storage test; NOT full app acceptance',
+                output:{title:'Headless API36 badges and discovery exclusions/storage; NOT full app acceptance',
                   summary:'```text\n'+errors.join('\n')+'\n'+result+'\n```'}});
               return;
             }

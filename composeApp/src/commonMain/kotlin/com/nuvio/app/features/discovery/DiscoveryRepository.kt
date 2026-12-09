@@ -38,6 +38,13 @@ object DiscoveryRepository {
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
+    internal val visibility: StateFlow<DiscoveryVisibility> = combine(_stored, LibraryRepository.membershipItems, _ready) { state, library, ready ->
+        buildDiscoveryVisibility(state, library, ready)
+    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5000), DiscoveryVisibility())
+
+    internal val visibleHome = combine(HomeRepository.uiState, visibility) { home, visibility -> visibility.filter(home) }
+        .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5000), com.nuvio.app.features.home.HomeUiState())
+
     private val inputs = combine(HomeRepository.uiState, LibraryRepository.membershipItems,
         WatchedRepository.uiState, WatchProgressRepository.uiState, FavoritePeopleRepository.uiState) { home, library, watched, progress, people ->
         DiscoveryInputs((home.heroItems + home.sections.flatMap { it.items }).take(10000), library,

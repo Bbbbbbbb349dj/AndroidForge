@@ -19,8 +19,8 @@ adb install --no-streaming -r "$APP"
 adb install --no-streaming -r "$TEST"
 adb logcat -c
 timeout 240 adb shell am instrument -w -r \
-  -e class com.nuvio.android.LibraryMembershipRenderingTest \
+  -e class com.nuvio.android.LibraryMembershipRenderingTest,com.nuvio.android.DiscoveryPersistenceTest \
   "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" \
   | tee playback-renderer-evidence/library-badges-instrumentation.txt
-grep -q 'OK (1 test)' playback-renderer-evidence/library-badges-instrumentation.txt
+grep -q 'OK (2 tests)' playback-renderer-evidence/library-badges-instrumentation.txt
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' playback-renderer-evidence/library-badges-instrumentation.txt
