@@ -1,19 +1,33 @@
 {
-  "status": "build_only_requested_runtime_unverified",
-  "apk_packaging_allowed": true,
-  "reason": "Latest user instruction: finish source implementation, then package without further verification or tests. No audit pass is claimed.",
+  "status": "blocked_three_style_runtime_validation",
+  "implementation_status": "in_progress",
+  "apk_packaging_allowed": false,
+  "reason": "Three-style redesign, CS3 controls and resize changes are not yet validated across all requested screens/engines. Earlier packaging authorization/evidence applies only to its historical source.",
   "required_before_packaging": [
-    "Compile and sign the implementation checkout; do not execute optional tests or device verification."
+    "Current-source compilation and focused Compose/storage/control tests must pass.",
+    "Triage the 125 full-host failures from run48369958419; do not present that run as passing evidence.",
+    "Headless action/navigation coverage for all three styles on all requested screens.",
+    "Native renderer/session/track/aspect/orientation evidence, including embedded VLC and explicit encoded-bar cropping.",
+    "Installed configurable/non-configurable CS3 row settings/toggle/restart coverage."
   ],
-  "runtime_audit": "not_run_latest_user_instruction_skips_further_audit",
-  "latest_completed_packaging_attempt": "46902994368_failed_compilation",
-  "subsequent_packaging_attempt": "46904326732_cancelled_before_completion",
-  "host_audit_run": 46905859881,
-  "host_audit_status": "failed_11_of_300_reported_entries_including_SDK_setup_failure",
-  "shared_android_compilation": "passed_on_30ea539_not_runtime_acceptance",
-  "implementation_status": "ready_for_build",
-  "implementation_packaging_run": 46911001312,
-  "implementation_packaging_status": "success",
-  "implementation_packaged_source": "4c65692babdda764279fc7535eaf8534302c1cf9",
-  "implementation_optional_tests": "not_run_as_requested"
+  "current_validation_record": "docs/THREE_STYLE_IMPLEMENTATION.md",
+  "historical_gate_before_three_style_task": {
+    "status": "build_only_requested_runtime_unverified",
+    "apk_packaging_allowed": true,
+    "reason": "Latest user instruction: finish source implementation, then package without further verification or tests. No audit pass is claimed.",
+    "required_before_packaging": [
+      "Compile and sign the implementation checkout; do not execute optional tests or device verification."
+    ],
+    "runtime_audit": "not_run_latest_user_instruction_skips_further_audit",
+    "latest_completed_packaging_attempt": "46902994368_failed_compilation",
+    "subsequent_packaging_attempt": "46904326732_cancelled_before_completion",
+    "host_audit_run": 46905859881,
+    "host_audit_status": "failed_11_of_300_reported_entries_including_SDK_setup_failure",
+    "shared_android_compilation": "passed_on_30ea539_not_runtime_acceptance",
+    "implementation_status": "ready_for_build",
+    "implementation_packaging_run": 46911001312,
+    "implementation_packaging_status": "success",
+    "implementation_packaged_source": "4c65692babdda764279fc7535eaf8534302c1cf9",
+    "implementation_optional_tests": "not_run_as_requested"
+  }
 }
