@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -93,10 +94,31 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         viewingRecorder.breakInterval()
         onDispose { viewingRecorder.breakInterval() }
     }
-    val viewedTitle = ViewedTitle(parentMetaId, parentMetaType, title, activeVideoId,
+    val viewedTitle = ViewedTitle(parentMetaId, parentMetaType, title, activeVideoId ?: "$parentMetaId:${activeSeasonNumber ?: "movie"}:${activeEpisodeNumber ?: "movie"}",
         activeSeasonNumber, activeEpisodeNumber, playerMeta?.genres.orEmpty(), playerMeta?.language,
         playerMeta?.country, playerMeta?.releaseInfo?.let { Regex("(19|20)\\d{2}").find(it)?.value?.toIntOrNull() },
         playerMeta?.cast.orEmpty().map { it.name }, playerMeta?.director.orEmpty())
+    val queueState by com.nuvio.app.features.discovery.DiscoveryRepository.stored.collectAsStateWithLifecycle()
+    var queueAdvanced by androidx.compose.runtime.remember(activeVideoId) { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(playbackSnapshot.isPlaying, activeVideoId) {
+        if (playbackSnapshot.isPlaying && !playbackSnapshot.isLoading && profileId == ProfileRepository.activeProfileId) {
+            queueState.watchNext.firstOrNull { it.matches(parentMetaType, parentMetaId, activeVideoId) }?.let { entry ->
+                com.nuvio.app.features.discovery.DiscoveryRepository.dispatch { com.nuvio.app.features.discovery.DiscoveryRepository.removeWatchNext(entry.key) }
+            }
+        }
+    }
+    LaunchedEffect(playbackSnapshot.isEnded, queueState.queueAutoAdvance) {
+        if (playbackSnapshot.isEnded && queueState.queueAutoAdvance && !queueAdvanced &&
+            profileId == ProfileRepository.activeProfileId && PartyRepository.state.value.party == null) {
+            queueState.watchNext.firstOrNull { !it.matches(parentMetaType, parentMetaId, activeVideoId) }?.let { entry ->
+                queueAdvanced = true
+                cancelNextEpisodeAutoPlay()
+                flushWatchProgress()
+                playerController?.releaseForExit()
+                com.nuvio.app.features.queue.WatchNextController.play(entry, profileId)
+            }
+        }
+    }
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
     val currentGestureFeedback = liveGestureFeedback ?: gestureFeedback
     val isP2pPlaybackActive = activeTorrentInfoHash != null

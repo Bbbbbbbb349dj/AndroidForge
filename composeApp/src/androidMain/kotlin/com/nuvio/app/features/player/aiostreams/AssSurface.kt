@@ -332,7 +332,7 @@ internal class AssSurface(context: Context, font: () -> File) : SurfaceHolder.Ca
             native, stage.videoWidth, stage.videoHeight,
             (stage.video.top * sy).roundToInt(), ((stage.stageHeight - stage.video.bottom) * sy).roundToInt(),
             (stage.video.left * sx).roundToInt(), ((stage.stageWidth - stage.video.right) * sx).roundToInt(),
-            useMargins, fontScale.toFloat(), if (style.override == AssStyle.NONE) 0.0 else 100 - stage.position,
+            useMargins, fontScale.toFloat(), 100 - stage.position,
         )
         nativeSetStyle(
             native, style.override, style.color, style.outlineColor, style.backColor,

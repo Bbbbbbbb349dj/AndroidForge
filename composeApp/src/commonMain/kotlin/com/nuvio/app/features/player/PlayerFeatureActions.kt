@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material3.*
@@ -57,6 +58,8 @@ internal fun PlayerFeatureActions(
                 Text("Night", color = tint, style = MaterialTheme.typography.labelMedium)
             }
         }
+        PlayerActionPillButton(label = "Queue", icon = Icons.Rounded.QueuePlayNext,
+            onClick = { dismissOverflow(); com.nuvio.app.features.queue.WatchNextController.open() })
         if (recommendationsVisible) PlayerActionPillButton(
             label = "Discover", icon = Icons.Rounded.AutoAwesome, onClick = { dismissOverflow(); onRecommendations() },
         )

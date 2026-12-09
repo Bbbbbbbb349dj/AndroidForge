@@ -15,6 +15,9 @@ data class SubtitleAppearance(
     val outlineBlur: Int = 0,
     val customizeAss: Boolean = false,
     val backgroundPerLine: Boolean = true,
+    val bottomMarginDp: Int = 8,
+    /** -1 preserves authored top/middle/bottom placement; otherwise 0=top, 100=bottom. */
+    val verticalPosition: Int = -1,
 ) {
     // Keep the existing constructor used by Swift callers.
     constructor(
@@ -28,6 +31,8 @@ data class SubtitleAppearance(
     fun normalized(): SubtitleAppearance = copy(
         fontId = fontId.takeIf { it in BuiltInSubtitleFonts || it.matches(Regex("custom-[a-f0-9-]{36}")) } ?: "default",
         backgroundRadius = backgroundRadius.coerceIn(0, 24),
+        bottomMarginDp = bottomMarginDp.coerceIn(0, 96),
+        verticalPosition = verticalPosition.coerceIn(-1, 100),
         shadowOpacity = shadowOpacity.coerceIn(0, 100),
         shadowSize = shadowSize.coerceIn(1, 8),
         outlineBlur = outlineBlur.coerceIn(SUBTITLE_OUTLINE_BLUR_MIN, SUBTITLE_OUTLINE_BLUR_MAX),
@@ -161,7 +166,7 @@ internal fun SubtitleStyleState.encodeAssStyle(): String = subtitleAppearanceJso
 )
 
 internal val SubtitleStyleState.requiresComposeStyledOverlay: Boolean
-    get() = appearance.fontId != "default" ||
+    get() = appearance.verticalPosition >= 0 || appearance.fontId != "default" ||
         backgroundColor.alpha > 0f ||
         appearance.shadowEnabled ||
         (outlineEnabled && outlineWidth != SUBTITLE_OUTLINE_WIDTH_DEFAULT)

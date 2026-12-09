@@ -127,6 +127,10 @@ internal fun buildDiscovery(state: DiscoveryStoredState, input: DiscoveryInputs)
         val observedFraction = entries.maxOfOrNull { it.progressFraction.toDouble() } ?: 0.0
         seedWeights[k] = maxOf(seedWeights[k] ?: 0.0, observedFraction)
     }
+    state.personalReviews.forEach { review ->
+        val k = identities.key(review.title)
+        seedWeights[k] = (seedWeights[k] ?: 0.0) + ((review.rating - 5.5) / 4.5 * 3.0).coerceIn(-3.0, 3.0)
+    }
     seedWeights.forEach { (k, weight) -> seed(k, weight) }
     state.feedback.forEach { feedback -> when (feedback.feedback) {
         RecommendationFeedback.MORE_LIKE_THIS -> seed(identities.key(feedback.title), 4.0)

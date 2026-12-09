@@ -74,6 +74,9 @@ data class DiscoveryStoredState(
     // Permanent exclusions are separate: other feedback must NEVER implicitly clear them.
     val permanentExclusions: List<DiscoveryExclusion> = emptyList(),
     val facts: List<DiscoveryFacts> = emptyList(),
+    val watchNext: List<com.nuvio.app.features.queue.WatchNextEntry> = emptyList(),
+    val queueAutoAdvance: Boolean = false,
+    val personalReviews: List<PersonalReview> = emptyList(),
 )
 
 data class DiscoveryRecommendation(
@@ -115,3 +118,6 @@ internal fun MetaPreview.discoveryFacts(): DiscoveryFacts = DiscoveryFacts(
     voteCount = voteCount?.takeIf { it >= 0 }, popularity = popularity?.takeIf { it.isFinite() && it >= 0 },
     year = releaseInfo?.let { Regex("\\b(19|20)\\d{2}\\b").find(it)?.value?.toIntOrNull() },
 )
+
+@Serializable
+data class PersonalReview(val title: DiscoveryTitle, val rating: Int, val review: String, val updatedEpochMs: Long)

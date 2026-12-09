@@ -7,9 +7,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.*
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,43 +65,59 @@ internal fun StyledSubtitleOverlay(
     modifier: Modifier = Modifier,
     videoAspectRatio: Float = 0f,
     videoResizeMode: PlayerResizeMode = PlayerResizeMode.Fit,
+    videoPixelWidth: Int = 0,
+    videoPixelHeight: Int = 0,
+    videoZoom: Float = 1f,
 ) {
     val fontFamily = rememberSubtitleFontFamily(style.appearance.fontId)
     if (cues.isEmpty) return
     val density = LocalDensity.current
     val controlsClearance = LocalPlayerSubtitleBottomClearance.current
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val fittedVideoBounds = subtitleVideoBoundsPx(
-            containerWidthPx = with(density) { maxWidth.toPx() },
-            containerHeightPx = with(density) { maxHeight.toPx() },
-            videoAspectRatio = videoAspectRatio,
-            resizeMode = videoResizeMode,
-        )
-        val scale = (maxHeight / 360.dp).coerceAtMost(1f)
-        val preferredBottomInset = maxHeight * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f)
-        val bottomInset = maxOf(preferredBottomInset, controlsClearance.coerceAtMost(maxHeight * 0.65f))
-        val topInset = maxHeight * TOP_SUBTITLE_INSET_FRACTION
-        val sideInset = maxWidth * SIDE_SUBTITLE_INSET_FRACTION
-        cues.blocks.forEach { block ->
-            val horizontalInset = 16.dp * scale + if (block.horizontal == SubtitleHorizontalPosition.CENTER) 0.dp else sideInset
-            Box(
-                Modifier.fillMaxSize().padding(
-                    start = horizontalInset,
-                    end = horizontalInset,
-                    top = if (block.vertical == SubtitleVerticalPosition.TOP) topInset else 0.dp,
-                    bottom = if (block.vertical == SubtitleVerticalPosition.BOTTOM) bottomInset else 0.dp,
-                ),
-                contentAlignment = block.alignment(),
-            ) {
-                StyledSubtitleText(
-                    text = block.text,
-                    style = style,
-                    scale = scale,
-                    videoWidthPx = fittedVideoBounds.width,
-                    videoHeightPx = fittedVideoBounds.height,
-                    fontFamily = fontFamily,
-                    horizontal = block.horizontal,
-                )
+    val window = LocalWindowInfo.current.containerSize
+    val safe = WindowInsets.safeDrawing
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
+    val insets = SubtitleSafeInsets(
+        (safe.getLeft(density, LayoutDirection.Ltr) - origin.x).coerceAtLeast(0f),
+        (safe.getTop(density) - origin.y).coerceAtLeast(0f),
+        (origin.x + viewport.width - (window.width - safe.getRight(density, LayoutDirection.Ltr))).coerceAtLeast(0f),
+        (origin.y + viewport.height - (window.height - safe.getBottom(density))).coerceAtLeast(0f),
+    )
+    BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow(); viewport = it.size }) {
+        val width = constraints.maxWidth.toFloat()
+        val height = constraints.maxHeight.toFloat()
+        val fitted = if (videoPixelWidth > 0 && videoPixelHeight > 0) {
+            val size = videoRenderSize(videoPixelWidth.toFloat(), videoPixelHeight.toFloat(), width, height, videoResizeMode, videoZoom)
+            SubtitleVideoBoundsPx(size.width, size.height)
+        } else subtitleVideoBoundsPx(width, height, videoAspectRatio, videoResizeMode)
+        val rendered = Rect((width - fitted.width) / 2, (height - fitted.height) / 2,
+            (width + fitted.width) / 2, (height + fitted.height) / 2)
+        val visible = subtitleVisibleRect(width, height, rendered, insets)
+        val margin = with(density) { style.appearance.bottomMarginDp.dp.toPx() }
+        val preferred = visible.height * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f) + margin
+        val controlBottom = with(density) { controlsClearance.toPx() }
+        val bottom = minOf(visible.bottom - preferred, height - controlBottom).coerceAtLeast(visible.top + 1)
+        val side = with(density) { 16.dp.toPx() }.coerceAtMost(visible.width * .1f)
+        Layout(modifier = Modifier.fillMaxSize(), content = {
+            cues.blocks.forEach { block ->
+                StyledSubtitleText(block.text, style, scale = 1f, videoWidthPx = visible.width,
+                    videoHeightPx = visible.height, fontFamily = fontFamily, horizontal = block.horizontal)
+            }
+        }) { measurables, parent ->
+            val textWidth = (visible.width - side * 2).roundToInt().coerceAtLeast(1)
+            // No maxHeight from the viewport: measure all lines before choosing their top edge.
+            val children = measurables.map { it.measure(Constraints(minWidth = textWidth, maxWidth = textWidth)) }
+            layout(parent.maxWidth, parent.maxHeight) {
+                children.forEachIndexed { index, child ->
+                    val block = cues.blocks[index]
+                    val position = if (style.appearance.verticalPosition >= 0) style.appearance.verticalPosition / 100f else when (block.vertical) {
+                        SubtitleVerticalPosition.TOP -> 0f
+                        SubtitleVerticalPosition.MIDDLE -> .5f
+                        SubtitleVerticalPosition.BOTTOM -> 1f
+                    }
+                    val y = subtitleBlockTop(visible.top, bottom, child.height.toFloat(), position)
+                    child.place((visible.left + side).roundToInt(), y.roundToInt())
+                }
             }
         }
     }
@@ -169,7 +197,8 @@ internal fun StyledSubtitleText(
         } else {
             0f
         }
-        val edgePaddingPx = if (outlineEnabled) outline + blurBleedPx else 0f
+        val shadowBleedPx = if (style.appearance.shadowEnabled) with(density) { (style.appearance.shadowSize.dp * scale).toPx() } * 3f else 0f
+        val edgePaddingPx = maxOf(if (outlineEnabled) outline + blurBleedPx else 0f, shadowBleedPx)
         val edgePadding = with(density) { edgePaddingPx.toDp() }
 
         val textStyle = TextStyle(
@@ -218,8 +247,8 @@ internal fun StyledSubtitleText(
 
         Box(
             Modifier.requiredWidth(boxWidth)
-                .height(contentHeight + edgePadding * 2)
-                .offset(x = left, y = edgePadding)
+                .requiredHeight(contentHeight + edgePadding * 2)
+                .offset(x = left)
                 .semantics { this.text = text },
         ) {
             Canvas(Modifier.fillMaxSize()) {

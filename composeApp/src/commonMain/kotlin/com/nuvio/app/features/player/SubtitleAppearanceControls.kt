@@ -132,6 +132,17 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(shadowSize = it)))
             }
         }
+        SubtitleValueControl("Subtitle bottom margin (dp)", style.appearance.bottomMarginDp, 0..96, 2) {
+            onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
+        }
+        SubtitleToggleControl("Override vertical position", style.appearance.verticalPosition >= 0) {
+            onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = if (it) 100 else -1)))
+        }
+        if (style.appearance.verticalPosition >= 0) {
+            SubtitleValueControl("Vertical position · 0 top / 100 bottom", style.appearance.verticalPosition, 0..100, 5) {
+                onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = it)))
+            }
+        }
         SubtitleValueControl(stringResource(Res.string.compose_player_bottom_offset), style.bottomOffset, 0..200, 5) {
             onStyleChanged(style.copy(bottomOffset = it))
         }

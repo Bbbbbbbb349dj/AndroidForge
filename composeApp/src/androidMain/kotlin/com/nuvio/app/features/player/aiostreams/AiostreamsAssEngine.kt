@@ -36,6 +36,8 @@ import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.ui.PlayerView
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.player.SubtitleStyleState
+import com.nuvio.app.features.player.androidSubtitleVisibleRect
+import com.nuvio.app.features.player.subtitleRenderedChildBounds
 import com.nuvio.app.features.player.replaceInnermostExtractor
 import `is`.xyz.mpv.Utils
 import java.io.File
@@ -216,9 +218,17 @@ internal class AiostreamsAssEngine(
         measureStage(view)
     }
 
+    private var bottomClearancePx = 0
+    fun setBottomClearance(pixels: Int) {
+        if (bottomClearancePx == pixels) return
+        bottomClearancePx = pixels
+        stage?.let(::measureStage)
+    }
+
     fun setStyle(style: SubtitleStyleState) {
         if (this.style == style) return
         this.style = style
+        stage?.let(::measureStage)
         updateLayout()
     }
 
@@ -339,14 +349,10 @@ internal class AiostreamsAssEngine(
     private fun measureStage(view: PlayerView) {
         val frame = view.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
         if (view.width <= 0 || view.height <= 0 || frame.width <= 0 || frame.height <= 0) return
-        val left = frame.left + frame.translationX + frame.pivotX * (1 - frame.scaleX)
-        val top = frame.top + frame.translationY + frame.pivotY * (1 - frame.scaleY)
-        val video = Rect(
-            left.roundToInt(),
-            top.roundToInt(),
-            (left + frame.width * frame.scaleX).roundToInt(),
-            (top + frame.height * frame.scaleY).roundToInt(),
-        )
+        val visible = androidSubtitleVisibleRect(view, subtitleRenderedChildBounds(frame, view))
+        val margin = style.appearance.bottomMarginDp * view.resources.displayMetrics.density + visible.height() * (.0533f + style.bottomOffset / 1000f)
+        visible.bottom = minOf(visible.bottom - margin, view.height - bottomClearancePx.toFloat()).coerceAtLeast(visible.top + 1)
+        val video = Rect(visible.left.roundToInt(), visible.top.roundToInt(), visible.right.roundToInt(), visible.bottom.roundToInt())
         if (layout.stageWidth == view.width && layout.stageHeight == view.height && layout.video == video) return
         layout = layout.copy(stageWidth = view.width, stageHeight = view.height, video = video)
         updateLayout()
@@ -355,7 +361,7 @@ internal class AiostreamsAssEngine(
     private fun updateLayout() {
         val next = layout.copy(
             scale = style.fontSizeSp / DEFAULT_FONT_SIZE_SP,
-            position = (100.0 - (style.bottomOffset - DEFAULT_BOTTOM_OFFSET) / 10.0).coerceIn(0.0, 150.0),
+            position = if (style.appearance.verticalPosition >= 0) style.appearance.verticalPosition.toDouble() else 100.0,
             forceMargins = false,
             style = assStyle(style),
         )

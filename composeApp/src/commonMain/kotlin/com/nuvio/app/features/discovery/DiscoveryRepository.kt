@@ -115,6 +115,31 @@ object DiscoveryRepository {
     }
     fun retryLoad() = synchronized(lock) { profile = null; ensureLoaded() }
 
+    fun enqueue(entry: com.nuvio.app.features.queue.WatchNextEntry, playNext: Boolean = false) = mutate { state ->
+        val others = state.watchNext.filterNot { it.key == entry.key }
+        state.copy(watchNext = if (playNext) listOf(entry) + others else others + entry)
+    }
+    fun removeWatchNext(key: String) = mutate { it.copy(watchNext = it.watchNext.filterNot { entry -> entry.key == key }) }
+    fun clearWatchNext() = mutate { it.copy(watchNext = emptyList()) }
+    fun setQueueAutoAdvance(enabled: Boolean) = mutate { it.copy(queueAutoAdvance = enabled) }
+    fun moveWatchNext(key: String, offset: Int) = mutate { state ->
+        val index = state.watchNext.indexOfFirst { it.key == key }
+        val target = index + offset
+        if (index < 0 || target !in state.watchNext.indices) state else {
+            val entries = state.watchNext.toMutableList()
+            entries.add(target, entries.removeAt(index))
+            state.copy(watchNext = entries)
+        }
+    }
+    fun savePersonalReview(title: DiscoveryTitle, rating: Int, review: String) = mutate { state ->
+        require(rating in 1..10 && review.length <= 10000)
+        state.copy(personalReviews = state.personalReviews.filterNot { discoveryKey(it.title.type, it.title.id) == discoveryKey(title.type, title.id) } +
+            PersonalReview(title, rating, review.trim(), kotlin.time.Clock.System.now().toEpochMilliseconds()))
+    }
+    fun deletePersonalReview(title: DiscoveryTitle) = mutate { state ->
+        state.copy(personalReviews = state.personalReviews.filterNot { discoveryKey(it.title.type, it.title.id) == discoveryKey(title.type, title.id) })
+    }
+
     fun setPreferences(preferences: DiscoveryPreferences) = mutate {
         it.copy(preferences = preferences.copy(availableMinutes = preferences.availableMinutes?.takeIf { n -> n in 1..10080 }))
     }

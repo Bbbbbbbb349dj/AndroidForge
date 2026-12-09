@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -25,7 +26,7 @@ import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
-import org.videolan.libvlc.util.VLCVideoLayout
+import org.videolan.libvlc.interfaces.IVLCVout
 
 /** Embedded VideoLAN engine. Native output goes straight to SurfaceView, not through bitmaps/GL effects. */
 @Composable
@@ -54,9 +55,10 @@ internal fun VlcPlayerSurface(
     }
     // A changed source owns a new session. Do not reuse a view attached to the released session:
     // AndroidView.factory is not called again solely because its captured player changed.
+    val subtitleClearancePx = with(LocalDensity.current) { LocalPlayerSubtitleBottomClearance.current.roundToPx() }
     key(player) {
-        AndroidView(modifier = modifier.clipToBounds(), factory = { VLCVideoLayout(it).also(player::attach) },
-            update = { player.setResizeMode(resizeMode) })
+        AndroidView(modifier = modifier.clipToBounds(), factory = { VlcSubtitleVideoLayout(it).also(player::attach) },
+            update = { player.setResizeMode(resizeMode); player.setSubtitleClearance(subtitleClearancePx) })
     }
     LaunchedEffect(player, playWhenReady) { if (playWhenReady) player.play() else player.pause() }
     LaunchedEffect(player) {
@@ -98,7 +100,15 @@ private class VlcPlaybackSession(
     private val progress = PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime)
     private var media: Media? = null
     private val descriptors = mutableListOf<AssetFileDescriptor>()
-    private var view: VLCVideoLayout? = null
+    private var view: VlcSubtitleVideoLayout? = null
+    private var outputWidth = 0
+    private var outputHeight = 0
+    private var visibleWidth = 0
+    private var visibleHeight = 0
+    private var pixelAspect = 1f
+    private var subtitleStyle = SubtitleStyleState.DEFAULT
+    private var subtitleClearancePx = 0
+    fun setSubtitleClearance(pixels: Int) { if (pixels != subtitleClearancePx) { subtitleClearancePx = pixels; applyVideoGeometry() } }
     var closed = false; private set
     private var started = false
     private var foreground = true
@@ -156,13 +166,23 @@ private class VlcPlaybackSession(
         }
     }
 
-    fun attach(layout: VLCVideoLayout) {
+    fun attach(layout: VlcSubtitleVideoLayout) {
         if (closed) return
         view = layout
-        layout.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-            if (r - l != or - ol || b - t != ob - ot) applyVideoGeometry()
-        }
-        player.attachViews(layout, null, true, false) // SurfaceView + native subtitle surface; no frame copies.
+        layout.viewTreeObserver.addOnPreDrawListener { applyVideoGeometry(); true }
+        val vout = player.vlcVout
+        vout.setVideoView(layout.video)
+        vout.setSubtitlesView(layout.subtitles)
+        vout.attachViews(object : IVLCVout.OnNewVideoLayoutListener {
+            override fun onNewVideoLayout(vlcVout: IVLCVout, width: Int, height: Int,
+                visibleWidth: Int, visibleHeight: Int, sarNum: Int, sarDen: Int) {
+                outputWidth = width; outputHeight = height
+                this@VlcPlaybackSession.visibleWidth = visibleWidth
+                this@VlcPlaybackSession.visibleHeight = visibleHeight
+                pixelAspect = if (sarDen > 0) (sarNum.toFloat() / sarDen).takeIf { it.isFinite() && it > 0f } ?: 1f else 1f
+                applyVideoGeometry()
+            }
+        })
         if (!started) { started = true; open() }
     }
 
@@ -302,7 +322,7 @@ private class VlcPlaybackSession(
         closed = true
         player.setEventListener(null)
         view?.keepScreenOn = false
-        player.stop(); player.detachViews(); player.release()
+        player.stop(); player.vlcVout.detachViews(); player.release()
         media?.release(); media = null
         descriptors.forEach { runCatching { it.close() } }; descriptors.clear()
         lib.release(); focus.abandon(); nowPlaying.release()
@@ -338,19 +358,20 @@ private class VlcPlaybackSession(
 
     private fun applyVideoGeometry() {
         if (closed) return
-        player.setVideoScale(when (lastResize) {
-            PlayerResizeMode.Fit -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
-            PlayerResizeMode.Fill -> MediaPlayer.ScaleType.SURFACE_FILL
-            PlayerResizeMode.Zoom -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
-            PlayerResizeMode.Original -> MediaPlayer.ScaleType.SURFACE_ORIGINAL
-        })
-        view?.let { layout ->
-            layout.scaleX = manualZoom
-            layout.scaleY = manualZoom
-            layout.requestLayout()
-            layout.invalidate()
+        val track = player.currentVideoTrack
+        view?.arrange(outputWidth.takeIf { it > 0 } ?: track?.width ?: 0,
+            outputHeight.takeIf { it > 0 } ?: track?.height ?: 0,
+            visibleWidth, visibleHeight, pixelAspect, lastResize, manualZoom, subtitleStyle, subtitleClearancePx) { width, height ->
+            player.setAspectRatio(null)
+            player.setScale(0f)
+            player.vlcVout.setWindowSize(width, height)
         }
     }
+    override fun applySubtitleStyle(style: SubtitleStyleState) {
+        subtitleStyle = style
+        applyVideoGeometry()
+    }
+
     override fun setResizeMode(mode: PlayerResizeMode) {
         if (!closed && mode != lastResize) { lastResize = mode; applyVideoGeometry() }
     }

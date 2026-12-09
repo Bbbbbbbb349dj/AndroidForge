@@ -50,6 +50,8 @@ typedef struct {
     int width;
     int height;
     int cache_mb;
+    int safe_left, safe_top, safe_right, safe_bottom;
+    int shift_x, shift_y;
 } Surface;
 
 static void message(int level, const char *format, va_list args, void *data) {
@@ -242,7 +244,13 @@ JNIEXPORT void JNICALL METHOD(nativeSetLayout)(
         JNIEnv *env, jclass clazz, jlong handle, jint videoWidth, jint videoHeight,
         jint top, jint bottom, jint left, jint right, jboolean useMargins,
         jfloat fontScale, jdouble linePosition) {
-    ASS_Renderer *renderer = ((Surface *) handle)->renderer;
+    Surface *surface = (Surface *) handle;
+    ASS_Renderer *renderer = surface->renderer;
+    // A cropped video may have negative margins; subtitle coordinates must never inherit them.
+    surface->safe_left = left > 0 ? left : 0;
+    surface->safe_top = top > 0 ? top : 0;
+    surface->safe_right = right > 0 ? right : 0;
+    surface->safe_bottom = bottom > 0 ? bottom : 0;
     libass.set_storage_size(renderer, videoWidth, videoHeight);
     libass.set_margins(renderer, top, bottom, left, right);
     libass.set_use_margins(renderer, useMargins);
@@ -306,8 +314,23 @@ JNIEXPORT jboolean JNICALL METHOD(nativeRender)(
     if (!surface->window) return JNI_FALSE;
     int changed = 0;
     surface->images = track ? libass.render_frame(surface->renderer, (ASS_Track *) track, timeMs, &changed) : NULL;
+    ARect ink = {0, 0, 0, 0};
+    for (ASS_Image *image = surface->images; image; image = image->next) {
+        if (image->w > 0 && image->h > 0) include(&ink, image->dst_x, image->dst_y, image->dst_x + image->w, image->dst_y + image->h);
+    }
+    int dx = 0, dy = 0;
+    int right = surface->width - surface->safe_right, bottom = surface->height - surface->safe_bottom;
+    if (!empty(&ink)) {
+        // Translate the complete glyph block, never each line independently. Font/style/timing stay intact.
+        if (ink.right > right) dx = right - ink.right;
+        if (ink.left + dx < surface->safe_left) dx = surface->safe_left - ink.left;
+        if (ink.bottom > bottom) dy = bottom - ink.bottom;
+        if (ink.top + dy < surface->safe_top) dy = surface->safe_top - ink.top;
+    }
+    int moved = dx != surface->shift_x || dy != surface->shift_y;
+    surface->shift_x = dx; surface->shift_y = dy;
     if (!surface->images && empty(&surface->drawn)) return JNI_FALSE;
-    return changed || force;
+    return changed || force || moved;
 }
 
 // Blends the rendered images into the next buffer, clearing only what changed.
@@ -316,7 +339,7 @@ JNIEXPORT jboolean JNICALL METHOD(nativeDraw)(JNIEnv *env, jclass clazz, jlong h
     ARect next = {0, 0, 0, 0};
     for (ASS_Image *image = surface->images; image; image = image->next) {
         if (image->w > 0 && image->h > 0) {
-            include(&next, image->dst_x, image->dst_y, image->dst_x + image->w, image->dst_y + image->h);
+            include(&next, image->dst_x + surface->shift_x, image->dst_y + surface->shift_y, image->dst_x + surface->shift_x + image->w, image->dst_y + surface->shift_y + image->h);
         }
     }
     ARect dirty = surface->drawn;
@@ -325,17 +348,35 @@ JNIEXPORT jboolean JNICALL METHOD(nativeDraw)(JNIEnv *env, jclass clazz, jlong h
     // The window copies the rest from the buffer before, and may widen the rectangle.
     if (ANativeWindow_lock(surface->window, &surface->buffer, &dirty) != 0) return JNI_FALSE;
     ANativeWindow_Buffer *buffer = &surface->buffer;
+    if (dirty.left < 0) dirty.left = 0;
+    if (dirty.top < 0) dirty.top = 0;
+    if (dirty.left > buffer->width) dirty.left = buffer->width;
+    if (dirty.top > buffer->height) dirty.top = buffer->height;
+    if (dirty.right < 0) dirty.right = 0;
+    if (dirty.bottom < 0) dirty.bottom = 0;
     if (dirty.right > buffer->width) dirty.right = buffer->width;
     if (dirty.bottom > buffer->height) dirty.bottom = buffer->height;
     uint32_t *bits = buffer->bits;
-    for (int y = dirty.top; y < dirty.bottom; y++) {
+    for (int y = dirty.top; !empty(&dirty) && y < dirty.bottom; y++) {
         memset(bits + y * buffer->stride + dirty.left, 0, (dirty.right - dirty.left) * 4);
     }
     for (ASS_Image *image = surface->images; image; image = image->next) {
-        if (image->w > 0 && image->h > 0 &&
-            image->dst_x + image->w <= buffer->width && image->dst_y + image->h <= buffer->height) {
-            blend(image, bits, buffer->stride);
+        // libass owns/caches its images. Never modify them: offsets must not accumulate across frames.
+        ASS_Image clipped = *image;
+        clipped.dst_x += surface->shift_x; clipped.dst_y += surface->shift_y;
+        if (clipped.dst_x < 0) {
+            int cut = -clipped.dst_x;
+            if (cut >= clipped.w) continue;
+            clipped.bitmap += cut; clipped.w -= cut; clipped.dst_x = 0;
         }
+        if (clipped.dst_y < 0) {
+            int cut = -clipped.dst_y;
+            if (cut >= clipped.h) continue;
+            clipped.bitmap += cut * clipped.stride; clipped.h -= cut; clipped.dst_y = 0;
+        }
+        if (clipped.w > buffer->width - clipped.dst_x) clipped.w = buffer->width - clipped.dst_x;
+        if (clipped.h > buffer->height - clipped.dst_y) clipped.h = buffer->height - clipped.dst_y;
+        if (clipped.w > 0 && clipped.h > 0) blend(&clipped, bits, buffer->stride);
     }
     surface->drawn = next;
     surface->locked = 1;

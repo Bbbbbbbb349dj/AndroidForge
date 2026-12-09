@@ -192,6 +192,7 @@ object ProfileRepository {
     fun selectProfile(profileIndex: Int) {
         com.nuvio.app.features.collection.LocalFolderRepository.pause()
         com.nuvio.app.features.discovery.DiscoveryRepository.pauseForProfileChange()
+        com.nuvio.app.features.queue.WatchNextController.close()
         activeProfileIndex = profileIndex
         CustomPosterUrlRepository.onProfileChanged()
         com.nuvio.app.core.ui.background.AppBackgroundRepository.reload()

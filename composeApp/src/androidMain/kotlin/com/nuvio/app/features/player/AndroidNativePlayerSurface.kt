@@ -329,7 +329,7 @@ internal fun AndroidNativePlayerSurface(
                 }
                 override fun applySubtitleStyle(style: SubtitleStyleState) {
                     retainedSubtitleStyle = style
-                    if (style != SubtitleStyleState.DEFAULT && prepared) fallback(position(), null)
+
                 }
             }
             applyPreparedPreferences = controller::reapplyPreferences
@@ -395,7 +395,12 @@ internal fun AndroidNativePlayerSurface(
                     }
                 }
             })
-            text?.let { Text(it, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter)) }
+            text?.let { cue ->
+                StyledSubtitleOverlay(StyledSubtitleCues(listOf(StyledSubtitleBlock(androidx.compose.ui.text.AnnotatedString(cue)))),
+                    retainedSubtitleStyle, videoAspectRatio = if (prepared && player.videoHeight > 0) player.videoWidth.toFloat() / player.videoHeight else 0f,
+                    videoResizeMode = selectedResize, videoPixelWidth = if (prepared) player.videoWidth else 0,
+                    videoPixelHeight = if (prepared) player.videoHeight else 0, videoZoom = manualZoom)
+            }
         }
     }
 }
