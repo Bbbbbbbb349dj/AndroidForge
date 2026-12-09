@@ -307,6 +307,7 @@ jobs:
     permissions:
       actions: read
       contents: write
+      checks: write
     env:
       GH_TOKEN: ${{ github.token }}
       APK_NAME: Nuvio-Player330-v1.46-full-arm64-v8a-release.apk
@@ -374,4 +375,13 @@ jobs:
             "output/$APK_NAME" output/Nuvio-Player330-v1.46-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/TEST_CANDIDATE_STATUS.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt \
-            output/VideoLAN-LibVLC-3.6.5-source-materials.zip
+            output/VideoLAN-LibVLC-3.6.5-source-materials.zip 2>&1 | tee "$RUNNER_TEMP/publication.log"
+      - name: Report publication transport failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = process.env.RUNNER_TEMP + '/publication.log';
+            const text = fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : 'Publication failed before the release command; inspect step status.';
+            await github.rest.checks.create({...context.repo, head_sha: context.sha, name: 'Player330 publication diagnostics', status: 'completed', conclusion: 'neutral', output: {title: 'Artifact verified; publication transport failure', summary: text.slice(-20000)}});
