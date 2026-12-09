@@ -36,5 +36,12 @@
     "packaging_allowed": true,
     "runtime_certified": false,
     "reason": "User explicitly requested the APK immediately despite remaining implementation/testing. Candidate-only workflow retains package/signature/native checks, skips optional tests/runtime gates and labels the prerelease UNVALIDATED. Normal validated publication remains blocked."
+  },
+  "intelligent_expansion": {
+    "status": "implementation_in_progress_not_release_ready",
+    "apk_packaging_allowed": false,
+    "previous_build346_waiver_applies_to_this_expansion": false,
+    "required": "Full requested implementation and verified host/API36/runtime/regression evidence; not compilation alone",
+    "ledger": "docs/INTELLIGENT_EXPANSION_IMPLEMENTATION.md"
   }
 }

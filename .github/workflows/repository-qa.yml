@@ -106,7 +106,7 @@ jobs:
           set -o pipefail
           tests=()
           if [[ '${{ inputs.interface_controls_only }}' == true ]]; then
-            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest' --tests '*CloudStreamInlineControlsTest' --tests '*CloudStreamConfigurationPolicyTest' --tests '*LibraryMembershipIndexTest' --tests '*LibraryMembershipBadgesUiTest')
+            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest' --tests '*CloudStreamInlineControlsTest' --tests '*CloudStreamConfigurationPolicyTest' --tests '*LibraryMembershipIndexTest' --tests '*LibraryMembershipBadgesUiTest' --tests '*PlaybackEndTimeEstimateTest')
           fi
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
             :composeApp:testAndroidHostTest "${tests[@]}" --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log
@@ -144,7 +144,7 @@ jobs:
             const required = ['InterfaceStyleUiTest', 'InterfaceStyleRepairTest', 'InterfacePersistenceRepairTest',
               'VideoResizeGeometryTest', 'ThemeSettingsStorageTest', 'NuvioScreenHeaderTest',
               'CloudStreamInlineControlsTest', 'CloudStreamConfigurationPolicyTest',
-              'LibraryMembershipIndexTest', 'LibraryMembershipBadgesUiTest'];
+              'LibraryMembershipIndexTest', 'LibraryMembershipBadgesUiTest', 'PlaybackEndTimeEstimateTest'];
             const suites = report.suites.filter(s => required.some(n => s.name.endsWith('.' + n)));
             const missing = required.filter(n => !suites.some(s => s.name.endsWith('.' + n) && s.tests > 0 && s.skipped < s.tests));
             const scope = process.env.FOCUSED_INTERFACE === 'true' ? 'Explicit focused interface supplement, NOT full-suite acceptance' : 'Full host run, NOT native runtime acceptance';
@@ -229,6 +229,15 @@ jobs:
             const run = fs.existsSync('prior-run.json') ? JSON.parse(fs.readFileSync('prior-run.json', 'utf8')) : {id: 'unknown', head_sha: context.sha};
             const error = fs.existsSync('recovery-error.txt') ? fs.readFileSync('recovery-error.txt', 'utf8') : '';
             const text = fs.existsSync('recovered-qa.log') ? fs.readFileSync('recovered-qa.log', 'utf8') : '';
+            const hostPath = fs.existsSync('recovered-evidence/host-tests.log') ? 'recovered-evidence/host-tests.log' : null;
+            if (hostPath) {
+              const host = fs.readFileSync(hostPath, 'utf8');
+              const lines = host.split('\n');
+              const causes = [...new Set(lines.flatMap((l,i) => /e: file:|What went wrong:|FAILURE:|Execution failed for task|Could not/.test(l) ? lines.slice(i,i+18) : []))];
+              await github.rest.checks.create({...context.repo,head_sha:run.head_sha,
+                name:'recovered-host-step-diagnostics',status:'completed',conclusion:'neutral',
+                output:{title:'Actual host step from run ' + run.id,summary:'```text\n'+(causes.join('\n') || lines.slice(-100).join('\n')).slice(-50000)+'\n```'}});
+            }
             const lines = (text || error || 'No log was recovered').split('\n');
             const selected = [...new Set(lines.flatMap((line,i) =>
               /e: file:|What went wrong:|FAILURE:| > .* FAILED|tests completed|Execution failed for task/.test(line) ? lines.slice(i,i+14) : []))];

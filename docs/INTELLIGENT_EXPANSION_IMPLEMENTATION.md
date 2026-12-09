@@ -86,3 +86,26 @@ out-of-order shared-index publication.
 First remote focused run48384195407 failed before producing JUnit evidence;
 source guards also failed. Diagnostics are being recovered. No passing host-test
 or compiler result is inferred from that attempt.
+
+
+## Playback estimated end-time correction
+
+Audit found **two existing end-time renderers**, not an absent feature. The main
+label incorrectly used the live-TV formatter (which may follow the system 24-hour
+clock). Both existing renderers now share pure media/speed/clock calculations and
+always format h:mm AM/PM. Tomorrow and later civil dates are distinguished using
+actual instants in the current system timezone, including DST/year rollover.
+Unknown duration, invalid speed and invalid position do not produce an estimate.
+The visible label ticks once a second even during pause/buffering; seek, speed
+and duration updates recalculate immediately. Android and iOS clock adapters call
+the same helper. New tests cover speeds, noon/midnight, tomorrow/multiple days,
+seek/stall, timezone/DST and invalid observations. These tests are pending remote
+execution, and do not certify orientation or native playback. No player surface,
+engine/source switching or downloader code was changed in this slice.
+
+Broad local Python source suite: **56 tests, 4 failures, 2 errors**. Failures are
+`test_engine_removal` (2 expectations opposing the current embedded engines) and
+`test_recovery_packaging` (2 historical source assertions). Errors are truncated
+historical UI XML evidence in player330-before/player331-after. These are not
+waived; they also occurred before this badge task, as recorded in prior work.
+The new badge-only source guards pass 4/4.

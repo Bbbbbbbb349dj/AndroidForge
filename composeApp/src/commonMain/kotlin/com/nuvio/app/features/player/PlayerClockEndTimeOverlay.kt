@@ -32,9 +32,8 @@ import kotlin.math.roundToLong
 
 @Composable
 internal fun PlayerClockEndTimeOverlay(playbackSnapshot: PlayerPlaybackSnapshot, modifier: Modifier = Modifier) {
-    val duration = playbackSnapshot.durationMs.takeIf { it > 0L } ?: return
-    val speed = playbackSnapshot.playbackSpeed.takeIf { it > 0f } ?: 1f
-    val remainingMs = ((duration - playbackSnapshot.positionMs).coerceAtLeast(0L) / speed).roundToLong()
+    val remainingMs = remainingPlaybackWallTimeMs(playbackSnapshot.durationMs,
+        playbackSnapshot.positionMs, playbackSnapshot.playbackSpeed) ?: return
     val useTvLayout = false
     val shape = RoundedCornerShape(if (useTvLayout) 18.dp else 12.dp)
     val tokens = MaterialTheme.nuvio
@@ -69,7 +68,7 @@ internal fun PlayerClockEndTimeOverlay(playbackSnapshot: PlayerPlaybackSnapshot,
             fontSize = if (useTvLayout) 44.sp else 18.sp,
         )
         Text(
-            text = stringResource(Res.string.player_clock_ends_at, clock.endTime),
+            text = playbackEndTimeLabel(clock),
             // Always white like the clock time above it, instead of the
             // theme accent (red on the current theme).
             color = Color.White,
