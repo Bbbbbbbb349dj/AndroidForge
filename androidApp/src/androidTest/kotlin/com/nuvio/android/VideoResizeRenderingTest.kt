@@ -29,6 +29,7 @@ class VideoResizeRenderingTest {
 
     private fun exercise(engine: AndroidPlaybackEngine) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        check(context.packageName == "com.nuviodebug.com") { "Disposable debug app required" }
         val base = InstrumentationRegistry.getArguments().getString("fixture_url") ?: "http://127.0.0.1:8088"
         val evidence = File(context.cacheDir, "resize-${engine.name}.jsonl")
         evidence.writeText("")
@@ -39,6 +40,23 @@ class VideoResizeRenderingTest {
         var readyCount = 0
         var snapshot = PlayerPlaybackSnapshot()
         var error: String? = null
+        var currentFixture = "16x9"
+        val diagnostics = File(context.cacheDir, "resize-diagnostic-${engine.name}.jsonl")
+        diagnostics.writeText("")
+        fun recordDiagnostic(stage: String, geometry: PlayerVideoOutputGeometry? = null) {
+            // Numeric/readiness fields only. No URLs, native log strings or frame captures.
+            diagnostics.appendText(JSONObject().put("engine", engine.name).put("fixture", currentFixture)
+                .put("mode", mode.value.name).put("stage", stage).put("status", "diagnostic_not_a_pass")
+                .put("controllerAttached", controller != null).put("errorReported", error != null)
+                .put("positionMs", snapshot.positionMs).put("durationMs", snapshot.durationMs)
+                .put("isPlaying", snapshot.isPlaying).put("isLoading", snapshot.isLoading)
+                .put("videoWidth", snapshot.videoWidth).put("videoHeight", snapshot.videoHeight)
+                .put("firstFrameObserved", snapshot.startupProgress?.firstFrameAtMs != null)
+                .put("startupStage", snapshot.startupProgress?.stage?.name)
+                .put("viewportWidth", geometry?.viewportWidthPx).put("viewportHeight", geometry?.viewportHeightPx)
+                .put("renderedWidth", geometry?.renderedWidthPx).put("renderedHeight", geometry?.renderedHeightPx)
+                .toString() + "\n")
+        }
         PlayerSettingsRepository.ensureLoaded()
         val old = PlayerSettingsRepository.uiState.value
         PlayerSettingsRepository.setUseLibass(false)
@@ -54,7 +72,7 @@ class VideoResizeRenderingTest {
             fun geometry(predicate: (PlayerVideoOutputGeometry) -> Boolean): PlayerVideoOutputGeometry {
                 val result = AtomicReference<PlayerVideoOutputGeometry?>()
                 val pending = AtomicBoolean()
-                compose.waitUntil(10_000) {
+                try { compose.waitUntil(10_000) {
                     compose.runOnIdle {
                         healthy()
                         if (pending.compareAndSet(false, true)) controller?.readVideoOutputGeometry {
@@ -62,11 +80,15 @@ class VideoResizeRenderingTest {
                         } ?: pending.set(false)
                     }
                     result.get()?.let(predicate) == true
+                } } catch (failure: Throwable) {
+                    recordDiagnostic("geometry-condition-failed", result.get())
+                    throw failure
                 }
                 return requireNotNull(result.get())
             }
             for ((name, pixels) in listOf("16x9" to (640 to 360), "21x9" to (840 to 360),
                 "4x3" to (480 to 360), "encoded-bars" to (640 to 360))) {
+                currentFixture = name
                 if (name != "16x9") compose.runOnIdle {
                     controller = null; error = null; snapshot = PlayerPlaybackSnapshot()
                     mode.value = PlayerResizeMode.Fit
@@ -171,6 +193,7 @@ class VideoResizeRenderingTest {
                 }
             }
         } finally {
+            recordDiagnostic("last-observation-before-release")
             compose.runOnIdle { controller?.releaseForExit(); mounted.value = false }
             PlayerSettingsRepository.setUseLibass(old.useLibass)
             PlayerSettingsRepository.setUseLibmpvAss(old.useLibmpvAss)

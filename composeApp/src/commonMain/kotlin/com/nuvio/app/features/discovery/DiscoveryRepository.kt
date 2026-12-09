@@ -72,6 +72,11 @@ object DiscoveryRepository {
             _lastError.value = "Saved discovery data could not be read. Recommendations are paused to protect your exclusions."
         }
     }
+    fun pauseForProfileChange() = synchronized(lock) {
+        _ready.value = false
+        profile = null
+        _stored.value = DiscoveryStoredState()
+    }
     fun onProfileChanged() = synchronized(lock) {
         _ready.value = false
         profile = null

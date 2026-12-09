@@ -190,6 +190,7 @@ object ProfileRepository {
     }
 
     fun selectProfile(profileIndex: Int) {
+        com.nuvio.app.features.discovery.DiscoveryRepository.pauseForProfileChange()
         activeProfileIndex = profileIndex
         CustomPosterUrlRepository.onProfileChanged()
         com.nuvio.app.core.ui.background.AppBackgroundRepository.reload()
@@ -206,7 +207,6 @@ object ProfileRepository {
         CollectionRepository.onProfileChanged()
         LibraryRepository.onProfileChanged(profileIndex)
         LibraryDisplaySettingsRepository.onProfileChanged()
-        com.nuvio.app.features.discovery.DiscoveryRepository.onProfileChanged()
         WatchProgressRepository.onProfileChanged(profileIndex, forceReload = true)
         AddonRepository.onProfileChanged(profileIndex)
         if (com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) {
@@ -239,6 +239,8 @@ object ProfileRepository {
         BatchDownloadCoordinator.clearLocalState()
         ServerRepository.onProfileChanged()
         ProfileSettingsSync.onProfileChanged()
+        com.nuvio.app.features.details.FavoritePeopleRepository.onProfileChanged(profileIndex)
+        com.nuvio.app.features.discovery.DiscoveryRepository.onProfileChanged()
     }
 
     suspend fun pushProfiles(profiles: List<ProfilePushPayload>) {
