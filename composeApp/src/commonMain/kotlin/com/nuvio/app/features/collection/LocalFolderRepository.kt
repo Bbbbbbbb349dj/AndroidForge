@@ -53,6 +53,7 @@ internal object LocalFolderRepository {
 
     fun start() {
         if (job?.isActive == true) return
+        CollectionRepository.initialize()
         val epoch = generation
         val profile = ProfileRepository.activeProfileId
         job = scope.launch {
@@ -96,7 +97,7 @@ internal object LocalFolderRepository {
         val candidates = previews.distinctBy { index.key(title(it)) }.map { item ->
             val key = index.key(title(item))
             val facts = cached[key].orEmpty().fold(item.discoveryFacts()) { old, fresh -> mergeDiscoveryFacts(old, fresh) }
-            SmartFolderCandidate(item, facts, key in completed,
+            SmartFolderCandidate(item, facts, if (key in completed) true else if (input.watched.isLoaded) false else null,
                 saved[key].orEmpty().flatMapTo(mutableSetOf()) { it.listKeys } + manualMembership[key].orEmpty(),
                 catalogues[key].orEmpty(), saved[key].orEmpty().maxOfOrNull { it.savedAtEpochMs } ?: 0L)
         }
@@ -114,8 +115,9 @@ internal object LocalFolderRepository {
         if (profileId == ProfileRepository.activeProfileId) LocalFolderSnapshot(result, candidates, profileId) else LocalFolderSnapshot()
     }.flowOn(Dispatchers.Default)
 
-    fun setMembership(collectionId: String, folderId: String, item: MetaPreview, included: Boolean) {
-        CollectionRepository.editCollectionLocally(collectionId) { collection ->
+    fun setMembership(collectionId: String, folderId: String, item: MetaPreview, included: Boolean, expectedProfile: Int) {
+        CollectionRepository.editCollectionLocally(collectionId, expectedProfile) { collection ->
+            check(collection.folders.any { it.id == folderId }) { "Folder no longer exists" }
             val key = discoveryKey(item.type, item.id)
             collection.copy(folders = collection.folders.map { folder ->
                 if (folder.id != folderId) folder else folder.copy(

@@ -22,6 +22,8 @@ import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -390,6 +392,8 @@ object FolderDetailRepository {
                     )
                 }.withUnreleasedFilter()
             }.onSuccess { page ->
+                ensureActive()
+                if (membershipProfile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId || membershipCollection != activeCollectionId || membershipFolder != activeFolderId) return@launch
                 if (membershipCollection != null && membershipFolder != null && currentSource != null) {
                     com.nuvio.app.features.library.LibraryRepository.recordFolderMemberships(
                         membershipProfile, membershipCollection, membershipFolder, currentSource, page.items, reset)
@@ -405,7 +409,7 @@ object FolderDetailRepository {
                         mergeCatalogItems(tab.unfilteredItems.ifEmpty { tab.items }, page.items)
                     }.withCustomPosterUrls(posterPattern)
                     val supportsPagination = tab.supportsPagination || page.rawItemCount >= CATALOG_PAGE_SIZE
-                    val loadedNewItems = reset || mergedItems.size > tab.items.size
+                    val loadedNewItems = reset || mergedItems.size > tab.unfilteredItems.size
                     val paginationState = nextCatalogPaginationState(
                         supportsPagination = supportsPagination,
                         requestedSkip = requestedSkip,
@@ -426,6 +430,9 @@ object FolderDetailRepository {
                 }
                 rebuildAllTab()
             }.onFailure { error ->
+                if (error is CancellationException) throw error
+                ensureActive()
+                if (membershipProfile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId || membershipCollection != activeCollectionId || membershipFolder != activeFolderId) return@launch
                 log.e(error) { "Failed to load source ${currentTab.catalogId}" }
                 updateTab(index) { tab ->
                     tab.copy(

@@ -190,6 +190,7 @@ object ProfileRepository {
     }
 
     fun selectProfile(profileIndex: Int) {
+        com.nuvio.app.features.collection.LocalFolderRepository.pause()
         com.nuvio.app.features.discovery.DiscoveryRepository.pauseForProfileChange()
         activeProfileIndex = profileIndex
         CustomPosterUrlRepository.onProfileChanged()
@@ -204,8 +205,9 @@ object ProfileRepository {
         TrackingSettingsRepository.onProfileChanged()
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.onProfileChanged()
-        com.nuvio.app.features.collection.LocalFolderRepository.pause()
         CollectionRepository.onProfileChanged()
+        com.nuvio.app.features.collection.FolderDetailRepository.clear()
+        com.nuvio.app.features.collection.CollectionEditorRepository.clear()
         LibraryRepository.onProfileChanged(profileIndex)
         LibraryDisplaySettingsRepository.onProfileChanged()
         WatchProgressRepository.onProfileChanged(profileIndex, forceReload = true)

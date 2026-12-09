@@ -56,6 +56,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -124,6 +130,8 @@ fun CollectionEditorScreen(
 ) {
     val state by CollectionEditorRepository.uiState.collectAsState()
     val bottomInset = nuvioSafeBottomPadding()
+    val saveScope = rememberCoroutineScope()
+    var saving by remember(state.collectionId) { mutableStateOf(false) }
 
     LaunchedEffect(collectionId, initializeRepository) {
         if (initializeRepository) {
@@ -260,6 +268,9 @@ fun CollectionEditorScreen(
                 )
             }
 
+            state.saveError?.let { message ->
+                item(key = "collection-save-error") { Text(message, color = MaterialTheme.colorScheme.error) }
+            }
             item {
                 NuvioInputField(
                     value = state.title,
@@ -481,10 +492,13 @@ fun CollectionEditorScreen(
                     } else {
                         stringResource(Res.string.collections_editor_save_changes)
                     },
-                    enabled = state.title.isNotBlank(),
+                    enabled = state.title.isNotBlank() && !saving,
                     onClick = {
-                        if (CollectionEditorRepository.save()) {
-                            onBack()
+                        saving = true
+                        saveScope.launch {
+                            try {
+                                if (withContext(Dispatchers.Default) { CollectionEditorRepository.save() }) onBack()
+                            } finally { saving = false }
                         }
                     },
                 )

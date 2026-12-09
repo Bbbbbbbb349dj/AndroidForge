@@ -49,16 +49,20 @@ object CollectionRepository {
 
     private val mutationLock = SynchronizedObject()
     private var loadFailed = false
+    private var loadedProfile: Int? = null
     private var hasLoaded = false
 
     fun initialize(): Unit = synchronized(mutationLock) {
-        if (hasLoaded) return@synchronized
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        if (hasLoaded && loadedProfile == profile) return@synchronized
         hasLoaded = true
+        loadedProfile = profile
         loadFailed = false
-        val payload = CollectionStorage.loadPayload()
-        if (payload.isNullOrBlank()) return@synchronized
-
+        _collections.value = emptyList()
+        rawCollectionsJson = JsonArray(emptyList())
         runCatching {
+            val payload = CollectionStorage.loadPayloadForProfile(profile)
+            if (payload.isNullOrBlank()) return@runCatching
             val parsed = json.parseToJsonElement(payload)
             rawCollectionsJson = parsed
             val decoded = json.decodeFromJsonElement<List<Collection>>(parsed)
@@ -104,18 +108,23 @@ object CollectionRepository {
         persist()
     }
 
-    internal fun editCollectionLocally(id: String, transform: (Collection) -> Collection): Result<Unit> = mutateLocally { current ->
+    internal fun editCollectionLocally(id: String, expectedProfile: Int = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId, transform: (Collection) -> Collection): Result<Unit> = mutateLocally(expectedProfile) { current ->
         check(current.any { it.id == id }) { "Collection no longer exists" }
         current.map { if (it.id == id) transform(it) else it }
     }
-    internal fun addCollectionLocally(collection: Collection): Result<Unit> = mutateLocally { it.upsertCollectionById(collection) }
+    internal fun addCollectionLocally(collection: Collection, expectedProfile: Int = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId): Result<Unit> = mutateLocally(expectedProfile) { current ->
+        check(current.none { it.id == collection.id }) { "Collection already exists" }
+        current + collection
+    }
 
     /** Durable profile-addressed write before publication; an unreadable store is never replaced. */
-    private fun mutateLocally(transform: (List<Collection>) -> List<Collection>): Result<Unit> = synchronized(mutationLock) {
+    private fun mutateLocally(expectedProfile: Int, transform: (List<Collection>) -> List<Collection>): Result<Unit> = synchronized(mutationLock) {
         runCatching {
+            check(expectedProfile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) { "Profile changed" }
             ensureLoaded()
+            check(loadedProfile == expectedProfile) { "Profile changed" }
             check(!loadFailed) { "Saved collections could not be read" }
-            val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+            val profile = expectedProfile
             val next = transform(_collections.value)
             val encoded = CollectionJsonPreserver.merge(json, rawCollectionsJson, next)
             CollectionStorage.savePayloadForProfile(profile, encoded.toString())
@@ -256,7 +265,7 @@ object CollectionRepository {
     }
 
     private fun ensureLoaded() {
-        if (!hasLoaded) initialize()
+        if (!hasLoaded || loadedProfile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) initialize()
     }
 
     private fun persist(sync: Boolean = true) {

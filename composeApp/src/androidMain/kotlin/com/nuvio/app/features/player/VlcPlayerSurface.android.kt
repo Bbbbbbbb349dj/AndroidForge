@@ -52,8 +52,12 @@ internal fun VlcPlayerSurface(
         LaunchedEffect(session) { error("VLC decoder engine could not initialize: ${session.exceptionOrNull()?.javaClass?.simpleName}") }
         return
     }
-    AndroidView(modifier = modifier.clipToBounds(), factory = { VLCVideoLayout(it).also(player::attach) },
-        update = { player.setResizeMode(resizeMode) })
+    // A changed source owns a new session. Do not reuse a view attached to the released session:
+    // AndroidView.factory is not called again solely because its captured player changed.
+    key(player) {
+        AndroidView(modifier = modifier.clipToBounds(), factory = { VLCVideoLayout(it).also(player::attach) },
+            update = { player.setResizeMode(resizeMode) })
+    }
     LaunchedEffect(player, playWhenReady) { if (playWhenReady) player.play() else player.pause() }
     LaunchedEffect(player) {
         onControllerReady(player)

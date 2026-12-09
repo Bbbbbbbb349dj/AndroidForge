@@ -30,6 +30,9 @@ actual object CollectionStorage {
             ?.putString(ProfileScopedKey.of(payloadKey), payload)
             ?.apply()
     }
+    actual fun loadPayloadForProfile(profileId: Int): String? =
+        checkNotNull(preferences) { "Collection storage is not initialized" }.getString(ProfileScopedKey.of(payloadKey, profileId), null)
+
     actual fun savePayloadForProfile(profileId: Int, payload: String) {
         val store = checkNotNull(preferences) { "Collection storage is not initialized" }
         check(store.edit().putString(ProfileScopedKey.of(payloadKey, profileId), payload).commit()) { "Collection write failed" }

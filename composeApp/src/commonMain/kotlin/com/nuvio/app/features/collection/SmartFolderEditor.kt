@@ -112,7 +112,7 @@ internal fun PosterFolderMembershipActions(item: MetaPreview) {
                             Checkbox(checked = selected, onCheckedChange = { checked ->
                                 scope.launch(kotlinx.coroutines.Dispatchers.Default) {
                                     if (profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
-                                        runCatching { LocalFolderRepository.setMembership(collection.id, folder.id, item, checked) }
+                                        runCatching { LocalFolderRepository.setMembership(collection.id, folder.id, item, checked, profile) }
                                             .onFailure { withContext(Dispatchers.Main) { failure = "Folder changes could not be saved." } }
                                     }
                                 }
@@ -131,7 +131,7 @@ internal fun PosterFolderMembershipActions(item: MetaPreview) {
                     val collectionId = CollectionRepository.generateId(); val folderId = CollectionRepository.generateId()
                     runCatching {
                         CollectionRepository.addCollectionLocally(Collection(collectionId, name, folders = listOf(CollectionFolder(folderId, folderName,
-                            manualItems = listOf(item.toLibraryItem(kotlin.time.Clock.System.now().toEpochMilliseconds())))))).getOrThrow()
+                            manualItems = listOf(item.toLibraryItem(kotlin.time.Clock.System.now().toEpochMilliseconds()))))), expectedProfile = profile).getOrThrow()
                     }.onSuccess { withContext(Dispatchers.Main) { newCollection = ""; newFolder = "" } }
                         .onFailure { withContext(Dispatchers.Main) { failure = "Collection could not be saved." } }
                 }

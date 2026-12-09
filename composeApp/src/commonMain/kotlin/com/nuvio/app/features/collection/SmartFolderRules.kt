@@ -53,7 +53,7 @@ data class SmartFolderRules(val matchAll: Boolean = true, val conditions: List<S
     }
 }
 
-internal data class SmartFolderCandidate(val item: MetaPreview, val facts: DiscoveryFacts, val watched: Boolean,
+internal data class SmartFolderCandidate(val item: MetaPreview, val facts: DiscoveryFacts, val watched: Boolean?,
     val memberships: Set<String>, val catalogues: Set<String>, val savedAt: Long = 0L)
 
 /** Missing facts never satisfy a condition, including NOT_EQUALS. No inferred ratings/runtime/platforms. */
@@ -101,7 +101,7 @@ internal fun SmartFolderCondition.matches(candidate: SmartFolderCandidate): Bool
         SmartFolderField.MEMBERSHIP -> text(candidate.memberships)
         SmartFolderField.CATALOGUE -> text(candidate.catalogues)
         SmartFolderField.PLATFORM -> text(f.platforms)
-        SmartFolderField.WATCHED -> text(listOf(candidate.watched.toString()))
+        SmartFolderField.WATCHED -> text(listOfNotNull(candidate.watched?.toString()))
         SmartFolderField.RELEASE_DATE -> {
             val date = candidate.item.rawReleaseDate?.take(10)?.takeIf { isFolderDate(it) } ?: return false
             when (operator) {

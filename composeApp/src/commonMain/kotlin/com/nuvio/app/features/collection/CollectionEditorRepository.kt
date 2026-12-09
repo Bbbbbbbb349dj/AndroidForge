@@ -34,6 +34,8 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 data class CollectionEditorUiState(
+    val profileId: Int = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
+    val saveError: String? = null,
     val isNew: Boolean = true,
     val collectionId: String = "",
     val title: String = "",
@@ -89,16 +91,19 @@ object CollectionEditorRepository {
     private val log = Logger.withTag("CollectionEditorRepository")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private var originalCollection: Collection? = null
     private val _uiState = MutableStateFlow(CollectionEditorUiState())
     val uiState: StateFlow<CollectionEditorUiState> = _uiState.asStateFlow()
 
     @OptIn(ExperimentalUuidApi::class)
     fun initialize(collectionId: String?) {
+        originalCollection = null
         val catalogs = CollectionRepository.getAvailableCatalogs()
 
         if (collectionId != null) {
             val existing = CollectionRepository.getCollection(collectionId)
             if (existing != null) {
+                originalCollection = existing
                 _uiState.value = CollectionEditorUiState(
                     isNew = false,
                     collectionId = existing.id,
@@ -862,12 +867,29 @@ object CollectionEditorRepository {
             folders = state.folders,
         )
 
-        CollectionMobileSettingsRepository.replaceCollectionFolderGifSettings(collection.id, collection.folders)
-
-        if (state.isNew) {
-            CollectionRepository.addCollection(collection)
-        } else {
-            CollectionRepository.updateCollection(collection)
+        if (state.profileId != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) return false
+        val original = originalCollection
+        val saved = if (state.isNew) CollectionRepository.addCollectionLocally(collection, state.profileId)
+        else CollectionRepository.editCollectionLocally(collection.id, state.profileId) { live ->
+            // Membership actions can run while the editor is open. Do not overwrite their
+            // pins or newly-added exclusions with an older editor snapshot.
+            collection.copy(folders = collection.folders.map { draft ->
+                val current = live.folders.firstOrNull { it.id == draft.id }
+                val before = original?.folders?.firstOrNull { it.id == draft.id }
+                if (current == null) draft else draft.copy(
+                    manualItems = current.manualItems,
+                    excludedTitles = current.excludedTitles.filterNot { ref ->
+                        ref in before?.excludedTitles.orEmpty() && ref !in draft.excludedTitles
+                    },
+                )
+            })
+        }
+        if (saved.isFailure) {
+            if (_uiState.value.profileId == state.profileId) _uiState.value = _uiState.value.copy(saveError = "Collection could not be saved. Your draft is still open; check available storage and try again.")
+            return false
+        }
+        if (state.profileId == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
+            CollectionMobileSettingsRepository.replaceCollectionFolderGifSettings(collection.id, collection.folders)
         }
         return true
     }
