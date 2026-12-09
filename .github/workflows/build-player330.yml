@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 70
     env:
       GH_TOKEN: ${{ github.token }}
-      APK_NAME: Nuvio-Player330-v1.40-full-arm64-v8a-release.apk
+      APK_NAME: Nuvio-Player330-v1.41-full-arm64-v8a-release.apk
     steps:
       - uses: actions/checkout@v4
       - name: Require matching complete API36 Downloads evidence before signing
@@ -144,8 +144,8 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 342
-          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.40
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 343
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.41
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
           org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
@@ -251,20 +251,20 @@ jobs:
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           package = metadata.splitlines()[0]
           assert "name='com.nuvio.enhanced.player330'" in package
-          assert "versionCode='342'" in package and "versionName='1.40'" in package
+          assert "versionCode='343'" in package and "versionName='1.41'" in package
           assert 'application-debuggable' not in metadata
           assert "native-code: 'arm64-v8a'" in metadata
           with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
               native = [p for p in apk.namelist() if p.startswith('lib/') and p.endswith('.so')]
               assert native and all(p.startswith('lib/arm64-v8a/') for p in native)
           PY
-          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.40-source.zip
-          printf 'Source: %s\nVersion: 1.40 (342)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nValidation: build-only=${{ inputs.build_only }}; signature/package/ABI verified; normal path requires matching runtime acceptance, build-only path is unvalidated. See docs/qa/API36_DOWNLOAD_ENGINE_VALIDATION.json\n' "$GITHUB_SHA" > output/BUILD.txt
-          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.40-source.zip > SHA256SUMS.txt)
+          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.41-source.zip
+          printf 'Source: %s\nVersion: 1.41 (343)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nValidation: build-only=${{ inputs.build_only }}; signature/package/ABI verified; normal path requires matching runtime acceptance, build-only path is unvalidated. See docs/qa/API36_DOWNLOAD_ENGINE_VALIDATION.json\n' "$GITHUB_SHA" > output/BUILD.txt
+          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.41-source.zip > SHA256SUMS.txt)
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
         with:
-          name: Nuvio-Player330-v1.40-full-arm64-v8a-release
+          name: Nuvio-Player330-v1.41-full-arm64-v8a-release
           path: |
             output/*.apk
             output/*source.zip
@@ -285,30 +285,32 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          # Nuvio Player330 — 1.40 / build342
+          # Nuvio Player330 — 1.41 / build343
           Install over Player330 without uninstalling to preserve its data. Same pinned signing key and package `com.nuvio.enhanced.player330`; Enhanced and Recovery remain separate.
 
           - User explicitly requested build-only with no further tests. The updated HEVC Main10/AAC 5.1 multitrack regression is included as source but was NOT run. Runtime/API36 acceptance gates are skipped for this prerelease; compilation/signature/package checks are not playback certification.
+          - Frame-drop follow-up: prefer format-capable hardware for HEVC Main10 instead of treating 10-bit as intrinsically software-only; keep forced software recovery for actual decoder failures.
+          - Prevent intentional no-effects recovery sessions from endlessly rebuilding to reapply saved shaders. When sustained dropped frames occur with an active effects pipeline, switch once to direct video output with subtitle overlay, preserving position and language selections.
           - Playback-only update: fix local byte-budget startup readiness, Downloads-provider URI classification, local MIME sniffing, software-renderer priority, and the bundled FFmpeg 63/61/10 JNI header mismatch. Preserve the selected audio track during bounded rebuilds.
           - Distinguish audio decoder/AudioTrack initialization failures from video failures. Retry failed audio with preferred FFmpeg decoding, stereo PCM downmix and passthrough disabled, without consuming the video recovery ladder. Keep the hardware-first initial policy shared between streaming and local sources.
           - A completed video initialization waits for an actual first frame rather than being mislabeled as a still-initializing decoder. No timeout increase or VLC workaround.
-          - Existing downloads, history, package/signing identity and the working download/batch implementation are preserved. Compare `docs/qa/LOCAL_PLAYBACK_HOST_CHECKS.json` and `docs/playback/LOCAL_INITIALIZATION_342.md`.
+          - Existing downloads, history, package/signing identity and the working download/batch implementation are preserved. Compare `docs/qa/LOCAL_PLAYBACK_HOST_CHECKS.json` and `docs/playback/LOCAL_INITIALIZATION_343.md`.
           - Attributed GPL-3.0 CloudStream downloader fork remains unchanged for download execution. This is not an unmodified 1:1 copy: TLS/cancellation/data-preservation safeguards and a DASH extension are documented in `third_party/cloudstream-downloader/README.md`. Media3 remains a parser/cache/export dependency, not the download scheduler.
           - Adaptive direct MP4/MKV downloads: ordinary no-Range GET fallback, actual partial-response validation, parallel-to-single downgrade, source-header preservation, scoped redirect cookies and redacted HTTP diagnostics. ETag/Last-Modified are optional for downloading/parallelism and checkpointed same-URL known-size resume; absent-validator identity is best effort.
           - Retry-After support and independent stalled-transfer cancellation. No committed-media hashing, automatic partial deletion, emulator or live browser preview.
           - Bounded real-source integrated-backend/Chrome comparisons are recorded in docs/qa/BROWSER_REAL_SOURCE_*.json. These are not complete-file playback or Android lifecycle certification. HLS/DASH/recovery acceptance remains incomplete.
           - Configurable total/per-series/distinct-show admission, device/source/language batch filters and per-episode rescanning.
-          - VersionCode342 is newer than341 for an in-place Player330 update. Do not uninstall or clear app data.
+          - VersionCode343 is newer than341 for an in-place Player330 update. Do not uninstall or clear app data.
           - Validation scope and limitations are recorded in `docs/qa/`. Only a matching passed `API36_DOWNLOAD_ENGINE_VALIDATION.json` permits the normal release path. Host results and partial records alone are not full acceptance. An explicitly authorized build-only run, if used, remains unvalidated.
 
           Android force-stop suspends automatic work until the user reopens the app; reboot, background quotas and OEM policies can delay execution. Synthetic authorized fixtures do not certify every provider, codec, server, removable-storage provider or physical device. Live/DRM downloads and access restriction bypass are not supported.
           NOTES
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-build342-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 1.40 build342 — local playback fixes' \
+          gh release create nuvio-player330-build343-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 1.41 build343 — local playback fixes' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
-            "output/$APK_NAME" output/Nuvio-Player330-v1.40-source.zip output/SHA256SUMS.txt \
+            "output/$APK_NAME" output/Nuvio-Player330-v1.41-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt
       - name: Publish build failure details (no optional tests)

@@ -485,6 +485,7 @@ private fun ExoPlayerSurface(
     var decoderRetryCount by remember(playerSourceKey) { mutableStateOf(0) }
     // An audio sink/decoder failure must not consume the video recovery ladder.
     var stereoAudioRecovery by remember(playerSourceKey) { mutableStateOf(false) }
+    var performanceDirectOutput by remember(playerSourceKey) { mutableStateOf(false) }
     var audioSinkStartedAtMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
     var fallbackStartPositionMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
     var initializedVideoDecoderName by remember(playerSourceKey) { mutableStateOf<String?>(null) }
@@ -737,6 +738,7 @@ private fun ExoPlayerSurface(
         effectiveDecoderPriority,
         decoderRetryCount,
         stereoAudioRecovery,
+        performanceDirectOutput,
         initialPositionRequestKey,
         liveStream,
         videoEffectsNeeded,
@@ -846,7 +848,7 @@ private fun ExoPlayerSurface(
         val liveAnimeSettings = PlayerSettingsRepository.uiState.value
         val animeUpscaleEnabled = latestAnimeContent.value && liveAnimeSettings.androidAnimeUpscaleEnabled
         val animeLineSharpenEnabled = latestAnimeContent.value && liveAnimeSettings.androidAnimeLineSharpenEnabled
-        val animeVideoEffects = if (effectiveTunneling || decoderRetryCount > 0) {
+        val animeVideoEffects = if (effectiveTunneling || decoderRetryCount > 0 || performanceDirectOutput) {
             emptyList()
         } else {
             com.nuvio.app.features.player.anime.AnimeShaders.exoVideoEffects(
@@ -893,7 +895,7 @@ private fun ExoPlayerSurface(
                 var assVideoEffects = emptyList<Effect>()
                 if (videoEffectsNeeded) {
                     val effectiveMode = when {
-                        playerSettings.tunnelingEnabled -> "OVERLAY"
+                        effectiveTunneling || decoderRetryCount > 0 || performanceDirectOutput -> "OVERLAY"
                         animeVideoEffects.isNotEmpty() -> "VIDEO_EFFECT"
                         else -> playerSettings.libassRenderMode
                     }
@@ -1199,7 +1201,10 @@ private fun ExoPlayerSurface(
     LaunchedEffect(exoPlayer, animeContent, liveAnimeSettings.androidAnimeUpscaleEnabled, liveAnimeSettings.androidAnimeLineSharpenEnabled) {
         val upscale = animeContent && liveAnimeSettings.androidAnimeUpscaleEnabled
         val sharpen = animeContent && liveAnimeSettings.androidAnimeLineSharpenEnabled
-        if (playerSettings.tunnelingEnabled || exoVideoEffects.matches(upscale, sharpen)) return@LaunchedEffect
+        // These sessions deliberately omit effects. Comparing their empty pipeline
+        // with saved enabled settings used to rebuild forever, interrupting playback.
+        if (effectiveTunneling || decoderRetryCount > 0 || performanceDirectOutput ||
+            exoVideoEffects.matches(upscale, sharpen)) return@LaunchedEffect
         pendingAudioTrackSelection.clear()
         exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let { pendingAudioTrackSelection.add(it) }
         val selectedSubtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()
@@ -1509,7 +1514,7 @@ private fun ExoPlayerSurface(
                         exoPlayer.selectTrackByIndex(C.TRACK_TYPE_TEXT, idx)
                     }
                 }
-                if (!videoEffectsNeeded && useLibass && exoVideoEffects.libassRenderMode(libassRenderMode) != "OVERLAY" &&
+                if (!performanceDirectOutput && decoderRetryCount == 0 && !videoEffectsNeeded && useLibass && exoVideoEffects.libassRenderMode(libassRenderMode) != "OVERLAY" &&
                     tracks.hasSelectedAssWithoutDolbyVision()
                 ) {
                     val selected = tracks.selectedTextTrackOrdinal()
@@ -1611,6 +1616,23 @@ private fun ExoPlayerSurface(
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
                 PlaybackTransferStats.droppedFrames += droppedFrames
                 animeTracker.onDroppedFrames(droppedFrames, elapsedMs)
+                // One-way, per source. Remove expensive GPU/effect round-trips only
+                // after observed sustained drops; never change resolution, language,
+                // decoder rung, stored settings or downloads to conceal the problem.
+                val fps = exoPlayer.videoFormat?.frameRate?.takeIf { it > 0f } ?: 24f
+                val expected = fps * elapsedMs / 1000f
+                if (!performanceDirectOutput && startupProgress.snapshot().playbackEstablished &&
+                    exoVideoEffects.pipelineConfigured && droppedFrames >= 12 && elapsedMs >= 1000 &&
+                    expected > 0f && droppedFrames / expected >= 0.15f) {
+                    pendingAudioTrackSelection.clear()
+                    exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
+                    val subtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()
+                    if (subtitle >= 0) { pendingSubtitleTrackIndex.clear(); pendingSubtitleTrackIndex.add(subtitle) }
+                    fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    performanceDirectOutput = true
+                    InAppLogger.warn("ExoPlayer/Android", "Frame drops=$droppedFrames intervalMs=$elapsedMs fps=$fps; " +
+                        "switching to direct video output with subtitle overlay; decoder=$initializedVideoDecoderName")
+                }
             }
 
             override fun onBandwidthEstimate(
@@ -2208,7 +2230,7 @@ private fun ExoPlayerSurface(
                     syncLibassOverlay(
                         player = exoPlayer,
                         enabled = useLibass,
-                        renderMode = exoVideoEffects.libassRenderMode(libassRenderMode),
+                        renderMode = if (performanceDirectOutput || decoderRetryCount > 0) "OVERLAY" else exoVideoEffects.libassRenderMode(libassRenderMode),
                         tunnelingEnabled = playerSettings.tunnelingEnabled,
                     )
                     aiostreamsAss?.attach(this)
@@ -2235,7 +2257,7 @@ private fun ExoPlayerSurface(
                 playerView.syncLibassOverlay(
                     player = exoPlayer,
                     enabled = useLibass,
-                    renderMode = exoVideoEffects.libassRenderMode(libassRenderMode),
+                    renderMode = if (performanceDirectOutput || decoderRetryCount > 0) "OVERLAY" else exoVideoEffects.libassRenderMode(libassRenderMode),
                     tunnelingEnabled = playerSettings.tunnelingEnabled,
                 )
                 aiostreamsAss?.attach(playerView)
@@ -5029,6 +5051,14 @@ private class SubtitleOffsetRenderersFactory(
         if (extensionRendererMode == EXTENSION_RENDERER_MODE_OFF) return
         val software = SoftwareVideoRenderer(
             allowedVideoJoiningTimeMs, eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+            hardwareSupportsFormat = { format ->
+                runCatching {
+                    val mime = format.sampleMimeType
+                    mime != null && mediaCodecSelector.getDecoderInfos(mime, false, false).any {
+                        it.hardwareAccelerated && it.isFormatSupported(format)
+                    }
+                }.getOrDefault(false)
+            },
         ).apply { forceFallback = forceSoftwareVideo }
         // PREFER must mean before MediaCodec, not appended after a FORMAT_HANDLED
         // platform renderer. OFF leaves the original platform-only behavior intact.

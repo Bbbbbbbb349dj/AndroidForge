@@ -19,6 +19,7 @@ internal class SoftwareVideoRenderer(
     eventHandler: Handler?,
     eventListener: VideoRendererEventListener?,
     maxDroppedFramesToNotify: Int,
+    private val hardwareSupportsFormat: (Format) -> Boolean,
 ) : DecoderVideoRenderer(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify) {
     private var decoder: SoftwareVideoDecoder? = null
     internal var forceFallback: Boolean = false
@@ -35,7 +36,11 @@ internal class SoftwareVideoRenderer(
         if (!SoftwareVideoDecoder.isAvailable) {
             return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
         }
-        val formatSupport = if (forceFallback || SoftwareVideoDecoder.needsSoftwareDecoding(format)) {
+        // Main10 is a profile, not a reason to bypass a capable hardware decoder.
+        // Even extension=PREFER must not select CPU decoding ahead of supported HEVC
+        // hardware merely because needsSoftwareDecoding recognizes a 10-bit profile.
+        val hardwareSupported = !forceFallback && hardwareSupportsFormat(format)
+        val formatSupport = if (forceFallback || (!hardwareSupported && SoftwareVideoDecoder.needsSoftwareDecoding(format))) {
             C.FORMAT_HANDLED
         } else {
             C.FORMAT_EXCEEDS_CAPABILITIES
