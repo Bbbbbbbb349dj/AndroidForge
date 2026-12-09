@@ -1,0 +1,33 @@
+{
+  "versionName": "1.43",
+  "versionCode": 345,
+  "source": "6811d09a12c51d49f63c4941de8aad61025d4ede",
+  "package": "com.nuvio.enhanced.player330",
+  "pinnedSignerSha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "signedBuildRun": 48290838905,
+  "signedBuildConclusion": "success",
+  "validationRun": 48286679396,
+  "validationSource": "34d43a7f1fa068c3fe90fbf3f36190cd976d9f60",
+  "validationConclusion": "success",
+  "validation": {
+    "api": 36,
+    "variants": ["debug", "playbackRegression (non-debug release-D8, API36 platform-java.time test fixture)"],
+    "perVariantBackendCases": 14,
+    "perVariantTitleToPlayerLaunches": 4,
+    "perVariantFullPlayerScreenCases": 12,
+    "focusedBatchDownloadRecoveryAndNullResumeHostRegressions": "passed",
+    "matchingProductionSourceGate": "passed",
+    "signaturePackageVersionArm64AndNative16KbPackaging": "passed"
+  },
+  "apkBytes": 124237231,
+  "apkUrl": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build345-apk/Nuvio-Player330-v1.43-full-arm64-v8a-release.apk",
+  "evidenceAsset": "STREAMING_FIX_VALIDATION.json on the build345 release",
+  "fix": "Resolve nullable resume-position index policy outside the inline Compose remember initializer; remember only a primitive Boolean.",
+  "preservation": "Downloader, CloudStream engine, batch/resume/recovery implementations, offline VLC, player UI, package and signing identity unchanged. Install over344 without uninstalling or clearing data.",
+  "limitations": [
+    "The actual build344 main-thread Long.longValue null crash was supplied by the user; synthetic emulator baselines did not reproduce it.",
+    "API36 x86_64 fixtures are not physical Motorola arm64 acceptance or live-provider certification.",
+    "Non-debug instrumentation uses platform java.time on API36 to avoid the independently trimmed test APK JDK shadow. Shipped release minSdk/desugaring are unchanged.",
+    "The release gate is scoped streaming/runtime plus focused download regression evidence, not the older broad full Downloads UI certification."
+  ]
+}
