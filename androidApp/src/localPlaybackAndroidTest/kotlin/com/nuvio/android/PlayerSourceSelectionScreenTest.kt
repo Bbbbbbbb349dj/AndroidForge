@@ -38,8 +38,10 @@ class PlayerSourceSelectionScreenTest {
         PlayerSettingsRepository.setUseLibass(true)
         PlayerSettingsRepository.setUseLibmpvAss(false)
         AddonRepository.initialize()
-        val addon = runBlocking { AddonRepository.addAddon("http://127.0.0.1:8088/source-switch-addon/manifest.json") }
-        check(addon is AddAddonResult.Success) { "Synthetic addon failed: $addon" }
+        if (AddonRepository.uiState.value.addons.none { it.manifestUrl == "http://127.0.0.1:8088/source-switch-addon/manifest.json" }) {
+            val addon = runBlocking { AddonRepository.addAddon("http://127.0.0.1:8088/source-switch-addon/manifest.json") }
+            check(addon is AddAddonResult.Success) { "Synthetic addon failed: $addon" }
+        }
         for (engine in listOf(AndroidPlaybackEngine.Auto, AndroidPlaybackEngine.ExoPlayer)) {
             val prefix = engine.name
             record("$prefix-screen-startup", "started")

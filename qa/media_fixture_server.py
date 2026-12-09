@@ -70,8 +70,13 @@ class FixtureHandler(BaseHTTPRequestHandler):
         if path == '/source-switch-addon/manifest.json':
             self.simple(200, json.dumps({'id': 'local.source-switch', 'version': '1.0.0',
                 'name': 'Source switch fixture', 'description': 'Synthetic lifecycle regression',
-                'types': ['movie'], 'resources': ['stream'], 'catalogs': []}).encode(),
+                'types': ['movie'], 'resources': ['stream', 'meta'], 'catalogs': []}).encode(),
                 'application/json', head=head)
+            return
+        if path.startswith('/source-switch-addon/meta/movie/'):
+            self.simple(200, json.dumps({'meta': {'id': 'local:source-switch', 'type': 'movie',
+                'name': 'Source launch fixture', 'description': 'Synthetic source launch regression.',
+                'releaseInfo': '2026', 'runtime': '1 min'}}).encode(), 'application/json', head=head)
             return
         if path.startswith('/source-switch-addon/stream/movie/'):
             streams = [{'name': label, 'url': 'http://127.0.0.1:8088' + url}

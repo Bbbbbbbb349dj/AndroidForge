@@ -7,6 +7,7 @@ capture() {
   adb shell dumpsys dropbox --print data_app_native_crash > local-playback-evidence/native-dropbox.txt 2>&1 || true
   adb exec-out run-as com.nuviodebug.com cat cache/source-switch-results.json > local-playback-evidence/matrix.json 2>/dev/null || true
   adb exec-out run-as com.nuviodebug.com cat cache/source-screen-results.json > local-playback-evidence/screen-matrix.json 2>/dev/null || true
+  adb exec-out run-as com.nuviodebug.com cat cache/title-source-results.json > local-playback-evidence/title-matrix.json 2>/dev/null || true
   adb shell ls -l /data/tombstones > local-playback-evidence/tombstones-index.txt 2>&1 || true
   adb pull /data/tombstones local-playback-evidence/tombstones >/dev/null 2>&1 || true
   python3 - <<'PYCODE'
@@ -47,10 +48,15 @@ TEST_PACKAGE=$("$AAPT" dump badging "$TEST" | sed -n "s/^package: name='\([^']*\
 adb shell svc wifi disable
 adb shell svc data disable
 adb reverse tcp:8088 tcp:8088
-timeout 1000 adb shell am instrument -w -r -e class com.nuvio.android.SourceSwitchRegressionTest \
-  "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" | tee local-playback-evidence/instrumentation.txt
-grep -q 'OK (1 test)' local-playback-evidence/instrumentation.txt
-
-timeout 600 adb shell am instrument -w -r -e class com.nuvio.android.PlayerSourceSelectionScreenTest \
-  "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" | tee local-playback-evidence/screen-instrumentation.txt
-grep -q 'OK (1 test)' local-playback-evidence/screen-instrumentation.txt
+result=0
+run_case() {
+  local cls="$1" output="$2"
+  timeout 600 adb shell am instrument -w -r -e class "com.nuvio.android.$cls" \
+    "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" | tee "local-playback-evidence/$output" || result=1
+  grep -q 'OK (1 test)' "local-playback-evidence/$output" || result=1
+}
+# Online entry must run in a fresh process BEFORE any LibVLC initialization.
+run_case TitleSourceLaunchRegressionTest title-instrumentation.txt
+run_case SourceSwitchRegressionTest instrumentation.txt
+run_case PlayerSourceSelectionScreenTest screen-instrumentation.txt
+exit "$result"
