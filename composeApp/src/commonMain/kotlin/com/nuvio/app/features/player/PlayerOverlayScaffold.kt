@@ -91,7 +91,7 @@ private fun ModernPlayerOverlayScaffold(
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(140)), modifier = modifier) {
         ModernPlayerChrome {
             val outside = remember { MutableInteractionSource() }
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .72f))
+            Box(Modifier.fillMaxSize().background(overlayTint)
                 .clickable(interactionSource = outside, indication = null, onClick = onDismiss)) {
                 Box(Modifier.fillMaxSize().padding(12.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))

@@ -116,6 +116,9 @@ internal fun AndroidNativePlayerSurface(
             data.close()
             nativeSurface?.release()
         }
+        var selectedResize by remember { mutableStateOf(resizeMode) }
+        var manualZoom by remember { mutableFloatStateOf(1f) }
+        LaunchedEffect(resizeMode) { selectedResize = resizeMode }
         fun updateTransform() {
             if (disposed.get()) return
             val view = texture ?: return
@@ -124,9 +127,16 @@ internal fun AndroidNativePlayerSurface(
             if (width <= 0 || height <= 0 || view.width <= 0 || view.height <= 0) return
             val horizontal = view.width.toFloat() / width
             val vertical = view.height.toFloat() / height
-            val scale = if (resizeMode == PlayerResizeMode.Zoom) maxOf(horizontal, vertical) else minOf(horizontal, vertical)
+            val scale = when (selectedResize) {
+                PlayerResizeMode.Zoom -> maxOf(horizontal, vertical)
+                PlayerResizeMode.Original -> 1f
+                else -> minOf(horizontal, vertical)
+            }
             val matrix = Matrix()
-            if (resizeMode != PlayerResizeMode.Fill) matrix.setScale(width * scale / view.width, height * scale / view.height, view.width / 2f, view.height / 2f)
+            matrix.setScale(
+                (if (selectedResize == PlayerResizeMode.Fill) 1f else width * scale / view.width) * manualZoom,
+                (if (selectedResize == PlayerResizeMode.Fill) 1f else height * scale / view.height) * manualZoom,
+                view.width / 2f, view.height / 2f)
             view.setTransform(matrix)
         }
         DisposableEffect(player) {
@@ -234,6 +244,8 @@ internal fun AndroidNativePlayerSurface(
                     selectedText?.let { index -> selectSubtitleTrack(index) }
                     applySubtitleStyle(retainedSubtitleStyle)
                 }
+                override fun setResizeMode(mode: PlayerResizeMode) { selectedResize = mode; updateTransform() }
+                override fun setVideoZoom(scale: Float) { manualZoom = scale.coerceIn(.8f, 4f); updateTransform() }
                 override val playbackEngine = AndroidPlaybackEngine.AndroidNative
                 override val supportsNightMode = false
                 override fun play() { desiredPlay = true; if (prepared && !disposed.get() && !lifecyclePaused) player.start() }

@@ -57,7 +57,7 @@ interface NuvioPlayerBridge {
     fun setVolume(volume: Float)
     fun setMuted(muted: Boolean)
     fun setEmbeddedPreviewMode(enabled: Boolean)
-    fun setResizeMode(mode: Int) // 0=Fit, 1=Fill, 2=Zoom
+    fun setResizeMode(mode: Int) // 0=Fit, 1=Stretch, 2=Zoom, 3=Original
     fun syncVideoSurfaceLayout(width: Double, height: Double)
     fun getAudioTrackCount(): Int
     fun getAudioTrackIndex(at: Int): Int

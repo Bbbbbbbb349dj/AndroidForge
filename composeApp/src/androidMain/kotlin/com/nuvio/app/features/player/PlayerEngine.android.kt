@@ -1919,13 +1919,7 @@ private fun ExoPlayerSurface(
                 }
 
                 override fun setVideoZoom(scale: Float) {
-                    val playerView = playerViewRef ?: return
-                    val target = playerView
-                        .findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)
-                        ?: playerView.videoSurfaceView
-                        ?: return
-                    target.scaleX = scale
-                    target.scaleY = scale
+                    playerViewRef?.applyVideoManualZoom(scale)
                 }
 
                 override fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {
@@ -3358,8 +3352,9 @@ private class NuvioLibmpvView(
 
     fun applyResizeMode(resizeMode: PlayerResizeMode) {
         executeMpv {
+            mpv.setPropertyString("video-unscaled", if (resizeMode == PlayerResizeMode.Original) "yes" else "no")
             when (resizeMode) {
-                PlayerResizeMode.Fit -> {
+                PlayerResizeMode.Fit, PlayerResizeMode.Original -> {
                     mpv.setPropertyString("keepaspect", "yes")
                     mpv.setPropertyDouble("panscan", 0.0)
                     mpv.setPropertyString("video-aspect-override", "no")
@@ -4422,7 +4417,7 @@ private fun PlaybackException.isDecoderFailure(): Boolean =
 
 private fun PlayerResizeMode.toExoResizeMode(): Int =
     when (this) {
-        PlayerResizeMode.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        PlayerResizeMode.Fit, PlayerResizeMode.Original -> AspectRatioFrameLayout.RESIZE_MODE_FIT
         PlayerResizeMode.Fill -> AspectRatioFrameLayout.RESIZE_MODE_FILL
         PlayerResizeMode.Zoom -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
     }

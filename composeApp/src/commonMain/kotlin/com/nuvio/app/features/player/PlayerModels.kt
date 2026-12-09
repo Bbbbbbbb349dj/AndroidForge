@@ -153,6 +153,7 @@ enum class PlayerResizeMode {
     Fit,
     Fill,
     Zoom,
+    Original,
 }
 
 enum class AndroidPlaybackEngine(

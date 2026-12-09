@@ -22,6 +22,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_resize_fill
 import nuvio.composeapp.generated.resources.compose_player_resize_fit
 import nuvio.composeapp.generated.resources.compose_player_resize_zoom
+import nuvio.composeapp.generated.resources.compose_player_resize_original
 import org.jetbrains.compose.resources.StringResource
 import kotlin.math.max
 
@@ -174,7 +175,8 @@ internal fun PlayerResizeMode.next(): PlayerResizeMode =
     when (this) {
         PlayerResizeMode.Fit -> PlayerResizeMode.Fill
         PlayerResizeMode.Fill -> PlayerResizeMode.Zoom
-        PlayerResizeMode.Zoom -> PlayerResizeMode.Fit
+        PlayerResizeMode.Zoom -> PlayerResizeMode.Original
+        PlayerResizeMode.Original -> PlayerResizeMode.Fit
     }
 
 internal val PlayerResizeMode.labelRes: StringResource
@@ -182,6 +184,7 @@ internal val PlayerResizeMode.labelRes: StringResource
         PlayerResizeMode.Fit -> Res.string.compose_player_resize_fit
         PlayerResizeMode.Fill -> Res.string.compose_player_resize_fill
         PlayerResizeMode.Zoom -> Res.string.compose_player_resize_zoom
+        PlayerResizeMode.Original -> Res.string.compose_player_resize_original
     }
 
 internal fun formatPlaybackTime(positionMs: Long): String {

@@ -410,7 +410,8 @@ private fun ModernStreamCard(
     outlined: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
-    val cardShape = RoundedCornerShape(12.dp)
+    val cinematic = com.nuvio.app.core.ui.isCinematicInterface
+    val cardShape = RoundedCornerShape(if (cinematic) 6.dp else 12.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val audioVariantLabel = remember(stream) { StreamBadgePresentation.audioVariantOf(stream) }
@@ -421,16 +422,16 @@ private fun ModernStreamCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 84.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(cardShape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(1.dp, if (isCurrent || outlined) MaterialTheme.colorScheme.primary.copy(alpha = .6f)
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f), RoundedCornerShape(20.dp))
+                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f), cardShape)
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(18.dp),
+            .padding(if (cinematic) 22.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

@@ -821,6 +821,7 @@ internal fun OriginalCloudStreamPluginCard(
     onOpenConfig: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val configurable = rememberExtensionConfigurationAvailable(plugin)
     val sourceId = remember(plugin.metadata.id.value) { cloudStreamAddonId(plugin.metadata.id.value) }
     val isPinnedSource = sourceId in pinnedSourceIds
     NuvioSurfaceCard {
@@ -857,7 +858,7 @@ internal fun OriginalCloudStreamPluginCard(
                         }
                     },
                 )
-                if (plugin.isInstalled) {
+                if (plugin.isInstalled && configurable) {
                     IconButton(
                         enabled = plugin.verified && plugin.compatibility.isRunnable,
                         onClick = {
@@ -2370,6 +2371,7 @@ private fun ModernCloudStreamPluginCard(
     onOpenConfig: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val configurable = rememberExtensionConfigurationAvailable(plugin)
     val sourceId = remember(plugin.metadata.id.value) { cloudStreamAddonId(plugin.metadata.id.value) }
     val isPinnedSource = sourceId in pinnedSourceIds
     com.nuvio.app.core.ui.ModernPanel {
@@ -2406,7 +2408,7 @@ private fun ModernCloudStreamPluginCard(
                         }
                     },
                 )
-                if (plugin.isInstalled) {
+                if (plugin.isInstalled && configurable) {
                     IconButton(
                         enabled = plugin.verified && plugin.compatibility.isRunnable,
                         onClick = {

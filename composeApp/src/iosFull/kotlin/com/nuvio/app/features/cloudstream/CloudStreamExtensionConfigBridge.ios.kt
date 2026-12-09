@@ -7,6 +7,8 @@ internal actual object CloudStreamExtensionConfigBridge {
 
     actual fun setPreferNuvioSettingsUi(enabled: Boolean) = Unit
 
+    actual suspend fun supportsConfiguration(plugin: CloudStreamPluginItem): Boolean = false
+
     actual suspend fun inspect(plugin: CloudStreamPluginItem): Result<CloudStreamPluginConfigSnapshot> =
         Result.failure(UnsupportedOperationException("Extension configuration is available on Android full builds"))
 

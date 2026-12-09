@@ -44,10 +44,11 @@ import com.nuvio.app.features.watching.application.WatchingState
 internal fun rememberPosterGridColumnCount(availableWidth: Dp): Int {
     val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
-    return remember(availableWidth, windowSize, density) {
+    val cinematic = com.nuvio.app.core.ui.isCinematicInterface
+    return remember(availableWidth, windowSize, density, cinematic) {
         val windowWidth = with(density) { windowSize.width.toDp() }
         val windowHeight = with(density) { windowSize.height.toDp() }
-        when {
+        if (cinematic) (availableWidth.value / 164f).toInt().coerceIn(2, 6) else when {
             windowWidth <= windowHeight -> posterGridColumnCountForWidth(availableWidth)
             minOf(windowWidth, windowHeight) >= 600.dp -> 7
             else -> 6

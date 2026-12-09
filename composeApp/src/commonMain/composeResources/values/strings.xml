@@ -472,7 +472,8 @@
     <string name="compose_player_reload">Reload</string>
     <string name="compose_player_reset">Reset</string>
     <string name="compose_player_reset_defaults">Reset Defaults</string>
-    <string name="compose_player_resize_fill">Fill</string>
+    <string name="compose_player_resize_fill">Stretch</string>
+    <string name="compose_player_resize_original">Original</string>
     <string name="compose_player_resize_fit">Fit</string>
     <string name="compose_player_resize_zoom">Zoom</string>
     <string name="compose_player_seek_back_10">Seek backward 10 seconds</string>

@@ -28,7 +28,7 @@ class InterfacePersistenceRepairTest {
     }
 
     @Test
-    fun legacyModernSelectionMigratesOnlyTheDeviceInterfaceKey() {
+    fun styleChangesOnlyTheDeviceInterfaceKey() {
         val context = RuntimeEnvironment.getApplication()
         ThemeSettingsStorage.saveSelectedTheme("CUSTOM")
         ThemeSettingsStorage.saveCustomThemeFirstColor("#123456")
@@ -48,23 +48,23 @@ class InterfacePersistenceRepairTest {
         val expectedTheme = theme.all.filterKeys { it != "device_interface_style_v1" }
         val expectedPlayer = player.all.toMap()
         repeat(4) {
-            InterfaceStyleRepository.select(InterfaceStyle.Modern)
-            assertEquals(InterfaceStyle.Original, InterfaceStyleRepository.style.value)
-            assertEquals("original", ThemeSettingsStorage.loadInterfaceStyle())
+            InterfaceStyleRepository.select(InterfaceStyle.Cinematic)
+            assertEquals(InterfaceStyle.Cinematic, InterfaceStyleRepository.style.value)
+            assertEquals("cinematic", ThemeSettingsStorage.loadInterfaceStyle())
             InterfaceStyleRepository.restoreOriginal()
             assertEquals(InterfaceStyle.Original, InterfaceStyleRepository.style.value)
-            assertEquals("original", ThemeSettingsStorage.loadInterfaceStyle())
+            assertEquals("classic", ThemeSettingsStorage.loadInterfaceStyle())
             assertEquals(expectedTheme, theme.all.filterKeys { it != "device_interface_style_v1" })
             assertEquals(expectedPlayer, player.all)
         }
     }
 
     @Test
-    fun legacyChoicesRestoreOriginalWithoutChangingPlayerPreferences() {
+    fun everyStyleSurvivesStorageReinitialization() {
         InterfaceStyle.entries.forEach { style ->
             InterfaceStyleRepository.select(style)
             ThemeSettingsStorage.initialize(RuntimeEnvironment.getApplication())
-            assertEquals(InterfaceStyle.Original, InterfaceStyle.decode(ThemeSettingsStorage.loadInterfaceStyle()))
+            assertEquals(style, InterfaceStyle.decode(ThemeSettingsStorage.loadInterfaceStyle()))
         }
     }
 
@@ -74,8 +74,8 @@ class InterfacePersistenceRepairTest {
             InterfaceStyleRepository.select(style)
             assertFalse(ThemeSettingsStorage.exportToSyncPayload().toString().contains("device_interface_style"))
             ThemeSettingsStorage.replaceFromSyncPayload(buildJsonObject {})
-            assertEquals(InterfaceStyle.Original, InterfaceStyleRepository.style.value)
-            assertEquals(InterfaceStyle.Original, InterfaceStyle.decode(ThemeSettingsStorage.loadInterfaceStyle()))
+            assertEquals(style, InterfaceStyleRepository.style.value)
+            assertEquals(style, InterfaceStyle.decode(ThemeSettingsStorage.loadInterfaceStyle()))
         }
     }
 }

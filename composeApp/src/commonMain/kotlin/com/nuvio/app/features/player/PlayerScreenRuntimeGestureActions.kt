@@ -336,6 +336,7 @@ internal fun PlayerScreenRuntime.cycleResizeMode() {
             PlayerResizeMode.Fit -> resizeModeFitLabel
             PlayerResizeMode.Fill -> resizeModeFillLabel
             PlayerResizeMode.Zoom -> resizeModeZoomLabel
+            PlayerResizeMode.Original -> "Original"
         },
     )
     controlsVisible = true

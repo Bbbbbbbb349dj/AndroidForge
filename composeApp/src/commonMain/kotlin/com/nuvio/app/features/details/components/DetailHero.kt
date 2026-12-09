@@ -351,7 +351,9 @@ private fun ModernDetailHero(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
     ) {
-        val heroHeight = if (isTablet) 440.dp else (maxWidth * 1.12f).coerceIn(340.dp, 500.dp)
+        val heroHeight = if (com.nuvio.app.core.ui.isCinematicInterface) {
+            if (isTablet) 520.dp else (maxWidth * 1.35f).coerceIn(380.dp, 600.dp)
+        } else if (isTablet) 360.dp else (maxWidth * .85f).coerceIn(280.dp, 400.dp)
         val trailerAlpha by animateFloatAsState(
             targetValue = if (heroTrailerReady) 1f else 0f,
             animationSpec = tween(durationMillis = 300),

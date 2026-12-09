@@ -235,7 +235,7 @@ fun NuvioTheme(
 ) {
     InterfaceStyleRepository.ensureLoaded()
     val interfaceStyle by InterfaceStyleRepository.style.collectAsState()
-    val modern = false
+    val modern = interfaceStyle != InterfaceStyle.Original
     val palette = remember(appTheme, customFirst, customSecond, catppuccinAccent) {
         ThemeColors.getColorPalette(
             theme = appTheme,
@@ -248,7 +248,7 @@ fun NuvioTheme(
     val originalColorScheme = buildColorScheme(palette, amoled = amoled)
     val colorScheme = if (modern) ModernDesign.colors(originalColorScheme) else originalColorScheme
     val originalTokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = originalColorScheme)
-    val tokens = if (modern) ModernDesign.tokens(originalTokens, colorScheme) else originalTokens
+    val tokens = interfaceTokens(originalTokens, colorScheme, interfaceStyle)
     val rippleConfig = remember(palette.isLight, palette.textPrimary) {
         RippleConfiguration(color = if (palette.isLight) palette.textPrimary else Color.Black)
     }
@@ -262,7 +262,7 @@ fun NuvioTheme(
         LocalInterfaceStyle provides interfaceStyle,
         LocalDensity provides Density(
             density = density.density,
-            fontScale = if (modern) density.fontScale.coerceIn(.85f, 2f) else 1f,
+            fontScale = density.fontScale,
         ),
         LocalNuvioThemeTokens provides tokens,
         LocalNuvioTypeScale provides NuvioTypeTokens,
@@ -273,7 +273,7 @@ fun NuvioTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = if (modern) ModernDesign.typography(NuvioTypography) else NuvioTypography,
+            typography = interfaceTypography(NuvioTypography, interfaceStyle),
             shapes = if (modern) androidx.compose.material3.Shapes(
                 extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
                 small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),

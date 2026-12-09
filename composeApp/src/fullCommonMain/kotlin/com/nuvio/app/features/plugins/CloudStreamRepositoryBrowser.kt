@@ -21,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -204,20 +206,9 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                                 description = plugin.metadata.description, error = plugin.errorMessage,
                                 status = if (plugin.isInstalled && !plugin.enabled) "Disabled" else if (plugin.hasUpdate) "Update available" else if (plugin.isInstalled) "Installed" else "Available",
                                 onOpen = { selectedPluginId = plugin.metadata.id.value },
-                                action = { if (plugin.isInstalling) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                else IconButton(enabled = plugin.isInstalled || (state.securityWarningAccepted && plugin.metadata.status.canInstall && plugin.compatibility.isRunnable), onClick = {
-                                    if (plugin.isInstalled && !plugin.hasUpdate) selectedPluginId = plugin.metadata.id.value
-                                    else scope.launch {
-                                        val result = if (plugin.hasUpdate) CloudStreamRepository.updatePlugin(plugin.metadata.id.value)
-                                            else CloudStreamRepository.installPlugin(plugin.metadata.id.value)
-                                        NuvioToastController.show(when (result) {
-                                            is CloudStreamInstallResult.Success -> "Installed ${result.plugin.metadata.name}"
-                                            is CloudStreamInstallResult.Error -> result.message
-                                        })
-                                    }
-                                }) { Icon(when { plugin.hasUpdate -> Icons.Rounded.Update; plugin.isInstalled -> Icons.Rounded.CheckCircleOutline; else -> Icons.Rounded.DownloadForOffline },
-                                    if (plugin.hasUpdate) "Update ${plugin.metadata.name}" else if (plugin.isInstalled) "Manage ${plugin.metadata.name}" else "Download ${plugin.metadata.name}") }
-                             })
+                                action = { ExtensionInlineActions(plugin, state.securityWarningAccepted,
+                                    onConfigure = { configuringPluginId = plugin.metadata.id.value }) }
+                             )
                             else Row(Modifier.fillMaxWidth().clickable { selectedPluginId = plugin.metadata.id.value }.padding(vertical = 18.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 BrowserIcon(plugin.metadata.iconUrl, plugin.metadata.name)
@@ -232,19 +223,8 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                                     if (plugin.isInstalled && !plugin.enabled) Text("Disabled", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
                                     plugin.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                                 }
-                                if (plugin.isInstalling) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                else IconButton(enabled = plugin.isInstalled || (state.securityWarningAccepted && plugin.metadata.status.canInstall && plugin.compatibility.isRunnable), onClick = {
-                                    if (plugin.isInstalled && !plugin.hasUpdate) selectedPluginId = plugin.metadata.id.value
-                                    else scope.launch {
-                                        val result = if (plugin.hasUpdate) CloudStreamRepository.updatePlugin(plugin.metadata.id.value)
-                                            else CloudStreamRepository.installPlugin(plugin.metadata.id.value)
-                                        NuvioToastController.show(when (result) {
-                                            is CloudStreamInstallResult.Success -> "Installed ${result.plugin.metadata.name}"
-                                            is CloudStreamInstallResult.Error -> result.message
-                                        })
-                                    }
-                                }) { Icon(when { plugin.hasUpdate -> Icons.Rounded.Update; plugin.isInstalled -> Icons.Rounded.CheckCircleOutline; else -> Icons.Rounded.DownloadForOffline },
-                                    if (plugin.hasUpdate) "Update ${plugin.metadata.name}" else if (plugin.isInstalled) "Manage ${plugin.metadata.name}" else "Download ${plugin.metadata.name}") }
+                                ExtensionInlineActions(plugin, state.securityWarningAccepted,
+                                    onConfigure = { configuringPluginId = plugin.metadata.id.value })
                             }
                         }
                         if (plugins.isEmpty()) item { BrowserEmpty(if (selectedRepository?.isRefreshing == true) "Loading extensions…" else "No extensions match your filters. Try clearing search, type or language.") }
@@ -396,4 +376,41 @@ private fun ModernExtensionBrowserEntry(name: String, icon: String?, metadata: S
             if (!error.isNullOrBlank()) Text(error, color = c.error, style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+
+/** All three styles use the same real repository controls. Name/artwork keep the detail-sheet action. */
+@Composable
+private fun ExtensionInlineActions(plugin: CloudStreamPluginItem, securityAccepted: Boolean, onConfigure: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val configurable = rememberExtensionConfigurationAvailable(plugin)
+    if (plugin.isInstalling) {
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    } else if (plugin.isInstalled) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (configurable) IconButton(onClick = onConfigure) {
+                Icon(Icons.Rounded.Settings, "Settings for ${plugin.metadata.name}")
+            }
+            Switch(checked = plugin.enabled,
+                enabled = plugin.verified && plugin.compatibility.isRunnable && plugin.metadata.status.canInstall,
+                onCheckedChange = { CloudStreamRepository.setPluginEnabled(plugin.metadata.id.value, it) },
+                modifier = Modifier.semantics { contentDescription = "Enable ${plugin.metadata.name}" })
+        }
+    } else IconButton(enabled = securityAccepted && plugin.metadata.status.canInstall && plugin.compatibility.isRunnable,
+        onClick = { scope.launch {
+            val result = CloudStreamRepository.installPlugin(plugin.metadata.id.value)
+            NuvioToastController.show(when (result) {
+                is CloudStreamInstallResult.Success -> "Installed ${result.plugin.metadata.name}"
+                is CloudStreamInstallResult.Error -> result.message
+            })
+        } }) { Icon(Icons.Rounded.DownloadForOffline, "Download ${plugin.metadata.name}") }
+}
+
+@Composable
+internal fun rememberExtensionConfigurationAvailable(plugin: CloudStreamPluginItem): Boolean {
+    var available by remember(plugin.metadata.id, plugin.installedVersion, plugin.installedFileHash) { mutableStateOf(false) }
+    LaunchedEffect(plugin.metadata.id, plugin.installedVersion, plugin.installedFileHash, plugin.enabled, plugin.isInstalled) {
+        available = CloudStreamExtensionConfigBridge.supportsConfiguration(plugin)
+    }
+    return available
 }

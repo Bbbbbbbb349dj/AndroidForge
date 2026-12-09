@@ -38,7 +38,7 @@ class ThemeSettingsStorageTest {
         InterfaceStyleRepository.select(InterfaceStyle.Modern)
         InterfaceStyleRepository.restoreOriginal()
         assertEquals(InterfaceStyle.Original, InterfaceStyleRepository.style.value)
-        assertEquals("original", ThemeSettingsStorage.loadInterfaceStyle())
+        assertEquals("classic", ThemeSettingsStorage.loadInterfaceStyle())
         assertEquals(false, ThemeSettingsStorage.loadNavBarGlowEnabled())
     }
 

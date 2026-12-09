@@ -177,6 +177,7 @@ actual fun PlatformPlayerSurface(
             override fun setResizeMode(mode: PlayerResizeMode) {
                 bridge.setResizeMode(when (mode) {
                     PlayerResizeMode.Fit -> 0
+                    PlayerResizeMode.Original -> 3
                     PlayerResizeMode.Fill -> 1
                     PlayerResizeMode.Zoom -> 2
                 })
@@ -525,6 +526,7 @@ actual fun PlatformPlayerSurface(
         bridge.setResizeMode(
             when (resizeMode) {
                 PlayerResizeMode.Fit -> 0
+                    PlayerResizeMode.Original -> 3
                 PlayerResizeMode.Fill -> 1
                 PlayerResizeMode.Zoom -> 2
             }

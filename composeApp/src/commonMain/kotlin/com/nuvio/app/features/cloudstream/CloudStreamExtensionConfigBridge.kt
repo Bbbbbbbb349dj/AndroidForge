@@ -37,12 +37,17 @@ data class CloudStreamPluginConfigSnapshot(
     val preferences: List<CloudStreamPreferenceEntry> = emptyList(),
 )
 
+internal val CloudStreamPluginConfigSnapshot.hasConfiguration: Boolean
+    get() = hasNativeSettings || subProviders.isNotEmpty() || internalSources.any { it.canToggle } || preferences.isNotEmpty()
+
 internal expect object CloudStreamExtensionConfigBridge {
     val isSupported: Boolean
 
     fun preferNuvioSettingsUi(): Boolean
 
     fun setPreferNuvioSettingsUi(enabled: Boolean)
+
+    suspend fun supportsConfiguration(plugin: CloudStreamPluginItem): Boolean
 
     suspend fun inspect(plugin: CloudStreamPluginItem): Result<CloudStreamPluginConfigSnapshot>
 

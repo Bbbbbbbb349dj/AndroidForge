@@ -96,7 +96,7 @@ internal fun subtitleVideoBoundsPx(
             SubtitleVideoBoundsPx(width, width / videoAspectRatio)
         }
 
-        PlayerResizeMode.Fill -> SubtitleVideoBoundsPx(width, height)
+        PlayerResizeMode.Fill, PlayerResizeMode.Original -> SubtitleVideoBoundsPx(width, height)
 
         PlayerResizeMode.Zoom -> if (containerAspectRatio > videoAspectRatio) {
             SubtitleVideoBoundsPx(width, width / videoAspectRatio)

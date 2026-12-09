@@ -784,13 +784,14 @@ private fun ModernSettingsNavigationRow(title: String, description: String?, ico
     iconPainter: Painter?, enabled: Boolean, trailingContent: (@Composable RowScope.() -> Unit)?,
     highlighted: Boolean, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
-    Surface(onClick = onClick, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+    val cinematic = com.nuvio.app.core.ui.isCinematicInterface
+    Surface(onClick = onClick, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(if (cinematic) 6.dp else 12.dp),
         color = if (highlighted) tokens.colors.accent.copy(alpha = .1f) else tokens.colors.surface,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(if (cinematic) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (icon != null) Icon(icon, null, tint = tokens.colors.accent, modifier = Modifier.size(22.dp))
-                else if (iconPainter != null) Icon(iconPainter, null, tint = tokens.colors.accent, modifier = Modifier.size(22.dp))
+                if (!cinematic && icon != null) Icon(icon, null, tint = tokens.colors.accent, modifier = Modifier.size(22.dp))
+                else if (!cinematic && iconPainter != null) Icon(iconPainter, null, tint = tokens.colors.accent, modifier = Modifier.size(22.dp))
                 Text(title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f))
                 trailingContent?.invoke(this)
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = tokens.colors.textMuted, modifier = Modifier.size(20.dp))

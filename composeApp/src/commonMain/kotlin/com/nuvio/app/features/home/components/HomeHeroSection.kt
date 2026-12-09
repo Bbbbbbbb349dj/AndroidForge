@@ -1261,14 +1261,15 @@ private fun ModernHeroContentBlock(
         mutableStateOf(false)
     }
     val logoUrl = item.logo?.takeIf { it.isNotBlank() }
-    val effectiveLogoFraction = if (heroDisplayMode == com.nuvio.app.features.settings.NuvioHeroDisplayMode.Cinematic) {
+    val effectiveLogoFraction = if (com.nuvio.app.core.ui.isCinematicInterface || heroDisplayMode == com.nuvio.app.features.settings.NuvioHeroDisplayMode.Cinematic) {
         (layout.logoWidthFraction * 1.15f).coerceAtMost(0.85f)
     } else {
         layout.logoWidthFraction
     }
 
+    val cinematicStyle = com.nuvio.app.core.ui.isCinematicInterface
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        if (!item.poster.isNullOrBlank()) AsyncImage(item.poster, item.name,
+        if (!cinematicStyle && !item.poster.isNullOrBlank()) AsyncImage(item.poster, item.name,
             Modifier.size(76.dp, 114.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
     Column(
         modifier = Modifier

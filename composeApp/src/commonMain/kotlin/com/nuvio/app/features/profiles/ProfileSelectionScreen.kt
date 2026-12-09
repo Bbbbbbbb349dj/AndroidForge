@@ -728,13 +728,14 @@ private fun ModernProfileAvatarCard(
         profileAvatarImageUrl(profile, avatarItem)
     }
 
+    val cinematic = com.nuvio.app.core.ui.isCinematicInterface
     var center by remember { mutableStateOf(Offset.Zero) }
-    Column(Modifier.width(152.dp).clip(RoundedCornerShape(24.dp))
+    Column(Modifier.width(if (cinematic) 180.dp else 144.dp).clip(RoundedCornerShape(if (cinematic) 6.dp else 16.dp))
         .background(MaterialTheme.colorScheme.surfaceContainer)
         .clickable(enabled = enabled) { onClick(center) }
         .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(104.dp).clip(RoundedCornerShape(24.dp)).background(avatarColor.copy(alpha = .15f))
+        Box(Modifier.size(if (cinematic) 132.dp else 96.dp).clip(RoundedCornerShape(if (cinematic) 4.dp else 16.dp)).background(avatarColor.copy(alpha = .15f))
             .onGloballyPositioned { c -> center = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) },
             contentAlignment = Alignment.Center) {
             if (avatarImageUrl != null) NuvioAsyncImage(avatarImageUrl, profile.name,

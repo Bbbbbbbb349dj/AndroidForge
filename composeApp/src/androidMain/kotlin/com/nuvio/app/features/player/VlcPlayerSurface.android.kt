@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Rational
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -51,7 +52,7 @@ internal fun VlcPlayerSurface(
         LaunchedEffect(session) { error("VLC decoder engine could not initialize: ${session.exceptionOrNull()?.javaClass?.simpleName}") }
         return
     }
-    AndroidView(modifier = modifier, factory = { VLCVideoLayout(it).also(player::attach) },
+    AndroidView(modifier = modifier.clipToBounds(), factory = { VLCVideoLayout(it).also(player::attach) },
         update = { player.setResizeMode(resizeMode) })
     LaunchedEffect(player, playWhenReady) { if (playWhenReady) player.play() else player.pause() }
     LaunchedEffect(player) {
@@ -105,7 +106,8 @@ private class VlcPlaybackSession(
     private var softwareRetry = false
     private var seekPending = initialPosition.coerceAtLeast(0L)
     private var initialNotified = false
-    private var lastResize: PlayerResizeMode? = null
+    private var lastResize = PlayerResizeMode.Fit
+    private var manualZoom = 1f
     private var speed = 1f
     private var volume = 1f
     private var muted = false
@@ -137,12 +139,13 @@ private class VlcPlaybackSession(
                     opening = false; buffering = false
                     progress.tracks(); progress.stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME)
                     applySelections()
+                    applyVideoGeometry()
                     if (seekPending > 0L && player.isSeekable) { player.setTime(seekPending); seekPending = 0L }
                     if (!initialNotified) { initialNotified = true; requestKey?.let { initialHandled(it, initialPosition > 0 && player.isSeekable) } }
                     if (!desiredPlay || !foreground) player.pause()
                     error(null)
                 }
-                MediaPlayer.Event.ESAdded -> applySelections()
+                MediaPlayer.Event.ESAdded -> { applySelections(); applyVideoGeometry() }
                 MediaPlayer.Event.EndReached -> { ended = true; progress.stage(PlaybackStartupStage.COMPLETED) }
                 MediaPlayer.Event.EncounteredError -> if (!softwareRetry) retry() else fail("VLC decoder failed after hardware/software recovery")
             }
@@ -152,6 +155,9 @@ private class VlcPlaybackSession(
     fun attach(layout: VLCVideoLayout) {
         if (closed) return
         view = layout
+        layout.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) applyVideoGeometry()
+        }
         player.attachViews(layout, null, true, false) // SurfaceView + native subtitle surface; no frame copies.
         if (!started) { started = true; open() }
     }
@@ -299,12 +305,30 @@ private class VlcPlaybackSession(
         progress.stage(PlaybackStartupStage.CANCELLED)
     }
     override fun setPlaybackSpeed(speed: Float) { this.speed = speed.coerceIn(.25f, 4f); if (!closed) player.setRate(this.speed) }
-    override fun setResizeMode(mode: PlayerResizeMode) { if (!closed && mode != lastResize) { lastResize = mode; player.setVideoScale(when (mode) {
-        PlayerResizeMode.Fit -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
-        PlayerResizeMode.Fill -> MediaPlayer.ScaleType.SURFACE_FILL
-        PlayerResizeMode.Zoom -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
-    }) } }
-    override fun setVideoZoom(scale: Float) { if (!closed) player.setScale(if (scale <= 1f) 0f else scale.coerceAtMost(4f)) }
+    private fun applyVideoGeometry() {
+        if (closed) return
+        player.setVideoScale(when (lastResize) {
+            PlayerResizeMode.Fit -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
+            PlayerResizeMode.Fill -> MediaPlayer.ScaleType.SURFACE_FILL
+            PlayerResizeMode.Zoom -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
+            PlayerResizeMode.Original -> MediaPlayer.ScaleType.SURFACE_ORIGINAL
+        })
+        view?.let { layout ->
+            layout.scaleX = manualZoom
+            layout.scaleY = manualZoom
+            layout.requestLayout()
+            layout.invalidate()
+        }
+    }
+    override fun setResizeMode(mode: PlayerResizeMode) {
+        if (!closed && mode != lastResize) { lastResize = mode; applyVideoGeometry() }
+    }
+    override fun setVideoZoom(scale: Float) {
+        if (!closed) {
+            val next = scale.coerceIn(.8f, 4f)
+            if (next != manualZoom) { manualZoom = next; applyVideoGeometry() }
+        }
+    }
     override fun getAudioTracks(): List<AudioTrack> {
         if (closed) return emptyList()
         val all = tracks()

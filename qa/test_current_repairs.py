@@ -26,13 +26,13 @@ class CurrentRepairGuards(unittest.TestCase):
                          'request.url.port == origin.port', 'if (sameOrigin &&'):
             self.assertIn(fragment, text)
 
-    def test_modern_is_not_selectable_or_initially_enabled(self):
+    def test_three_styles_are_selectable_with_modern_default(self):
         text = (COMMON / 'features/settings/InterfaceStyleRepository.kt').read_text()
-        self.assertIn('MutableStateFlow(InterfaceStyle.Original)', text)
-        self.assertIn('fun decode(key: String?): InterfaceStyle = Original', text)
-        self.assertFalse((COMMON / 'features/settings/InterfaceStyleSettings.kt').exists())
+        self.assertIn('MutableStateFlow(InterfaceStyle.Modern)', text)
+        for key in ('modern_dark', 'cinematic', 'classic'):
+            self.assertIn('"' + key + '"', text)
         appearance = (COMMON / 'features/settings/AppearanceSettingsPage.kt').read_text()
-        self.assertNotIn('InterfaceStyleSettings(', appearance)
+        self.assertIn('InterfaceStyleSettings(', appearance)
 
     def test_requested_full_video_vignettes_are_removed(self):
         for name in ('PlayerControls.kt', 'PlayerOverlays.kt', 'PlayerOverlayScaffold.kt'):

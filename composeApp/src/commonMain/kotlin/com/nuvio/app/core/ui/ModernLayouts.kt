@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun modernCanvasBrush(): Brush {
     val c = MaterialTheme.nuvio.colors
-    return Brush.verticalGradient(listOf(c.accent.copy(alpha = .035f), Color.Transparent, c.surface.copy(alpha = .18f)))
+    return Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
 }
 
 @Composable
@@ -47,10 +47,10 @@ internal fun ModernChoiceRow(title: String, detail: String? = null, selected: Bo
     leading: @Composable () -> Unit = {}, trailing: @Composable RowScope.() -> Unit = {}) {
     val c = MaterialTheme.nuvio.colors
     Surface(onClick = onClick, enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = 60.dp), shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 60.dp), shape = RoundedCornerShape(ModernDesign.cardRadius),
         color = if (selected) c.accent.copy(alpha = .10f) else c.surfaceCard,
         border = BorderStroke(1.dp, if (selected) c.accent.copy(alpha = .55f) else c.borderSubtle)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.padding(if (isCinematicInterface) 20.dp else 14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             leading()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {

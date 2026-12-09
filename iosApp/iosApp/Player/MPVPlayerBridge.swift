@@ -1783,6 +1783,10 @@ final class MPVPlayerViewController: UIViewController {
         guard mpv != nil else { return }
         setStringProperty("video-unscaled", "no")
         switch mode {
+        case 3: // Original decoded-pixel dimensions
+            setStringProperty("video-unscaled", "yes")
+            setStringProperty("keepaspect", "yes")
+            setStringProperty("panscan", "0.0")
         case 1: // Fill: stretch to the screen without cropping (ignores the aspect ratio)
             setStringProperty("keepaspect", "no")
             setStringProperty("panscan", "0.0")

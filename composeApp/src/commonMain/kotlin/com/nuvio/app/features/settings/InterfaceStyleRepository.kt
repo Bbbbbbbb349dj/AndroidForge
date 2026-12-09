@@ -3,31 +3,33 @@ package com.nuvio.app.features.settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class InterfaceStyle(val key: String) {
-    Modern("modern"), Original("original");
+/** Presentation only. Keys are device-local, independent of account/theme/accent preferences. */
+enum class InterfaceStyle(val key: String, val title: String, val description: String) {
+    Modern("modern_dark", "Modern Dark", "Solid surfaces, compact navigation and a clear, restrained hierarchy."),
+    Cinematic("cinematic", "Cinematic", "Artwork-led browsing, generous poster layouts and prominent titles."),
+    Original("classic", "Classic", "Familiar Nuvio layouts with clearer type and quieter styling.");
     companion object {
-        // Legacy "modern" values are migrated without touching other preferences.
-        fun decode(key: String?): InterfaceStyle = Original
+        fun decode(key: String?): InterfaceStyle = when (key) {
+            "original", "classic" -> Original
+            "cinematic" -> Cinematic
+            else -> Modern // Includes the old modern key and a new installation.
+        }
     }
 }
 
-/** Device-local presentation preference. Never touches accounts, profiles or synced content. */
 object InterfaceStyleRepository {
     private var loaded = false
-    private val selected = MutableStateFlow(InterfaceStyle.Original)
+    private val selected = MutableStateFlow(InterfaceStyle.Modern)
     val style = selected.asStateFlow()
     fun ensureLoaded() {
         if (loaded) return
-        selected.value = InterfaceStyle.Original
-        if (ThemeSettingsStorage.loadInterfaceStyle() != InterfaceStyle.Original.key) {
-            ThemeSettingsStorage.saveInterfaceStyle(InterfaceStyle.Original.key)
-        }
+        selected.value = InterfaceStyle.decode(ThemeSettingsStorage.loadInterfaceStyle())
         loaded = true
     }
     fun select(style: InterfaceStyle) {
         ensureLoaded()
-        ThemeSettingsStorage.saveInterfaceStyle(InterfaceStyle.Original.key)
-        selected.value = InterfaceStyle.Original
+        ThemeSettingsStorage.saveInterfaceStyle(style.key)
+        selected.value = style
     }
     fun restoreOriginal() = select(InterfaceStyle.Original)
 }
