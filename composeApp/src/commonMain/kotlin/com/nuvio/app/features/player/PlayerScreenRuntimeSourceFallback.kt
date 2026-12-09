@@ -124,8 +124,17 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
  * Returns `true` when a fallback was started and the error must not be shown yet.
  */
 internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
-    if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
+    // Alternative files have no verified timeline mapping after playback has begun.
+    // A manual selection/opt-out also wins over a previously queued automatic attempt.
+    if (initialLoadCompleted || !settings.streamAutoPlayFallbackOnFailure ||
+        settings.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL) {
+        sourceFallbackJob?.cancel()
+        sourceFallbackJob = null
+        sourceFallbackStatus = null
+        return false
+    }
+    if (sourceFallbackJob?.isActive == true) return true
     val failedUrl = activeSourceUrl
     if (!sourceFallbackAllowed(
             settings.streamAutoPlayFallbackOnFailure, settings.externalPlayerEnabled,
@@ -159,6 +168,8 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
             while (sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources) {
                 // A manual source/episode change wins, including while no candidate exists.
                 if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
+                if (initialLoadCompleted || !playerSettingsUiState.streamAutoPlayFallbackOnFailure ||
+                    playerSettingsUiState.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL) return@launch
                 val state = PlayerStreamsRepository.sourceState.value
                 val next = nextSourceFallbackCandidate(
                     streams = state.groups.flatMap { it.streams },

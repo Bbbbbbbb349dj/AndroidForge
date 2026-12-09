@@ -132,6 +132,30 @@ class PlayerSourceFallbackTest {
     }
 
     @Test
+    fun manualModeCancelsAnAlreadyQueuedFallback() {
+        val runtime = runtime()
+        val pending = kotlinx.coroutines.Job()
+        runtime.sourceFallbackJob = pending
+        runtime.sourceFallbackStatus = "Switching to backup stream…"
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL)
+        assertFalse(runtime.tryFallbackToNextSourceAfterError("failed"))
+        assertTrue(pending.isCancelled)
+        assertNull(runtime.sourceFallbackJob)
+        assertNull(runtime.sourceFallbackStatus)
+    }
+
+    @Test
+    fun disablingFallbackCancelsAnAlreadyQueuedFallback() {
+        val runtime = runtime()
+        val pending = kotlinx.coroutines.Job()
+        runtime.sourceFallbackJob = pending
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(streamAutoPlayFallbackOnFailure = false)
+        assertFalse(runtime.tryFallbackToNextSourceAfterError("failed"))
+        assertTrue(pending.isCancelled)
+        assertNull(runtime.sourceFallbackJob)
+    }
+
+    @Test
     fun theNextEpisodeAutoPlayPickedStartsTheFallbackOver() {
         val runtime = runtime()
         runtime.sourceFallbackAttempts = 2
