@@ -77,3 +77,31 @@ Release blockers:
 5. No signing/publication until the applicable current-source runtime gates pass.
    Package, signing identity, downloader implementation and existing user files
    are unchanged by this task's source changes.
+
+
+## Immediate build request — build346 candidate
+
+The user explicitly requested packaging immediately, without waiting for the
+remaining implementation/runtime verification. A separate **UNVALIDATED test
+candidate** workflow is authorized for v1.44 / code346. Normal validated-release
+acceptance remains blocked. Same Player330 package and pinned signing identity;
+no uninstall, reset, data clearing or downloader replacement.
+
+Focused host check48376594339 on sourcee961726 passed **28 tests, zero failures,
+errors or skips**, covering all eight required interface/storage/header/geometry
+and CS3 control suites. This is not complete-screen or native-playback acceptance.
+The previous follow-up48372219326 failed host-test compilation because of an
+invalid `assertExists` import; that import has been fixed and the tests passed in
+the focused run.
+
+The first native resize run48374925914 compiled the debug APK and test APK but
+stopped **before installation/tests** with shell exit141 (aapt piped to grep -q
+under pipefail). The harness was corrected; no engine outcome is inferred from
+that run. Corrected native run48377816067 was still running at candidate dispatch.
+All four synthetic resize files were generated locally and their actual metadata
+checked: 16:9, 21:9, 4:3 and encoded-bar video, each with two audio tracks and one
+subtitle track. Synthetic fixture generation is not Android rendering proof.
+
+The APK must be labelled incomplete/unvalidated, with remaining work and exact
+source recorded in TEST_CANDIDATE_STATUS.json. No passing full-suite/native/device
+certification may be inferred from successful compilation/signing.

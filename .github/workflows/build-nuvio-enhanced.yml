@@ -292,8 +292,17 @@ jobs:
     secrets: inherit
 
   build-player330:
-    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk == true) }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk == true && inputs.build_only != true) }}
     uses: ./.github/workflows/build-player330.yml
+    with:
+      backup_recipient: ${{ inputs.recovery_signing_recipient }}
+      playback_validation_run: ${{ inputs.playback_validation_run }}
+      build_only: ${{ inputs.build_only == true }}
+    secrets: inherit
+
+  build-player330-candidate:
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa != true && inputs.player330_apk == true && inputs.build_only == true) }}
+    uses: ./.github/workflows/build-player330-candidate.yml
     with:
       backup_recipient: ${{ inputs.recovery_signing_recipient }}
       playback_validation_run: ${{ inputs.playback_validation_run }}

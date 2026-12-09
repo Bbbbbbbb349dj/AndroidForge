@@ -29,5 +29,12 @@
     "implementation_packaging_status": "success",
     "implementation_packaged_source": "4c65692babdda764279fc7535eaf8534302c1cf9",
     "implementation_optional_tests": "not_run_as_requested"
+  },
+  "user_authorized_test_candidate": {
+    "version_code": 346,
+    "version_name": "1.44",
+    "packaging_allowed": true,
+    "runtime_certified": false,
+    "reason": "User explicitly requested the APK immediately despite remaining implementation/testing. Candidate-only workflow retains package/signature/native checks, skips optional tests/runtime gates and labels the prerelease UNVALIDATED. Normal validated publication remains blocked."
   }
 }
