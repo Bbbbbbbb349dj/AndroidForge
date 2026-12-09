@@ -3,6 +3,10 @@ name: Build pinned-signer Player330 APK
 on:
   workflow_call:
     inputs:
+      playback_validation_run:
+        description: Successful same-source API36 streaming-fix validation run; selects the scoped streaming-fix gate
+        type: string
+        default: ""
       build_only:
         description: Explicit user-authorized unvalidated test build; skip runtime gates, retain signer and package verification
         type: boolean
@@ -12,6 +16,10 @@ on:
         required: true
   workflow_dispatch:
     inputs:
+      playback_validation_run:
+        description: Successful same-source API36 streaming-fix validation run; selects the scoped streaming-fix gate
+        type: string
+        default: ""
       build_only:
         description: Explicit user-authorized unvalidated test build; skip runtime gates, retain signer and package verification
         type: boolean
@@ -37,12 +45,26 @@ jobs:
     timeout-minutes: 70
     env:
       GH_TOKEN: ${{ github.token }}
-      APK_NAME: Nuvio-Player330-v1.42-full-arm64-v8a-release.apk
+      APK_NAME: Nuvio-Player330-v1.43-full-arm64-v8a-release.apk
     steps:
       - uses: actions/checkout@v4
+      - name: Require runtime-backed build345 streaming-fix delivery
+        env:
+          VALIDATION_RUN: ${{ inputs.playback_validation_run }}
+          BUILD_ONLY: ${{ inputs.build_only }}
+        run: |
+          [[ "$VALIDATION_RUN" =~ ^[0-9]+$ ]] && [[ "$BUILD_ONLY" != true ]] || {
+            echo '::error::Build345 requires completed matching streaming-fix runtime validation; build-only publication is not permitted.'
+            exit 1
+          }
       - name: Require matching complete API36 Downloads evidence before signing
-        if: ${{ inputs.build_only != true }}
+        if: ${{ inputs.build_only != true && inputs.playback_validation_run == '' }}
         run: python3 qa/verify_download_release_gate.py
+      - name: Require matching debug and release-D8 API36 streaming-fix and focused download evidence
+        if: ${{ inputs.playback_validation_run != '' }}
+        env:
+          VALIDATION_RUN: ${{ inputs.playback_validation_run }}
+        run: python3 qa/verify_streaming_fix_gate.py --run "$VALIDATION_RUN"
       - name: Record explicitly requested unvalidated build
         if: ${{ inputs.build_only == true }}
         run: echo '::warning::User requested build-only. Full API36 validation is incomplete; publish as an unvalidated prerelease, not a certified fix.'
@@ -144,8 +166,8 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 344
-          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.42
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 345
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.43
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
           org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
@@ -168,7 +190,7 @@ jobs:
               || cargo install cargo-ndk --locked
           fi
       - name: Verify targeted download recovery, notification and batch regressions
-        if: ${{ inputs.build_only != true }}
+        if: ${{ inputs.build_only != true && inputs.playback_validation_run == '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -251,7 +273,7 @@ jobs:
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           package = metadata.splitlines()[0]
           assert "name='com.nuvio.enhanced.player330'" in package
-          assert "versionCode='344'" in package and "versionName='1.42'" in package
+          assert "versionCode='345'" in package and "versionName='1.43'" in package
           assert 'application-debuggable' not in metadata
           assert "native-code: 'arm64-v8a'" in metadata
           with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
@@ -260,15 +282,15 @@ jobs:
               assert any(p.endswith('/libvlc.so') for p in native), 'Embedded VLC native engine missing'
               assert any(p.endswith('/libvlcjni.so') for p in native), 'Embedded VLC JNI missing' 
           PY
-          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.42-source.zip
-          printf 'Source: %s\nVersion: 1.42 (344)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nValidation: build-only=${{ inputs.build_only }}; signature/package/ABI verified; normal path requires matching runtime acceptance, build-only path is unvalidated. See docs/qa/API36_DOWNLOAD_ENGINE_VALIDATION.json\n' "$GITHUB_SHA" > output/BUILD.txt
-          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.42-source.zip > SHA256SUMS.txt)
+          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.43-source.zip
+          printf 'Source: %s\nVersion: 1.43 (345)\nPackage: com.nuvio.enhanced.player330\nSeparate install: not an update to Enhanced or Recovery\nValidation: build-only=${{ inputs.build_only }}; signature/package/ABI verified; streaming validation run=${{ inputs.playback_validation_run }}; see STREAMING_FIX_VALIDATION.json for scoped API36 and focused download evidence, limitations and tested source\n' "$GITHUB_SHA" > output/BUILD.txt
+          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.43-source.zip > SHA256SUMS.txt)
       - name: Package official VideoLAN source and license materials
         run: python3 scripts/package_libvlc_source_materials.py
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
         with:
-          name: Nuvio-Player330-v1.42-full-arm64-v8a-release
+          name: Nuvio-Player330-v1.43-full-arm64-v8a-release
           path: |
             output/*.apk
             output/*source.zip
@@ -279,35 +301,36 @@ jobs:
             output/INSTALL_METADATA.txt
             output/ZIP_ALIGNMENT.txt
             output/NATIVE_ALIGNMENT.txt
+            output/STREAMING_FIX_VALIDATION.json
           compression-level: 0
           retention-days: 30
       - name: Require matching real API36 local playback matrix before publication
-        if: ${{ inputs.build_only != true }}
+        if: ${{ inputs.build_only != true && inputs.playback_validation_run == '' }}
         run: python3 qa/verify_local_playback_gate.py --run 48190283614 --source f2096647aab2345e89accbe169aafe01f0b3855a --wait-seconds 900
       - name: Publish installable APK and matching source
         shell: bash
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          # Nuvio Player330 — 1.42 / build344
+          # Nuvio Player330 — 1.43 / build345
           Install over Player330 without uninstalling to preserve its data. Same pinned signing key and package `com.nuvio.enhanced.player330`; Enhanced and Recovery remain separate.
 
-          - Embedded official VideoLAN org.videolan.android:libvlc-all:3.6.5; no external VLC app. Automatic routes local/downloaded media to VLC and online streaming to Media3. Settings offer Automatic, Media3 and VLC.
-          - Native SurfaceView video/subtitle output without transcoding, frame copying or Nuvio shaders. Compatible hardware decoding with software recovery. Local files/content descriptors are read directly, without redownloading or converting.
-          - Existing Nuvio UI/controllers drive pause/play, seek, speed, audio/subtitle tracks, sidecars, delays, volume, PiP, media session and watch-progress snapshots. Bounded engine recovery covers decoder errors, startup deadlines and sustained severe lag.
-          - Existing downloads, history, package/signing identity and CloudStream/batch downloader are preserved. Install over Player330; never uninstall or clear app data.
-          - User's final instruction was DO NOT TEST. Host/instrumentation/sustained problematic-file playback tests are NOT run. Compilation, native 16KB ELF load alignment and APK archive/signature metadata are build checks, not Android API36 runtime or smooth-playback certification.
+          - Fix for the reported build344 fresh online source-selection crash: resolve nullable resume-position policy outside Compose's remembered deferred-index factory, which now captures only a primitive Boolean. Positive resume positions retain the previous index policy.
+          - Scoped runtime gate: title -> Play -> source selection -> PlayerScreen, null/zero/positive resume, rapid switches, unavailable/malformed sources, VLC/Media3 switching and offline return on headless API36, debug and non-debug release-D8 variants. Focused batch/download resume/recovery regressions must also pass before signing.
+          - The actual build344 NullPointerException trace came from the user's ARM64 device. Synthetic x86_64 baseline tests did not reproduce it; a passed fixed-build emulator regression is not confirmation on that physical device. See STREAMING_FIX_VALIDATION.json for exact evidence and limitations.
+          - Embedded official VideoLAN LibVLC and existing player UI retained. Downloads, downloaded files/history, CloudStream engine, batch and recovery logic are unchanged. Same pinned package/signing identity; never uninstall or clear data.
           - GPLv3 app; LibVLC/JNI LGPL-2.1-or-later; component notices and source offer in APK licenses/libvlc and Settings > About > Licenses. Corresponding application source and upstream source materials accompany the release. Modification/relinking/debugging rights are retained.
 
           Android force-stop suspends automatic work until the user reopens the app; reboot, background quotas and OEM policies can delay execution. Synthetic authorized fixtures do not certify every provider, codec, server, removable-storage provider or physical device. Live/DRM downloads and access restriction bypass are not supported.
           NOTES
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
+          test -s output/STREAMING_FIX_VALIDATION.json
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-build344-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 1.42 build344 — embedded VideoLAN VLC' \
+          gh release create nuvio-player330-build345-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 1.43 build345 — online source startup null-resume fix' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
-            "output/$APK_NAME" output/Nuvio-Player330-v1.42-source.zip output/SHA256SUMS.txt \
-            output/PLAYER330_SIGNING.json output/BUILD.txt output/SIGNATURE.txt \
+            "output/$APK_NAME" output/Nuvio-Player330-v1.43-source.zip output/SHA256SUMS.txt \
+            output/PLAYER330_SIGNING.json output/STREAMING_FIX_VALIDATION.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt \
             output/VideoLAN-LibVLC-3.6.5-source-materials.zip
       - name: Publish build failure details (no optional tests)

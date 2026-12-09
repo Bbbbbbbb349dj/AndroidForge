@@ -21,3 +21,13 @@ No actual crash exception/native backtrace has been captured yet. No root cause 
 Build344 already contains local Java/Kotlin crash persistence (`CrashDiagnostics`). After reproducing, reopen Settings -> Nuvio Enhanced -> System -> Diagnostics -> Copy last crash report. If unavailable, Copy current diagnostics can identify device/settings context but is not a crash backtrace. Native crashes may require Logcat instead.
 
 Next: inspect the initial-navigation run, obtain the user's saved report if the emulator still does not reproduce, fix only an evidenced cause, and rerun playback plus download/batch/resume regressions before signed delivery. Preserve existing package, pinned signing identity and application data; no uninstall/data clear.
+
+## Device trace received and targeted correction
+
+Two user-provided build344 reports now establish a main-thread `NullPointerException`, `Long.longValue()` on null, with the first frame at `ExoPlayerSurface(PlayerEngine.android.kt:653)`. The fatal signature (without provider/browsing history) is recorded in `BUILD344_REPORTED_CRASH_SIGNATURE.json`. This is a Java/Kotlin failure in deferred-index startup, not a captured native VLC fault. The exact release/ART code-generation mechanism behind the originally null-safe-looking inline expression has not been independently proven.
+
+Commit `2fc757283cf120f5d31f5165dc9ad10c2ed76b26` moves the optional resume-position policy to an explicit-null-branch non-Compose function, outside `remember`; the remembered gate factory captures only a primitive Boolean. Null/zero/negative means fresh online playback, positive means resume (same existing index policy). Source changes/positive resume are preserved; no downloader, CloudStream, player controls or offline VLC changes.
+
+Fixed-code validation run **48282505929** is pending/in progress at this update; no outcome is claimed yet. It adds isolated non-debug release-D8 instrumentation alongside debug API36, explicit zero/null/positive resume coverage, and targeted batch/download/recovery host tests. Release-equivalent QA uses a disposable CI signer and a separate `.playbackregression` app ID, never the Player330 identity/key or user data.
+
+Build345 signing/publication will fail closed unless both API36 variant checks and focused download tests pass and production/test sources match the tested revision. The scoped streaming-fix gate explicitly does not claim the older broad full Downloads UI certification. Physical Motorola retesting remains necessary even after synthetic emulator tests pass.

@@ -42,6 +42,10 @@ on:
         required: false
         type: string
         default: ""
+      playback_validation_run:
+        description: Same-source successful headless API36 streaming-fix validation run
+        type: string
+        default: ""
       player330_apk:
         description: "Authorized NEW Player330 package/key, separate from both existing apps; build only"
         required: false
@@ -272,6 +276,7 @@ jobs:
     uses: ./.github/workflows/build-player330.yml
     with:
       backup_recipient: ${{ inputs.recovery_signing_recipient }}
+      playback_validation_run: ${{ inputs.playback_validation_run }}
       build_only: ${{ inputs.build_only == true }}
     secrets: inherit
 
