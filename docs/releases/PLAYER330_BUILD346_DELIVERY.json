@@ -1,0 +1,50 @@
+{
+  "version_name": "1.44",
+  "version_code": 346,
+  "status": "published_user_requested_UNVALIDATED_test_candidate",
+  "source_commit": "f3188e0d8cac5c6763df1436bec55564c103e63a",
+  "build_run": 48379480950,
+  "build_conclusion": "success",
+  "package": "com.nuvio.enhanced.player330",
+  "signer_sha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "apk_size_bytes": 124260521,
+  "apk_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build346-apk/Nuvio-Player330-v1.44-full-arm64-v8a-release.apk",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build346-apk",
+  "binary_checks": [
+    "package/version",
+    "pinned signer/v2/v3",
+    "arm64-only",
+    "native alignment",
+    "embedded VLC/JNI",
+    "source/license materials"
+  ],
+  "installation": "In-place update over Player330 build345. Do not uninstall or clear data.",
+  "focused_host": {
+    "run": 48376594339,
+    "source": "e96172670aec991a1b4986c54e608d7e8a79217a",
+    "tests": 28,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "scope": "focused interface only, not full acceptance"
+  },
+  "native_resize": {
+    "run": 48377816067,
+    "source": "34e7f8f2efebd082c8cb6ea25c1ad84c0189b384",
+    "platform": "headless API36 x86_64",
+    "Media3": "matrix test passed",
+    "AndroidNative": "matrix test passed",
+    "VLC": "startup readiness condition timed out; cause untriaged",
+    "Libmpv": "native geometry assertion wait timed out; cause untriaged",
+    "whole_matrix": "failed; NOT native/physical-device certification"
+  },
+  "remaining": [
+    "Complete screen-by-screen three-style layout polish and feature-parity/runtime acceptance",
+    "Diagnose VLC and libmpv native resize matrix failures",
+    "Real installed CS3 configuration/toggle/restart/update verification",
+    "Triage earlier full-host 125 failures out of 2645 tests",
+    "Encoded-bar automatic detection not implemented; explicit manual cropping only"
+  ],
+  "runtime_certified": false,
+  "optional_tests_in_candidate_build": "skipped as explicitly requested; package/signature/native checks retained"
+}

@@ -105,3 +105,18 @@ subtitle track. Synthetic fixture generation is not Android rendering proof.
 The APK must be labelled incomplete/unvalidated, with remaining work and exact
 source recorded in TEST_CANDIDATE_STATUS.json. No passing full-suite/native/device
 certification may be inferred from successful compilation/signing.
+
+
+## Build346 delivered — still unvalidated
+
+Signed build48379480950 succeeded on sourcef3188e0. The published ARM64 APK is
+124260521 bytes, v1.44/code346, same pinned Player330 package and signer. See
+`docs/releases/PLAYER330_BUILD346_DELIVERY.json` for the direct link and evidence.
+
+Corrected headless API36 resize run48377816067 subsequently produced **two
+passing and two failing engine matrix tests** on source34e7f8f: Media3 and Android
+native passed; VLC timed out waiting for startup readiness, and libmpv timed out
+waiting for the expected native geometry. The failure causes have not yet been
+triaged; these are not claims that all VLC playback or all mpv resize is broken.
+No complete resize-matrix or physical-device certification is established. This
+does not block the separately and explicitly requested unvalidated candidate.
