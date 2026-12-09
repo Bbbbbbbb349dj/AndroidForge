@@ -42,6 +42,20 @@
     "apk_packaging_allowed": false,
     "previous_build346_waiver_applies_to_this_expansion": false,
     "required": "Full requested implementation and verified host/API36/runtime/regression evidence; not compilation alone",
-    "ledger": "docs/INTELLIGENT_EXPANSION_IMPLEMENTATION.md"
+    "ledger": "docs/INTELLIGENT_EXPANSION_IMPLEMENTATION.md",
+    "completion_sequence": [
+      "Complete implementation and requested functional validation",
+      "Report completion, actual results and remaining limitations",
+      "Only then build the signed APK"
+    ],
+    "current_full_host": {
+      "run": 48395517212,
+      "source": "2ba81dc81973ad7badda034ced1a029fc3fedb92",
+      "tests": 2712,
+      "failures": 122,
+      "errors": 0,
+      "skipped": 1,
+      "packaging_gate": "blocked"
+    }
   }
 }

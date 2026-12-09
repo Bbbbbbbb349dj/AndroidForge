@@ -2,31 +2,82 @@
 
 ## Current verified status
 
-**Partial implementation, not release-ready. No new signed APK for this expansion.**
+**Partial implementation, not release-ready. No new signed expansion APK.**
 
-Tested implementation source: `f00c52b8326cb7327b0c38b5745437c53be8f48a`.
-The historical notes below describe earlier attempts; the following supersedes
-those earlier pending-test statuses:
+Latest implementation: `6a6c7c4fd14105d8d7ecc82f3c2421a48acda5b6`.
+Latest full-host/API36 tested source: `2ba81dc81973ad7badda034ced1a029fc3fedb92`.
 
-- [Focused host run48388713750](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48388713750):
-  **54 tests, 0 failures, 0 errors, 0 skips**; all 13 required suites present.
-  Includes 15 identity/cache/codec tests, three-style badge semantics, reactive
-  emissions, real Android preference reload/isolation and seven end-time tests.
-  This is NOT a full-suite pass. Overall QA still has the listed historical
-  Python guard failures; lint was in progress when this record was written.
-- [Headless API36 run48387235361](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48387235361):
-  **SUCCESS, 1 instrumentation test**, 7.278 seconds. Real local Library saves,
-  moves/removals, two synchronized shared posters, all three styles, overflow,
-  Appearance toggle and repository-memory reload from persisted data passed.
-  Disposable debug package only; no captures/viewer/user-app operations.
-- Local: **4/4** new architecture guards and **15/15** signer/install/VLC-helper/
-  retained-body regression guards. These do not certify an actual new APK.
-- Full-app feature completion, every-screen navigation, remaining playback fixes,
-  native media regressions, leak/scroll profiling and physical-device acceptance
-  are still outstanding. The API36 result does not certify those areas.
+- Focused host run48394952091 / source12de957: **83 tests, zero failures/errors/skips**.
+  Includes 18 discovery-engine, four Android persistence, one three-style feedback,
+  six poster playback/share policy tests and prior badge/end-time/style regressions.
+  Overall run was cancelled during lint by its replacement; host success is not
+  overall QA acceptance.
+- Full host run48395517212 / source2ba81dc: **2712 tests, 122 failures, zero errors,
+  one skipped**. Two new global-exclusion projection tests passed, as did the
+  discovery/actions suites. The 122 failures remain release blockers; see
+  `docs/INTELLIGENT_EXPANSION_FULL_HOST_TRIAGE.md` for exact suite counts.
+- Headless API36 run48395511417 / source2ba81dc: **SUCCESS, two instrumentation
+  tests, 9.993 seconds**. Badge mutation/style/toggle/reload semantics and actual
+  Android permanent-exclusion/crosswalk/reload/positive-feedback/manual-restore
+  storage behavior passed. Disposable debug package only; no captures/viewer.
+- Local source guards: **57/57**. Signer/install/VLC-helper/Classic guards: **15/15**;
+  nullable-download-total runtime-wiring source check: **1/1**. These are not APK
+  signing, installed sharing-app, playback/download or physical-device proof.
+- Source d2eda3b additionally pauses discovery during profile changes, reloads
+  favourite people before resuming, and records numeric native timeout diagnostics
+  without increasing timeouts or claiming decoder fixes. Focused host48397401347
+  and native resize48397407414 are pending result collection.
+- Follow-ups7890334/e5ba78b/72c423e additionally apply exclusions to discovery
+  catalogue navigation while keeping explicit Search/Library accessible, and
+  prevent automatic alternative-file replacement after playback starts without
+  a verified timeline mapping. Manual/disable wins before and after suspended
+  source resolution; two queued-cancellation tests were added. These follow-ups
+  are not yet validated; run48398556993 includes the **entire** source fallback
+  suite, including its known unresolved engine-priority assertion. No failing
+  test was excluded to make the focused result green.
+- iOS storage/share actuals are implemented but not compiled/runtime-verified here.
 
-Machine-readable evidence and the outstanding implementation/limitations list:
-`docs/INTELLIGENT_EXPANSION_TEST_RESULTS.json`.
+Machine-readable evidence: `docs/INTELLIGENT_EXPANSION_TEST_RESULTS.json`.
+All requested remaining features, full navigation, physical/native media,
+leak/scroll profiling and unresolved test failures still block packaging.
+
+## Implemented discovery and shared actions (acceptance still partial)
+
+- Profile-local serialized feedback, preferences and separate permanent exclusions.
+  More/Less/Not interested never implicitly restore a permanent exclusion. Manual
+  restoration is available in Settings → Content Discovery → Recommendations and
+  exclusions. Corrupt/unavailable storage fails closed rather than overwriting
+  exclusions; failed saves surface an error. Mutations run off the UI thread and
+  queued commands are profile-guarded.
+- Deterministic relevance points/explanations from available Library, watched and
+  progress metadata, genres/languages/cast/directors/favourite people and feedback.
+  No random relevance percentages or fabricated popularity/compatibility values.
+  Candidate scope is explicitly **loaded Home catalogues**, not a global service.
+- Mood/genre/language/available-time filters, rewatch opt-in, Surprise Me, and
+  Hidden Gems requiring reported rating/vote counts and below-loaded-median votes.
+  Unknown runtime does not satisfy a time filter. Cached metadata comes from
+  existing Details fetches; no per-poster network metadata crawl was introduced.
+- Opt-in additive Home For You/Hidden Gems rows. Default Home order is retained.
+  Precomputed reactive stable-ID exclusion lookup filters existing Home discovery
+  and related-title rails/catalogues. Direct Search/Library/collection browsing
+  and Continue Watching remain accessible rather than deleting the user's data.
+- Shared poster sheet now has real Play/Resume and download-source routing through
+  existing availability/offline/stream selection policy, watched/unwatched, native
+  public-title sharing, feedback, progress, dynamic memberships and list management.
+  Series actions reuse released-episode policy; unknown/unavailable episodes are
+  not invented. The Download action chooses a source, not an instant download.
+  Arbitrary manual collection/folder add/remove and all bespoke poster paths are
+  **not yet complete**.
+
+### Source-guard maintenance boundaries
+
+The earlier 56-test source run with four failures/two errors is preserved below
+as historical evidence. Current guards reflect explicitly superseded requirements:
+VLC must be embedded, not removed; package selection has two explicit opt-ins;
+pinned recovery signing must fail closed without generating a replacement.
+Two truncated historical UI XML captures are unchanged and explicitly SHA256-pinned,
+not repaired, fabricated, deleted or treated as complete runtime resources.
+Source checks passing does not waive the 122 full-host or native failures.
 
 
 This request supersedes the previous build346 build-now waiver. **No APK for this
