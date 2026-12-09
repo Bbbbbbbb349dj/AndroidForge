@@ -60,11 +60,6 @@ jobs:
       - name: Require matching complete API36 Downloads evidence before signing
         if: ${{ inputs.build_only != true && inputs.playback_validation_run == '' }}
         run: python3 qa/verify_download_release_gate.py
-      - name: Require matching debug and release-D8 API36 streaming-fix and focused download evidence
-        if: ${{ inputs.playback_validation_run != '' }}
-        env:
-          VALIDATION_RUN: ${{ inputs.playback_validation_run }}
-        run: python3 qa/verify_streaming_fix_gate.py --run "$VALIDATION_RUN"
       - name: Record explicitly requested unvalidated build
         if: ${{ inputs.build_only == true }}
         run: echo '::warning::User requested build-only. Full API36 validation is incomplete; publish as an unvalidated prerelease, not a certified fix.'
@@ -287,6 +282,11 @@ jobs:
           (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.43-source.zip > SHA256SUMS.txt)
       - name: Package official VideoLAN source and license materials
         run: python3 scripts/package_libvlc_source_materials.py
+      - name: Require matching debug and release-D8 API36 streaming-fix and focused download evidence
+        if: ${{ inputs.playback_validation_run != '' }}
+        env:
+          VALIDATION_RUN: ${{ inputs.playback_validation_run }}
+        run: python3 qa/verify_streaming_fix_gate.py --run "$VALIDATION_RUN"
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
         with:
