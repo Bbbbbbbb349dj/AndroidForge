@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 /** Cheap, cached-by-Compose surface layering. No image capture, blur or full-screen animation. */
 @Composable
 internal fun modernCanvasBrush(): Brush {
-    val c = MaterialTheme.nuvio.colors
     return Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
 }
 

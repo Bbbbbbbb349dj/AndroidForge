@@ -388,7 +388,7 @@ private fun ExtensionInlineActions(plugin: CloudStreamPluginItem, securityAccept
         CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
     } else if (plugin.isInstalled) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (configurable) IconButton(onClick = onConfigure) {
+            if (configurable) IconButton(enabled = plugin.enabled, onClick = onConfigure) {
                 Icon(Icons.Rounded.Settings, "Settings for ${plugin.metadata.name}")
             }
             Switch(checked = plugin.enabled,

@@ -35,20 +35,14 @@ object ModernDesign {
     val controlRadius = 14.dp
     val minTouch = 48.dp
     const val motionMillis = 180
-    fun colors(base: ColorScheme): ColorScheme {
-        val light = base.background.luminance() > .5f
-        val background = if (light) Color(0xFFF6F4EF) else if (base.background == Color.Black) Color.Black else Color(0xFF0D1119)
-        val surface = if (light) Color(0xFFFFFEFB) else Color(0xFF171E29)
-        val elevated = if (light) Color(0xFFEDEAE3) else Color(0xFF222C3B)
-        return base.copy(background = background, surface = surface, surfaceVariant = elevated,
-            surfaceContainerLowest = background, surfaceContainerLow = surface,
-            surfaceContainer = surface, surfaceContainerHigh = elevated, surfaceContainerHighest = elevated,
-            onBackground = if (light) Color(0xFF172234) else Color(0xFFF1F4FA),
-            onSurface = if (light) Color(0xFF172234) else Color(0xFFF1F4FA),
-            onSurfaceVariant = if (light) Color(0xFF566174) else Color(0xFFA8B4C7),
-            outline = if (light) Color(0xFFBCC3CD) else Color(0xFF455268),
-            outlineVariant = if (light) Color(0xFFDADDE2) else Color(0xFF303D50))
-    }
+    /** Style affects hierarchy/geometry, not the user's chosen palette or accents. */
+    fun colors(base: ColorScheme): ColorScheme = base.copy(
+        surfaceContainerLowest = base.background,
+        surfaceContainerLow = base.surface,
+        surfaceContainer = base.surface,
+        surfaceContainerHigh = base.surfaceVariant,
+        surfaceContainerHighest = base.surfaceVariant,
+    )
     fun tokens(original: NuvioThemeTokens, scheme: ColorScheme): NuvioThemeTokens = original.copy(
         colors = original.colors.copy(background = scheme.background, surface = scheme.surface,
             surfaceCard = scheme.surfaceContainer, surfaceElevated = scheme.surfaceContainerHigh,

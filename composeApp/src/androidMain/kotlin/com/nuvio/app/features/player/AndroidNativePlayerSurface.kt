@@ -125,18 +125,9 @@ internal fun AndroidNativePlayerSurface(
             val width = player.videoWidth
             val height = player.videoHeight
             if (width <= 0 || height <= 0 || view.width <= 0 || view.height <= 0) return
-            val horizontal = view.width.toFloat() / width
-            val vertical = view.height.toFloat() / height
-            val scale = when (selectedResize) {
-                PlayerResizeMode.Zoom -> maxOf(horizontal, vertical)
-                PlayerResizeMode.Original -> 1f
-                else -> minOf(horizontal, vertical)
-            }
+            val rendered = videoRenderSize(width.toFloat(), height.toFloat(), view.width.toFloat(), view.height.toFloat(), selectedResize, manualZoom)
             val matrix = Matrix()
-            matrix.setScale(
-                (if (selectedResize == PlayerResizeMode.Fill) 1f else width * scale / view.width) * manualZoom,
-                (if (selectedResize == PlayerResizeMode.Fill) 1f else height * scale / view.height) * manualZoom,
-                view.width / 2f, view.height / 2f)
+            matrix.setScale(rendered.width / view.width, rendered.height / view.height, view.width / 2f, view.height / 2f)
             view.setTransform(matrix)
         }
         DisposableEffect(player) {

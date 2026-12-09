@@ -860,7 +860,7 @@ internal fun OriginalCloudStreamPluginCard(
                 )
                 if (plugin.isInstalled && configurable) {
                     IconButton(
-                        enabled = plugin.verified && plugin.compatibility.isRunnable,
+                        enabled = plugin.enabled && plugin.verified && plugin.compatibility.isRunnable,
                         onClick = {
                             if (CloudStreamExtensionConfigBridge.isSupported && useNuvioSettingsUi) {
                                 onOpenConfig()
@@ -2410,7 +2410,7 @@ private fun ModernCloudStreamPluginCard(
                 )
                 if (plugin.isInstalled && configurable) {
                     IconButton(
-                        enabled = plugin.verified && plugin.compatibility.isRunnable,
+                        enabled = plugin.enabled && plugin.verified && plugin.compatibility.isRunnable,
                         onClick = {
                             if (CloudStreamExtensionConfigBridge.isSupported && useNuvioSettingsUi) {
                                 onOpenConfig()

@@ -1,0 +1,31 @@
+package com.nuvio.app.features.player
+
+import kotlin.test.*
+
+class VideoResizeGeometryTest {
+    @Test fun fitCoverAndStretchForWideUltrawideAndFourThreeInBothOrientations() {
+        listOf(1920f to 1080f, 2520f to 1080f, 1440f to 1080f).forEach { (w,h) ->
+            listOf(1920f to 1080f, 1080f to 1920f).forEach { (vw,vh) ->
+                val fit = videoRenderSize(w,h,vw,vh,PlayerResizeMode.Fit)
+                val cover = videoRenderSize(w,h,vw,vh,PlayerResizeMode.Zoom)
+                val stretch = videoRenderSize(w,h,vw,vh,PlayerResizeMode.Fill)
+                assertTrue(fit.width <= vw + .1f && fit.height <= vh + .1f)
+                assertTrue(cover.width >= vw - .1f && cover.height >= vh - .1f)
+                assertEquals(w/h, fit.width/fit.height, .001f)
+                assertEquals(w/h, cover.width/cover.height, .001f)
+                assertEquals(VideoRenderSize(vw,vh), stretch)
+                if (w/h != vw/vh) assertTrue(cover.width > fit.width || cover.height > fit.height)
+                assertEquals(VideoRenderSize(w,h), videoRenderSize(w,h,vw,vh,PlayerResizeMode.Original))
+            }
+        }
+    }
+    @Test fun gestureCropWorksEvenWithLetterboxPixelsEncodedIntoSameAspectFrame() {
+        val before = videoRenderSize(1920f,1080f,1920f,1080f,PlayerResizeMode.Zoom)
+        val after = videoRenderSize(1920f,1080f,1920f,1080f,PlayerResizeMode.Zoom,1.35f)
+        assertEquals(1920f, before.width)
+        assertTrue(after.width > 1920f && after.height > 1080f)
+    }
+    @Test fun unknownGeometryDoesNotEmitNanTransforms() {
+        assertEquals(VideoRenderSize(0f,0f), videoRenderSize(0f,0f,1920f,1080f,PlayerResizeMode.Zoom))
+    }
+}

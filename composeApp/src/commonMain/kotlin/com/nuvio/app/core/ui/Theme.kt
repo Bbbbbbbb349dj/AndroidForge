@@ -236,15 +236,18 @@ fun NuvioTheme(
     InterfaceStyleRepository.ensureLoaded()
     val interfaceStyle by InterfaceStyleRepository.style.collectAsState()
     val modern = interfaceStyle != InterfaceStyle.Original
-    val palette = remember(appTheme, customFirst, customSecond, catppuccinAccent) {
+    val explicitTheme by com.nuvio.app.features.settings.ThemeSettingsRepository.selectedThemePreference.collectAsState()
+    // A fresh installation starts dark; an explicitly chosen palette (including White) always wins.
+    val effectiveAppTheme = if (modern && explicitTheme == null && appTheme == AppTheme.WHITE) AppTheme.GRAPHITE else appTheme
+    val palette = remember(effectiveAppTheme, customFirst, customSecond, catppuccinAccent) {
         ThemeColors.getColorPalette(
-            theme = appTheme,
+            theme = effectiveAppTheme,
             customFirst = customFirst,
             customSecond = customSecond,
             catppuccinAccent = catppuccinAccent,
         )
     }
-    val animatedVisuals = rememberAnimatedThemeVisuals(appTheme, customFirst, customSecond)
+    val animatedVisuals = rememberAnimatedThemeVisuals(effectiveAppTheme, customFirst, customSecond)
     val originalColorScheme = buildColorScheme(palette, amoled = amoled)
     val colorScheme = if (modern) ModernDesign.colors(originalColorScheme) else originalColorScheme
     val originalTokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = originalColorScheme)
@@ -267,7 +270,7 @@ fun NuvioTheme(
         LocalNuvioThemeTokens provides tokens,
         LocalNuvioTypeScale provides NuvioTypeTokens,
         LocalRippleConfiguration provides rippleConfig,
-        LocalAppTheme provides appTheme,
+        LocalAppTheme provides effectiveAppTheme,
         LocalThemePalette provides palette,
         LocalAnimatedThemeVisuals provides animatedVisuals,
     ) {
