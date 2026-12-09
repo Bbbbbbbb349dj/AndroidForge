@@ -26,7 +26,8 @@ Latest full-host/API36 tested source: `2ba81dc81973ad7badda034ced1a029fc3fedb92`
 - Source d2eda3b additionally pauses discovery during profile changes, reloads
   favourite people before resuming, and records numeric native timeout diagnostics
   without increasing timeouts or claiming decoder fixes. Focused host48397401347
-  and native resize48397407414 are pending result collection.
+  was cancelled by its current-source replacement before host counts were published;
+  it is not passing evidence. Native resize48397407414 remains pending result collection.
 - Follow-ups7890334/e5ba78b/72c423e additionally apply exclusions to discovery
   catalogue navigation while keeping explicit Search/Library accessible, and
   prevent automatic alternative-file replacement after playback starts without

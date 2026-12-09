@@ -341,11 +341,6 @@
   },
   "pending_runs": [
     {
-      "run": 48397401347,
-      "source": "d2eda3bfc4d90644adc83439475f17680bd29b85",
-      "scope": "focused host including profile-lifecycle changes; result not yet collected"
-    },
-    {
       "run": 48397407414,
       "source": "d2eda3bfc4d90644adc83439475f17680bd29b85",
       "scope": "headless all-engine resize with numeric timeout diagnostics; result not yet collected"
@@ -385,5 +380,11 @@
   "unverified_followups": [
     "7890334: exclusion projection also applies to addon/CloudStream discovery catalogue navigation, but explicit search/library remain accessible; one new route policy test",
     "e5ba78b/72c423e: reject unverified active-timeline alternative fallback and honor Manual/disable during queued/suspended source resolution; two new cancellation tests; native/end-to-end recovery not verified"
-  ]
+  ],
+  "superseded_run": {
+    "run": 48397401347,
+    "source": "d2eda3bfc4d90644adc83439475f17680bd29b85",
+    "conclusion": "cancelled by current-source replacement before host counts were published",
+    "test_pass_claim": false
+  }
 }
