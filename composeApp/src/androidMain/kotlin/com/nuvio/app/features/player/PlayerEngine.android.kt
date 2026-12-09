@@ -69,6 +69,7 @@ import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -482,6 +483,9 @@ private fun ExoPlayerSurface(
     val subtitleStyleGuard = remember { SubtitleStyleGuard() }
     // Player Core v2: finite decoder ladder — one re-prepare per rung, per source.
     var decoderRetryCount by remember(playerSourceKey) { mutableStateOf(0) }
+    // An audio sink/decoder failure must not consume the video recovery ladder.
+    var stereoAudioRecovery by remember(playerSourceKey) { mutableStateOf(false) }
+    var audioSinkStartedAtMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
     var fallbackStartPositionMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
     var initializedVideoDecoderName by remember(playerSourceKey) { mutableStateOf<String?>(null) }
     var initializedAudioDecoderName by remember(playerSourceKey) { mutableStateOf<String?>(null) }
@@ -497,10 +501,10 @@ private fun ExoPlayerSurface(
         2 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
         else -> playerSettings.decoderPriority
     }
-    val effectiveTunneling = playerSettings.tunnelingEnabled && decoderRetryCount == 0
+    val effectiveTunneling = playerSettings.tunnelingEnabled && decoderRetryCount == 0 && !stereoAudioRecovery
     val forceSoftwareVideo = decoderRetryCount == 1
-    val volumeBoostAudioProcessor = remember(playerSourceKey) {
-        PlayerOutputAudioProcessor(stereoDownmixEnabled = !playerSettings.androidAudioPassthroughEnabled)
+    val volumeBoostAudioProcessor = remember(playerSourceKey, stereoAudioRecovery) {
+        PlayerOutputAudioProcessor(stereoDownmixEnabled = stereoAudioRecovery || !playerSettings.androidAudioPassthroughEnabled)
     }
 
     // Subtitle catalog updates must not replace the media item and re-prepare the video.
@@ -732,6 +736,7 @@ private fun ExoPlayerSurface(
         useYoutubeChunkedPlayback,
         effectiveDecoderPriority,
         decoderRetryCount,
+        stereoAudioRecovery,
         initialPositionRequestKey,
         liveStream,
         videoEffectsNeeded,
@@ -750,6 +755,7 @@ private fun ExoPlayerSurface(
         // down to a clean 2.0, so dialogue keeps its level against music and effects.
         val bluetoothOutput = context.isMediaOutputBluetooth()
         val audioDownmix = when {
+            stereoAudioRecovery -> FfmpegAudioDownmix(channels = AudioOutputChannels.CHANNELS_2_0, normalize = true)
             bluetoothOutput -> FfmpegAudioDownmix(
                 channels = AudioOutputChannels.CHANNELS_2_0,
                 normalize = !playerSettings.maintainOriginalAudioOnDownmix,
@@ -769,12 +775,12 @@ private fun ExoPlayerSurface(
             },
             shouldStripSdhProvider = { currentSubtitleStyle.stripSdh },
             volumeBoostAudioProcessor = volumeBoostAudioProcessor,
-            audioPassthroughEnabled = playerSettings.androidAudioPassthroughEnabled,
+            audioPassthroughEnabled = playerSettings.androidAudioPassthroughEnabled && !stereoAudioRecovery,
             nightModeProvider = nightMode::get,
             audioDelayUsProvider = audioDelayUs::get,
             audioAmplificationDbProvider = audioAmplificationDb::get,
             audioDownmix = audioDownmix,
-            preferAppAudioDecoder = bluetoothOutput || decoderRetryCount > 0,
+            preferAppAudioDecoder = bluetoothOutput || stereoAudioRecovery,
             forceSoftwareVideo = forceSoftwareVideo,
             centerMixLevelDbProvider = centerMixLevelDb::get,
             onFfmpegAudioRenderer = ffmpegAudioRenderer::set,
@@ -793,7 +799,7 @@ private fun ExoPlayerSurface(
             .setEnableDecoderFallback(true)
             .setMediaCodecSelector(if (decoderRetryCount >= 2) MediaCodecSelector { mime, secure, tunnel ->
                 PlaybackCodecRegistry.get(context).selector.getDecoderInfos(mime, secure, tunnel)
-                    .sortedBy { if (it.softwareOnly) 0 else 1 }
+                    .let { codecs -> if (MimeTypes.isVideo(mime)) codecs.sortedBy { if (it.softwareOnly) 0 else 1 } else codecs }
             } else PlaybackCodecRegistry.get(context).selector)
             .setMapDV7ToHevc(playerSettings.mapDV7ToHevc)
 
@@ -1215,14 +1221,33 @@ private fun ExoPlayerSurface(
             if (startupProgress.snapshot().terminal) return
             // Initial streaming/local renderer configuration and actual decoder-error
             // recovery are shared. Network/read failures never enter this ladder.
-            val decoderClassFailure = error.isDecoderFailure() ||
-                (error.localizedMessage ?: error.message)?.contains(
-                    Regex(
-                        "decod|codec|renderer|MediaCodec|OMX|c2\\.|libgav1|unsupported (video|audio|mime)|video format|format not supported",
-                        RegexOption.IGNORE_CASE,
-                    ),
-                ) == true
+            val rendererError = error as? ExoPlaybackException
+            val audioFailure = error.findCause<AudioSink.InitializationException>() != null ||
+                error.findCause<AudioSink.ConfigurationException>() != null ||
+                error.findCause<AudioSink.WriteException>() != null ||
+                rendererError?.rendererFormat?.sampleMimeType?.let(MimeTypes::isAudio) == true ||
+                rendererError?.rendererName?.contains("Audio", ignoreCase = true) == true
+            if (audioFailure && !stereoAudioRecovery) {
+                // Preserve the chosen language, decode AAC/other audio to PCM, and rebuild
+                // AudioTrack for stereo. No global setting or video codec change is needed.
+                pendingAudioTrackSelection.clear()
+                exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
+                fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                audioSinkStartedAtMs = null
+                stereoAudioRecovery = true
+                InAppLogger.warn("ExoPlayer/Android", "Audio recovery code=${error.errorCodeName} " +
+                    "channels=${exoPlayer.audioFormat?.channelCount} sampleRate=${exoPlayer.audioFormat?.sampleRate} " +
+                    "PCM=stereo passthrough=false; videoAttempt=$decoderRetryCount")
+                startupProgress.decoderRetry()
+                latestOnError.value(null)
+                return
+            }
+            // Never reinterpret audio sink failures or generic buffering/source errors
+            // as HEVC/MediaCodec video initialization failures.
+            val decoderClassFailure = error.isDecoderFailure() && !audioFailure
             if (decoderRetryCount < 2 && decoderClassFailure) {
+                pendingAudioTrackSelection.clear()
+                exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
                 val nextMode = if (decoderRetryCount == 0) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                 decoderRetryCount++
                 Log.w(
@@ -1468,8 +1493,8 @@ private fun ExoPlayerSurface(
                 exoPlayer.logSelectedPlaybackDetails("onTracksChanged")
                 pendingAudioTrackSelection.firstOrNull()?.let { selection ->
                     if (tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO }) {
-                        pendingAudioTrackSelection.clear()
                         val restored = exoPlayer.restoreTrackSelection(selection)
+                        if (restored) pendingAudioTrackSelection.clear()
                         Log.d(TAG, "onTracksChanged: restored pending audio selection=$restored")
                     }
                 }
@@ -1541,6 +1566,27 @@ private fun ExoPlayerSurface(
                     "audioDecoder=$decoderName acceleration=${decoderName.decoderAccelerationHint()} initMs=$initializationDurationMs",
                 )
                 dispatchExoPlayerSnapshot()
+            }
+
+            override fun onAudioInputFormatChanged(
+                eventTime: AnalyticsListener.EventTime,
+                format: Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
+            ) {
+                InAppLogger.info("ExoPlayer/Android", "audioFormat mime=${format.sampleMimeType} " +
+                    "codecs=${format.codecs} channels=${format.channelCount} sampleRate=${format.sampleRate} " +
+                    "language=${format.language} stereoRecovery=$stereoAudioRecovery")
+            }
+
+            override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+                if (audioSinkStartedAtMs == null) {
+                    audioSinkStartedAtMs = SystemClock.elapsedRealtime()
+                    InAppLogger.info("ExoPlayer/Android", "Audio sink advancing stereoRecovery=$stereoAudioRecovery")
+                }
+            }
+
+            override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
+                InAppLogger.warn("ExoPlayer/Android", "Audio sink error (not video decoder): ${InAppLogger.throwableSummary(audioSinkError)}")
             }
 
             override fun onLoadError(
@@ -1755,10 +1801,26 @@ private fun ExoPlayerSurface(
                 override fun startupDeadline(): PlaybackStartupDeadline? = startupProgress.deadline()
                 override fun retry() {
                     if (startupProgress.snapshot().stage == PlaybackStartupStage.CANCELLED) return
-                    val stalledAt = startupProgress.snapshot().stage
+                    val observed = startupProgress.snapshot()
+                    val stalledAt = observed.stage
+                    if (isLocalFileSource && !stereoAudioRecovery &&
+                        observed.videoDecoderInitializedAtMs != null && audioSinkStartedAtMs == null &&
+                        (exoPlayer.audioFormat?.channelCount ?: 0) > 2 &&
+                        stalledAt in setOf(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME, PlaybackStartupStage.BUFFERING)) {
+                        pendingAudioTrackSelection.clear()
+                        exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
+                        fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        stereoAudioRecovery = true
+                        InAppLogger.warn("ExoPlayer/Android", "Startup stalled with video initialized and multichannel audio not advancing; trying stereo PCM, not claiming video decoder failure")
+                        startupProgress.decoderRetry()
+                        latestOnError.value(null)
+                        return
+                    }
                     if (isLocalFileSource && decoderRetryCount < 2 && stalledAt in setOf(
                         PlaybackStartupStage.INITIALIZING_DECODER, PlaybackStartupStage.WAITING_FOR_FIRST_FRAME,
                     )) {
+                        pendingAudioTrackSelection.clear()
+                        exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
                         fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                         decoderRetryCount++
                         startupProgress.decoderRetry()
@@ -4673,6 +4735,7 @@ private fun ExoPlayer.selectTrackByPredicate(
         Log.d(TAG, "selectTrack: found group at idx=$idx, format.id=${format.id}, lang=${format.language}, label=${format.label}")
         trackSelectionParameters = trackSelectionParameters
             .buildUpon()
+            .setTrackTypeDisabled(trackType, false)
             .setOverrideForType(
                 TrackSelectionOverride(group.mediaTrackGroup, listOf(0))
             )

@@ -80,9 +80,14 @@ internal class PlaybackStartupProgress(sessionId: Long, private val clock: () ->
     }
 
     fun decoder(video: Boolean? = null, initializedAtMs: Long = clock()) {
-        // A late audio callback is not evidence that video initialization restarted.
-        // Keep the observed ready/no-frame phase until an actual rendered frame arrives.
-        if (snapshot().stage != PlaybackStartupStage.WAITING_FOR_FIRST_FRAME) stage(PlaybackStartupStage.INITIALIZING_DECODER)
+        // Initialization callbacks signal completion, not a still-hung video codec.
+        // Once video is initialized, audio callbacks must not regress to decoder startup.
+        // WAITING_FOR_FIRST_FRAME retains the same 15-second phase budget; no fake frame.
+        if (video == true || snapshot().videoDecoderInitializedAtMs != null) {
+            stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME)
+        } else if (snapshot().stage != PlaybackStartupStage.WAITING_FOR_FIRST_FRAME) {
+            stage(PlaybackStartupStage.INITIALIZING_DECODER)
+        }
         state.update { if (it.terminal) it else it.copy(decoderInitialized = true,
             videoDecoderInitializedAtMs = if (video == true) it.videoDecoderInitializedAtMs ?: initializedAtMs else it.videoDecoderInitializedAtMs,
             audioDecoderInitializedAtMs = if (video == false) it.audioDecoderInitializedAtMs ?: initializedAtMs else it.audioDecoderInitializedAtMs) }

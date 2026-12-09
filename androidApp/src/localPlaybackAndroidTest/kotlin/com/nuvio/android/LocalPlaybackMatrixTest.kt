@@ -53,7 +53,10 @@ class LocalPlaybackMatrixTest {
                 }
             }
             for (i in 0 until matrix.length()) {
-                val name = matrix.getJSONObject(i).getString("file")
+                val fixture = matrix.getJSONObject(i)
+                val name = fixture.getString("file")
+                val multiAudio = fixture.optBoolean("multiAudio", name == "multi-audio.mkv")
+                val matchingEpisode = fixture.optBoolean("matchingEpisode", false)
                 val local = File(File(context.cacheDir, "subtitles/local-matrix").apply { mkdirs() }, name)
                 instrumentation.context.assets.open(name).use { input -> local.outputStream().use { input.copyTo(it) } }
                 try { for (transport in listOf("file", "content", "http")) {
@@ -85,20 +88,36 @@ class LocalPlaybackMatrixTest {
                             assertNotNull(snapshot.startupProgress?.firstFrameAtMs)
                             val media = JSONObject(snapshot.mediaInfoJson)
                             val codecs = JSONObject()
-                            for (field in listOf("videoDecoder", "audioDecoder", "videoCodec", "audioCodec", "hwdecCurrent", "videoWidth", "videoHeight")) {
+                            for (field in listOf("videoDecoder", "audioDecoder", "videoCodec", "audioCodec", "hwdecCurrent", "videoWidth", "videoHeight", "audioChannels", "audioSampleRate")) {
                                 if (media.has(field)) codecs.put(field, media.get(field))
                             }
                             row.put("positionMs", snapshot.positionMs).put("firstFrame", true)
                                 .put("decoderInitialized", true).put("media", codecs)
-                            if (name == "multi-audio.mkv") {
+                            if (matchingEpisode) {
+                                assertEquals(1920, media.getInt("videoWidth"))
+                                assertEquals(1080, media.getInt("videoHeight"))
+                                assertEquals(24000.0 / 1001.0, media.getDouble("fps"), 0.05)
+                                assertTrue(media.getString("audioCodec").startsWith("mp4a."))
+                                assertEquals(6, media.getString("audioChannels").toInt())
+                                assertEquals(48000, media.getString("audioSampleRate").toInt())
+                                assertTrue(media.getString("videoCodec").startsWith("hvc1.2.") || media.getString("videoCodec").startsWith("hev1.2."))
+                            }
+                            if (multiAudio) {
                                 val tracks = requireNotNull(controller).getAudioTracks()
                                 assertTrue("Both audio tracks must be exposed", tracks.size >= 2)
                                 requireNotNull(controller).selectAudioTrack(tracks.last().index)
                             }
                         }
-                        if (name == "multi-audio.mkv") {
+                        if (multiAudio) {
                             compose.waitUntil(5000) { compose.runOnIdle { requireNotNull(controller).getAudioTracks().last().isSelected } }
                             row.put("audioSwitch", true)
+                        }
+                        if (matchingEpisode) {
+                            compose.waitUntil(10_000) {
+                                com.nuvio.app.core.logging.InAppLogger.entries.value.drop(logStart)
+                                    .any { it.tag == "ExoPlayer/Android" && it.message.startsWith("Audio sink advancing") }
+                            }
+                            row.put("audioSinkAdvancing", true)
                         }
                         row.put("status", "passed")
                     } catch (failure: Throwable) {

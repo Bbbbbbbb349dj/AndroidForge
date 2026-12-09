@@ -72,6 +72,19 @@ class PlaybackStartupProgressTest {
         assertNull(p.snapshot().firstFrameAtMs)
     }
 
+    // Added with the HEVC Main10/AAC 5.1 regression; deliberately not executed for build342.
+    @Test fun initializedVideoAndLateMultichannelAudioDoNotImplyVideoDecoderIsStillInitializing() {
+        val p = progress()
+        p.tracks()
+        p.decoder(video = true)
+        assertEquals(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME, p.snapshot().stage)
+        p.decoder(video = false)
+        assertEquals(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME, p.snapshot().stage)
+        assertNull(p.snapshot().firstFrameAtMs)
+        now = 15_001
+        assertNotNull(p.deadline())
+    }
+
     @Test fun decoderRebuildClearsOldObservationsWithoutExtendingHardDeadline() {
         val p = progress()
         p.tracks(); p.decoder(video = true)

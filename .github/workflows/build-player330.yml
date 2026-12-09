@@ -278,6 +278,7 @@ jobs:
           compression-level: 0
           retention-days: 30
       - name: Require matching real API36 local playback matrix before publication
+        if: ${{ inputs.build_only != true }}
         run: python3 qa/verify_local_playback_gate.py --run 48190283614 --source f2096647aab2345e89accbe169aafe01f0b3855a --wait-seconds 900
       - name: Publish installable APK and matching source
         shell: bash
@@ -287,8 +288,10 @@ jobs:
           # Nuvio Player330 — 1.40 / build342
           Install over Player330 without uninstalling to preserve its data. Same pinned signing key and package `com.nuvio.enhanced.player330`; Enhanced and Recovery remain separate.
 
-          - API36 publication gate requires all 24 real first-frame codec/container/URI rows and audio-track switching; a failure or missing row blocks publication. This is not target-phone certification.
-          - Playback-only update: honor local byte-budget startup readiness, prefer the actual software renderer during decoder recovery, isolate local container MIME from stale remote hints, and retain accurate decoder/first-frame watchdog states. No timeout increase or VLC workaround.
+          - User explicitly requested build-only with no further tests. The updated HEVC Main10/AAC 5.1 multitrack regression is included as source but was NOT run. Runtime/API36 acceptance gates are skipped for this prerelease; compilation/signature/package checks are not playback certification.
+          - Playback-only update: fix local byte-budget startup readiness, Downloads-provider URI classification, local MIME sniffing, software-renderer priority, and the bundled FFmpeg 63/61/10 JNI header mismatch. Preserve the selected audio track during bounded rebuilds.
+          - Distinguish audio decoder/AudioTrack initialization failures from video failures. Retry failed audio with preferred FFmpeg decoding, stereo PCM downmix and passthrough disabled, without consuming the video recovery ladder. Keep the hardware-first initial policy shared between streaming and local sources.
+          - A completed video initialization waits for an actual first frame rather than being mislabeled as a still-initializing decoder. No timeout increase or VLC workaround.
           - Existing downloads, history, package/signing identity and the working download/batch implementation are preserved. Compare `docs/qa/LOCAL_PLAYBACK_HOST_CHECKS.json` and `docs/playback/LOCAL_INITIALIZATION_342.md`.
           - Attributed GPL-3.0 CloudStream downloader fork remains unchanged for download execution. This is not an unmodified 1:1 copy: TLS/cancellation/data-preservation safeguards and a DASH extension are documented in `third_party/cloudstream-downloader/README.md`. Media3 remains a parser/cache/export dependency, not the download scheduler.
           - Adaptive direct MP4/MKV downloads: ordinary no-Range GET fallback, actual partial-response validation, parallel-to-single downgrade, source-header preservation, scoped redirect cookies and redacted HTTP diagnostics. ETag/Last-Modified are optional for downloading/parallelism and checkpointed same-URL known-size resume; absent-validator identity is best effort.

@@ -31,17 +31,18 @@ def main():
     record = json.loads(check['output']['text'])
     rows = record['rows']
     expected = {(name, transport) for name in ('h264.mp4', 'h264.mkv', 'h264-10.mkv', 'hevc.mp4',
-        'hevc-10.mkv', 'av1.mkv', 'av1-10.mkv', 'multi-audio.mkv') for transport in ('file', 'content', 'http')}
-    if record['source_sha'] != args.source or record['api'] != 36 or len(rows) != 24:
+        'hevc-10.mkv', 'av1.mkv', 'av1-10.mkv', 'multi-audio.mkv', 'hevc10-aac51-multi.mkv') for transport in ('file', 'content', 'http')}
+    if record['source_sha'] != args.source or record['api'] != 36 or len(rows) != 27:
         raise SystemExit('Wrong/missing API36 matrix source, API or row count')
     if {(r['fixture'], r['transport']) for r in rows} != expected or not all(
         r['status'] == 'passed' and r.get('firstFrame') and r.get('decoderInitialized') and r.get('positionMs', 0) >= 500
-        and (r['fixture'] != 'multi-audio.mkv' or r.get('audioSwitch')) for r in rows):
+        and (r['fixture'] not in ('multi-audio.mkv', 'hevc10-aac51-multi.mkv') or r.get('audioSwitch'))
+        and (r['fixture'] != 'hevc10-aac51-multi.mkv' or r.get('audioSinkAdvancing')) for r in rows):
         raise SystemExit('Actual first-frame/decoder/audio-selection validation incomplete')
     subprocess.run(['git', 'fetch', 'origin', args.source, '--depth=1'], check=True)
     subprocess.run(['git', 'diff', '--exit-code', args.source, 'HEAD', '--', 'composeApp/src', 'androidApp/src',
                     'androidApp/src/main/cpp', 'native'], check=True)
-    print('24/24 real API36 synthetic codec/container/URI rows passed; tested production source unchanged.')
+    print('27/27 real API36 synthetic codec/container/URI rows passed; tested production source unchanged.')
     print('This is not physical ARM64 phone or exact user episode certification.')
 
 
