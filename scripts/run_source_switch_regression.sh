@@ -5,9 +5,9 @@ mkdir -p local-playback-evidence
 capture() {
   adb logcat -b all -d -v threadtime > local-playback-evidence/logcat.txt 2>&1 || true
   adb shell dumpsys dropbox --print data_app_native_crash > local-playback-evidence/native-dropbox.txt 2>&1 || true
-  adb exec-out run-as com.nuviodebug.com cat cache/source-switch-results.json > local-playback-evidence/matrix.json 2>/dev/null || true
-  adb exec-out run-as com.nuviodebug.com cat cache/source-screen-results.json > local-playback-evidence/screen-matrix.json 2>/dev/null || true
-  adb exec-out run-as com.nuviodebug.com cat cache/title-source-results.json > local-playback-evidence/title-matrix.json 2>/dev/null || true
+  adb exec-out cat /data/user/0/${APP_PACKAGE:-com.nuviodebug.com}/cache/source-switch-results.json > local-playback-evidence/matrix.json 2>/dev/null || true
+  adb exec-out cat /data/user/0/${APP_PACKAGE:-com.nuviodebug.com}/cache/source-screen-results.json > local-playback-evidence/screen-matrix.json 2>/dev/null || true
+  adb exec-out cat /data/user/0/${APP_PACKAGE:-com.nuviodebug.com}/cache/title-source-results.json > local-playback-evidence/title-matrix.json 2>/dev/null || true
   adb shell ls -l /data/tombstones > local-playback-evidence/tombstones-index.txt 2>&1 || true
   adb pull /data/tombstones local-playback-evidence/tombstones >/dev/null 2>&1 || true
   python3 - <<'PYCODE'
@@ -29,10 +29,13 @@ PYCODE
 trap capture EXIT
 python3 qa/media_fixture_server.py --port 8088 --root .cache/local-playback-fixtures >/dev/null 2>&1 &
 server=$!
+adb root
+adb wait-for-device
+test "$(adb shell id -u | tr -d '\r')" = 0
 adb logcat -G 32M || true
 adb logcat -c
-APP=$(find androidApp/build/outputs/apk/full/debug -name '*.apk' -type f -print -quit)
-TEST=$(find androidApp/build/outputs/apk/androidTest/full/debug -name '*.apk' -type f -print -quit)
+APP=$(find androidApp/build/outputs/apk/full/${PLAYBACK_BUILD_TYPE:-debug} -name '*.apk' -type f -print -quit)
+TEST=$(find androidApp/build/outputs/apk/androidTest/full/${PLAYBACK_BUILD_TYPE:-debug} -name '*.apk' -type f -print -quit)
 for apk in "$APP" "$TEST"; do
   installed=false
   for attempt in 1 2 3; do
@@ -42,6 +45,7 @@ for apk in "$APP" "$TEST"; do
   [[ "$installed" == true ]]
 done
 AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -1)
+APP_PACKAGE=$("$AAPT" dump badging "$APP" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
 TEST_PACKAGE=$("$AAPT" dump badging "$TEST" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
 # No network connectivity for local media. Loopback through private ADB reverse
 # remains available solely for comparing the exact same synthetic bytes over HTTP.

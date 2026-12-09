@@ -649,9 +649,18 @@ private fun ExoPlayerSurface(
             ).countingNetworkBytes(networkBytesRead)
         }
     }
-    val matroskaIndexGate = remember(startupProgress) {
-        if (!liveStream && !isLocalFileSource && !useYoutubeChunkedPlayback && (initialPositionMs ?: 0L) <= 0L)
-            MatroskaIndexGate() else null
+    // A fresh launch has a nullable resume position. Resolve its policy outside the
+    // inlined Compose remember calculation: build344's release stack unboxed the
+    // nullable Long here on initial online entry (PlayerEngine.android.kt:653).
+    // The remembered factory captures only a primitive Boolean, never that Long?.
+    val deferMatroskaIndex = shouldDeferMatroskaStartupIndex(
+        liveStream = liveStream,
+        localFileSource = isLocalFileSource,
+        youtubeChunkedPlayback = useYoutubeChunkedPlayback,
+        initialPositionMs = initialPositionMs,
+    )
+    val matroskaIndexGate = remember(startupProgress, deferMatroskaIndex) {
+        if (deferMatroskaIndex) MatroskaIndexGate() else null
     }
     DisposableEffect(matroskaIndexGate) { onDispose { matroskaIndexGate?.close() } }
     val extractorsFactory = remember(sourceUrl, liveStream, dataSourceFactory, matroskaIndexGate) {

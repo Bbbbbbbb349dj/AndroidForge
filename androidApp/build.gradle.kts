@@ -216,6 +216,25 @@ android {
         }
     }
 
+    // Headless CI-only release/D8 reproduction. Never used for a distributable APK:
+    // isolated application ID + disposable CI debug signer, no access to Player330 data/key.
+    if (providers.gradleProperty("nuvio.playbackReleaseRegression").orNull == "true") {
+        buildTypes.create("playbackRegression") {
+            initWith(buildTypes.getByName("release"))
+            applicationIdSuffix = ".playbackregression"
+            isDebuggable = false
+            isMinifyEnabled = false // Match delivered Player330 release assembly.
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+        testBuildType = "playbackRegression"
+        sourceSets.getByName("playbackRegression") {
+            kotlin.srcDir("src/debug/kotlin")
+            manifest.srcFile("src/debug/AndroidManifest.xml")
+        }
+    }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
@@ -336,6 +355,11 @@ dependencies {
     androidTestImplementation(libs.compose.foundation)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
     debugImplementation("androidx.compose.ui:ui-test-manifest:${libs.versions.composeMultiplatform.get()}")
+    if (providers.gradleProperty("nuvio.playbackReleaseRegression").orNull == "true") {
+        add("playbackRegressionImplementation", libs.androidx.activity.compose)
+        add("playbackRegressionImplementation", libs.kyant.backdrop)
+        add("playbackRegressionImplementation", "androidx.compose.ui:ui-test-manifest:${libs.versions.composeMultiplatform.get()}")
+    }
 }
 
 extra["usenetSdkDirectory"] = androidComponents.sdkComponents.sdkDirectory.get().asFile.absolutePath

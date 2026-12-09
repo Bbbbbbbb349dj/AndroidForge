@@ -6,10 +6,15 @@ permissions:
   checks: write
 jobs:
   local:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [debug, playbackRegression]
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
       GH_TOKEN: ${{ github.token }}
+      PLAYBACK_BUILD_TYPE: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -48,10 +53,16 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
+          variant=FullDebug
+          extra=()
+          if [[ "$PLAYBACK_BUILD_TYPE" == playbackRegression ]]; then
+            variant=FullPlaybackRegression
+            extra=(-Pnuvio.playbackReleaseRegression=true)
+          fi
           for attempt in 1 2 3; do
             set +e
             ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 -Pnuvio.localPlaybackMatrix=true \
-              :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest --no-daemon --max-workers=2 2>&1 | tee local-build.log
+              "${extra[@]}" ":androidApp:assemble$variant" ":androidApp:assemble${variant}AndroidTest" --no-daemon --max-workers=2 2>&1 | tee local-build.log
             code=${PIPESTATUS[0]}
             set -e
             if [[ "$code" == 0 ]]; then exit 0; fi
@@ -60,12 +71,25 @@ jobs:
             echo 'Maven dependency service requested cooldown; retrying build resolution in 30 seconds'
             sleep 30
           done
+      - name: Targeted batch download recovery and null-resume policy regressions
+        if: matrix.variant == 'debug'
+        run: |
+          set -o pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 \
+            -Pnuvio.testSuite=batchDownloads :composeApp:testAndroidHostTest \
+            --tests '*MatroskaStartupIndexPolicyTest' \
+            --tests '*BatchEpisodeSourceScanTest' --tests '*BatchSourcePreferenceTest' \
+            --tests '*BatchTargetsV125Test' --tests '*BatchPlanProgressTest' \
+            --tests '*DownloadQueuePolicyTest' --tests '*DownloadRecovery335Test' \
+            --tests '*DownloadTransfer335Test' --tests '*DownloadExecution336Test' \
+            --tests '*DownloadStall336Test' --tests '*DownloadNetwork337Test' \
+            --tests '*BatchWorkspace336Test' --no-daemon --max-workers=2 2>&1 | tee focused-regressions.log
       - name: Record packaged native playback library names
         run: |
           python3 - <<'PY'
           import json, zipfile
           from pathlib import Path
-          apk=next(Path('androidApp/build/outputs/apk/full/debug').glob('*.apk'))
+          apk=next((Path('androidApp/build/outputs/apk/full') / __import__('os').environ['PLAYBACK_BUILD_TYPE']).glob('*.apk'))
           with zipfile.ZipFile(apk) as z:
               names=[n for n in z.namelist() if n.startswith('lib/x86_64/') and any(t in n for t in ('avcodec','avutil','swscale','swvideo','mpv'))]
           Path('native-playback-libraries.json').write_text(json.dumps(names))
@@ -100,11 +124,11 @@ jobs:
           def read(name, count):
               p=Path('local-playback-evidence/'+name)
               return p.read_text(errors='replace')[-count:] if p.exists() else 'not available'
-          record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'rows':rows,'compile_errors':errors[-30:],
+          record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'variant':os.environ['PLAYBACK_BUILD_TYPE'],'rows':rows,'compile_errors':errors[-30:],
                   'crash_evidence':read('crash-summary.txt',28000),'instrumentation':read('instrumentation.txt',6000),
                   'screen_rows':read('screen-matrix.json',5000),'screen_instrumentation':read('screen-instrumentation.txt',5000),
                   'title_rows':read('title-matrix.json',4000),'title_instrumentation':read('title-instrumentation.txt',5000)}
-          expected={'offline-vlc-before','automatic-online','manual-online','rapid-source-switch','position-preserved',
+          expected={'offline-vlc-before','automatic-online','explicit-zero-resume','manual-online','rapid-source-switch','position-preserved',
                     'online-vlc-engine','online-media3-engine','unavailable-404','html-not-video','malformed-header',
                     'malformed-url','online-after-errors','offline-vlc-after'}
           good={r['case'] for r in rows if r['status']=='passed'} == expected and read('crash-found.txt',10).strip() == '0'
@@ -114,15 +138,17 @@ jobs:
           titles=json.loads(read('title-matrix.json',12000)) if read('title-matrix.json',12000).strip().startswith('[') else []
           expected_titles={engine+'-'+source for engine in ('Auto','ExoPlayer') for source in ('Fixture source A','Fixture source B')}
           good=good and {r['case'] for r in titles if r['status']=='passed'} == expected_titles
-          payload=dict(name='source-switch-api36',head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='success' if good else 'failure',
-              output=dict(title='Actual API36 source/engine lifecycle outcomes',summary='4 title-to-player launches + 13 backend cases + 12 full-screen UI cases; Logcat/native crash evidence; no captures.',text=json.dumps(record)))
+          payload=dict(name='source-switch-api36-'+os.environ['PLAYBACK_BUILD_TYPE'],head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='success' if good else 'failure',
+              output=dict(title='Actual API36 source/engine lifecycle outcomes',summary='4 title-to-player launches + 14 backend cases + 12 full-screen UI cases; Logcat/native crash evidence; no captures.',text=json.dumps(record)))
           subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/check-runs','--method','POST','--input','-'],input=json.dumps(payload),text=True,check=True)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: headless-source-switch-evidence
+          name: headless-source-switch-evidence-${{ matrix.variant }}
           path: |
             local-playback-evidence/
             local-build.log
+            focused-regressions.log
+            composeApp/build/test-results/
           retention-days: 7

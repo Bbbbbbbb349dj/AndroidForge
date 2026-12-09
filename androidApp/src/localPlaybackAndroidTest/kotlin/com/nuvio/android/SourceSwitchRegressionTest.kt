@@ -29,7 +29,7 @@ class SourceSwitchRegressionTest {
         val source = mutableStateOf(Uri.fromFile(fixture).toString())
         val engine = mutableStateOf(AndroidPlaybackEngine.Auto)
         val headers = mutableStateOf(emptyMap<String, String>())
-        val resume = mutableStateOf(0L)
+        val resume = mutableStateOf<Long?>(null)
         var controller: PlayerEngineController? = null
         var snapshot = PlayerPlaybackSnapshot()
         var error: String? = null
@@ -41,7 +41,7 @@ class SourceSwitchRegressionTest {
             file.writeText(rows.toString(2))
         }
         fun switch(name: String, url: String, target: AndroidPlaybackEngine = AndroidPlaybackEngine.Auto,
-                   requestHeaders: Map<String, String> = emptyMap(), at: Long = 0L) {
+                   requestHeaders: Map<String, String> = emptyMap(), at: Long? = null) {
             checkpoint(name, "started")
             compose.runOnIdle { error = null; snapshot = PlayerPlaybackSnapshot(); controller = null; resume.value = at; engine.value = target; headers.value = requestHeaders; source.value = url }
         }
@@ -60,7 +60,7 @@ class SourceSwitchRegressionTest {
         PlayerSettingsRepository.setUseLibmpvAss(false)
         compose.setContent {
             PlatformPlayerSurface(sourceUrl = source.value, sourceHeaders = headers.value, modifier = Modifier.fillMaxSize(),
-                playbackEngine = engine.value, initialPositionMs = resume.value.takeIf { it > 0 },
+                playbackEngine = engine.value, initialPositionMs = resume.value,
                 initialPositionRequestKey = source.value + engine.value.name, playWhenReady = true,
                 onControllerReady = { controller = it }, onSnapshot = { snapshot = it }, onError = { error = it })
         }
@@ -69,6 +69,8 @@ class SourceSwitchRegressionTest {
         val online = "http://127.0.0.1:8088/media/h264.mp4"
         switch("automatic-online", "$online?version=auto")
         ready("automatic-online", AndroidPlaybackEngine.ExoPlayer)
+        switch("explicit-zero-resume", "$online?version=zero", at = 0L)
+        ready("explicit-zero-resume", AndroidPlaybackEngine.ExoPlayer)
         switch("manual-online", "$online?version=manual", AndroidPlaybackEngine.ExoPlayer)
         ready("manual-online", AndroidPlaybackEngine.ExoPlayer)
         checkpoint("rapid-source-switch", "started")

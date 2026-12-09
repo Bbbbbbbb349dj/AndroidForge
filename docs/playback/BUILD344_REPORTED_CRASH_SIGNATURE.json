@@ -1,0 +1,16 @@
+{
+  "source": "Two user-supplied local crash reports",
+  "build": { "package": "com.nuvio.enhanced.player330", "versionName": "1.42", "versionCode": 344 },
+  "device": { "manufacturer": "motorola", "model": "moto g85 5G", "api": 36, "abi": "arm64-v8a" },
+  "thread": "main",
+  "exception": "java.lang.NullPointerException",
+  "message": "Attempt to invoke virtual method 'long java.lang.Long.longValue()' on a null object reference",
+  "frames": [
+    "com.nuvio.app.features.player.PlayerEngine_androidKt.ExoPlayerSurface(PlayerEngine.android.kt:653)",
+    "com.nuvio.app.features.player.PlayerEngine_androidKt.PlatformPlayerSurface(PlayerEngine.android.kt:343)",
+    "com.nuvio.app.features.player.PlayerScreenRuntimeUiKt.RenderPlayerRuntimeUi_WMci_g0$lambda$13(PlayerScreenRuntimeUi.kt:368)"
+  ],
+  "scope": "title -> Play -> initial source selection -> select any source -> crash",
+  "privacy": "Unrelated provider URLs, browsing history, timestamps and verbose runtime logs omitted.",
+  "interpretation": "Fatal Java/Kotlin null unboxing in Media3 deferred-index startup condition, not evidence of a native VLC crash. Exact release/ART code-generation mechanism has not been independently established."
+}
