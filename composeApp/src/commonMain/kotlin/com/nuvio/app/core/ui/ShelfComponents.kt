@@ -141,6 +141,7 @@ private fun OriginalNuvioPosterCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState(),
+    libraryIdentity: com.nuvio.app.features.library.LibraryContentIdentity? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val cardWidth = shape.cardWidth(basePosterWidthDp = posterCardStyle.widthDp)
@@ -245,6 +246,7 @@ private fun OriginalNuvioPosterCard(
                 }
             }
 
+            LibraryMembershipBadges(libraryIdentity)
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (shouldShowTitleBelow) {
@@ -410,10 +412,11 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
     fallbackImageUrl: String? = null, shape: NuvioPosterShape = NuvioPosterShape.Poster,
     detailLine: String? = null, showTitleBelow: Boolean = true, bottomLeftLogoUrl: String? = null,
     bottomLeftText: String? = null, isWatched: Boolean = false, onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null, posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState()) {
+    onLongClick: (() -> Unit)? = null, posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState(),
+    libraryIdentity: com.nuvio.app.features.library.LibraryContentIdentity? = null) {
     if (!isModernInterface) {
         OriginalNuvioPosterCard(title, imageUrl, modifier, fallbackImageUrl, shape, detailLine, showTitleBelow,
-            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, onLongClick, posterCardStyle)
+            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, onLongClick, posterCardStyle, libraryIdentity)
         return
     }
     val tokens = MaterialTheme.nuvio
@@ -438,6 +441,7 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
                     else Text(bottomLeftText.orEmpty(), color = Color.White, maxLines = 2, style = MaterialTheme.typography.labelMedium)
                 }
             }
+            LibraryMembershipBadges(libraryIdentity)
             NuvioPosterWatchedOverlay(isWatched)
         }
         if (showTitleBelow && !posterCardStyle.hideLabelsEnabled) {

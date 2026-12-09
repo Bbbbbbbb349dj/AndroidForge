@@ -294,6 +294,9 @@ fun OriginalTabletDetailHero(
             .heightIn(min = heroMinHeight)
             .onSizeChanged { onHeightChanged(it.height) },
     ) {
+        com.nuvio.app.core.ui.LibraryMembershipBadges(
+            com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type),
+            Modifier.padding(top = 72.dp, start = 24.dp))
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -514,8 +517,10 @@ private fun ModernTabletDetailHero(
             horizontalArrangement = Arrangement.spacedBy(28.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
-            if (!meta.poster.isNullOrBlank()) AsyncImage(meta.poster, meta.name,
-                Modifier.size(156.dp, 234.dp), contentScale = ContentScale.Crop)
+            if (!meta.poster.isNullOrBlank()) Box(Modifier.size(156.dp, 234.dp)) {
+                AsyncImage(meta.poster, meta.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                com.nuvio.app.core.ui.LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type))
+            }
             Column(Modifier.weight(1f)) {
 
             if (logoUrl != null && !logoLoadError) {

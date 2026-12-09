@@ -34,6 +34,7 @@ fun HomePosterCard(
 
     NuvioPosterCard(
         title = item.name,
+        libraryIdentity = com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type),
         imageUrl = imageUrl,
         modifier = modifier,
         fallbackImageUrl = fallbackImageUrl,

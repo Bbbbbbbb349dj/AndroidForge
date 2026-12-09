@@ -1,6 +1,8 @@
 package com.nuvio.app.features.collection
 
 internal expect object CollectionStorage {
+    fun loadMembershipPayload(profileId: Int): String?
+    fun saveMembershipPayload(profileId: Int, payload: String)
     fun loadPayload(): String?
     fun savePayload(payload: String)
 }

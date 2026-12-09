@@ -81,6 +81,9 @@ internal fun TitleQuickDetailsSheet(
         }.getOrNull()
     }
 
+    val memberships = rememberLibraryMemberships(
+        com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type), respectAppearance = false)
+    var synopsisExpanded by remember(item.id, item.type) { mutableStateOf(false) }
     val title = enrichedDetails?.name?.takeIf(String::isNotBlank) ?: item.name
     val posterUrl = enrichedDetails?.poster?.takeIf(String::isNotBlank) ?: item.poster
     val releaseYear = (enrichedDetails?.releaseInfo ?: item.releaseInfo)
@@ -189,6 +192,11 @@ internal fun TitleQuickDetailsSheet(
                 }
             }
 
+            if (memberships.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    memberships.forEach { MembershipChip(it, expanded = true) }
+                }
+            }
             if (!synopsis.isNullOrBlank()) {
                 Column(
                     modifier = Modifier
@@ -206,12 +214,19 @@ internal fun TitleQuickDetailsSheet(
                     )
                     Text(
                         text = synopsis,
+                        maxLines = if (synopsisExpanded) Int.MAX_VALUE else 4,
+                        overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
 
+            if (!synopsis.isNullOrBlank()) {
+                androidx.compose.material3.TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
+                    Text(if (synopsisExpanded) "Show less" else "Expand synopsis")
+                }
+            }
             if (castMembers.isNotEmpty()) {
                 Text(
                     text = "Cast: " + castMembers.joinToString(", ") { it.name },

@@ -307,6 +307,7 @@ private fun TabbedGridContent(
                             val item = keyedItem.value
                             NuvioPosterCard(
                                 title = item.name,
+                                libraryIdentity = com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type),
                                 imageUrl = item.poster,
                                 fallbackImageUrl = item.rawPosterUrl,
                                 shape = NuvioPosterShape.Poster,

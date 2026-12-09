@@ -197,6 +197,8 @@ private fun OriginalPosterGridTile(
                     contentScale = ContentScale.Crop,
                 )
             }
+            com.nuvio.app.core.ui.LibraryMembershipBadges(
+                com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (!hideLabels) {
@@ -281,6 +283,8 @@ private fun ModernPosterGridTile(
                     contentScale = ContentScale.Crop,
                 )
             }
+            com.nuvio.app.core.ui.LibraryMembershipBadges(
+                com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (!hideLabels) {

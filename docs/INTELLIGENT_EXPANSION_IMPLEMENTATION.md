@@ -1,0 +1,72 @@
+# Intelligent feature expansion — implementation ledger
+
+This request supersedes the previous build346 build-now waiver. **No APK for this
+expansion may be advertised as verified based on compilation alone.** Build346 is
+an older, explicitly unvalidated candidate and does not contain this work.
+
+## Audited existing implementations (not new acceptance claims)
+
+| Area | Existing integration to extend | Remaining acceptance / implementation |
+|---|---|---|
+| Library | LibraryRepository, provider snapshots/tabs, category picker | Global membership projection, consistent stable identity and badge coverage |
+| Poster actions | TitleQuickDetailsSheet, MainAppContent poster handlers | Missing play/download/share/feedback actions and universal long-press coverage; do not add inert buttons |
+| Discovery | Related-title catalogues, Home premium shelves, ProfileInsightsSettingsPage | Persistent feedback/exclusion management, deterministic personalised ranking/explanations, mood/time/language filters and Hidden Gems integration require work |
+| Collections | CollectionEditorScreen, TMDB filters, custom collection/folder catalogue sources | General AND/OR local smart-rule engine, preview, exclusions and watched/actor/director rules need work |
+| Home | HomeCatalogSettingsRepository, collection folders, grid/row renderers | Audit existing row editor before expanding full drag/layout/banner controls; preserve current layout by default |
+| Identity | LibraryItem carries IMDb/TMDB/Trakt IDs; catalogues have namespaced IDs | Never title-match badges; provider crosswalks unavailable for opaque IDs remain unresolved rather than guessed |
+| Sources | SmartStreamRanking, StreamSourcePreferencesRepository, recovery/source action code | Device verified ranking, safe compatible timeline/track restoration and real failure diagnostics need additional validation |
+| Player | Multi-engine playback, skip metadata, auto-next, subtitle controls, PlayerClockEndTimeOverlay | Two native resize engine matrix failures remain unresolved; orientation/queue/PiP/clock next-day tests and remaining requested controls require work |
+| Statistics | ProfileInsightsSettingsPage and watching/progress repositories | Audit actual playback session accounting; do not mistake runtime estimates or progress jumps for watched time |
+| Continue Watching | WatchProgressRepository, enrichment cache, ContinueWatchingPreferencesRepository | Cross-provider exact identity, per-season/series actions, stale-entry management and crash/source/restart persistence still need testing |
+
+No excluded feature (smart download redesign, calendars/notifications, profiles,
+sync, backups, private mode, widgets, extension health, screensaver) is being
+expanded. One profile-switch ordering change clears collection state before the
+new Library projection; it does not introduce profiles or change stored content.
+
+## First implementation slice — Library membership badges
+
+- Shared immutable index published by LibraryRepository from **raw local items
+  plus all connected provider snapshots**, independent of the selected Library
+  tab/source. Existing membership mutation paths remain authoritative.
+- Actual category names come from Library tab metadata, never a second hardcoded
+  label table. Status-specific icons use existing semantic category keys, not
+  string matching translated names. Future tab metadata is supported by the same
+  index and renderer. Namespaced provider IDs and media types are preserved.
+- Explicit IMDb/TMDB identifiers on saved items supply safe cross-catalogue
+  aliases. No name, year or poster-URL identity heuristics. Saving details now
+  retains the existing explicit IMDb ID rather than dropping it.
+- Shared compact rounded top-left badges reserve the right and lower artwork for
+  other indicators. Two visible labels plus tappable +N with full category names.
+  No badges for unknown/nonmember titles. Per-title distinct reactive lookups;
+  no database/network read per poster and no network request to discover badges.
+- Appearance → Show Library Badges, default ON; persisted through the existing
+  profile-scoped display settings codec. Existing view/sort/selection preserved.
+- Shared poster cards, Home/Search poster grids, catalogue tiles, folder grids,
+  related/similar rails and detail hero artwork use the same badge component.
+  Extra bespoke hero/continue-watching/download artwork coverage is not yet fully
+  audited. Rendering/scrolling on real API36 devices remains unverified.
+- Folder/collection membership is projected from **successfully loaded actual
+  catalogue results**; metadata alone does not prove a title is in a folder.
+  Confirmed IDs are persisted separately from user collection definitions,
+  profile-scoped, deduplicated and bounded to 10,000 per source. Current names
+  are used after rename. Deleted folders/collections and changed sources stop
+  contributing immediately. Refreshing page one replaces old known results;
+  subsequent loaded pages extend them. Cold, never-loaded remote folder contents
+  cannot be known without fetching them; they are NOT guessed. There is no bulk
+  background crawl or assertion that an external remote list updates instantly
+  without a successful refresh. Source IDs are not a cross-provider identity map.
+- Quick-details sheet shows current shared memberships even if poster badges are
+  switched off and now supports expanding/collapsing the synopsis in place.
+  Other requested quick actions are still pending, not replaced with placeholders.
+
+## Verification status
+
+- Local Python source-wiring guards: **4 passed**. This only verifies wiring and
+  architectural constraints, not Kotlin compilation, Compose execution or devices.
+- Kotlin membership tests and headless three-style Compose tests added; remote
+  run pending. No screenshots or live viewer are used.
+- Full application feature expansion, physical/API36 runtime checks, leak/scroll
+  profiling and streaming/downloading/offline regression acceptance are **pending**.
+- No signed APK is delivered for this expansion yet. A verified release requires
+  the requested test matrix and a clear limitations/evidence manifest.

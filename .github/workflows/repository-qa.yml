@@ -106,7 +106,7 @@ jobs:
           set -o pipefail
           tests=()
           if [[ '${{ inputs.interface_controls_only }}' == true ]]; then
-            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest' --tests '*CloudStreamInlineControlsTest' --tests '*CloudStreamConfigurationPolicyTest')
+            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest' --tests '*CloudStreamInlineControlsTest' --tests '*CloudStreamConfigurationPolicyTest' --tests '*LibraryMembershipIndexTest' --tests '*LibraryMembershipBadgesUiTest')
           fi
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
             :composeApp:testAndroidHostTest "${tests[@]}" --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log
@@ -143,7 +143,8 @@ jobs:
             const report = fs.existsSync('host-results.json') ? JSON.parse(fs.readFileSync('host-results.json', 'utf8')) : {results_present:false,counts:{},suites:[]};
             const required = ['InterfaceStyleUiTest', 'InterfaceStyleRepairTest', 'InterfacePersistenceRepairTest',
               'VideoResizeGeometryTest', 'ThemeSettingsStorageTest', 'NuvioScreenHeaderTest',
-              'CloudStreamInlineControlsTest', 'CloudStreamConfigurationPolicyTest'];
+              'CloudStreamInlineControlsTest', 'CloudStreamConfigurationPolicyTest',
+              'LibraryMembershipIndexTest', 'LibraryMembershipBadgesUiTest'];
             const suites = report.suites.filter(s => required.some(n => s.name.endsWith('.' + n)));
             const missing = required.filter(n => !suites.some(s => s.name.endsWith('.' + n) && s.tests > 0 && s.skipped < s.tests));
             const scope = process.env.FOCUSED_INTERFACE === 'true' ? 'Explicit focused interface supplement, NOT full-suite acceptance' : 'Full host run, NOT native runtime acceptance';

@@ -62,6 +62,13 @@ object LibraryRepository {
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
 
+    private val _posterMemberships = MutableStateFlow(LibraryMembershipIndex())
+    val posterMemberships: StateFlow<LibraryMembershipIndex> = _posterMemberships.asStateFlow()
+
+    private val folderMembershipLock = SynchronizedObject()
+    private val folderMembershipCache = LibraryFolderMembershipCache()
+    private var folderMembershipProfile: Int? = null
+
     private val localState = LibraryLocalState()
     private val loadLock = SynchronizedObject()
     private val nuvioSyncMutex = Mutex()
@@ -70,6 +77,9 @@ object LibraryRepository {
     internal var syncAdapter: LibrarySyncAdapter = SupabaseLibrarySyncAdapter
 
     init {
+        syncScope.launch {
+            com.nuvio.app.features.collection.CollectionRepository.collections.collectLatest { publish() }
+        }
         ensureTrackingProvidersRegistered()
         syncScope.launch {
             TrackingProviderRegistry.connectedProviderIds.collectLatest {
@@ -117,6 +127,7 @@ object LibraryRepository {
     }
 
     fun ensureLoaded() {
+        ensureFolderMembershipsLoaded()
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.ensureLoaded()
         TrackingSettingsRepository.ensureLoaded()
@@ -132,6 +143,8 @@ object LibraryRepository {
     }
 
     fun onProfileChanged(profileId: Int) {
+        _posterMemberships.value = LibraryMembershipIndex()
+        ensureFolderMembershipsLoaded()
         val current = localState.snapshot()
         if (profileId == current.token.profileId && current.hasLoaded) return
 
@@ -142,10 +155,15 @@ object LibraryRepository {
     }
 
     fun clearLocalState() {
+        synchronized(folderMembershipLock) {
+            folderMembershipCache.clear()
+            folderMembershipProfile = null
+        }
         val transition = synchronized(loadLock) { localState.reset() }
         transition.detachedPushJob?.cancel()
         TrackingProviderRegistry.libraryProviders().forEach(TrackingLibraryProvider::clearLocalState)
         _uiState.value = LibraryUiState()
+        _posterMemberships.value = LibraryMembershipIndex()
     }
 
     internal fun runAccountStorageWipe(wipeStorage: () -> Unit) {
@@ -758,8 +776,53 @@ object LibraryRepository {
         pushJob.start()
     }
 
+    private fun ensureFolderMembershipsLoaded() {
+        synchronized(folderMembershipLock) {
+            val profileId = ProfileRepository.activeProfileId
+            if (folderMembershipProfile == profileId) return
+            folderMembershipCache.decode(com.nuvio.app.features.collection.CollectionStorage.loadMembershipPayload(profileId))
+            folderMembershipProfile = profileId
+        }
+    }
+
+    /** Called by existing catalogue fetchers after a successful response, never from a poster. */
+    internal fun recordFolderMemberships(
+        profileId: Int,
+        collectionId: String,
+        folderId: String,
+        source: com.nuvio.app.features.collection.CollectionSource,
+        items: List<com.nuvio.app.features.home.MetaPreview>,
+        reset: Boolean,
+    ) {
+        if (profileId != ProfileRepository.activeProfileId) return
+        ensureFolderMembershipsLoaded()
+        synchronized(folderMembershipLock) {
+            if (profileId != ProfileRepository.activeProfileId || folderMembershipProfile != profileId) return
+            val collections = com.nuvio.app.features.collection.CollectionRepository.collections.value
+            val folder = collections.firstOrNull { it.id == collectionId }?.folders?.firstOrNull { it.id == folderId }
+            if (source !in folder?.resolvedSources.orEmpty()) return
+            folderMembershipCache.retainValid(collections)
+            folderMembershipCache.record(collectionId, folderId, source, items, reset)
+            com.nuvio.app.features.collection.CollectionStorage.saveMembershipPayload(profileId, folderMembershipCache.encode())
+        }
+        publish()
+    }
+
     private fun publish() {
         val localSnapshot = localState.snapshot()
+        val allProviderSnapshots = TrackingProviderRegistry.connectedLibraryProviders().map { it.snapshot() }
+        val membershipIndex = LibraryMembershipIndex.build(
+            localItems = localSnapshot.items,
+            localTabs = localLibraryCategoryTabs(),
+            providers = allProviderSnapshots,
+            extraSections = synchronized(folderMembershipLock) {
+                if (folderMembershipProfile == localSnapshot.token.profileId &&
+                    folderMembershipProfile == ProfileRepository.activeProfileId) {
+                    folderMembershipCache.sections(com.nuvio.app.features.collection.CollectionRepository.collections.value)
+                } else emptyList()
+            },
+        )
+        localState.runIfCurrent(localSnapshot) { _posterMemberships.value = membershipIndex }
         val sourceMode = effectiveLibrarySourceMode()
         activeLibraryProvider(sourceMode)?.let { provider ->
             val providerSnapshot = provider.snapshot()

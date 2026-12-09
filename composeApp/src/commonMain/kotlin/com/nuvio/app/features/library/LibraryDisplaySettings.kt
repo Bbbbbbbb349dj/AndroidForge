@@ -36,6 +36,7 @@ enum class LibraryWatchedFilter {
 }
 
 data class LibraryDisplaySettingsUiState(
+    val showLibraryBadges: Boolean = true,
     val layoutMode: LibraryLayoutMode = LibraryLayoutMode.HORIZONTAL,
     val categoryNavPosition: LibraryCategoryNavPosition = LibraryCategoryNavPosition.TOP,
     val sortOption: LibrarySortOption = LibrarySortOption.DEFAULT,
@@ -74,6 +75,13 @@ object LibraryDisplaySettingsRepository {
     fun clearLocalState() {
         hasLoaded = false
         _uiState.value = LibraryDisplaySettingsUiState()
+    }
+
+    fun setShowLibraryBadges(enabled: Boolean) {
+        ensureLoaded()
+        if (_uiState.value.showLibraryBadges == enabled) return
+        _uiState.value = _uiState.value.copy(showLibraryBadges = enabled)
+        persist()
     }
 
     fun setLayoutMode(layoutMode: LibraryLayoutMode) {
@@ -365,6 +373,7 @@ private fun LibraryItem.hasLibraryGenre(genre: String): Boolean =
 internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState): String =
     LibraryDisplaySettingsJson.encodeToString(
         StoredLibraryDisplaySettings(
+            showLibraryBadges = state.showLibraryBadges,
             layoutMode = state.layoutMode.name,
             categoryNavPosition = state.categoryNavPosition.name,
             sortOption = state.sortOption.name,
@@ -383,6 +392,7 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
             }.getOrNull()
         }
     return LibraryDisplaySettingsUiState(
+        showLibraryBadges = stored?.showLibraryBadges ?: true,
         layoutMode = stored?.layoutMode
             ?.let { value -> LibraryLayoutMode.entries.firstOrNull { it.name == value } }
             ?: LibraryLayoutMode.HORIZONTAL,
@@ -432,6 +442,7 @@ internal val LibrarySourceMode.isRemoteTrackingSource: Boolean
 
 @Serializable
 private data class StoredLibraryDisplaySettings(
+    @SerialName("show_library_badges") val showLibraryBadges: Boolean = true,
     @SerialName("layout_mode") val layoutMode: String = LibraryLayoutMode.HORIZONTAL.name,
     @SerialName("category_nav_position") val categoryNavPosition: String = LibraryCategoryNavPosition.TOP.name,
     @SerialName("sort_option") val sortOption: String = LibrarySortOption.DEFAULT.name,

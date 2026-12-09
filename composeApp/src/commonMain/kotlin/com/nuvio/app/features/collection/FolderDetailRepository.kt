@@ -304,6 +304,9 @@ object FolderDetailRepository {
     }
 
     private fun loadTabPage(index: Int, reset: Boolean) {
+        val membershipProfile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        val membershipCollection = activeCollectionId
+        val membershipFolder = activeFolderId
         val currentTab = _uiState.value.tabs.getOrNull(index) ?: return
         val requestedSkip = if (reset) 0 else currentTab.nextSkip ?: return
         val currentSource = currentTab.source
@@ -355,6 +358,10 @@ object FolderDetailRepository {
                     )
                 }.withUnreleasedFilter()
             }.onSuccess { page ->
+                if (membershipCollection != null && membershipFolder != null && currentSource != null) {
+                    com.nuvio.app.features.library.LibraryRepository.recordFolderMemberships(
+                        membershipProfile, membershipCollection, membershipFolder, currentSource, page.items, reset)
+                }
                 val posterPattern = com.nuvio.app.core.poster.CustomPosterUrlRepository.let { repo ->
                     repo.ensureLoaded()
                     repo.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.COLLECTIONS)

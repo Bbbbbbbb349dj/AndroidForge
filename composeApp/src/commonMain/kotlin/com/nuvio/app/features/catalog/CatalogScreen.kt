@@ -372,6 +372,8 @@ private fun OriginalCatalogPosterTile(
                     contentScale = ContentScale.Crop,
                 )
             }
+            com.nuvio.app.core.ui.LibraryMembershipBadges(
+                com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (!hideLabels) {
@@ -505,6 +507,8 @@ private fun ModernCatalogPosterTile(
                     contentScale = ContentScale.Crop,
                 )
             }
+            com.nuvio.app.core.ui.LibraryMembershipBadges(
+                com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (!hideLabels) {

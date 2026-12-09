@@ -14,6 +14,13 @@ actual object CollectionStorage {
         preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     }
 
+    actual fun loadMembershipPayload(profileId: Int): String? =
+        preferences?.getString("confirmed_folder_memberships_$profileId", null)
+
+    actual fun saveMembershipPayload(profileId: Int, payload: String) {
+        preferences?.edit()?.putString("confirmed_folder_memberships_$profileId", payload)?.apply()
+    }
+
     actual fun loadPayload(): String? =
         preferences?.getString(ProfileScopedKey.of(payloadKey), null)
 

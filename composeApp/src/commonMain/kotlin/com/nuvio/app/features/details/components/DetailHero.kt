@@ -283,6 +283,9 @@ private fun OriginalDetailHero(
                         ),
                 )
 
+                com.nuvio.app.core.ui.LibraryMembershipBadges(
+                    com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type),
+                    Modifier.padding(top = 64.dp, start = 12.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -524,9 +527,10 @@ private fun ModernDetailHero(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),
                 ) {
-                    if (meta.poster != null) AsyncImage(meta.poster, meta.name,
-                        Modifier.size(88.dp, 132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
-                        contentScale = ContentScale.Crop)
+                    if (meta.poster != null) Box(Modifier.size(88.dp, 132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
+                        AsyncImage(meta.poster, meta.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        com.nuvio.app.core.ui.LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type))
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                         if (logoUrl != null && !logoLoadError) {
                             AsyncImage(logoUrl, meta.name, Modifier.fillMaxWidth().height(64.dp),

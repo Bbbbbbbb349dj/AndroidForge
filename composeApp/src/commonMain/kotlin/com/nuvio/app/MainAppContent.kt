@@ -328,6 +328,7 @@ internal fun MainAppContent(
             AddonRepository.uiState
         }.collectAsStateWithLifecycle()
         val libraryUiState by remember {
+            com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
             LibraryRepository.ensureLoaded()
             LibraryRepository.uiState
         }.collectAsStateWithLifecycle()
