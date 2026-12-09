@@ -244,6 +244,7 @@ object ProfileRepository {
         ProfileSettingsSync.onProfileChanged()
         com.nuvio.app.features.details.FavoritePeopleRepository.onProfileChanged(profileIndex)
         com.nuvio.app.features.discovery.DiscoveryRepository.onProfileChanged()
+        com.nuvio.app.features.insights.ViewingRepository.onProfileChanged()
         com.nuvio.app.features.collection.LocalFolderRepository.start()
     }
 

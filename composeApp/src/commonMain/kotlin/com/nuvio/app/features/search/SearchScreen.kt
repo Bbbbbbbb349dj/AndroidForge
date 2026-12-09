@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.discovery.*
 import com.nuvio.app.core.ui.nuvio
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.background.appBackgroundCover
@@ -114,6 +115,11 @@ fun SearchScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     val commitFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    var discoverMode by rememberSaveable { mutableStateOf("For You") }
+    val eclipseDiscovery by DiscoveryRepository.uiState.collectAsStateWithLifecycle()
+    val eclipseStored by DiscoveryRepository.stored.collectAsStateWithLifecycle()
+    val eclipseError by DiscoveryRepository.lastError.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { DiscoveryRepository.ensureLoaded() }
     var isSearchFocused by remember { mutableStateOf(false) }
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
     var searchFocusRequest by remember { mutableIntStateOf(0) }
@@ -219,8 +225,8 @@ fun SearchScreen(
         }.getOrDefault(emptyList())
     }
 
-    ScreenActivityEffect(listState, query, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
-        if (!screenActive || query.isNotBlank()) return@ScreenActivityEffect
+    ScreenActivityEffect(listState, query, discoverMode, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
+        if (!screenActive || query.isNotBlank() || discoverMode != "Catalogues") return@ScreenActivityEffect
 
         snapshotFlow { listState.layoutInfo }
             .map { layoutInfo ->
@@ -414,7 +420,8 @@ fun SearchScreen(
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
                     }
                     }
-                    if (query.isBlank()) {
+                    if (query.isBlank() && !searchShown) EclipseDiscoverTabs(discoverMode) { discoverMode = it }
+                    if (query.isBlank() && (discoverMode == "Catalogues" || searchShown)) {
                         DiscoverFilterRow(
                             state = discoverUiState,
                             modifier = Modifier
@@ -464,7 +471,15 @@ fun SearchScreen(
                             )
                         }
                     }
-                    discoverContent(
+                    if (!searchShown && discoverMode != "Catalogues") {
+                        eclipseError?.let { message -> item {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(message, color = MaterialTheme.colorScheme.error)
+                                androidx.compose.material3.TextButton(onClick = { DiscoveryRepository.dispatch { DiscoveryRepository.retryLoad() } }) { Text("Retry saved data") }
+                            }
+                        } }
+                        eclipseDiscoverContent(discoverMode, eclipseDiscovery, eclipseStored, discoverColumns, onPosterClick, onPosterLongClick)
+                    } else discoverContent(
                         state = discoverUiState,
                         isSourceLoading = addonManifestsLoading,
                         columns = discoverColumns,

@@ -185,6 +185,7 @@ open class MainActivity : AppCompatActivity() {
         TraktSettingsStorage.initialize(applicationContext)
         FavoritePeopleStorage.initialize(applicationContext)
         com.nuvio.app.features.discovery.DiscoveryStorage.initialize(applicationContext)
+        com.nuvio.app.features.insights.ViewingStorage.initialize(applicationContext)
         PlatformMdbListAuthPersistence.initialize(applicationContext)
         ServerStorage.initialize(applicationContext)
         PlatformMdbListSyncStorage.initialize(applicationContext)

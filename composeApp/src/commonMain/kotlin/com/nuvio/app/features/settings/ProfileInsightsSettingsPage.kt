@@ -384,6 +384,7 @@ private fun ProfileInsightsBody(
         selectedInsightCollection = insightCollections[kind]
     }
     Column(modifier = Modifier.fillMaxWidth()) {
+        com.nuvio.app.features.insights.RecordedViewingCard()
         ProfileActivityDashboard(
             profile = activeProfile,
             avatarItem = avatarItem,

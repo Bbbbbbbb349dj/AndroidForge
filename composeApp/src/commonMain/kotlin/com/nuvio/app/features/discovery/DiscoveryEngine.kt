@@ -59,6 +59,7 @@ internal data class DiscoveryInputs(
     val watched: List<WatchedItem> = emptyList(),
     val progress: List<WatchProgressEntry> = emptyList(),
     val favouritePeople: Set<String> = emptySet(),
+    val viewing: List<com.nuvio.app.features.insights.ViewingBucket> = emptyList(),
 )
 
 internal fun buildDiscovery(state: DiscoveryStoredState, input: DiscoveryInputs): DiscoveryUiState {
@@ -66,7 +67,12 @@ internal fun buildDiscovery(state: DiscoveryStoredState, input: DiscoveryInputs)
     val libraryFacts = input.library.map { item -> DiscoveryFacts(
         DiscoveryTitle(item.id, item.type, item.name, item.imdbId, item.tmdbId), genres = item.genres,
         rating = item.imdbRating?.toDoubleOrNull()?.takeIf { it in 0.0..10.0 }) }
-    val allFacts = observed + libraryFacts + state.facts
+    val sessionFacts = input.viewing.map { bucket ->
+        val t = bucket.title
+        DiscoveryFacts(DiscoveryTitle(t.id, t.type, t.name), genres = t.genres, language = t.language,
+            actors = t.actors, directors = t.directors, country = t.country, year = t.year)
+    }
+    val allFacts = observed + libraryFacts + sessionFacts + state.facts
     val identities = DiscoveryIdentityIndex(allFacts.map { it.title } + state.feedback.map { it.title } + state.permanentExclusions.map { it.title })
     val facts = linkedMapOf<String, DiscoveryFacts>()
     allFacts.forEach { f ->
@@ -107,6 +113,15 @@ internal fun buildDiscovery(state: DiscoveryStoredState, input: DiscoveryInputs)
         seedWeights[k] = maxOf(seedWeights[k] ?: 0.0, weight)
     }
     watched.forEach { seedWeights[it] = maxOf(seedWeights[it] ?: 0.0, 2.0) }
+    val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+    val sessionSeeds = input.viewing.groupBy { key(it.title.type, it.title.id) }.mapValues { (_, buckets) ->
+        // A bounded per-title contribution prevents one long-running series dominating taste.
+        buckets.sumOf { bucket ->
+            val ageDays = ((now - bucket.lastEpochMs).coerceAtLeast(0L) / 86_400_000.0)
+            bucket.activeMs / 3_600_000.0 / (1.0 + ageDays / 30.0)
+        }.coerceIn(0.0, 4.0)
+    }
+    sessionSeeds.forEach { (k, weight) -> seedWeights[k] = (seedWeights[k] ?: 0.0) + weight }
     // Completion/progress is an affinity signal, NEVER counted as actual watched time.
     input.progress.groupBy { key(it.parentMetaType, it.parentMetaId) }.forEach { (k, entries) ->
         val observedFraction = entries.maxOfOrNull { it.progressFraction.toDouble() } ?: 0.0
@@ -154,7 +169,7 @@ internal fun buildDiscovery(state: DiscoveryStoredState, input: DiscoveryInputs)
         }
         val learnedGenreScore = genres.sumOf { genreWeights[it] ?: 0.0 }
         if (learnedGenreScore != 0.0) score += learnedGenreScore / maxOf(1, learnedTitles)
-        if (learnedGenreScore > 0) reasons += "Shares genres with titles you saved, completed or liked"
+        if (learnedGenreScore > 0) reasons += "Shares genres with your recorded viewing, saved titles or feedback"
         if (language != null) {
             score += (languageWeights[language] ?: 0.0) / maxOf(1, learnedTitles)
             if (language in preferredLanguages) { score += 2.0; reasons += "In your preferred language: ${f.language}" }
@@ -184,7 +199,7 @@ internal fun buildDiscovery(state: DiscoveryStoredState, input: DiscoveryInputs)
         next.item.genres.forEach { g -> seen[discoveryNormal(g)] = (seen[discoveryNormal(g)] ?: 0) + 1 }
     }
     return DiscoveryUiState(diverse, diverse.filter { it.isHiddenGem }, personalised, variants.size,
-        if (personalised) "Based on your available Library, viewing progress, preferences and feedback. Only loaded catalogues are considered."
+        if (personalised) "Based on recorded active playback, available Library, progress, preferences and feedback. Only loaded catalogues are considered."
         else "Not yet personalised: add preferences or watch/save titles. Using available catalogue metadata, not invented taste scores.")
 }
 

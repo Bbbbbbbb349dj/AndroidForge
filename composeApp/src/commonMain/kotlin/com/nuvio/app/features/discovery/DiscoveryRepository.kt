@@ -50,13 +50,18 @@ object DiscoveryRepository {
         DiscoveryInputs((home.heroItems + home.sections.flatMap { it.items }).take(10000), library,
             watched.items, progress.entries, people.people.mapTo(mutableSetOf()) { it.name })
     }
-    val uiState: StateFlow<DiscoveryUiState> = combine(_stored, inputs, _ready) { stored, inputs, ready ->
+    private val recordedInputs = combine(inputs, com.nuvio.app.features.insights.ViewingRepository.buckets,
+        com.nuvio.app.features.search.SearchRepository.discoverUiState) { input, buckets, catalogue ->
+        input.copy(viewing = buckets, candidates = (input.candidates + catalogue.items).distinctBy { discoveryKey(it.type, it.id) }.take(10000))
+    }
+    val uiState: StateFlow<DiscoveryUiState> = combine(_stored, recordedInputs, _ready) { stored, inputs, ready ->
         if (ready) buildDiscovery(stored, inputs) else DiscoveryUiState(message = "Discovery is paused until saved preferences and exclusions are loaded.")
     }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.WhileSubscribed(5000), DiscoveryUiState())
 
     fun ensureLoaded() = synchronized(lock) {
+        com.nuvio.app.features.insights.ViewingRepository.loadActiveProfile()
         val current = ProfileRepository.activeProfileId
         if (profile == current) return@synchronized
         _ready.value = false

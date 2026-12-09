@@ -17,7 +17,7 @@ data class InterfaceLayout(
     val compactNavigation: Boolean,
 )
 fun InterfaceStyle.layout() = when (this) {
-    InterfaceStyle.Modern -> InterfaceLayout(20, 12, 24, 16, 124, 28, false)
+    InterfaceStyle.Modern -> InterfaceLayout(16, 15, 23, 14, 124, 28, false)
     InterfaceStyle.Cinematic -> InterfaceLayout(24, 6, 36, 20, 164, 36, true)
     InterfaceStyle.Original -> InterfaceLayout(16, 16, 20, 16, 112, 26, false)
 }
@@ -29,7 +29,7 @@ internal fun interfaceTokens(base: NuvioThemeTokens, scheme: ColorScheme, style:
         cardPadding = layout.cardPadding.dp, listGap = if (style == InterfaceStyle.Cinematic) 20.dp else 12.dp,
     ), shapes = base.shapes.copy(card = RoundedCornerShape(layout.cardRadius.dp),
         compactCard = RoundedCornerShape((layout.cardRadius / 2).dp),
-        poster = RoundedCornerShape(layout.cardRadius.dp), button = RoundedCornerShape(if (style == InterfaceStyle.Cinematic) 6.dp else 12.dp)))
+        poster = RoundedCornerShape(layout.cardRadius.dp), button = RoundedCornerShape(if (style == InterfaceStyle.Cinematic) 6.dp else 11.dp)))
 }
 internal fun interfaceTypography(base: Typography, style: InterfaceStyle): Typography = base.copy(
     headlineLarge = base.headlineLarge.copy(fontSize = style.layout().titleSize.sp,
