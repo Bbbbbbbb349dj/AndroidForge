@@ -169,7 +169,10 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 // A manual source/episode change wins, including while no candidate exists.
                 if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
                 if (initialLoadCompleted || !playerSettingsUiState.streamAutoPlayFallbackOnFailure ||
-                    playerSettingsUiState.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL) return@launch
+                    playerSettingsUiState.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL) {
+                    if (!initialLoadCompleted) { errorMessage = message; controlsVisible = !playerControlsLocked }
+                    return@launch
+                }
                 val state = PlayerStreamsRepository.sourceState.value
                 val next = nextSourceFallbackCandidate(
                     streams = state.groups.flatMap { it.streams },
@@ -209,6 +212,13 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     }
                 }
                 if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
+                // Resolution may suspend: check opt-out again immediately before replacing playback.
+                if (initialLoadCompleted || !playerSettingsUiState.streamAutoPlayFallbackOnFailure ||
+                    playerSettingsUiState.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL) {
+                    if (next.needsUsenetPreparation) playable?.playableDirectUrl?.let(UsenetPlayback::release)
+                    if (!initialLoadCompleted) { errorMessage = message; controlsVisible = !playerControlsLocked }
+                    return@launch
+                }
                 val url = playable?.playableDirectUrl
                 if (playable == null || url.isNullOrBlank() || url == failedUrl) {
                     log.d { "Fallback source from ${next.addonName} has no playable link, trying the next one" }
