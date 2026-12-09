@@ -358,7 +358,7 @@ private class VlcPlaybackSession(
 
     private fun applyVideoGeometry() {
         if (closed) return
-        val track = player.currentVideoTrack
+        val track = if (outputWidth <= 0 || outputHeight <= 0) player.currentVideoTrack else null
         view?.arrange(outputWidth.takeIf { it > 0 } ?: track?.width ?: 0,
             outputHeight.takeIf { it > 0 } ?: track?.height ?: 0,
             visibleWidth, visibleHeight, pixelAspect, lastResize, manualZoom, subtitleStyle, subtitleClearancePx) { width, height ->

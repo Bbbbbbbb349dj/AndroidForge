@@ -345,6 +345,12 @@ JNIEXPORT jboolean JNICALL METHOD(nativeDraw)(JNIEnv *env, jclass clazz, jlong h
     ARect dirty = surface->drawn;
     if (!empty(&next)) include(&dirty, next.left, next.top, next.right, next.bottom);
     if (empty(&dirty)) return JNI_FALSE;
+    // ARender input must be within the surface even before lock() widens the dirty region.
+    if (dirty.left < 0) dirty.left = 0;
+    if (dirty.top < 0) dirty.top = 0;
+    if (dirty.right > surface->width) dirty.right = surface->width;
+    if (dirty.bottom > surface->height) dirty.bottom = surface->height;
+    if (empty(&dirty)) { surface->drawn = (ARect) {0, 0, 0, 0}; return JNI_FALSE; }
     // The window copies the rest from the buffer before, and may widen the rectangle.
     if (ANativeWindow_lock(surface->window, &surface->buffer, &dirty) != 0) return JNI_FALSE;
     ANativeWindow_Buffer *buffer = &surface->buffer;

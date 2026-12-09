@@ -315,6 +315,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         { value -> runtime.subtitleControlsBottomPx = value }
     }
     CompositionLocalProvider(
+        LocalPlayerSubtitleVerticalPositionSupported provides (playerController?.playbackEngine != AndroidPlaybackEngine.VLC),
         LocalPlayerSubtitleBottomClearance provides subtitleClearance,
         LocalPlayerSubtitleClearanceReporter provides reportSubtitleClearance,
     ) {

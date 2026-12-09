@@ -306,10 +306,19 @@ internal fun AndroidNativePlayerSurface(
                         val native = player.trackInfo.getOrNull(track.index)
                         val forced = runCatching { native?.format?.getInteger(android.media.MediaFormat.KEY_IS_FORCED_SUBTITLE) == 1 }.getOrDefault(false)
                         (!forcedOnly || forced) && (preferredLanguage.equals(SubtitleLanguageOption.FORCED, true) || languageMatchesPreference(track.language, preferredLanguage))
-                    }?.let { player.selectTrack(it.index) }
+                    }?.let { selectSubtitleTrack(it.index) }
                 }
                 override fun selectAudioTrack(index: Int) { selectedAudio = index; if (prepared && index >= 0) player.selectTrack(index) }
-                override fun selectSubtitleTrack(index: Int) { selectedText = index; if (index < 0) clearExternalSubtitle() else if (prepared) player.selectTrack(index) }
+                override fun selectSubtitleTrack(index: Int) {
+                    selectedText = index
+                    if (index < 0) { clearExternalSubtitle(); return }
+                    if (!prepared) return
+                    // MediaPlayer does not expose WebVTT/TTML subtitle layouts through OnTimedText.
+                    // Keep those on the existing primary renderer, never silently select an invisible track.
+                    if (player.trackInfo.getOrNull(index)?.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE) {
+                        fallback(position(), null)
+                    } else player.selectTrack(index)
+                }
                 override fun setSubtitleUri(url: String) {
                     // Rich sidecars keep the primary renderer's formatting/delay/appearance support.
                     fallback(position(), url)

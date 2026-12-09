@@ -3394,8 +3394,12 @@ private class NuvioLibmpvView(
         }
     }
 
+    private var lastSubtitleResizeMode: PlayerResizeMode? = null
     fun applyResizeMode(resizeMode: PlayerResizeMode) {
-        subtitleViewportSignature = emptyList()
+        if (lastSubtitleResizeMode != resizeMode) {
+            lastSubtitleResizeMode = resizeMode
+            subtitleViewportSignature = emptyList()
+        }
         executeMpv {
             mpv.setPropertyString("video-unscaled", if (resizeMode == PlayerResizeMode.Original) "yes" else "no")
             when (resizeMode) {

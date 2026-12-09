@@ -135,6 +135,7 @@ internal fun SubtitleAppearanceControls(
         SubtitleValueControl("Subtitle bottom margin (dp)", style.appearance.bottomMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
         }
+        if (LocalPlayerSubtitleVerticalPositionSupported.current) {
         SubtitleToggleControl("Override vertical position", style.appearance.verticalPosition >= 0) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = if (it) 100 else -1)))
         }
@@ -143,6 +144,7 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = it)))
             }
         }
+        } else Text("VLC retains authored vertical alignment. Safe bottom margin and bottom offset remain adjustable.", style = MaterialTheme.typography.bodySmall)
         SubtitleValueControl(stringResource(Res.string.compose_player_bottom_offset), style.bottomOffset, 0..200, 5) {
             onStyleChanged(style.copy(bottomOffset = it))
         }
