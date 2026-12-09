@@ -233,7 +233,6 @@ android {
         // target-app methods (ZoneId.of/LocalDate.now). This is test-only: the
         // shipped release still uses its original core-library desugaring config.
         defaultConfig.minSdk = 36
-        compileOptions.isCoreLibraryDesugaringEnabled = false
         testBuildType = "playbackRegression"
         sourceSets.getByName("playbackRegression") {
             kotlin.srcDir("src/debug/kotlin")
@@ -242,7 +241,7 @@ android {
     }
 
     compileOptions {
-        isCoreLibraryDesugaringEnabled = true
+        isCoreLibraryDesugaringEnabled = providers.gradleProperty("nuvio.playbackReleaseRegression").orNull != "true"
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
