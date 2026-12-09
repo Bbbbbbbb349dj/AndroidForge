@@ -66,6 +66,20 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 return min(maximum, max(0, int(query.get(key, ['0'])[0])))
             except ValueError:
                 return 0
+        # Isolated synthetic addon for exercising the real Player Sources UI; no accounts/providers.
+        if path == '/source-switch-addon/manifest.json':
+            self.simple(200, json.dumps({'id': 'local.source-switch', 'version': '1.0.0',
+                'name': 'Source switch fixture', 'description': 'Synthetic lifecycle regression',
+                'types': ['movie'], 'resources': ['stream'], 'catalogs': []}).encode(),
+                'application/json', head=head)
+            return
+        if path.startswith('/source-switch-addon/stream/movie/'):
+            streams = [{'name': label, 'url': 'http://127.0.0.1:8088' + url}
+                       for label, url in [('Fixture source A', '/media/h264.mp4'),
+                                          ('Fixture source B', '/media/h264.mkv'),
+                                          ('Fixture unavailable', '/http/404')]]
+            self.simple(200, json.dumps({'streams': streams}).encode(), 'application/json', head=head)
+            return
         if path == '/trace':
             with self.server.trace_lock:
                 body = json.dumps(list(self.server.traces)).encode()

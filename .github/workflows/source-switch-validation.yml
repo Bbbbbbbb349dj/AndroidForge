@@ -101,13 +101,17 @@ jobs:
               p=Path('local-playback-evidence/'+name)
               return p.read_text(errors='replace')[-count:] if p.exists() else 'not available'
           record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'rows':rows,'compile_errors':errors[-30:],
-                  'crash_evidence':read('crash-summary.txt',28000),'instrumentation':read('instrumentation.txt',8000)}
+                  'crash_evidence':read('crash-summary.txt',28000),'instrumentation':read('instrumentation.txt',6000),
+                  'screen_rows':read('screen-matrix.json',5000),'screen_instrumentation':read('screen-instrumentation.txt',6000)}
           expected={'offline-vlc-before','automatic-online','manual-online','rapid-source-switch','position-preserved',
                     'online-vlc-engine','online-media3-engine','unavailable-404','html-not-video','malformed-header',
                     'malformed-url','online-after-errors','offline-vlc-after'}
           good={r['case'] for r in rows if r['status']=='passed'} == expected and read('crash-found.txt',10).strip() == '0'
+          screens=json.loads(read('screen-matrix.json',20000)) if read('screen-matrix.json',20000).strip().startswith('[') else []
+          expected_screens={engine+'-'+case for engine in ('Auto','ExoPlayer') for case in ('screen-startup','manual-sources','rapid-sources','unavailable-source','recovered-source','background-foreground')}
+          good=good and {r['case'] for r in screens if r['status']=='passed'} == expected_screens
           payload=dict(name='source-switch-api36',head_sha=os.environ['GITHUB_SHA'],status='completed',conclusion='success' if good else 'failure',
-              output=dict(title='Actual API36 source/engine lifecycle outcomes',summary='13 expected cases; Logcat and native crash capture; no screenshots or user media.',text=json.dumps(record)))
+              output=dict(title='Actual API36 source/engine lifecycle outcomes',summary='13 backend cases + 12 full-screen UI cases; Logcat/native crash evidence; no captures.',text=json.dumps(record)))
           subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/check-runs','--method','POST','--input','-'],input=json.dumps(payload),text=True,check=True)
           PY
       - uses: actions/upload-artifact@v4

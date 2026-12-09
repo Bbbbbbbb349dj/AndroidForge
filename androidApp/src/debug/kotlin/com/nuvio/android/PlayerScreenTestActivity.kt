@@ -37,6 +37,8 @@ class PlayerScreenTestActivity : MainActivity() {
                         streamTitle = "Synthetic video",
                         streamSubtitle = null,
                         parentMetaId = "local:player-screen-regression",
+                        videoId = intent.getStringExtra("fixtureVideoId"),
+                        sourceAutoSelected = intent.getBooleanExtra("fixtureAutoSelected", false),
                         parentMetaType = "movie",
                         contentType = "movie",
                         onBack = { finish() },
