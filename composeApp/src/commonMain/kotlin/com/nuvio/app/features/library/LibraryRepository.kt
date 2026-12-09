@@ -416,6 +416,9 @@ object LibraryRepository {
         }
     }
 
+    /** Typed removal for shared poster actions: IDs alone may collide across media types. */
+    fun removeLocal(item: LibraryItem) = withAddonLibraryEvent(item.id, item.type) { remove(item.id, item.type) }
+
     private fun remove(id: String, type: String) {
         ensureLoaded()
         val result = localState.remove(id, type)

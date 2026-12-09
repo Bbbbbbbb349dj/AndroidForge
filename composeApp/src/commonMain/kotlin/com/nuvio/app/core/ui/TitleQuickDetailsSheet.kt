@@ -32,6 +32,9 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -69,22 +72,36 @@ internal fun TitleQuickDetailsSheet(
     onOpenRemoteListPicker: () -> Unit,
     onRemoveFromLibrary: () -> Unit,
     onToggleWatched: () -> Unit,
+    onPlay: (PosterPlaybackTarget) -> Unit,
+    onDownload: (PosterPlaybackTarget) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
+    val share = rememberTitleShare()
+    val progress by com.nuvio.app.features.watchprogress.WatchProgressRepository.uiState.collectAsStateWithLifecycle()
+    val watched by com.nuvio.app.features.watched.WatchedRepository.uiState.collectAsStateWithLifecycle()
+    val cwPreferences by com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
+    var metadataLoading by remember(item.type, item.id) { mutableStateOf(true) }
     var enrichedDetails by remember(item.type, item.id) { mutableStateOf<MetaDetails?>(null) }
 
     LaunchedEffect(item.type, item.id) {
         val discoveryProfile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
-        enrichedDetails = runCatching {
+        enrichedDetails = try {
             MetaDetailsRepository.fetch(item.type, item.id)
-        }.getOrNull()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) { null }
+        metadataLoading = false
         enrichedDetails?.let { details -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             com.nuvio.app.features.discovery.DiscoveryRepository.recordMetadata(details, discoveryProfile)
         } }
     }
 
+    val playbackTarget = posterPlaybackTarget(item, enrichedDetails, progress.entries, watched.items, watched.watchedKeys,
+        com.nuvio.app.features.watchprogress.CurrentDateProvider.todayIsoDate(), cwPreferences.upNextFromFurthestEpisode)
+    val latestProgress = progress.entries.filter { it.parentMetaId == item.id && it.parentMetaType.equals(item.type, true) }
+        .maxByOrNull { it.lastUpdatedEpochMs }
     val memberships = rememberLibraryMemberships(
         com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type), respectAppearance = false)
     var synopsisExpanded by remember(item.id, item.type) { mutableStateOf(false) }
@@ -270,6 +287,23 @@ internal fun TitleQuickDetailsSheet(
 
             }
 
+            latestProgress?.let { entry ->
+                val remainingMinutes = ((entry.durationMs - entry.lastPositionMs).coerceAtLeast(0L) / 60000L)
+                Text(buildString {
+                    if (entry.isEpisode) append("S${entry.seasonNumber} E${entry.episodeNumber} • ")
+                    append(if (entry.isEffectivelyCompleted) "Completed" else "${(entry.progressFraction * 100).toInt()}% watched")
+                    if (entry.durationMs > 0 && !entry.isEffectivelyCompleted) append(" • $remainingMinutes min remaining")
+                }, style = MaterialTheme.typography.bodySmall)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(enabled = playbackTarget != null, onClick = { playbackTarget?.let(onPlay) }) {
+                    Text(playbackTarget?.label ?: if (metadataLoading) "Loading episodes…" else "Choose episode in Details")
+                }
+                OutlinedButton(enabled = playbackTarget != null, onClick = { playbackTarget?.let(onDownload) }) { Text("Download • choose source") }
+                OutlinedButton(onClick = onToggleWatched) { Text(if (isWatched) "Mark unwatched" else "Mark watched") }
+                OutlinedButton(onClick = { share(titleShareText(item, enrichedDetails?.imdbId)) }) { Text("Share") }
+            }
+            if (playbackTarget == null && !metadataLoading) Text("No released playable episode could be resolved. Open Details to choose an episode or retry metadata.", style = MaterialTheme.typography.bodySmall)
             com.nuvio.app.features.discovery.DiscoveryFeedbackActions(item)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -295,7 +329,7 @@ internal fun TitleQuickDetailsSheet(
                         )
                     }
 
-                    if (isSaved) {
+                    if (isSaved && !isRemoteLibrarySource) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
@@ -320,7 +354,7 @@ internal fun TitleQuickDetailsSheet(
                     }
                 }
 
-                if (isRemoteLibrarySource) {
+                run {
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
@@ -336,13 +370,14 @@ internal fun TitleQuickDetailsSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = if (isSaved) "Manage Synced Lists…" else "Choose Synced Lists…",
+                            text = "Manage Library Lists…",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                } else {
+                }
+                if (!isRemoteLibrarySource) {
                     val normalizedSelected = remember(savedCategoryKeys, isSaved) {
                         if (isSaved) normalizeLocalCategoryKeys(savedCategoryKeys).toSet() else emptySet()
                     }

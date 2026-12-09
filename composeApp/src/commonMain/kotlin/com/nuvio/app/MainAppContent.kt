@@ -2236,12 +2236,26 @@ internal fun MainAppContent(
                                 ?: preview.toLibraryItem(savedAtEpochMs = 0L)
                             selectedPosterActionTarget = null
                             selectedPosterAnchor = null
-                            LibraryRepository.remove(libraryItem.id)
+                            LibraryRepository.removeLocal(libraryItem)
                         },
                         onToggleWatched = {
                             coroutineScope.launch {
                                 WatchingActions.togglePosterWatched(preview)
                             }
+                        },
+                        onPlay = { target ->
+                            selectedPosterActionTarget = null
+                            selectedPosterAnchor = null
+                            onPlay(preview.type, target.videoId, preview.id, preview.type, preview.name,
+                                preview.logo, preview.poster, preview.banner, target.season, target.episode,
+                                target.episodeTitle, target.thumbnail, null, target.resumePositionMs)
+                        },
+                        onDownload = { target ->
+                            selectedPosterActionTarget = null
+                            selectedPosterAnchor = null
+                            onDownloadContent(preview.type, target.videoId, preview.id, preview.type, preview.name,
+                                preview.logo, preview.poster, preview.banner, target.season, target.episode,
+                                target.episodeTitle, target.thumbnail, null, target.resumePositionMs)
                         },
                         onDismiss = {
                             selectedPosterActionTarget = null

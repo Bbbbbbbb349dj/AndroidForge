@@ -1,23 +1,32 @@
-"""Source guards for retired embedded engines. Does not certify device playback."""
+"""Current approved embedded-engine contract. Source guards, not device playback proof.
+
+The old VLC-removal contract was superseded by the explicit embedded VLC requirement.
+CloudStream remains an extension runtime, not a duplicate player engine.
+"""
 from pathlib import Path
 import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'composeApp/src'
 
-class EngineRemoval(unittest.TestCase):
-    def test_no_retired_engine_implementations_or_dependency(self):
-        for token in ('libvlc-all', 'org.videolan'):
-            self.assertNotIn(token, (ROOT / 'composeApp/build.gradle.kts').read_text())
+class EngineIntegration(unittest.TestCase):
+    def test_official_embedded_vlc_dependency_and_surface_are_retained(self):
+        gradle = (ROOT / 'composeApp/build.gradle.kts').read_text()
+        self.assertIn('org.videolan.android:libvlc-all:', gradle)
+        android = SRC / 'androidMain/kotlin/com/nuvio/app/features/player'
+        self.assertTrue((android / 'VlcPlayerSurface.android.kt').is_file())
+        engine = (android / 'PlayerEngine.android.kt').read_text()
+        self.assertIn('VlcPlayerSurface(', engine)
+        self.assertIn('AndroidPlaybackEngine.Auto -> if (isLocalPlaybackUri(source)) ResolvedAndroidPlaybackEngine.VLC else ResolvedAndroidPlaybackEngine.ExoPlayer', engine)
         for path in SRC.rglob('*.kt'):
-            for token in ('AndroidPlaybackEngine.Vlc', 'AndroidPlaybackEngine.CloudStream',
-                          'fun VlcPlayerSurface(', 'fun CloudStreamPlayerSurface(', 'class CS3IPlayer'):
+            for token in ('AndroidPlaybackEngine.CloudStream', 'fun CloudStreamPlayerSurface(', 'class CS3IPlayer'):
                 self.assertNotIn(token, path.read_text(), str(path))
 
-    def test_persisted_removed_engines_migrate_without_resetting_other_settings(self):
+    def test_unknown_persisted_engine_falls_back_to_auto_without_resetting_other_settings(self):
         text = (SRC / 'commonMain/kotlin/com/nuvio/app/features/player/PlayerSettingsRepository.kt').read_text()
         self.assertIn('storedEngine != androidPlaybackEngine.name', text)
         self.assertIn('saveAndroidPlaybackEngine(androidPlaybackEngine.name)', text)
-        self.assertIn('?: AndroidPlaybackEngine.ExoPlayer', text)
+        self.assertIn('?: AndroidPlaybackEngine.Auto', text)
+        self.assertNotIn('PlayerSettingsStorage.clear', text)
 
     def test_extension_and_subtitle_runtime_are_retained(self):
         base = SRC / 'androidFull/kotlin'
