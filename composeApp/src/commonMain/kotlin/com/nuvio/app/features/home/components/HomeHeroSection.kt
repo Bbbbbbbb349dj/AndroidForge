@@ -1269,8 +1269,10 @@ private fun ModernHeroContentBlock(
 
     val cinematicStyle = com.nuvio.app.core.ui.isCinematicInterface
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        if (!cinematicStyle && !item.poster.isNullOrBlank()) AsyncImage(item.poster, item.name,
-            Modifier.size(76.dp, 114.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+        if (!cinematicStyle && !item.poster.isNullOrBlank()) Box(Modifier.size(76.dp, 114.dp).clip(RoundedCornerShape(14.dp))) {
+            AsyncImage(item.poster, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            com.nuvio.app.core.ui.LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
+        }
     Column(
         modifier = Modifier
             .weight(1f)

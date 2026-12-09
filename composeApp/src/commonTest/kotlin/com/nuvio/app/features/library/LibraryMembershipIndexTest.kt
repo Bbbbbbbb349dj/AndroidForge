@@ -67,6 +67,15 @@ class LibraryMembershipIndexTest {
         assertTrue(index.badgesFor(identity("42")).isEmpty())
     }
 
+    @Test fun conflictingCrosswalksDoNotMergeUncertainTitles() {
+        val left = item("provider:left").copy(imdbId = "tt123", tmdbId = 42)
+        val right = item("provider:right").copy(imdbId = "tt999", tmdbId = 42)
+        val index = LibraryMembershipIndex.build(listOf(left, right), localLibraryCategoryTabs())
+        assertTrue(index.badgesFor(identity("tmdb:42")).isEmpty())
+        assertEquals(1, index.badgesFor(identity("provider:left")).size)
+        assertEquals(1, index.badgesFor(identity("provider:right")).size)
+    }
+
     @Test fun removalsMovesAndProfileResetReplaceInsteadOfAccumulating() {
         val before = LibraryMembershipIndex.build(listOf(item()), localLibraryCategoryTabs())
         val after = LibraryMembershipIndex.build(listOf(item(keys = setOf(LocalLibraryCategory.COMPLETED.key))), localLibraryCategoryTabs())

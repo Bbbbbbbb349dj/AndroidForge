@@ -1656,6 +1656,9 @@ internal fun MainAppContent(
             SharedTransitionLayout {
                 CompositionLocalProvider(
                     LocalNuvioBottomNavigationOverlayPadding provides settingsRouteBottomOverlay,
+                    com.nuvio.app.core.ui.LocalPosterQuickActions provides { meta ->
+                        openPosterActions(PosterActionTarget(preview = meta))
+                    },
                     LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
                     LocalUseNativeNavigation provides useNativeNavigation,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),

@@ -414,9 +414,12 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
     bottomLeftText: String? = null, isWatched: Boolean = false, onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null, posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState(),
     libraryIdentity: com.nuvio.app.features.library.LibraryContentIdentity? = null) {
+    val universalAction = libraryIdentity?.let {
+        posterQuickAction(com.nuvio.app.features.home.MetaPreview(it.id, it.type, title, poster = imageUrl, releaseInfo = detailLine), onLongClick)
+    } ?: onLongClick
     if (!isModernInterface) {
         OriginalNuvioPosterCard(title, imageUrl, modifier, fallbackImageUrl, shape, detailLine, showTitleBelow,
-            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, onLongClick, posterCardStyle, libraryIdentity)
+            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, universalAction, posterCardStyle, libraryIdentity)
         return
     }
     val tokens = MaterialTheme.nuvio
@@ -428,7 +431,7 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
     Column(modifier.width(shape.cardWidth(posterCardStyle.widthDp)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(shape.aspectRatio).clip(cardShape)
             .background(tokens.colors.surface)
-            .posterCardClickable(onClick = onClick, onLongClick = onLongClick, zoomImageUrl = imageUrl,
+            .posterCardClickable(onClick = onClick, onLongClick = universalAction, zoomImageUrl = imageUrl,
                 zoomCornerRadius = posterCardStyle.cornerRadiusDp.dp)) {
             if (model != null) AsyncImage(model, title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             else Text(title, Modifier.padding(12.dp), color = tokens.colors.textMuted, maxLines = 3)

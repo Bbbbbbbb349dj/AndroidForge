@@ -70,3 +70,19 @@ new Library projection; it does not introduce profiles or change stored content.
   profiling and streaming/downloading/offline regression acceptance are **pending**.
 - No signed APK is delivered for this expansion yet. A verified release requires
   the requested test matrix and a clear limitations/evidence manifest.
+
+
+### Follow-up hardening
+
+The shared poster/grid/catalogue components now use an app-owned universal
+long-press fallback when the caller did not supply one (notably folder grids),
+while retaining all explicit existing handlers. The shared sheet's missing
+requested actions are still pending. Home featured portrait artwork now includes
+the same badges. Conflicting explicit IMDb/TMDB crosswalks suppress an ambiguous
+alias rather than merging two titles. The folder projection is memoized between
+actual content/model changes, and provider builds are serialized to avoid
+out-of-order shared-index publication.
+
+First remote focused run48384195407 failed before producing JUnit evidence;
+source guards also failed. Diagnostics are being recovered. No passing host-test
+or compiler result is inferred from that attempt.

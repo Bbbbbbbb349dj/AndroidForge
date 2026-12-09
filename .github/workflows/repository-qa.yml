@@ -121,7 +121,7 @@ jobs:
             const fs = require('fs');
             const text = fs.existsSync('host-tests.log') ? fs.readFileSync('host-tests.log', 'utf8') : 'Host tests did not run';
             const lines = text.split('\n');
-            const selected = lines.filter(l => /^e: |^FAILURE:|^> Task.*FAILED|^\* What went wrong|^> .*|^.* > .* FAILED$|^.*tests completed/.test(l));
+            const selected = lines.flatMap((l,i) => /^e: |^FAILURE:|^> Task.*FAILED|^\* What went wrong|^> .*|^.* > .* FAILED$|^.*tests completed/.test(l) ? lines.slice(i,i+12) : []);
             const scope = process.env.FOCUSED_INTERFACE === 'true' ? 'Focused interface supplement (NOT full-suite acceptance)' : 'Complete Android host suite';
             const summary = scope + '\nHost step outcome: ' + process.env.HOST_OUTCOME + '\n\n```text\n' + (selected.join('\n') || lines.slice(-70).join('\n')).slice(-55000) + '\n```';
             await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
@@ -230,8 +230,8 @@ jobs:
             const error = fs.existsSync('recovery-error.txt') ? fs.readFileSync('recovery-error.txt', 'utf8') : '';
             const text = fs.existsSync('recovered-qa.log') ? fs.readFileSync('recovered-qa.log', 'utf8') : '';
             const lines = (text || error || 'No log was recovered').split('\n');
-            const selected = [...new Set(lines.filter(line =>
-              /e: file:|What went wrong:|FAILURE:| > .* FAILED|tests completed|Execution failed for task/.test(line)))];
+            const selected = [...new Set(lines.flatMap((line,i) =>
+              /e: file:|What went wrong:|FAILURE:| > .* FAILED|tests completed|Execution failed for task/.test(line) ? lines.slice(i,i+14) : []))];
             await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
               name: 'recovered-repository-qa-diagnostics', head_sha: run.head_sha,
               status: 'completed', conclusion: 'neutral',

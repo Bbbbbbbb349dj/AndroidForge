@@ -30,10 +30,21 @@ data class LibraryMembershipIndex internal constructor(
             extraSections: List<LibrarySection> = emptyList(),
         ): LibraryMembershipIndex {
             val result = linkedMapOf<String, LinkedHashMap<String, LibraryMembershipBadge>>()
+            val imdbEvidence = mutableMapOf<String, MutableSet<String>>()
+            val tmdbEvidence = mutableMapOf<String, MutableSet<Int>>()
             fun add(item: LibraryItem, badge: LibraryMembershipBadge) {
                 if (badge.title.isBlank() || item.id.isBlank()) return
                 libraryMembershipAliases(item).forEach { identity ->
                     result.getOrPut(identity) { linkedMapOf() }[badge.key] = badge
+                    item.imdbId?.takeIf { it.matches(ImdbMembershipId) }?.let {
+                        imdbEvidence.getOrPut(identity) { mutableSetOf() }.add(it.lowercase())
+                    }
+                    item.id.trim().takeIf { it.matches(ImdbMembershipId) }?.let {
+                        imdbEvidence.getOrPut(identity) { mutableSetOf() }.add(it.lowercase())
+                    }
+                    item.tmdbId?.takeIf { it > 0 }?.let {
+                        tmdbEvidence.getOrPut(identity) { mutableSetOf() }.add(it)
+                    }
                 }
             }
             val tabs = localTabs.associateBy { it.key }
@@ -61,7 +72,10 @@ data class LibraryMembershipIndex internal constructor(
                     if (section.type.startsWith("folder:")) LibraryBadgeIcon.Folder else LibraryBadgeIcon.Collection)
                 section.items.forEach { add(it, badge) }
             }
-            return LibraryMembershipIndex(result.mapValues { it.value.values.toList() })
+            // Conflicting supplied crosswalks are uncertain matches. Omit the ambiguous
+            // alias rather than merge memberships from demonstrably different titles.
+            val ambiguous = imdbEvidence.filterValues { it.size > 1 }.keys + tmdbEvidence.filterValues { it.size > 1 }.keys
+            return LibraryMembershipIndex(result.filterKeys { it !in ambiguous }.mapValues { it.value.values.toList() })
         }
     }
 }
@@ -74,9 +88,9 @@ internal fun libraryMembershipIdentityKey(identity: LibraryContentIdentity): Str
     }
     val id = identity.id.trim().let { raw ->
         when {
-            raw.matches(Regex("(?i)tt[0-9]+")) -> raw.lowercase()
-            raw.matches(Regex("(?i)(imdb:tt)[0-9]+")) -> raw.substringAfter(':').lowercase()
-            raw.matches(Regex("(?i)tmdb:[0-9]+")) -> "tmdb:${raw.substringAfter(':').toLongOrNull() ?: raw.substringAfter(':')}"
+            raw.matches(ImdbMembershipId) -> raw.lowercase()
+            raw.matches(PrefixedImdbMembershipId) -> raw.substringAfter(':').lowercase()
+            raw.matches(TmdbMembershipId) -> "tmdb:${raw.substringAfter(':').toLongOrNull() ?: raw.substringAfter(':')}"
             else -> raw // Opaque provider identifiers are case-sensitive and keep their namespace.
         }
     }
@@ -85,7 +99,7 @@ internal fun libraryMembershipIdentityKey(identity: LibraryContentIdentity): Str
 
 internal fun libraryMembershipAliases(item: LibraryItem): Set<String> = buildSet {
     add(libraryMembershipIdentityKey(LibraryContentIdentity(item.id, item.type)))
-    item.imdbId?.takeIf { it.matches(Regex("(?i)tt[0-9]+")) }?.let {
+    item.imdbId?.takeIf { it.matches(ImdbMembershipId) }?.let {
         add(libraryMembershipIdentityKey(LibraryContentIdentity(it, item.type)))
     }
     item.tmdbId?.takeIf { it > 0 }?.let {
@@ -114,3 +128,7 @@ internal fun libraryBadgeLayout(badges: List<LibraryMembershipBadge>, maxVisible
     val limit = maxVisible.coerceAtLeast(0)
     return LibraryBadgeLayout(unique.take(limit), unique.drop(limit))
 }
+
+private val ImdbMembershipId = Regex("(?i)tt[0-9]+")
+private val PrefixedImdbMembershipId = Regex("(?i)imdb:tt[0-9]+")
+private val TmdbMembershipId = Regex("(?i)tmdb:[0-9]+")

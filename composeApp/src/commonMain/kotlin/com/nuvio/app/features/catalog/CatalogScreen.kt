@@ -317,8 +317,9 @@ private fun CatalogPosterTile(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCatalogPosterTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, isWatched = isWatched, onClick = onClick, onLongClick = onLongClick)
-    else OriginalCatalogPosterTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, isWatched = isWatched, onClick = onClick, onLongClick = onLongClick)
+    val universalAction = com.nuvio.app.core.ui.posterQuickAction(item, onLongClick)
+    if (com.nuvio.app.core.ui.isModernInterface) ModernCatalogPosterTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, isWatched = isWatched, onClick = onClick, onLongClick = universalAction)
+    else OriginalCatalogPosterTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, isWatched = isWatched, onClick = onClick, onLongClick = universalAction)
 }
 
 @Composable

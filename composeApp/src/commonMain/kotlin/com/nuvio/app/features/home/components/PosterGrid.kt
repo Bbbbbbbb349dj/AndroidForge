@@ -140,8 +140,9 @@ private fun PosterGridTile(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernPosterGridTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, modifier = modifier, isWatched = isWatched, onClick = onClick, onLongClick = onLongClick)
-    else OriginalPosterGridTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, modifier = modifier, isWatched = isWatched, onClick = onClick, onLongClick = onLongClick)
+    val universalAction = com.nuvio.app.core.ui.posterQuickAction(item, onLongClick)
+    if (com.nuvio.app.core.ui.isModernInterface) ModernPosterGridTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, modifier = modifier, isWatched = isWatched, onClick = onClick, onLongClick = universalAction)
+    else OriginalPosterGridTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, modifier = modifier, isWatched = isWatched, onClick = onClick, onLongClick = universalAction)
 }
 
 @Composable
