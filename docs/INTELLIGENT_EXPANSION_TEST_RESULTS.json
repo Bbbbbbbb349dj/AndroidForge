@@ -1,0 +1,184 @@
+{
+  "status": "PARTIAL_IMPLEMENTATION_NOT_RELEASE_READY",
+  "tested_implementation_source": "f00c52b8326cb7327b0c38b5745437c53be8f48a",
+  "signed_apk_for_this_expansion": null,
+  "focused_host": {
+    "run": 48388713750,
+    "source": "f00c52b8326cb7327b0c38b5745437c53be8f48a",
+    "counts": {
+      "tests": 54,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "missing_required_suites": [],
+    "suites": [
+      {
+        "name": "com.nuvio.app.core.ui.NuvioScreenHeaderTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.cloudstream.CloudStreamConfigurationPolicyTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.library.LibraryMembershipBadgesUiTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.library.LibraryMembershipIndexTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.library.LibraryMembershipProjectionFlowTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.library.LibraryMembershipStorageTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.player.PlaybackEndTimeEstimateTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.player.VideoResizeGeometryTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.plugins.CloudStreamInlineControlsTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.settings.InterfacePersistenceRepairTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.settings.InterfaceStyleRepairTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.settings.InterfaceStyleUiTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.nuvio.app.features.settings.ThemeSettingsStorageTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "host_step": "success",
+    "workflow_overall": "not passing: known source guard failures; lint final outcome not yet recorded"
+  },
+  "api36": {
+    "run": 48387235361,
+    "source": "f00c52b8326cb7327b0c38b5745437c53be8f48a",
+    "conclusion": "success",
+    "tests": 1,
+    "failures": 0,
+    "test_duration_seconds": 7.278,
+    "test": "LibraryMembershipRenderingTest.sharedPostersStaySynchronizedAcrossStylesMutationsToggleAndRepositoryReload",
+    "scope": [
+      "two shared poster components observe real local repository saves/moves/removals",
+      "all three interface styles",
+      "overflow tap and full membership display",
+      "Appearance toggle propagation",
+      "persisted membership reload after clearing repository memory only"
+    ],
+    "platform": "headless disposable API36 x86_64 emulator",
+    "package": "com.nuviodebug.com",
+    "captures_or_live_viewer": false,
+    "physical_device_certification": false
+  },
+  "local_checks": {
+    "badge_architecture_guards": {
+      "tests": 4,
+      "failures": 0
+    },
+    "signer_install_vlc_and_retained_body_guards": {
+      "tests": 15,
+      "failures": 0,
+      "skips": 0,
+      "scope": "helper/source tests, NOT actual signing/new APK or native playback acceptance"
+    },
+    "bash_syntax": "pass",
+    "workflow_yaml_parsing": "pass",
+    "git_diff_check": "pass"
+  },
+  "broader_python_source_checks": {
+    "tests": 56,
+    "failures": 4,
+    "errors": 2,
+    "status": "not waived",
+    "failures_in": [
+      "qa/test_engine_removal.py (2 historical requirements contradicting embedded engines)",
+      "qa/test_recovery_packaging.py (2 historical assertions)"
+    ],
+    "errors_in": [
+      "docs/qa/evidence/player330-before/downloads-navigation-label.xml (truncated historical XML)",
+      "docs/qa/evidence/player331-after/downloads-readable-navigation.xml (truncated historical XML)"
+    ]
+  },
+  "historical_full_host": {
+    "run": 48369958419,
+    "tests": 2645,
+    "failures": 125,
+    "scope": "earlier implementation, unresolved; not current-source full acceptance"
+  },
+  "remaining": [
+    "Dedicated recommendation preferences/feedback/permanent exclusion system and real personalised ranking/explanations",
+    "Mood/time/language discovery and personalised Hidden Gems",
+    "Full universal play/resume/download/share/feedback quick actions and audit of bespoke poster long-press paths",
+    "General smart collection AND/OR rules, preview/sorting/exclusions and complete Home layout editor requirements",
+    "Further intelligent source ranking/recovery and safe compatible timeline/track restoration",
+    "Advanced queue/player/orientation requirements and unresolved VLC/libmpv resize matrix failures",
+    "Playback-activity-based statistics and remaining Continue Watching requirements",
+    "All-screen real navigation, physical/ARM64 playback, streaming/downloading/offline regressions, leak and scroll profiling"
+  ],
+  "membership_limitations": [
+    "Remote folders: only successfully loaded confirmed result IDs are known; no speculative membership or bulk background catalogue crawl",
+    "Opaque cross-provider identifiers are only joined when explicit reliable IMDb/TMDB mappings exist; title names are never used",
+    "Bespoke Home hero/Continue Watching/download artwork coverage is not yet complete",
+    "Remote provider rename/deletion responsiveness depends on the existing provider refreshing its local snapshot; no unverified external-server instant-update claim"
+  ],
+  "release_gate": "docs/INTERFACE_RELEASE_GATE.json",
+  "implementation_ledger": "docs/INTELLIGENT_EXPANSION_IMPLEMENTATION.md"
+}

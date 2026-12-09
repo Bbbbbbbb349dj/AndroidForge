@@ -1,5 +1,34 @@
 # Intelligent feature expansion — implementation ledger
 
+## Current verified status
+
+**Partial implementation, not release-ready. No new signed APK for this expansion.**
+
+Tested implementation source: `f00c52b8326cb7327b0c38b5745437c53be8f48a`.
+The historical notes below describe earlier attempts; the following supersedes
+those earlier pending-test statuses:
+
+- [Focused host run48388713750](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48388713750):
+  **54 tests, 0 failures, 0 errors, 0 skips**; all 13 required suites present.
+  Includes 15 identity/cache/codec tests, three-style badge semantics, reactive
+  emissions, real Android preference reload/isolation and seven end-time tests.
+  This is NOT a full-suite pass. Overall QA still has the listed historical
+  Python guard failures; lint was in progress when this record was written.
+- [Headless API36 run48387235361](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48387235361):
+  **SUCCESS, 1 instrumentation test**, 7.278 seconds. Real local Library saves,
+  moves/removals, two synchronized shared posters, all three styles, overflow,
+  Appearance toggle and repository-memory reload from persisted data passed.
+  Disposable debug package only; no captures/viewer/user-app operations.
+- Local: **4/4** new architecture guards and **15/15** signer/install/VLC-helper/
+  retained-body regression guards. These do not certify an actual new APK.
+- Full-app feature completion, every-screen navigation, remaining playback fixes,
+  native media regressions, leak/scroll profiling and physical-device acceptance
+  are still outstanding. The API36 result does not certify those areas.
+
+Machine-readable evidence and the outstanding implementation/limitations list:
+`docs/INTELLIGENT_EXPANSION_TEST_RESULTS.json`.
+
+
 This request supersedes the previous build346 build-now waiver. **No APK for this
 expansion may be advertised as verified based on compilation alone.** Build346 is
 an older, explicitly unvalidated candidate and does not contain this work.
