@@ -70,3 +70,6 @@ __pycache__/
 
 # VideoLAN release licensing materials (source tooling).
 !scripts/package_libvlc_source_materials.py
+
+# Headless source-switch Logcat regression runner.
+!scripts/run_source_switch_regression.sh

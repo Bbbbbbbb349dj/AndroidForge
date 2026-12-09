@@ -2,6 +2,10 @@ name: Controlled Android playback renderer fixtures
 on:
   workflow_dispatch:
     inputs:
+      source_switch:
+        description: Headless source/engine lifecycle regression with Logcat/native crash evidence; no captures
+        type: boolean
+        default: false
       local_only:
         description: Headless local playback codec/URI matrix; no screenshots, preview or user data
         type: boolean
@@ -18,11 +22,14 @@ concurrency:
   group: playback-renderer-fixtures-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  source-switch:
+    if: ${{ inputs.source_switch == true }}
+    uses: ./.github/workflows/source-switch-validation.yml
   local-playback:
-    if: ${{ inputs.local_only == true }}
+    if: ${{ inputs.local_only == true && inputs.source_switch != true }}
     uses: ./.github/workflows/local-playback-validation.yml
   renderer:
-    if: ${{ inputs.local_only != true }}
+    if: ${{ inputs.local_only != true && inputs.source_switch != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
