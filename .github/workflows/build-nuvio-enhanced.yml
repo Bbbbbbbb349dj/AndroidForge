@@ -200,6 +200,26 @@ jobs:
                 status:'completed',conclusion:'neutral',output:{title:'Public X509 certificate only',summary:'No test execution or private signing material.',text:certificate}});
               return;
             }
+            if (r.kind === 'source-switch-diagnostics') {
+              const run_id=Number(r.run);
+              const {data:run}=await github.rest.actions.getWorkflowRun({...context.repo,run_id});
+              if (run.head_branch!=='arena/3ce57ebf-androidforge' || run.path!=='.github/workflows/playback-renderer-fixtures.yml' || run.status!=='completed') throw new Error('Only completed synthetic playback runs on this branch');
+              const {data:jobs}=await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id});
+              for (const job of jobs.jobs.filter(j=>j.name.startsWith('source-switch / local'))) {
+                const response=await github.rest.actions.downloadJobLogsForWorkflowRun({...context.repo,job_id:job.id});
+                const raw=typeof response.data==='string' ? response.data : Buffer.from(response.data).toString('utf8');
+                const lines=raw.split('\n'); const indices=new Set();
+                lines.forEach((line,i)=> { if (/INSTRUMENTATION_STATUS: stack|INSTRUMENTATION_RESULT: shortMsg|adb:|Error:|FATAL|Exception:|Failed to install|Process completed|adbd|uid=|AndroidJUnitRunner.*FAILED/.test(line)) {
+                  for (let n=Math.max(0,i-3);n<Math.min(lines.length,i+28);n++) indices.add(n);
+                }});
+                const text=[...indices].sort((a,b)=>a-b).map(i=>lines[i]).join('\n').slice(0,55000)
+                  .replace(/https?:\/\/[^\s"'<>]+/g,'<url-redacted>')
+                  .replace(/(authorization|cookie|token|password|secret)\s*[:=]\s*[^\s]+/gi,'$1=<redacted>');
+                await github.rest.checks.create({...context.repo,head_sha:context.sha,name:'source-switch-diagnostics-'+job.id,
+                  status:'completed',conclusion:'neutral',output:{title:job.name,summary:'Synthetic fixture failure heads, not user logs or captures.',text}});
+              }
+              return;
+            }
             if (r.kind === 'local-playback-diagnostics') {
               const run_id=Number(r.run);
               if (![48181475679,48184596456].includes(run_id)) throw new Error('Only the synthetic headless matrix runs are authorized');
