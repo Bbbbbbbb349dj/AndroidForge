@@ -76,3 +76,6 @@ __pycache__/
 
 # Headless native resize readback matrix (supplements the existing QA runner).
 !scripts/run_video_resize_matrix.sh
+
+# Headless Library badge semantics/persistence runner (no capture/viewer).
+!scripts/run_library_badges.sh

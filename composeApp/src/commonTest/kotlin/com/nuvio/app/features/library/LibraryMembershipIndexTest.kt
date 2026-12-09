@@ -76,6 +76,14 @@ class LibraryMembershipIndexTest {
         assertTrue(index.badgesFor(identity("42")).isEmpty())
     }
 
+    @Test fun largeConfirmedAliasGroupsRemainDeduplicatedWithoutRecursiveTraversal() {
+        val items = (1..5000).map { item("provider:$it").copy(imdbId = "tt123", tmdbId = 42) }
+        val index = LibraryMembershipIndex.build(items, localLibraryCategoryTabs())
+        assertEquals(1, index.badgesFor(identity()).size)
+        assertEquals(index.badgesFor(identity()), index.badgesFor(identity("provider:1")))
+        assertEquals(index.badgesFor(identity()), index.badgesFor(identity("provider:5000")))
+    }
+
     @Test fun conflictingCrosswalksDoNotMergeUncertainTitles() {
         val left = item("provider:left").copy(imdbId = "tt123", tmdbId = 42)
         val right = item("provider:right").copy(imdbId = "tt999", tmdbId = 42)

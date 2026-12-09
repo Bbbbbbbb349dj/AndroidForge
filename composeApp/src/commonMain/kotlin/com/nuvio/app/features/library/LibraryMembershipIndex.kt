@@ -80,9 +80,20 @@ data class LibraryMembershipIndex internal constructor(
             val ambiguous = imdbEvidence.filterValues { it.size > 1 }.keys + tmdbEvidence.filterValues { it.size > 1 }.keys
             val parent = mutableMapOf<String, String>()
             fun root(key: String): String {
-                val next = parent.getOrPut(key) { key }
-                if (next == key) return key
-                return root(next).also { parent[key] = it }
+                var current = key
+                while (true) {
+                    val next = parent.getOrPut(current) { current }
+                    if (next == current) break
+                    current = next
+                }
+                val resolved = current
+                current = key
+                while (current != resolved) {
+                    val next = parent[current] ?: break
+                    parent[current] = resolved
+                    current = next
+                }
+                return resolved
             }
             aliasGroups.forEach { aliases ->
                 val safe = aliases.filterNot { it in ambiguous }

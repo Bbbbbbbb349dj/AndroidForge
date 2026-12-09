@@ -35,7 +35,22 @@ class OriginalUiPreservationTest(unittest.TestCase):
             new = (ROOT / path).read_text()
             for name, expected in names.items():
                 with self.subTest(component=name):
-                    self.assertEqual(expected, hashlib.sha256(body(new, 'Original' + name).encode()).hexdigest())
+                    retained = body(new, 'Original' + name)
+                    # The current user explicitly requests Library badges in Classic too.
+                    # Permit ONLY these exact additive overlay calls. Keep the historical
+                    # hashes and verify every other byte of the retained body unchanged.
+                    additions = {
+                        'NuvioPosterCard': '            LibraryMembershipBadges(libraryIdentity)\n',
+                        'DetailHero': (
+                            '                LibraryMembershipBadges(\n'
+                            '                    com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type),\n'
+                            '                    Modifier.padding(top = 64.dp, start = 12.dp))\n'
+                        ),
+                    }
+                    if name in additions:
+                        self.assertEqual(1, retained.count(additions[name]))
+                        retained = retained.replace(additions[name], '', 1)
+                    self.assertEqual(expected, hashlib.sha256(retained.encode()).hexdigest())
 
     def test_presentation_switch_does_not_key_or_recreate_app_tree(self):
         theme = (ROOT / UI / 'Theme.kt').read_text()

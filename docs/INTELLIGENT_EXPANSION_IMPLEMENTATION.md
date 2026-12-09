@@ -126,3 +126,22 @@ the BoxScope badge extension were incorrectly fully-qualified. Fixed by importin
 the extension and invoking it on the implicit BoxScope receiver. No failed test
 is being relabelled a pass. Added a test for bidirectional membership propagation
 through an explicit IMDb↔TMDB crosswalk (e.g. Library IMDb ID plus folder TMDB ID).
+
+
+### API36 test path added (not yet passing evidence)
+
+Added `LibraryMembershipRenderingTest` to the existing disposable debug harness
+and a `library_badges_only` mode to the existing renderer-fixture workflow. It
+checks two shared poster instances through actual local Library saves/moves/
+removals, all three styles, overflow interaction, Appearance toggling and
+repository-memory reload from disk. It refuses any package other than
+`com.nuviodebug.com`. No user app/data, screenshots, viewer or private providers
+are involved. This tests shared components, not navigation through every real
+screen, and does not validate streaming/download/native engines.
+
+The retained-Classic preservation check initially caught the two requested
+additive badge calls. The guard now strips **only those exact calls** before
+comparing the unchanged historical body hashes (3/3 local preservation tests
+pass); it does not rebaseline existing bodies or waive layout differences.
+An iterative identity-group traversal and 5,000-alias stress test were added to
+avoid a recursive traversal stack overflow. Runtime scroll profiling is pending.
