@@ -123,8 +123,10 @@ jobs:
           errors=[l for l in log.read_text(errors='replace').splitlines() if l.startswith(('e:','FAILURE:','Execution failed'))] if log.exists() else []
           def read(name, count):
               p=Path('local-playback-evidence/'+name)
-              return p.read_text(errors='replace')[-count:] if p.exists() else 'not available'
-          record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'variant':os.environ['PLAYBACK_BUILD_TYPE'],'rows':rows,'compile_errors':errors[-30:],
+              if not p.exists(): return 'not available'
+              text=p.read_text(errors='replace')
+              return text if len(text)<=count else text[:count//2]+'\n... middle omitted ...\n'+text[-count//2:]
+          record={'source_sha':os.environ['GITHUB_SHA'],'api':36,'variant':os.environ['PLAYBACK_BUILD_TYPE'],'release_fixture_java_time':'platform API36 (test-only L8 shadow avoidance)' if os.environ['PLAYBACK_BUILD_TYPE']=='playbackRegression' else 'normal core-library desugaring','rows':rows,'compile_errors':errors[-30:],
                   'crash_evidence':read('crash-summary.txt',28000),'instrumentation':read('instrumentation.txt',6000),
                   'screen_rows':read('screen-matrix.json',5000),'screen_instrumentation':read('screen-instrumentation.txt',5000),
                   'title_rows':read('title-matrix.json',4000),'title_instrumentation':read('title-instrumentation.txt',5000)}

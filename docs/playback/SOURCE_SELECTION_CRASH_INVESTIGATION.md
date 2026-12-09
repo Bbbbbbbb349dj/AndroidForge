@@ -31,3 +31,12 @@ Commit `2fc757283cf120f5d31f5165dc9ad10c2ed76b26` moves the optional resume-posi
 Fixed-code validation run **48282505929** is pending/in progress at this update; no outcome is claimed yet. It adds isolated non-debug release-D8 instrumentation alongside debug API36, explicit zero/null/positive resume coverage, and targeted batch/download/recovery host tests. Release-equivalent QA uses a disposable CI signer and a separate `.playbackregression` app ID, never the Player330 identity/key or user data.
 
 Build345 signing/publication will fail closed unless both API36 variant checks and focused download tests pass and production/test sources match the tested revision. The scoped streaming-fix gate explicitly does not claim the older broad full Downloads UI certification. Physical Motorola retesting remains necessary even after synthetic emulator tests pass.
+
+### First fixed-code validation outcome (48282505929)
+
+- Focused batch/download/recovery + null-resume policy host regressions **passed**.
+- Non-debug release-D8 fixture: all **14 backend playback cases passed**, including null/zero/positive resume and return to offline VLC; no fatal native/Java crash observed.
+- Full title/player UI tests failed due to **test APK** class shadowing: `NoSuchMethodError j$.time.LocalDate.now / j$.time.ZoneId.of`, with the offending class explicitly located in `.playbackregression.test/base.apk`. This is not the reported build344 null-unboxing signature and is not accepted as a passing UI gate.
+- Debug fixture did not execute application tests: `adb root` returned `unable to connect for root: closed` during adbd restart. Not an application failure or success.
+- Harness correction: retry only adbd transport initialization; the isolated API36 non-debug fixture uses platform java.time (minSdk36 and no core-library desugaring **only with the test property**) to avoid the independently trimmed instrumentation JDK shadow. Shipped release desugaring/minSdk are unchanged. This configuration difference is disclosed; tests are not a bit-identical physical ARM64 reproduction.
+- The APK remains blocked pending a complete successful rerun.

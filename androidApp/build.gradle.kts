@@ -228,6 +228,12 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
         }
+        // On API36 the platform provides java.time. L8 otherwise puts a second,
+        // independently trimmed j$.time into the instrumentation APK, shadowing
+        // target-app methods (ZoneId.of/LocalDate.now). This is test-only: the
+        // shipped release still uses its original core-library desugaring config.
+        defaultConfig.minSdk = 36
+        compileOptions.isCoreLibraryDesugaringEnabled = false
         testBuildType = "playbackRegression"
         sourceSets.getByName("playbackRegression") {
             kotlin.srcDir("src/debug/kotlin")

@@ -29,8 +29,14 @@ PYCODE
 trap capture EXIT
 python3 qa/media_fixture_server.py --port 8088 --root .cache/local-playback-fixtures >/dev/null 2>&1 &
 server=$!
-adb root
-adb wait-for-device
+# adbd may close the initiating socket while successfully restarting as root.
+# Retry only this emulator transport setup, never a failed application test.
+for attempt in 1 2 3; do
+  adb root || true
+  timeout 60 adb wait-for-device
+  if [[ "$(adb shell id -u | tr -d '\r')" == 0 ]]; then break; fi
+  sleep 2
+done
 test "$(adb shell id -u | tr -d '\r')" = 0
 adb logcat -G 32M || true
 adb logcat -c
