@@ -1,0 +1,20 @@
+{
+  "version_name": "1.41",
+  "version_code": 343,
+  "package": "com.nuvio.enhanced.player330",
+  "source_sha": "d26ef57203811cce0ba390b1be3549423799a289",
+  "build_run": 48241784265,
+  "build_conclusion": "success",
+  "build_only_requested": true,
+  "tests_executed_in_release_run": false,
+  "runtime_validation": "NOT RUN: standing user instruction not to execute tests. Smooth playback on the user device has not been confirmed.",
+  "apk_name": "Nuvio-Player330-v1.41-full-arm64-v8a-release.apk",
+  "apk_size_bytes": 103697178,
+  "apk_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build343-apk/Nuvio-Player330-v1.41-full-arm64-v8a-release.apk",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build343-apk",
+  "signer_sha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "build_metadata_checks": "Compilation, signature, package/version and native archive/alignment checks completed; these do not establish successful playback.",
+  "download_engine": "Unchanged from delivered build342 (2c50874), retaining the working build341 download engine.",
+  "install": "Install over existing Player330. Do not uninstall or clear app data.",
+  "implementation_notes": "docs/playback/BUILD343_FRAME_DROPS.md"
+}
