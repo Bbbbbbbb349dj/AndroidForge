@@ -8,10 +8,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertExists
 import com.nuvio.app.core.ui.LocalInterfaceStyle
@@ -41,7 +44,7 @@ class InterfaceStyleUiTest {
                 val style = LocalInterfaceStyle.current
                 var counter by remember { mutableIntStateOf(0) }
                 SideEffect { rendered = style }
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize().testTag("appearanceList")) {
                     item { Button(onClick = { counter++ }) { Text("Retained $counter") } }
                     item { InterfaceStyleSettings(isTablet = false) }
                 }
@@ -56,6 +59,7 @@ class InterfaceStyleUiTest {
                 assertEquals(style.key, ThemeSettingsStorage.loadInterfaceStyle())
             }
             compose.onNodeWithContentDescription("${style.title} layout preview").assertExists()
+            compose.onNodeWithTag("appearanceList").performScrollToIndex(0)
             compose.onNodeWithText("Retained 1").assertExists()
         }
     }

@@ -526,7 +526,7 @@ actual fun PlatformPlayerSurface(
         bridge.setResizeMode(
             when (resizeMode) {
                 PlayerResizeMode.Fit -> 0
-                    PlayerResizeMode.Original -> 3
+                PlayerResizeMode.Original -> 3
                 PlayerResizeMode.Fill -> 1
                 PlayerResizeMode.Zoom -> 2
             }

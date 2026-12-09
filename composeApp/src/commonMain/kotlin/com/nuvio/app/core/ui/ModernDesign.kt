@@ -94,12 +94,12 @@ internal fun ModernScreenHeader(title: String, modifier: Modifier = Modifier,
                 if (onBack != null) NuvioBackButton(onClick = onBack) else Spacer(Modifier.width(1.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, content = actions)
             }
-            Text(title, style = MaterialTheme.typography.headlineLarge, color = tokens.colors.textPrimary,
+            Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineLarge, color = tokens.colors.textPrimary,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     } else {
         Row(modifier.fillMaxWidth().background(tokens.colors.background).padding(top = inset, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) NuvioBackButton(onClick = onBack)
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
