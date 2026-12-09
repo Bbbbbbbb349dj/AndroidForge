@@ -128,6 +128,7 @@ object LibraryRepository {
     }
 
     fun ensureLoaded() {
+        com.nuvio.app.features.collection.CollectionRepository.initialize()
         ensureFolderMembershipsLoaded()
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.ensureLoaded()

@@ -106,7 +106,7 @@ jobs:
           set -o pipefail
           tests=()
           if [[ '${{ inputs.interface_controls_only }}' == true ]]; then
-            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest' --tests '*CloudStreamInlineControlsTest' --tests '*CloudStreamConfigurationPolicyTest' --tests '*LibraryMembershipIndexTest' --tests '*LibraryMembershipBadgesUiTest' --tests '*PlaybackEndTimeEstimateTest')
+            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest' --tests '*CloudStreamInlineControlsTest' --tests '*CloudStreamConfigurationPolicyTest' --tests '*LibraryMembershipIndexTest' --tests '*LibraryMembershipBadgesUiTest' --tests '*PlaybackEndTimeEstimateTest' --tests '*LibraryMembershipStorageTest' --tests '*LibraryMembershipProjectionFlowTest')
           fi
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
             :composeApp:testAndroidHostTest "${tests[@]}" --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log
@@ -121,7 +121,7 @@ jobs:
             const fs = require('fs');
             const text = fs.existsSync('host-tests.log') ? fs.readFileSync('host-tests.log', 'utf8') : 'Host tests did not run';
             const lines = text.split('\n');
-            const selected = lines.flatMap((l,i) => /^e: |^FAILURE:|^> Task.*FAILED|^\* What went wrong|^> .*|^.* > .* FAILED$|^.*tests completed/.test(l) ? lines.slice(i,i+12) : []);
+            const selected = [...lines.filter(l => /^e: /.test(l)), ...lines.flatMap((l,i) => /^FAILURE:|^> Task.*FAILED|^\* What went wrong|^.* > .* FAILED$|^.*tests completed/.test(l) ? lines.slice(i,i+12) : [])];
             const scope = process.env.FOCUSED_INTERFACE === 'true' ? 'Focused interface supplement (NOT full-suite acceptance)' : 'Complete Android host suite';
             const summary = scope + '\nHost step outcome: ' + process.env.HOST_OUTCOME + '\n\n```text\n' + (selected.join('\n') || lines.slice(-70).join('\n')).slice(-55000) + '\n```';
             await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
@@ -144,7 +144,8 @@ jobs:
             const required = ['InterfaceStyleUiTest', 'InterfaceStyleRepairTest', 'InterfacePersistenceRepairTest',
               'VideoResizeGeometryTest', 'ThemeSettingsStorageTest', 'NuvioScreenHeaderTest',
               'CloudStreamInlineControlsTest', 'CloudStreamConfigurationPolicyTest',
-              'LibraryMembershipIndexTest', 'LibraryMembershipBadgesUiTest', 'PlaybackEndTimeEstimateTest'];
+              'LibraryMembershipIndexTest', 'LibraryMembershipBadgesUiTest', 'PlaybackEndTimeEstimateTest',
+              'LibraryMembershipStorageTest', 'LibraryMembershipProjectionFlowTest'];
             const suites = report.suites.filter(s => required.some(n => s.name.endsWith('.' + n)));
             const missing = required.filter(n => !suites.some(s => s.name.endsWith('.' + n) && s.tests > 0 && s.skipped < s.tests));
             const scope = process.env.FOCUSED_INTERFACE === 'true' ? 'Explicit focused interface supplement, NOT full-suite acceptance' : 'Full host run, NOT native runtime acceptance';

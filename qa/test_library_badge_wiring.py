@@ -18,7 +18,8 @@ class LibraryBadgeWiringTest(unittest.TestCase):
         text = (COMMON / 'core/ui/LibraryMembershipBadges.kt').read_text()
         for forbidden in ('loadPayload', 'savePayload', 'getMembershipSnapshot', 'MetaDetailsRepository', 'ensureLoaded'):
             self.assertNotIn(forbidden, text)
-        self.assertIn('distinctUntilChanged()', text)
+        projection = (COMMON / 'features/library/LibraryMembershipProjectionFlow.kt').read_text()
+        self.assertIn('distinctUntilChanged()', projection)
         self.assertIn('collectAsStateWithLifecycle', text)
 
     def test_library_projection_is_not_limited_to_active_source(self):

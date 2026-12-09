@@ -44,8 +44,6 @@ import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.library.LibraryMembershipBadge
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.libraryBadgeLayout
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.library_badges_close
 import nuvio.composeapp.generated.resources.library_badges_memberships
@@ -56,9 +54,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun rememberLibraryMemberships(identity: LibraryContentIdentity?, respectAppearance: Boolean = true): List<LibraryMembershipBadge> {
     val memberships = remember(identity, respectAppearance) {
-        combine(LibraryRepository.posterMemberships, LibraryDisplaySettingsRepository.uiState) { index, settings ->
-            if (!respectAppearance || settings.showLibraryBadges) index.badgesFor(identity) else emptyList()
-        }.distinctUntilChanged()
+        com.nuvio.app.features.library.libraryMembershipBadgesFlow(identity,
+            LibraryRepository.posterMemberships, LibraryDisplaySettingsRepository.uiState, respectAppearance)
     }
     val badges by memberships.collectAsStateWithLifecycle(initialValue = emptyList())
     return badges

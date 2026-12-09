@@ -109,3 +109,13 @@ Broad local Python source suite: **56 tests, 4 failures, 2 errors**. Failures ar
 historical UI XML evidence in player330-before/player331-after. These are not
 waived; they also occurred before this badge task, as recorded in prior work.
 The new badge-only source guards pass 4/4.
+
+
+### Remote validation follow-up
+
+Run48384195407 did not compile: the runner could not resolve the declared Compose
+1.13.0 Gradle plugin. No Kotlin/Compose test result was produced. A subsequent run
+48384704580 resolved dependencies and reached compilation but its host step also
+failed; failure details are being recovered. Added actual Android preference
+reload/isolation tests and a flow-emission test for add/move/rename/remove/toggle
+and unrelated-index updates. They remain pending execution.
