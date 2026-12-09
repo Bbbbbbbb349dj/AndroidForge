@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.LibraryMembershipBadges
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -283,7 +285,7 @@ private fun OriginalDetailHero(
                         ),
                 )
 
-                com.nuvio.app.core.ui.LibraryMembershipBadges(
+                LibraryMembershipBadges(
                     com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type),
                     Modifier.padding(top = 64.dp, start = 12.dp))
                 Column(
@@ -529,7 +531,7 @@ private fun ModernDetailHero(
                 ) {
                     if (meta.poster != null) Box(Modifier.size(88.dp, 132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
                         AsyncImage(meta.poster, meta.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        com.nuvio.app.core.ui.LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type))
+                        LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                         if (logoUrl != null && !logoLoadError) {

@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.core.ui.LibraryMembershipBadges
+
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -373,7 +375,7 @@ private fun OriginalCatalogPosterTile(
                     contentScale = ContentScale.Crop,
                 )
             }
-            com.nuvio.app.core.ui.LibraryMembershipBadges(
+            LibraryMembershipBadges(
                 com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
@@ -508,7 +510,7 @@ private fun ModernCatalogPosterTile(
                     contentScale = ContentScale.Crop,
                 )
             }
-            com.nuvio.app.core.ui.LibraryMembershipBadges(
+            LibraryMembershipBadges(
                 com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }

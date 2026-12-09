@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.LibraryMembershipBadges
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -294,7 +296,7 @@ fun OriginalTabletDetailHero(
             .heightIn(min = heroMinHeight)
             .onSizeChanged { onHeightChanged(it.height) },
     ) {
-        com.nuvio.app.core.ui.LibraryMembershipBadges(
+        LibraryMembershipBadges(
             com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type),
             Modifier.padding(top = 72.dp, start = 24.dp))
         Column(
@@ -519,7 +521,7 @@ private fun ModernTabletDetailHero(
         ) {
             if (!meta.poster.isNullOrBlank()) Box(Modifier.size(156.dp, 234.dp)) {
                 AsyncImage(meta.poster, meta.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                com.nuvio.app.core.ui.LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type))
+                LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type))
             }
             Column(Modifier.weight(1f)) {
 

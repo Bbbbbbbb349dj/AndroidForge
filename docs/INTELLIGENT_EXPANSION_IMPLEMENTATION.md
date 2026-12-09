@@ -119,3 +119,10 @@ Run48384195407 did not compile: the runner could not resolve the declared Compos
 failed; failure details are being recovered. Added actual Android preference
 reload/isolation tests and a flow-emission test for add/move/rename/remove/toggle
 and unrelated-index updates. They remain pending execution.
+
+
+Recovered compilation failure48384704580 was introduced in this change: calls to
+the BoxScope badge extension were incorrectly fully-qualified. Fixed by importing
+the extension and invoking it on the implicit BoxScope receiver. No failed test
+is being relabelled a pass. Added a test for bidirectional membership propagation
+through an explicit IMDb↔TMDB crosswalk (e.g. Library IMDb ID plus folder TMDB ID).

@@ -30,11 +30,14 @@ data class LibraryMembershipIndex internal constructor(
             extraSections: List<LibrarySection> = emptyList(),
         ): LibraryMembershipIndex {
             val result = linkedMapOf<String, LinkedHashMap<String, LibraryMembershipBadge>>()
+            val aliasGroups = mutableListOf<Set<String>>()
             val imdbEvidence = mutableMapOf<String, MutableSet<String>>()
             val tmdbEvidence = mutableMapOf<String, MutableSet<Int>>()
             fun add(item: LibraryItem, badge: LibraryMembershipBadge) {
                 if (badge.title.isBlank() || item.id.isBlank()) return
-                libraryMembershipAliases(item).forEach { identity ->
+                val aliases = libraryMembershipAliases(item)
+                aliasGroups += aliases
+                aliases.forEach { identity ->
                     result.getOrPut(identity) { linkedMapOf() }[badge.key] = badge
                     item.imdbId?.takeIf { it.matches(ImdbMembershipId) }?.let {
                         imdbEvidence.getOrPut(identity) { mutableSetOf() }.add(it.lowercase())
@@ -75,7 +78,24 @@ data class LibraryMembershipIndex internal constructor(
             // Conflicting supplied crosswalks are uncertain matches. Omit the ambiguous
             // alias rather than merge memberships from demonstrably different titles.
             val ambiguous = imdbEvidence.filterValues { it.size > 1 }.keys + tmdbEvidence.filterValues { it.size > 1 }.keys
-            return LibraryMembershipIndex(result.filterKeys { it !in ambiguous }.mapValues { it.value.values.toList() })
+            val parent = mutableMapOf<String, String>()
+            fun root(key: String): String {
+                val next = parent.getOrPut(key) { key }
+                if (next == key) return key
+                return root(next).also { parent[key] = it }
+            }
+            aliasGroups.forEach { aliases ->
+                val safe = aliases.filterNot { it in ambiguous }
+                val first = safe.firstOrNull() ?: return@forEach
+                safe.drop(1).forEach { parent[root(it)] = root(first) }
+            }
+            val grouped = linkedMapOf<String, LinkedHashMap<String, LibraryMembershipBadge>>()
+            result.filterKeys { it !in ambiguous }.forEach { (alias, badges) ->
+                grouped.getOrPut(root(alias)) { linkedMapOf() }.putAll(badges)
+            }
+            return LibraryMembershipIndex(result.keys.filterNot { it in ambiguous }.associateWith { alias ->
+                grouped[root(alias)]?.values?.toList().orEmpty()
+            })
         }
     }
 }

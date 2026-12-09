@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.LibraryMembershipBadges
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -198,7 +200,7 @@ private fun OriginalPosterGridTile(
                     contentScale = ContentScale.Crop,
                 )
             }
-            com.nuvio.app.core.ui.LibraryMembershipBadges(
+            LibraryMembershipBadges(
                 com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
@@ -284,7 +286,7 @@ private fun ModernPosterGridTile(
                     contentScale = ContentScale.Crop,
                 )
             }
-            com.nuvio.app.core.ui.LibraryMembershipBadges(
+            LibraryMembershipBadges(
                 com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }

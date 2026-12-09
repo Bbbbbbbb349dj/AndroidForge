@@ -61,6 +61,15 @@ class LibraryMembershipIndexTest {
         assertTrue(index.badgesFor(identity("tt123", "movie")).isEmpty())
     }
 
+    @Test fun confirmedIdentifierCrosswalkSharesAllMembershipsInBothDirections() {
+        val saved = item("tt123").copy(imdbId = "tt123", tmdbId = 42)
+        val folderMember = item("tmdb:42", keys = emptySet())
+        val index = LibraryMembershipIndex.build(listOf(saved), localLibraryCategoryTabs(),
+            extraSections = listOf(LibrarySection("folder:c:f", "My real folder", listOf(folderMember))))
+        assertEquals(index.badgesFor(identity("tmdb:42")), index.badgesFor(identity("tt123")))
+        assertEquals(setOf("Plan to watch", "My real folder"), index.badgesFor(identity()).map { it.title }.toSet())
+    }
+
     @Test fun opaqueProviderIdentifiersAreNotLowercasedOrStripped() {
         val index = LibraryMembershipIndex.build(listOf(item("cs3:Alpha:42")), localLibraryCategoryTabs())
         assertTrue(index.badgesFor(identity("cs3:alpha:42")).isEmpty())

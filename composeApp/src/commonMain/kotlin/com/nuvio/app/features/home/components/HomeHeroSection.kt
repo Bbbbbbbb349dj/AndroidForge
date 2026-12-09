@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.LibraryMembershipBadges
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
@@ -1271,7 +1273,7 @@ private fun ModernHeroContentBlock(
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         if (!cinematicStyle && !item.poster.isNullOrBlank()) Box(Modifier.size(76.dp, 114.dp).clip(RoundedCornerShape(14.dp))) {
             AsyncImage(item.poster, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            com.nuvio.app.core.ui.LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
+            LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
         }
     Column(
         modifier = Modifier
