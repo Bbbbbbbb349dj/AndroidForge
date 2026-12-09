@@ -330,8 +330,19 @@ internal fun MainAppContent(
         val libraryUiState by remember {
             com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
             LibraryRepository.ensureLoaded()
+            com.nuvio.app.features.details.FavoritePeopleRepository.ensureLoaded()
+            com.nuvio.app.features.discovery.DiscoveryRepository.ensureLoaded()
             LibraryRepository.uiState
         }.collectAsStateWithLifecycle()
+        val discoveryMeta by com.nuvio.app.features.details.MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
+        LaunchedEffect(discoveryMeta.meta) {
+            discoveryMeta.meta?.let { meta ->
+                val profileId = ProfileRepository.activeProfileId
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.nuvio.app.features.discovery.DiscoveryRepository.recordMetadata(meta, profileId)
+                }
+            }
+        }
         LaunchedEffect(libraryUiState.items) {
             warmLibraryReleaseSchedule(libraryUiState.items)
         }

@@ -20,6 +20,7 @@ internal actual object PlatformLocalAccountDataCleaner {
         "installed_manifest_urls_",
         "plugins_state_",
         "library_payload_",
+        "discovery_",
         "confirmed_folder_memberships_",
         "watched_payload_",
         "watch_progress_payload_",

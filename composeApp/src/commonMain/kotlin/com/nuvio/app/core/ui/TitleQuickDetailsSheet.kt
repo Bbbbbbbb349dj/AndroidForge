@@ -76,9 +76,13 @@ internal fun TitleQuickDetailsSheet(
     var enrichedDetails by remember(item.type, item.id) { mutableStateOf<MetaDetails?>(null) }
 
     LaunchedEffect(item.type, item.id) {
+        val discoveryProfile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
         enrichedDetails = runCatching {
             MetaDetailsRepository.fetch(item.type, item.id)
         }.getOrNull()
+        enrichedDetails?.let { details -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.nuvio.app.features.discovery.DiscoveryRepository.recordMetadata(details, discoveryProfile)
+        } }
     }
 
     val memberships = rememberLibraryMemberships(
@@ -266,6 +270,7 @@ internal fun TitleQuickDetailsSheet(
 
             }
 
+            com.nuvio.app.features.discovery.DiscoveryFeedbackActions(item)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

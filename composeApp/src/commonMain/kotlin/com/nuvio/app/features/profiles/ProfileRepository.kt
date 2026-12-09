@@ -206,6 +206,7 @@ object ProfileRepository {
         CollectionRepository.onProfileChanged()
         LibraryRepository.onProfileChanged(profileIndex)
         LibraryDisplaySettingsRepository.onProfileChanged()
+        com.nuvio.app.features.discovery.DiscoveryRepository.onProfileChanged()
         WatchProgressRepository.onProfileChanged(profileIndex, forceReload = true)
         AddonRepository.onProfileChanged(profileIndex)
         if (com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) {

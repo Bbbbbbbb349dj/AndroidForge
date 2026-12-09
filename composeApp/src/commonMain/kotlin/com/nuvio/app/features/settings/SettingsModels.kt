@@ -217,6 +217,7 @@ internal enum class SettingsPage(
         category = SettingsCategory.General,
         parentPage = Root,
     ),
+    Recommendations(Res.string.discovery_preferences_title, SettingsCategory.General, ContentDiscovery),
     Addons(
         titleRes = Res.string.compose_settings_page_addons,
         category = SettingsCategory.General,
@@ -337,6 +338,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.ContinueWatching -> Icons.Default.History
         SettingsPage.PosterCustomization -> Icons.Default.RoundedCorner
         SettingsPage.ContentDiscovery -> Icons.Default.Explore
+        SettingsPage.Recommendations -> Icons.Default.Explore
         SettingsPage.Addons -> Icons.Default.Extension
         SettingsPage.Plugins -> Icons.Default.Power
         SettingsPage.MediaServers -> Icons.Default.Dns

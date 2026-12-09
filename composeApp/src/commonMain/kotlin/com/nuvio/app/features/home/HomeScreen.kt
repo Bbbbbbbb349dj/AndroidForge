@@ -1423,6 +1423,12 @@ fun HomeScreen(
                             disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
 
+                        item(key = "personalised-discovery") {
+                            val discoveryPreferences by com.nuvio.app.features.discovery.DiscoveryRepository.stored.collectAsStateWithLifecycle()
+                            if (discoveryPreferences.preferences.showOnHome) {
+                                com.nuvio.app.features.discovery.DiscoveryHomeSection(homeSectionPadding, onPosterClick)
+                            }
+                        }
                         if (homeConciergeState != null) {
                             item(key = "home_concierge_section", contentType = "concierge") {
                                 HomeConciergeSection(

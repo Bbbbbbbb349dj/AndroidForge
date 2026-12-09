@@ -62,6 +62,8 @@ object LibraryRepository {
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
 
+    private val _membershipItems = MutableStateFlow<List<LibraryItem>>(emptyList())
+    val membershipItems: StateFlow<List<LibraryItem>> = _membershipItems.asStateFlow()
     private val _posterMemberships = MutableStateFlow(LibraryMembershipIndex())
     val posterMemberships: StateFlow<LibraryMembershipIndex> = _posterMemberships.asStateFlow()
 
@@ -146,6 +148,7 @@ object LibraryRepository {
 
     fun onProfileChanged(profileId: Int) {
         _posterMemberships.value = LibraryMembershipIndex()
+        _membershipItems.value = emptyList()
         ensureFolderMembershipsLoaded()
         val current = localState.snapshot()
         if (profileId == current.token.profileId && current.hasLoaded) return
@@ -166,6 +169,7 @@ object LibraryRepository {
         TrackingProviderRegistry.libraryProviders().forEach(TrackingLibraryProvider::clearLocalState)
         _uiState.value = LibraryUiState()
         _posterMemberships.value = LibraryMembershipIndex()
+        _membershipItems.value = emptyList()
     }
 
     internal fun runAccountStorageWipe(wipeStorage: () -> Unit) {
@@ -828,6 +832,7 @@ object LibraryRepository {
             localState.runIfCurrent(localSnapshot) {
                 if (localSnapshot.token.profileId == ProfileRepository.activeProfileId) {
                     _posterMemberships.value = membershipIndex
+                    _membershipItems.value = localSnapshot.items + allProviderSnapshots.flatMap { it.items }
                 }
             }
         }
