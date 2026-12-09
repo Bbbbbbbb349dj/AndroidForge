@@ -893,7 +893,7 @@ internal fun OriginalCloudStreamPluginCard(
                 }
                 Switch(
                     checked = plugin.enabled,
-                    enabled = plugin.isInstalled && plugin.verified && plugin.compatibility.isRunnable,
+                    enabled = plugin.canChangeEnabledState,
                     onCheckedChange = { CloudStreamRepository.setPluginEnabled(plugin.metadata.id.value, it) },
                 )
             }
@@ -2443,7 +2443,7 @@ private fun ModernCloudStreamPluginCard(
                 }
                 Switch(
                     checked = plugin.enabled,
-                    enabled = plugin.isInstalled && plugin.verified && plugin.compatibility.isRunnable,
+                    enabled = plugin.canChangeEnabledState,
                     onCheckedChange = { CloudStreamRepository.setPluginEnabled(plugin.metadata.id.value, it) },
                 )
             }

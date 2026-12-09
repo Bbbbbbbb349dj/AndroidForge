@@ -26,6 +26,10 @@ data class CloudStreamPluginItem(
     val hasUpdate: Boolean
         get() = installedVersion != null && metadata.version > installedVersion
 
+    /** Disabling must remain available even if a repository later marks an installed plugin down. */
+    val canChangeEnabledState: Boolean
+        get() = isInstalled && (enabled || (verified && compatibility.isRunnable && metadata.status.canInstall))
+
     val isRunnable: Boolean
         get() = isInstalled && enabled && verified && compatibility.isRunnable
 }

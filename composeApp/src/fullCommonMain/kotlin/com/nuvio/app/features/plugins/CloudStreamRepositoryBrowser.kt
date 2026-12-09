@@ -387,15 +387,8 @@ private fun ExtensionInlineActions(plugin: CloudStreamPluginItem, securityAccept
     if (plugin.isInstalling) {
         CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
     } else if (plugin.isInstalled) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (configurable) IconButton(enabled = plugin.enabled, onClick = onConfigure) {
-                Icon(Icons.Rounded.Settings, "Settings for ${plugin.metadata.name}")
-            }
-            Switch(checked = plugin.enabled,
-                enabled = plugin.verified && plugin.compatibility.isRunnable && plugin.metadata.status.canInstall,
-                onCheckedChange = { CloudStreamRepository.setPluginEnabled(plugin.metadata.id.value, it) },
-                modifier = Modifier.semantics { contentDescription = "Enable ${plugin.metadata.name}" })
-        }
+        ExtensionInstalledControls(plugin, configurable, onConfigure,
+            onToggle = { CloudStreamRepository.setPluginEnabled(plugin.metadata.id.value, it) })
     } else IconButton(enabled = securityAccepted && plugin.metadata.status.canInstall && plugin.compatibility.isRunnable,
         onClick = { scope.launch {
             val result = CloudStreamRepository.installPlugin(plugin.metadata.id.value)
@@ -413,4 +406,19 @@ internal fun rememberExtensionConfigurationAvailable(plugin: CloudStreamPluginIt
         available = CloudStreamExtensionConfigBridge.supportsConfiguration(plugin)
     }
     return available
+}
+
+
+/** Presentation-only slot; the browser wires it directly to the persisted repository action. */
+@Composable
+internal fun ExtensionInstalledControls(
+    plugin: CloudStreamPluginItem, configurable: Boolean, onConfigure: () -> Unit, onToggle: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (configurable) IconButton(enabled = plugin.enabled, onClick = onConfigure) {
+            Icon(Icons.Rounded.Settings, "Settings for ${plugin.metadata.name}")
+        }
+        Switch(checked = plugin.enabled, enabled = plugin.canChangeEnabledState, onCheckedChange = onToggle,
+            modifier = Modifier.semantics { contentDescription = "Enable ${plugin.metadata.name}" })
+    }
 }

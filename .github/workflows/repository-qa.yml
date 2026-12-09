@@ -106,7 +106,7 @@ jobs:
           set -o pipefail
           tests=()
           if [[ '${{ inputs.interface_controls_only }}' == true ]]; then
-            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest')
+            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest' --tests '*CloudStreamInlineControlsTest' --tests '*CloudStreamConfigurationPolicyTest')
           fi
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
             :composeApp:testAndroidHostTest "${tests[@]}" --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log

@@ -82,6 +82,7 @@ class VideoResizeRenderingTest {
                 }
                 val active = requireNotNull(controller)
                 assertEquals("Requested engine must actually decode the fixture", engine, active.playbackEngine)
+                if (engine != AndroidPlaybackEngine.Libmpv) assertNotNull("Native first-frame evidence required", snapshot.startupProgress?.firstFrameAtMs)
                 val session = snapshot.startupProgress?.sessionId
                 assertNotNull("A decoded playback session is required", session)
                 val initialReadyCount = readyCount
