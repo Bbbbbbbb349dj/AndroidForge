@@ -1,0 +1,20 @@
+{
+  "version_name": "1.40",
+  "version_code": 342,
+  "package": "com.nuvio.enhanced.player330",
+  "source_sha": "486681b8b383ca1db15ae87d7a65683ff7000e7b",
+  "build_run": 48192156572,
+  "build_conclusion": "success",
+  "build_only_requested": true,
+  "tests_executed_in_release_run": false,
+  "runtime_validation": "NOT RUN: user explicitly instructed no more testing. Prior validation jobs were cancelled. New HEVC Main10/AAC 5.1 multitrack regression is source-only and unexecuted.",
+  "apk_name": "Nuvio-Player330-v1.40-full-arm64-v8a-release.apk",
+  "apk_size_bytes": 103696786,
+  "apk_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/download/nuvio-player330-build342-apk/Nuvio-Player330-v1.40-full-arm64-v8a-release.apk",
+  "release_url": "https://github.com/Bbbbbbbb349dj/AndroidForge/releases/tag/nuvio-player330-build342-apk",
+  "signer_sha256": "f479533b52291231db00988808c2d47250b5999490d1aed9ddb0adc4b308c831",
+  "build_metadata_checks": "Compilation, signature, package/version and native archive/alignment checks completed; these do not establish successful playback.",
+  "download_engine": "Unchanged from build341 delivery baseline 8f949af, including Android/common download sources and CloudStream fork.",
+  "install": "Install over existing Player330. Do not uninstall or clear app data.",
+  "implementation_notes": "docs/playback/BUILD342_HEVC_AAC_IMPLEMENTATION.md"
+}
