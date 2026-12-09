@@ -6,6 +6,10 @@ name: Build Nuvio Enhanced APK
 on:
   workflow_dispatch:
     inputs:
+      recover_run:
+        description: Publish verified Player330 artifact from this run, with player330_apk/build_only true
+        type: string
+        default: ""
       download_engine_validation:
         description: Run only replacement-engine recovery fixtures; no signing, APK or emulator preparation
         type: boolean
@@ -307,6 +311,7 @@ jobs:
       backup_recipient: ${{ inputs.recovery_signing_recipient }}
       playback_validation_run: ${{ inputs.playback_validation_run }}
       build_only: ${{ inputs.build_only == true }}
+      recover_run: ${{ inputs.recover_run }}
     secrets: inherit
 
   player330-backup-record:

@@ -3,6 +3,10 @@ name: Build user-authorized Player330 test candidate
 on:
   workflow_call:
     inputs:
+      recover_run:
+        description: Recover a verified artifact after publication failure without rebuilding
+        type: string
+        default: ""
       playback_validation_run:
         description: Unused for the explicitly unvalidated candidate; leave empty
         type: string
@@ -309,10 +313,13 @@ jobs:
     steps:
       - uses: actions/github-script@v7
         id: original
+        env:
+          RECOVER_RUN: ${{ inputs.recover_run }}
+          BUILD_ONLY: ${{ inputs.build_only }}
         with:
           script: |
-            const id = context.payload.inputs.recover_run;
-            if (!/^[0-9]+$/.test(id) || context.payload.inputs.build_only !== 'true') throw new Error('Explicit artifact recovery authorization required');
+            const id = process.env.RECOVER_RUN;
+            if (!/^[0-9]+$/.test(id) || process.env.BUILD_ONLY !== 'true') throw new Error('Explicit artifact recovery authorization required');
             const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: Number(id)});
             if (run.head_branch !== 'arena/3ce57ebf-androidforge' || run.status !== 'completed') throw new Error('Unexpected artifact run');
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {...context.repo, run_id: Number(id)});
