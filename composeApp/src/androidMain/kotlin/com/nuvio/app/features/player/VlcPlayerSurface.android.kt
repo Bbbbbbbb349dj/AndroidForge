@@ -305,6 +305,33 @@ private class VlcPlaybackSession(
         progress.stage(PlaybackStartupStage.CANCELLED)
     }
     override fun setPlaybackSpeed(speed: Float) { this.speed = speed.coerceIn(.25f, 4f); if (!closed) player.setRate(this.speed) }
+    override fun readVideoOutputGeometry(onResult: (PlayerVideoOutputGeometry?) -> Unit) {
+        val layout = view
+        val video = player.currentVideoTrack
+        if (closed || layout == null || video == null || layout.width <= 0 || layout.height <= 0) { onResult(null); return }
+        // Some VLC outputs resize the SurfaceView; others leave it full-window and scale natively.
+        fun videoSurface(node: android.view.View): android.view.SurfaceView? {
+            if (node is android.view.SurfaceView) return node
+            if (node is android.view.ViewGroup) for (i in 0 until node.childCount) {
+                videoSurface(node.getChildAt(i))?.let { return it }
+            }
+            return null
+        }
+        val surface = videoSurface(layout)
+        val measured = surface?.readOutputGeometry(layout, "VLC SurfaceView/global matrix")
+        val nativeScale = player.scale
+        val readback = if (nativeScale > 0f) {
+            val sar = if (video.sarDen > 0) video.sarNum.toFloat() / video.sarDen else 1f
+            val swapped = video.orientation == IMedia.VideoTrack.Orientation.LeftBottom || video.orientation == IMedia.VideoTrack.Orientation.RightTop
+            val w = video.width * sar
+            val h = video.height.toFloat()
+            PlayerVideoOutputGeometry(layout.width.toFloat(), layout.height.toFloat(),
+                (if (swapped) h else w) * nativeScale * manualZoom,
+                (if (swapped) w else h) * nativeScale * manualZoom, "VLC native decoded-pixel scale readback")
+        } else measured
+        onResult(readback)
+    }
+
     private fun applyVideoGeometry() {
         if (closed) return
         player.setVideoScale(when (lastResize) {

@@ -5,7 +5,17 @@ import androidx.compose.ui.Modifier
 
 enum class CompatibilityPreparationMode { REMUX, AUDIO, VIDEO }
 
+/** Optional on-demand native readback, for headless rendering diagnostics. No image/video data. */
+data class PlayerVideoOutputGeometry(
+    val viewportWidthPx: Float, val viewportHeightPx: Float,
+    val renderedWidthPx: Float, val renderedHeightPx: Float,
+    val evidence: String,
+)
+
 interface PlayerEngineController {
+    /** Callback may be asynchronous/on the engine thread. Null means no native measurement available. */
+    fun readVideoOutputGeometry(onResult: (PlayerVideoOutputGeometry?) -> Unit) { onResult(null) }
+
     val supportsCompatibilityPreparation: Boolean get() = false
     /** False explicitly means unsupported/busy; callers must not present an enabled success. */
     fun prepareCompatibilityCopy(mode: CompatibilityPreparationMode): Boolean = false

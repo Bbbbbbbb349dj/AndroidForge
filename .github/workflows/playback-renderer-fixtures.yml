@@ -2,6 +2,10 @@ name: Controlled Android playback renderer fixtures
 on:
   workflow_dispatch:
     inputs:
+      resize_only:
+        description: Headless all-engine native resize/track/session matrix; no images or live viewer
+        type: boolean
+        default: false
       source_switch:
         description: Headless source/engine lifecycle regression with Logcat/native crash evidence; no captures
         type: boolean
@@ -68,7 +72,11 @@ jobs:
           rustup target add x86_64-linux-android
           cargo install cargo-ndk --version 3.5.4 --locked
           python3 -m pip install imageio-ffmpeg==0.8.2
-          python3 qa/generate_playback_fixtures.py > "$RUNNER_TEMP/fixture-generation.json"
+          if [[ '${{ inputs.resize_only }}' == true ]]; then
+            python3 qa/generate_resize_fixtures.py > "$RUNNER_TEMP/fixture-generation.json"
+          else
+            python3 qa/generate_playback_fixtures.py > "$RUNNER_TEMP/fixture-generation.json"
+          fi
           python3 qa/media_fixture_server.py --port 8088 > "$RUNNER_TEMP/fixture-server.log" 2>&1 &
       - name: Build current debug app and benchmark test APK (not a release)
         run: |
@@ -81,10 +89,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Measure actual rendered frames on the disposable API36 emulator
+      - name: Measure actual renderer output on the disposable API36 emulator
+        id: runtime
         env:
           GH_TOKEN: ${{ github.token }}
           SCREEN_ONLY: ${{ inputs.screen_only }}
+          RESIZE_ONLY: ${{ inputs.resize_only }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -95,9 +105,9 @@ jobs:
           ram-size: 2048M
           heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_playback_renderer_fixtures.sh
+          script: bash -c 'if [[ "$RESIZE_ONLY" == true ]]; then bash scripts/run_video_resize_matrix.sh; else bash scripts/run_playback_renderer_fixtures.sh; fi'
       - name: Summarize measured median, p95 and maximum without filling missing cases
-        if: ${{ always() && !inputs.screen_only }}
+        if: ${{ always() && !inputs.screen_only && !inputs.resize_only }}
         run: |
           mkdir -p playback-renderer-evidence
           python3 qa/summarize_rendered_startup.py playback-renderer-evidence/measurements.jsonl \
@@ -105,6 +115,9 @@ jobs:
       - name: Publish actual renderer diagnostics (not target-device certification)
         if: always()
         uses: actions/github-script@v7
+        env:
+          RESIZE_ONLY: ${{ inputs.resize_only }}
+          RUNTIME_OUTCOME: ${{ steps.runtime.outcome }}
         with:
           script: |
             const fs = require('fs');
@@ -114,6 +127,16 @@ jobs:
             const errors = build.split('\n').filter(line => /^e: |FAILURE:|What went wrong:|Execution failed|^> Task.*FAILED/.test(line));
             const instrument = fs.existsSync('playback-renderer-evidence/instrumentation.txt') ? fs.readFileSync('playback-renderer-evidence/instrumentation.txt', 'utf8') : '';
             const screen = fs.existsSync('playback-renderer-evidence') ? fs.readdirSync('playback-renderer-evidence').filter(n => /^screen-.*\.txt$/.test(n)).map(n => n + '\n' + fs.readFileSync('playback-renderer-evidence/' + n, 'utf8')).join('\n') : '';
+            if (process.env.RESIZE_ONLY === 'true') {
+              const dir = 'playback-renderer-evidence';
+              const geometry = fs.existsSync(dir) ? fs.readdirSync(dir).filter(n => /^resize-.*\.jsonl$/.test(n))
+                .map(n => n + '\n' + fs.readFileSync(dir + '/' + n, 'utf8')).join('\n') : '';
+              await github.rest.checks.create({...context.repo, head_sha: context.sha,
+                name: 'video-resize-native-evidence', status: 'completed',
+                conclusion: process.env.RUNTIME_OUTCOME === 'success' ? 'success' : 'failure',
+                output: {title: 'Native geometry/session/track checks; no pixel capture or physical-device certification',
+                  summary: ('```text\n' + errors.join('\n') + '\n' + screen + '\n' + geometry).slice(0, 60000) + '\n```'}});
+            }
             const crashes = fs.existsSync('playback-renderer-evidence') ? fs.readdirSync('playback-renderer-evidence').filter(n => /^crash-.*\.xml$/.test(n)).map(n => n + '\n' + fs.readFileSync('playback-renderer-evidence/' + n, 'utf8')).join('\n') : '';
             await github.rest.checks.create({...context.repo, head_sha: context.sha,
               name: 'playback-renderer-fixture-evidence', status: 'completed', conclusion: 'neutral',

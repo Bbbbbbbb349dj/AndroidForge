@@ -2,6 +2,10 @@ name: Repository QA
 on:
   workflow_dispatch:
     inputs:
+      interface_controls_only:
+        description: Focused style/storage/header/geometry tests, not full-suite acceptance; source guards still run
+        type: boolean
+        default: false
       recover_playback_run:
         description: Existing playback run whose runner logs need recovery, without rebuilding
         required: false
@@ -17,7 +21,7 @@ permissions:
   actions: read
   checks: write
 concurrency:
-  group: repository-qa-${{ github.ref }}-${{ inputs.recover_run || inputs.recover_playback_run || 'tests' }}
+  group: repository-qa-${{ github.ref }}-${{ inputs.recover_run || inputs.recover_playback_run || (inputs.interface_controls_only && 'interface-controls') || 'tests' }}
   cancel-in-progress: true
 jobs:
   host-and-lint:
@@ -95,29 +99,35 @@ jobs:
       - name: Install fixture generator runtime (synthetic media only)
         if: ${{ !cancelled() }}
         run: python3 -m pip install imageio-ffmpeg==0.8.2
-      - name: Run complete Android host suite without historical include filters
+      - name: Run host regressions (full by default; explicit focused supplement)
         if: ${{ !cancelled() }}
         id: host
         run: |
           set -o pipefail
+          tests=()
+          if [[ '${{ inputs.interface_controls_only }}' == true ]]; then
+            tests=(--tests '*InterfaceStyle*' --tests '*InterfacePersistence*' --tests '*VideoResizeGeometryTest' --tests '*ThemeSettingsStorageTest' --tests '*NuvioScreenHeaderTest')
+          fi
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
-            :composeApp:testAndroidHostTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log
+            :composeApp:testAndroidHostTest "${tests[@]}" --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log
       - name: Publish host compiler and regression diagnostics
         if: always()
         uses: actions/github-script@v7
         env:
           HOST_OUTCOME: ${{ steps.host.outcome }}
+          FOCUSED_INTERFACE: ${{ inputs.interface_controls_only }}
         with:
           script: |
             const fs = require('fs');
             const text = fs.existsSync('host-tests.log') ? fs.readFileSync('host-tests.log', 'utf8') : 'Host tests did not run';
             const lines = text.split('\n');
             const selected = lines.filter(l => /^e: |^FAILURE:|^> Task.*FAILED|^\* What went wrong|^> .*|^.* > .* FAILED$|^.*tests completed/.test(l));
-            const summary = 'Host step outcome: ' + process.env.HOST_OUTCOME + '\n\n```text\n' + (selected.join('\n') || lines.slice(-70).join('\n')).slice(-55000) + '\n```';
+            const scope = process.env.FOCUSED_INTERFACE === 'true' ? 'Focused interface supplement (NOT full-suite acceptance)' : 'Complete Android host suite';
+            const summary = scope + '\nHost step outcome: ' + process.env.HOST_OUTCOME + '\n\n```text\n' + (selected.join('\n') || lines.slice(-70).join('\n')).slice(-55000) + '\n```';
             await github.rest.checks.create({owner: context.repo.owner, repo: context.repo.repo,
               name: 'repository-host-diagnostics', head_sha: context.sha, status: 'completed',
               conclusion: process.env.HOST_OUTCOME === 'success' ? 'success' : 'failure',
-              output: {title: 'Complete Android host suite diagnostics', summary}});
+              output: {title: scope + ' diagnostics', summary}});
       - name: Publish test XML failure stacks without waiting for artifact recovery
         if: always()
         uses: actions/github-script@v7

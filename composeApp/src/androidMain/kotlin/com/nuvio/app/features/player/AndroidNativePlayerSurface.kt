@@ -235,6 +235,14 @@ internal fun AndroidNativePlayerSurface(
                     selectedText?.let { index -> selectSubtitleTrack(index) }
                     applySubtitleStyle(retainedSubtitleStyle)
                 }
+                override fun readVideoOutputGeometry(onResult: (PlayerVideoOutputGeometry?) -> Unit) {
+                    val view = texture
+                    if (view == null || disposed.get() || view.width <= 0 || view.height <= 0) { onResult(null); return }
+                    val bounds = android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat())
+                    view.getTransform(Matrix()).mapRect(bounds)
+                    onResult(PlayerVideoOutputGeometry(view.width.toFloat(), view.height.toFloat(), bounds.width(), bounds.height(),
+                        "Android TextureView buffer matrix"))
+                }
                 override fun setResizeMode(mode: PlayerResizeMode) { selectedResize = mode; updateTransform() }
                 override fun setVideoZoom(scale: Float) { manualZoom = scale.coerceIn(.8f, 4f); updateTransform() }
                 override val playbackEngine = AndroidPlaybackEngine.AndroidNative

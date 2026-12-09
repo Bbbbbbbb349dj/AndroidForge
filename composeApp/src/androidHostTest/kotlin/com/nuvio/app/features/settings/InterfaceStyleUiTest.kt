@@ -16,7 +16,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.assertExists
 import com.nuvio.app.core.ui.LocalInterfaceStyle
 import com.nuvio.app.core.ui.NuvioTheme
 import org.junit.Rule

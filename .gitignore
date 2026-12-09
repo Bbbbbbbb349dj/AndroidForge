@@ -73,3 +73,6 @@ __pycache__/
 
 # Headless source-switch Logcat regression runner.
 !scripts/run_source_switch_regression.sh
+
+# Headless native resize readback matrix (supplements the existing QA runner).
+!scripts/run_video_resize_matrix.sh

@@ -1914,6 +1914,11 @@ private fun ExoPlayerSurface(
                     exoPlayer.setPlaybackSpeed(speed)
                 }
 
+                override fun readVideoOutputGeometry(onResult: (PlayerVideoOutputGeometry?) -> Unit) {
+                    val view = playerViewRef
+                    onResult(if (view == null) null else view.videoSurfaceView?.readOutputGeometry(view, "Media3 surface/global matrix"))
+                }
+
                 override fun setResizeMode(mode: PlayerResizeMode) {
                     playerViewRef?.applyVideoResizeMode(mode, force = true)
                 }
@@ -3387,6 +3392,23 @@ private class NuvioLibmpvView(
         nowPlayingController: AndroidPlayerNowPlayingController?,
     ): PlayerEngineController =
         object : PlayerEngineController {
+            override fun readVideoOutputGeometry(onResult: (PlayerVideoOutputGeometry?) -> Unit) {
+                if (released.get()) { onResult(null); return }
+                executeMpv {
+                    val geometry = runCatching {
+                        val vw = mpv.getPropertyInt("osd-dimensions/w") ?: return@runCatching null
+                        val vh = mpv.getPropertyInt("osd-dimensions/h") ?: return@runCatching null
+                        val ml = mpv.getPropertyInt("osd-dimensions/ml") ?: return@runCatching null
+                        val mr = mpv.getPropertyInt("osd-dimensions/mr") ?: return@runCatching null
+                        val mt = mpv.getPropertyInt("osd-dimensions/mt") ?: return@runCatching null
+                        val mb = mpv.getPropertyInt("osd-dimensions/mb") ?: return@runCatching null
+                        if (vw <= 0 || vh <= 0) null else PlayerVideoOutputGeometry(vw.toFloat(), vh.toFloat(),
+                            (vw - ml - mr).toFloat(), (vh - mt - mb).toFloat(), "libmpv VO/OSD margins")
+                    }.getOrNull()
+                    onResult(geometry)
+                }
+            }
+
             override val playbackEngine = AndroidPlaybackEngine.Libmpv
 
             override fun networkSpeedBytesPerSecond(): Long? = cacheSpeedBytesPerSecond
