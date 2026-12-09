@@ -178,6 +178,24 @@ jobs:
         with:
           script: |
             const r=JSON.parse(process.env.QA_ROUND);
+            if (r.kind === 'player330-public-backup-recipient') {
+              // Retrieve only a PUBLIC X509 backup recipient from our prior signed build.
+              // Never publish signing secrets or the rest of the build log.
+              const run_id=48192156572;
+              const {data:run}=await github.rest.actions.getWorkflowRun({...context.repo,run_id});
+              if (run.head_branch!=='arena/3ce57ebf-androidforge' || run.status!=='completed') throw new Error('Unexpected source run');
+              const {data:jobs}=await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id});
+              const job=jobs.jobs.find(j=>j.name.startsWith('build-player330 /'));
+              const response=await github.rest.actions.downloadJobLogsForWorkflowRun({...context.repo,job_id:job.id});
+              const text=(typeof response.data==='string' ? response.data : Buffer.from(response.data).toString('utf8'))
+                .replace(/\u001b\[[0-9;]*m/g,'').replace(/\d{4}-\d\d-\d\dT[0-9:.]+Z /g,'');
+              const blocks=text.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
+              const certificate=blocks.find(v=>/^-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/.test(v));
+              if (!certificate) throw new Error('Public backup recipient not found; no private material will be substituted');
+              await github.rest.checks.create({...context.repo,head_sha:context.sha,name:'Player330 public backup recipient',
+                status:'completed',conclusion:'neutral',output:{title:'Public X509 certificate only',summary:'No test execution or private signing material.',text:certificate}});
+              return;
+            }
             if (r.kind === 'local-playback-diagnostics') {
               const run_id=Number(r.run);
               if (![48181475679,48184596456].includes(run_id)) throw new Error('Only the synthetic headless matrix runs are authorized');
