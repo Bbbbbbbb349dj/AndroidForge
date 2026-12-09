@@ -16,6 +16,10 @@ on:
         required: true
   workflow_dispatch:
     inputs:
+      recover_run:
+        description: Recover a verified Player330 artifact after publication failure; no build or tests
+        type: string
+        default: ""
       playback_validation_run:
         description: Unused for the explicitly unvalidated candidate; leave empty
         type: string
@@ -40,6 +44,7 @@ concurrency:
 
 jobs:
   apk:
+    if: ${{ inputs.recover_run == '' }}
     name: Signed full ARM64 Player330 build348 — UNVALIDATED test candidate
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -289,3 +294,77 @@ jobs:
           path: ${{ runner.temp }}/player330-build.log
           if-no-files-found: ignore
           retention-days: 14
+
+  recover-publication:
+    if: ${{ inputs.recover_run != '' }}
+    name: Publish verified build348 revision artifact without rebuilding
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APK_NAME: Nuvio-Player330-v1.46-full-arm64-v8a-release.apk
+    steps:
+      - uses: actions/github-script@v7
+        id: original
+        with:
+          script: |
+            const id = context.payload.inputs.recover_run;
+            if (!/^[0-9]+$/.test(id) || context.payload.inputs.build_only !== 'true') throw new Error('Explicit artifact recovery authorization required');
+            const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: Number(id)});
+            if (run.head_branch !== 'arena/3ce57ebf-androidforge' || run.status !== 'completed') throw new Error('Unexpected artifact run');
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {...context.repo, run_id: Number(id)});
+            const verified = jobs.some(job => ['Assemble signed full ARM64 release only', 'Verify actual APK package, version, signature and native packaging', 'Upload verified deliverables (encrypted backup is separate)'].every(name => job.steps.some(step => step.name === name && step.conclusion === 'success')));
+            if (!verified) throw new Error('Artifact has no successful assembly/signature/package verification');
+            core.setOutput('sha', run.head_sha);
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.original.outputs.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nuvio-Player330-v1.46-full-arm64-v8a-release
+          path: output
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recover_run }}
+      - name: Verify exact recovered artifact identity
+        env:
+          SOURCE_SHA: ${{ steps.original.outputs.sha }}
+        run: |
+          set -euo pipefail
+          (cd output && sha256sum -c SHA256SUMS.txt)
+          grep -Fx "Source: $SOURCE_SHA" output/BUILD.txt
+          TOOLS=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1 | xargs dirname)
+          "$TOOLS/apksigner" verify --verbose --print-certs "output/$APK_NAME" > output/SIGNATURE.txt
+          "$TOOLS/aapt" dump badging "output/$APK_NAME" > output/INSTALL_METADATA.txt
+          python3 - <<'PY_VERIFY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from verify_apk_signer import certificate_fingerprints
+          record = json.loads(Path('docs/releases/player330-signer.json').read_text())
+          assert certificate_fingerprints(Path('output/SIGNATURE.txt').read_text()) == {record['sha256']}
+          metadata = Path('output/INSTALL_METADATA.txt').read_text()
+          assert "name='com.nuvio.enhanced.player330'" in metadata
+          assert "versionCode='348'" in metadata and "versionName='1.46'" in metadata
+          status = json.loads(Path('output/TEST_CANDIDATE_STATUS.json').read_text())
+          assert status['source'] == os.environ['SOURCE_SHA'] and status['runtime_certified'] is False
+          PY_VERIFY
+      - name: Package official source and license materials
+        run: python3 scripts/package_libvlc_source_materials.py
+      - name: Publish separate exact-source revision
+        env:
+          SOURCE_SHA: ${{ steps.original.outputs.sha }}
+          BUILD_RUN: ${{ inputs.recover_run }}
+        run: |
+          set -euo pipefail
+          cp docs/releases/BUILD348_CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
+          printf '\nRevision 2: source %s, recovered from build run %s after release-name collision. Assembly/signature/package checks passed; NO runtime tests.\n' "$SOURCE_SHA" "$BUILD_RUN" >> "$RUNNER_TEMP/release-notes.md"
+          gh release create nuvio-player330-build348-r2-apk --target "$SOURCE_SHA" --prerelease \
+            --title 'Nuvio Player330 1.46 build348 r2 — INCOMPLETE / UNTESTED Eclipse candidate' \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            "output/$APK_NAME" output/Nuvio-Player330-v1.46-source.zip output/SHA256SUMS.txt \
+            output/PLAYER330_SIGNING.json output/TEST_CANDIDATE_STATUS.json output/BUILD.txt output/SIGNATURE.txt \
+            output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt \
+            output/VideoLAN-LibVLC-3.6.5-source-materials.zip
