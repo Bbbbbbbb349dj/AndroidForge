@@ -40,19 +40,19 @@ concurrency:
 
 jobs:
   apk:
-    name: Signed full ARM64 Player330 build346 — UNVALIDATED test candidate
+    name: Signed full ARM64 Player330 build347 — UNVALIDATED test candidate
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
       GH_TOKEN: ${{ github.token }}
-      APK_NAME: Nuvio-Player330-v1.44-full-arm64-v8a-release.apk
+      APK_NAME: Nuvio-Player330-v1.45-full-arm64-v8a-release.apk
     steps:
       - uses: actions/checkout@v4
       - name: Require explicit build-only authorization
         env:
           BUILD_ONLY: ${{ inputs.build_only }}
         run: |
-          [[ "$BUILD_ONLY" == true ]] || { echo '::error::This workflow is only for the explicitly requested unvalidated build346 test candidate.'; exit 1; }
+          [[ "$BUILD_ONLY" == true ]] || { echo '::error::This workflow is only for the explicitly requested unvalidated build347 test candidate.'; exit 1; }
           echo '::warning::Unvalidated build requested by user. No native runtime, all-screen or full-suite certification is claimed.'
       - uses: actions/setup-java@v5
         with:
@@ -152,8 +152,8 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 346
-          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.44
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 347
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.45
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
           org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
@@ -209,7 +209,7 @@ jobs:
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           package = metadata.splitlines()[0]
           assert "name='com.nuvio.enhanced.player330'" in package
-          assert "versionCode='346'" in package and "versionName='1.44'" in package
+          assert "versionCode='347'" in package and "versionName='1.45'" in package
           assert 'application-debuggable' not in metadata
           assert "native-code: 'arm64-v8a'" in metadata
           with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
@@ -218,29 +218,29 @@ jobs:
               assert any(p.endswith('/libvlc.so') for p in native), 'Embedded VLC native engine missing'
               assert any(p.endswith('/libvlcjni.so') for p in native), 'Embedded VLC JNI missing' 
           PY
-          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.44-source.zip
-          printf 'Source: %s\nVersion: 1.44 (346)\nPackage: com.nuvio.enhanced.player330\nIn-place update from Player330 build345; same pinned signing identity\nValidation: USER-REQUESTED UNVALIDATED TEST CANDIDATE. Signature/package/ABI verified. Native resize and all-screen runtime verification incomplete; full-suite failures unresolved.\n' "$GITHUB_SHA" > output/BUILD.txt
+          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.45-source.zip
+          printf 'Source: %s\nVersion: 1.45 (347)\nPackage: com.nuvio.enhanced.player330\nIn-place update from Player330 build346; same pinned signing identity\nValidation: USER-REQUESTED UNVALIDATED TEST CANDIDATE. Signature/package/ABI verified. Native resize and all-screen runtime verification incomplete; full-suite failures unresolved.\n' "$GITHUB_SHA" > output/BUILD.txt
           python3 - <<'PY_STATUS'
           import json, os
           from pathlib import Path
           Path('output/TEST_CANDIDATE_STATUS.json').write_text(json.dumps({
-              'source': os.environ['GITHUB_SHA'], 'version_code': 346, 'version_name': '1.44',
+              'source': os.environ['GITHUB_SHA'], 'version_code': 347, 'version_name': '1.45',
               'status': 'USER_REQUESTED_UNVALIDATED_TEST_CANDIDATE',
               'runtime_certified': False, 'all_screens_verified': False,
-              'focused_host_evidence': {'run': 48376594339, 'source': 'e96172670aec991a1b4986c54e608d7e8a79217a', 'tests':28, 'failures':0, 'errors':0, 'skipped':0},
-              'full_host_evidence': {'run':48369958419, 'tests':2645, 'failed':125, 'scope':'earlier implementation; unresolved, not waived'},
-              'remaining_implementation_and_validation': 'docs/THREE_STYLE_IMPLEMENTATION.md',
+              'current_source_tests': 'NOT RUN: user prohibited formal tests and screenshots',
+              'full_host_evidence': {'run':48395517212, 'tests':2712, 'failed':122, 'scope':'earlier implementation; unresolved, not waived'},
+              'remaining_implementation_and_validation': 'docs/releases/BUILD347_CHANGELOG.md',
               'existing_download_engine_and_user_files': 'unchanged',
-              'authorization': 'User explicitly requested building the APK immediately without waiting for remaining implementation/runtime verification.'
+              'authorization': 'User requested a signed release APK labelled untested, no formal tests or screenshots. Remaining requested implementation is disclosed rather than certified complete.'
           }, indent=2)+'\n')
           PY_STATUS
-          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.44-source.zip > SHA256SUMS.txt)
+          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.45-source.zip > SHA256SUMS.txt)
       - name: Package official VideoLAN source and license materials
         run: python3 scripts/package_libvlc_source_materials.py
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
         with:
-          name: Nuvio-Player330-v1.44-full-arm64-v8a-release
+          name: Nuvio-Player330-v1.45-full-arm64-v8a-release
           path: |
             output/*.apk
             output/*source.zip
@@ -258,28 +258,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          # Nuvio Player330 — 1.44 / build346 — UNVALIDATED TEST CANDIDATE
-          Built immediately at the user's explicit request, before remaining implementation/runtime verification is complete. This is NOT a fully tested or certified release.
-
-          Install over Player330 build345 without uninstalling or clearing data. Same package `com.nuvio.enhanced.player330` and pinned signing identity. Enhanced and Recovery remain separate applications.
-
-          - First implementation of Modern Dark / Cinematic / Classic selection, visual previews, persistence and shared presentation changes.
-          - CS3 inline capability-filtered settings and enable/disable controls; settings requires an enabled extension. Real installed-extension restart/update coverage remains incomplete.
-          - Renderer-backed Fit / Stretch / Zoom / Original changes, including embedded VLC. Native geometry/session/track verification is still incomplete. Encoded bars require explicit manual pinch-cropping; automatic bar detection is not implemented.
-          - 28 focused host tests passed on the separately recorded source in TEST_CANDIDATE_STATUS.json. These do not certify this APK, every screen, playback codecs or a physical device. The earlier complete host suite had 125 failures; those are unresolved, not waived.
-          - Existing download engine, batch/resume/recovery logic, downloaded files and history are unchanged by this interface task. Do not uninstall or clear data.
-          - GPLv3 app; embedded official VideoLAN LibVLC/JNI LGPL-2.1-or-later. Notices, source offer and corresponding application/upstream source materials accompany the release. Modification/relinking/debugging rights are retained.
-
-          See docs/THREE_STYLE_IMPLEMENTATION.md in the matching source for remaining work. No claim of whole-app reliability or universal provider/codec/device compatibility.
-          NOTES
+          cp docs/releases/BUILD347_CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           test -s output/TEST_CANDIDATE_STATUS.json
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-build346-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 1.44 build346 — UNVALIDATED three-style test candidate' \
+          gh release create nuvio-player330-build347-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 1.45 build347 — UNVALIDATED collection/discovery candidate — UNTESTED' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
-            "output/$APK_NAME" output/Nuvio-Player330-v1.44-source.zip output/SHA256SUMS.txt \
+            "output/$APK_NAME" output/Nuvio-Player330-v1.45-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/TEST_CANDIDATE_STATUS.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt \
             output/VideoLAN-LibVLC-3.6.5-source-materials.zip
@@ -295,8 +281,8 @@ jobs:
             const lines = fs.readFileSync(path, 'utf8').split('\n');
             const errors = lines.filter(l => /^e:|^FAILURE:|^Execution failed|^\* What|^> |^Build file|^Settings file/.test(l));
             await github.rest.checks.create({...context.repo, head_sha: context.sha,
-              name: 'Player330 build346 candidate diagnostics', status: 'completed', conclusion: 'neutral',
-              output: {title: 'Compilation/package failure, not test results', summary: 'Focused download gate or release assembly failed; see actual diagnostics.',
+              name: 'Player330 build347 candidate diagnostics', status: 'completed', conclusion: 'neutral',
+              output: {title: 'Compilation/package failure, not test results', summary: 'Release assembly/package verification failed; no formal tests were run.',
                 text: '```text\n' + (errors.join('\n') + '\n' + lines.slice(-65).join('\n')).slice(-60000) + '\n```'}});
       - name: Preserve build log
         if: always()

@@ -61,7 +61,7 @@ internal fun SmartFolderCondition.matches(candidate: SmartFolderCandidate): Bool
     if (validationError() != null) return false
     val f = candidate.facts
     val expected = value.trim().lowercase()
-    fun text(values: Collection<String>): Boolean {
+    fun text(values: kotlin.collections.Collection<String>): Boolean {
         val known = values.map { it.trim().lowercase() }.filter(String::isNotEmpty)
         if (known.isEmpty()) return false
         return when (operator) {
