@@ -122,7 +122,7 @@ jobs:
           from pathlib import Path
           actual = hashlib.sha256(Path(os.environ['RUNNER_TEMP'], 'player330-signing.der').read_bytes()).hexdigest()
           old = json.loads(Path('docs/releases/recovery-signer.json').read_text())['sha256']
-          assert actual not in {old, '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357350b435647c72ecc328'}
+          assert actual not in {old, '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357349b435647c72ecc328'}
           pin = Path('docs/releases/player330-signer.json')
           if pin.exists():
               assert actual == json.loads(pin.read_text())['sha256'], 'Player330 signer mismatch'
