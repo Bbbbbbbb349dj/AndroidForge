@@ -103,11 +103,11 @@ internal fun StyledSubtitleOverlay(
         // Subtitle composition is window-relative, never scaled or cropped with the video.
         val rendered = Rect(0f, 0f, width, height)
         val visible = subtitleVisibleRect(width, height, rendered, insets)
-        val margin = with(density) { style.subtitleBottomMarginDp.dp.toPx() }
+        val margin = with(density) { style.subtitleBottomMarginDp.coerceAtLeast(24).dp.toPx() }
         val preferred = margin
         val controlBottom = with(density) { controlsClearance.toPx() }
         val bottom = minOf(visible.bottom - preferred, height - controlBottom).coerceAtLeast(visible.top + 1)
-        val side = with(density) { style.appearance.horizontalMarginDp.dp.toPx() }.coerceAtMost(visible.width * .1f)
+        val side = with(density) { style.appearance.horizontalMarginDp.coerceAtLeast(12).dp.toPx() }.coerceAtMost(visible.width * .1f)
         Layout(modifier = Modifier.fillMaxSize(), content = {
             layoutCues.blocks.forEach { block ->
                 var measuredHeight by remember(block.text, style) { mutableStateOf(0) }
