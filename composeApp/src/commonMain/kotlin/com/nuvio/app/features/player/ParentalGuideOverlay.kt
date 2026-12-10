@@ -46,17 +46,18 @@ internal fun ParentalGuideOverlay(
 ) {
     if (warnings.isEmpty()) return
 
+    val presentationIdentity = LocalPlaybackWarningIdentity.current
     val count = warnings.size
     val totalLineHeight = (ParentalGuideRowHeight.value * count) +
         (ParentalGuideRowGap.value * (count - 1))
     val guideAccentBrush = MaterialTheme.themePalette.accentBrush()
 
-    val containerAlpha = remember { Animatable(0f) }
-    val lineHeightFraction = remember { Animatable(0f) }
-    val itemAlphas = remember(count) { List(count) { Animatable(0f) } }
-    var animating by remember { mutableStateOf(false) }
+    val containerAlpha = remember(presentationIdentity) { Animatable(0f) }
+    val lineHeightFraction = remember(presentationIdentity) { Animatable(0f) }
+    val itemAlphas = remember(count, presentationIdentity) { List(count) { Animatable(0f) } }
+    var animating by remember(presentationIdentity) { mutableStateOf(false) }
 
-    LaunchedEffect(isVisible) {
+    LaunchedEffect(isVisible, presentationIdentity) {
         if (isVisible && !animating) {
             animating = true
 

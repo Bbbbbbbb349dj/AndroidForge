@@ -260,8 +260,8 @@ internal class PlayerScreenRuntime(
     var skipIntervalDismissed by mutableStateOf(false)
     var parentalWarnings by mutableStateOf<List<ParentalWarning>>(emptyList())
     var showParentalGuide by mutableStateOf(false)
-    var parentalGuideHasShown by mutableStateOf(false)
-    var playbackStartedForParentalGuide by mutableStateOf(false)
+    val parentalGuideGate = PlaybackWarningGate()
+    var parentalGuideDismissJob: Job? = null
     var nextEpisodeInfo by mutableStateOf<NextEpisodeInfo?>(null)
     var showNextEpisodeCard by mutableStateOf(false)
     var nextEpisodeCardDismissed by mutableStateOf(false)

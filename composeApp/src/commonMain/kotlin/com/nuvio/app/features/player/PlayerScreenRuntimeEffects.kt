@@ -703,30 +703,23 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
     }
 
     LaunchedEffect(
-        activeVideoId,
-        activeSeasonNumber,
-        activeEpisodeNumber,
-        parentMetaId,
-        parentMetaType,
+        parentalGuidePlaybackIdentity,
         playerSettingsUiState.showParentalGuide,
         networkCondition,
     ) {
-        parentalWarnings = emptyList()
-        showParentalGuide = false
-        parentalGuideHasShown = false
-        playbackStartedForParentalGuide = false
-
-        // The guide is only shown when the setting is enabled, and it needs the network.
-        if (!playerSettingsUiState.showParentalGuide) return@LaunchedEffect
+        val identity = parentalGuidePlaybackIdentity
+        // Only reset eligibility in resetIdentityStateIfNeeded(), at the logical content/session
+        // boundary. Network/focus recovery may refetch metadata but must not replay a warning.
+        if (!playerSettingsUiState.showParentalGuide) {
+            showParentalGuide = false
+            return@LaunchedEffect
+        }
         if (networkCondition != NetworkCondition.Online) return@LaunchedEffect
-
         val imdbId = resolveParentalGuideImdbId() ?: return@LaunchedEffect
         val guide = ParentalGuideRepository.getParentalGuide(imdbId) ?: return@LaunchedEffect
+        if (parentalGuidePlaybackIdentity != identity) return@LaunchedEffect
         parentalWarnings = buildParentalWarnings(guide, parentalGuideLabels)
-
-        if (playbackSnapshot.isPlaying) {
-            tryShowParentalGuide()
-        }
+        if (playbackSnapshot.isPlaying) tryShowParentalGuide()
     }
 
     LaunchedEffect(playbackSnapshot.isPlaying, parentalWarnings) {

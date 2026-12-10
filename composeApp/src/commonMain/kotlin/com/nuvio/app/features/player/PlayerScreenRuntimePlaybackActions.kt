@@ -150,6 +150,12 @@ internal fun PlayerScreenRuntime.currentLaunch(launch: PlayerLaunch): PlayerLaun
 }
 
 internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
+    if (parentalGuideGate.enter(parentalGuidePlaybackIdentity)) {
+        parentalGuideDismissJob?.cancel()
+        parentalGuideDismissJob = null
+        parentalWarnings = emptyList()
+        showParentalGuide = false
+    }
     val sourceIdentity = sourcePlaybackKey
     if (lastResetSourcePlaybackIdentity != sourceIdentity) {
         lastResetSourcePlaybackIdentity = sourceIdentity
@@ -372,12 +378,21 @@ internal fun PlayerScreenRuntime.emitTrackingSeekScrobbleStart() {
     }
 }
 
+internal val PlayerScreenRuntime.parentalGuidePlaybackIdentity: PlaybackWarningIdentity
+    get() = PlaybackWarningIdentity(profileId, args.launchId, parentMetaId, parentMetaType,
+        activeVideoId, activeSeasonNumber, activeEpisodeNumber)
+
 internal fun PlayerScreenRuntime.tryShowParentalGuide() {
-    if (!playerSettingsUiState.showParentalGuide) return
-    if (!parentalGuideHasShown && parentalWarnings.isNotEmpty() && !playbackStartedForParentalGuide) {
-        playbackStartedForParentalGuide = true
-        showParentalGuide = true
-        parentalGuideHasShown = true
+    val identity = parentalGuidePlaybackIdentity
+    if (!parentalGuideGate.claim(playerSettingsUiState.showParentalGuide && parentalWarnings.isNotEmpty())) return
+    showParentalGuide = true
+    // The presentation lifetime belongs to the logical playback, not to controls/window focus.
+    // If PiP/lock temporarily removes the overlay, its dwell must not restart on return.
+    parentalGuideDismissJob?.cancel()
+    val duration = parentalGuidePresentationDurationMs(parentalWarnings.size)
+    parentalGuideDismissJob = scope.launch {
+        delay(duration)
+        if (parentalGuideGate.identity == identity) showParentalGuide = false
     }
 }
 

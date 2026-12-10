@@ -712,7 +712,7 @@ kotlin {
         if (providers.gradleProperty("nuvio.testSuite").orNull == "playerStability") {
             named("commonTest") {
                 kotlin.include(
-                    "**/VideoResizeGeometryTest.kt", "**/SubtitleLayoutRegressionTest.kt",
+                    "**/VideoResizeGeometryTest.kt", "**/SubtitleLayoutRegressionTest.kt", "**/PlaybackWarningGateTest.kt",
                     "**/SubtitleAppearanceTest.kt", "**/SubtitleDevicePreferencesTest.kt",
                     "**/StyledSubtitleCuesTest.kt", "**/StyledSubtitleTestSupport.kt",
                 )

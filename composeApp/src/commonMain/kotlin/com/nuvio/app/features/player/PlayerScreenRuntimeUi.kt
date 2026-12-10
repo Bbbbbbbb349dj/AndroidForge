@@ -268,6 +268,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         { value -> runtime.subtitleControlsBottomPx = value }
     }
     CompositionLocalProvider(
+        LocalPlaybackWarningIdentity provides parentalGuidePlaybackIdentity,
         LocalPlayerSubtitleTextLayoutSupported provides !isAssSubtitleStyleActive,
         LocalPlayerSubtitleEngine provides (playerController?.playbackEngine?.name ?: "primary"),
         LocalPlayerSubtitleVerticalPositionSupported provides (playerController?.playbackEngine != AndroidPlaybackEngine.VLC),
@@ -369,7 +370,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     sourceResponseHeaders = activeSourceResponseHeaders,
                     externalSubtitles = externalSubtitles,
                     streamType = activeStreamType,
-                    modifier = Modifier.fillMaxSize(),
+                    // Rendering uses the already measured viewport, never an overlay's
+                    // intrinsic size. Safe-area/toolbar/subtitle padding belongs to siblings.
+                    modifier = Modifier.matchParentSize(),
                     playWhenReady = shouldPlay,
                     initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
                     initialPositionRequestKey = initialPositionRequestKey,
@@ -504,6 +507,7 @@ private fun PlayerScreenRuntime.currentInitialPositionRequestKey(): String? {
 
 @Composable
 private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
+    val warningIdentity = parentalGuidePlaybackIdentity
     val isInPip = rememberIsInPictureInPicture()
     val seekPreview = rememberSeekPreviewController(
         url = activePlaybackSourceUrl?.takeIf {
@@ -797,7 +801,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
             onStreamInfoClick = { openStreamInfo() },
             parentalWarnings = parentalWarnings,
             showParentalGuide = showParentalGuide,
-            onParentalGuideAnimationComplete = { showParentalGuide = false },
+            onParentalGuideAnimationComplete = {
+                if (parentalGuidePlaybackIdentity == warningIdentity) showParentalGuide = false
+            },
             onScrubChange = { positionMs ->
                 isScrubbingTimeline = true
                 scrubbingPositionMs = positionMs
