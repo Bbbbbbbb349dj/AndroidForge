@@ -509,6 +509,8 @@ private fun ExoPlayerSurface(
     // An audio sink/decoder failure must not consume the video recovery ladder.
     var stereoAudioRecovery by remember(playerSourceKey) { mutableStateOf(false) }
     var performanceDirectOutput by remember(playerSourceKey) { mutableStateOf(false) }
+    var slowVideoRecovery by remember(playerSourceKey) { mutableStateOf(false) }
+    var avoidVideoDecoder by remember(playerSourceKey) { mutableStateOf<String?>(null) }
     var audioSinkStartedAtMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
     var fallbackStartPositionMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
     var initializedVideoDecoderName by remember(playerSourceKey) { mutableStateOf<String?>(null) }
@@ -521,12 +523,12 @@ private fun ExoPlayerSurface(
     val ffmpegAudioRenderer = remember { AtomicReference<FfmpegAudioRenderer?>(null) }
     val nightMode = remember { AtomicReference(playerSettings.effectiveNightMode) }
     val effectiveDecoderPriority = when (decoderRetryCount) {
-        1 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
-        2 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+        1 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+        2 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
         else -> playerSettings.decoderPriority
     }
-    val effectiveTunneling = playerSettings.tunnelingEnabled && decoderRetryCount == 0 && !stereoAudioRecovery
-    val forceSoftwareVideo = decoderRetryCount == 1
+    val effectiveTunneling = playerSettings.tunnelingEnabled && decoderRetryCount == 0 && !stereoAudioRecovery && !performanceDirectOutput
+    val forceSoftwareVideo = decoderRetryCount == 2
     val volumeBoostAudioProcessor = remember(playerSourceKey, stereoAudioRecovery) {
         PlayerOutputAudioProcessor(stereoDownmixEnabled = stereoAudioRecovery || !playerSettings.androidAudioPassthroughEnabled)
     }
@@ -831,10 +833,20 @@ private fun ExoPlayerSurface(
         )
             .setExtensionRendererMode(effectiveDecoderPriority)
             .setEnableDecoderFallback(true)
-            .setMediaCodecSelector(if (decoderRetryCount >= 2) MediaCodecSelector { mime, secure, tunnel ->
-                PlaybackCodecRegistry.get(context).selector.getDecoderInfos(mime, secure, tunnel)
-                    .let { codecs -> if (MimeTypes.isVideo(mime)) codecs.sortedBy { if (it.softwareOnly) 0 else 1 } else codecs }
-            } else PlaybackCodecRegistry.get(context).selector)
+            .setMediaCodecSelector(MediaCodecSelector { mime, secure, tunnel ->
+                val codecs = PlaybackCodecRegistry.get(context).selector.getDecoderInfos(mime, secure, tunnel)
+                if (!MimeTypes.isVideo(mime)) codecs
+                else {
+                    // Media3 retries an alternate hardware decoder before CPU decoding.
+                    // Never exclude the only usable decoder or change audio decoder order.
+                    val avoid = avoidVideoDecoder
+                    val candidates = codecs.filterNot { it.name == avoid }
+                    if (decoderRetryCount == 2) codecs.sortedBy { if (it.softwareOnly) 0 else 1 }
+                    else if (avoid != null && candidates.any { it.hardwareAccelerated }) {
+                        candidates.sortedBy { if (it.hardwareAccelerated) 0 else 1 } + codecs.filter { it.name == avoid }
+                    } else codecs.sortedBy { if (it.hardwareAccelerated) 0 else 1 }
+                }
+            })
             .setMapDV7ToHevc(playerSettings.mapDV7ToHevc)
 
         val trackSelector = DefaultTrackSelector(context).apply {
@@ -1123,7 +1135,13 @@ private fun ExoPlayerSurface(
         var healthySince = SystemClock.elapsedRealtime()
         var healthyReported = false
         while (isActive) {
-            exoPlayer.applyRuntimeQualityPolicy(PlaybackCodecRegistry.get(context))
+            // A completed local file has no adaptive bandwidth constraint. For a
+            // single-track stream the ABR policy must not churn the track selector.
+            if (!isLocalFileSource && exoPlayer.currentTracks.groups.any {
+                    it.type == C.TRACK_TYPE_VIDEO && it.length > 1
+                }) {
+                exoPlayer.applyRuntimeQualityPolicy(PlaybackCodecRegistry.get(context))
+            }
             val now = SystemClock.elapsedRealtime()
             val position = exoPlayer.currentPosition
             if (!exoPlayer.isPlaying || exoPlayer.isLoading || position <= previousPosition || position - previousPosition > 5_000) {
@@ -1285,7 +1303,10 @@ private fun ExoPlayerSurface(
             if (decoderRetryCount < 2 && decoderClassFailure) {
                 pendingAudioTrackSelection.clear()
                 exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
-                val nextMode = if (decoderRetryCount == 0) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                val nextMode = if (decoderRetryCount == 0) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                avoidVideoDecoder = initializedVideoDecoderName
+                val subtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()
+                if (subtitle >= 0) { pendingSubtitleTrackIndex.clear(); pendingSubtitleTrackIndex.add(subtitle) }
                 decoderRetryCount++
                 Log.w(
                     TAG,
@@ -1560,9 +1581,6 @@ private fun ExoPlayerSurface(
 
         val analyticsListener = object : AnalyticsListener {
             private var lastBandwidthLogUptimeMs = 0L
-            private var severeDropCount = 0
-            private var severeDropElapsed = 0L
-            private var lagReported = false
 
             override fun onVideoInputFormatChanged(
                 eventTime: AnalyticsListener.EventTime,
@@ -1656,19 +1674,10 @@ private fun ExoPlayerSurface(
                 // decoder rung, stored settings or downloads to conceal the problem.
                 val fps = exoPlayer.videoFormat?.frameRate?.takeIf { it > 0f } ?: 24f
                 val expected = fps * elapsedMs / 1000f
-                if (startupProgress.snapshot().playbackEstablished && exoPlayer.isPlaying && !lagReported) {
-                    severeDropCount += droppedFrames
-                    severeDropElapsed += elapsedMs
-                    if (severeDropElapsed >= 6000L) {
-                        if (severeDropCount >= 48 && severeDropCount > fps * severeDropElapsed / 2000f) {
-                            lagReported = true
-                            latestOnError.value("Media3 severe playback lag: sustained dropped video frames")
-                        }
-                        severeDropCount = 0; severeDropElapsed = 0L
-                    }
-                }
+                // The native-counter watchdog owns sustained-lag recovery, including
+                // slow decoding with few reported drops. Do not race it with failover here.
 
-                if (!performanceDirectOutput && startupProgress.snapshot().playbackEstablished &&
+                if (!performanceDirectOutput && !slowVideoRecovery && startupProgress.snapshot().playbackEstablished &&
                     exoVideoEffects.pipelineConfigured && droppedFrames >= 12 && elapsedMs >= 1000 &&
                     expected > 0f && droppedFrames / expected >= 0.15f) {
                     pendingAudioTrackSelection.clear()
@@ -1891,6 +1900,7 @@ private fun ExoPlayerSurface(
                         pendingAudioTrackSelection.clear()
                         exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
                         fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        avoidVideoDecoder = initializedVideoDecoderName
                         decoderRetryCount++
                         startupProgress.decoderRetry()
                         latestOnError.value(null)
@@ -2242,17 +2252,12 @@ private fun ExoPlayerSurface(
         )
     }
 
-    LaunchedEffect(exoPlayer) {
-        while (isActive) {
-            dispatchExoPlayerSnapshot()
-            delay(250L)
-        }
-    }
-
+    // A single polling loop publishes snapshots and native frame counters.
     val controlsSubtitleClearance = LocalPlayerSubtitleBottomClearance.current
     val controlsSubtitleClearancePx = with(LocalDensity.current) { controlsSubtitleClearance.roundToPx() }
     LaunchedEffect(exoPlayer) {
         val performance = PlaybackPerformanceWindow("Media3")
+        val cadence = Media3FrameCadence()
         while (isActive) {
             exoPlayer.videoDecoderCounters?.let { counters ->
                 counters.ensureUpdated()
@@ -2265,6 +2270,35 @@ private fun ExoPlayerSurface(
                     decoder = initializedVideoDecoderName,
                     sourceFps = exoPlayer.videoFormat?.frameRate?.takeIf { it > 0f },
                 )
+                val surface = playerViewRef
+                val slow = cadence.observe(
+                    nowMs = SystemClock.elapsedRealtime(),
+                    positionMs = exoPlayer.currentPosition,
+                    rendered = counters.renderedOutputBufferCount.toLong(),
+                    expectedFps = exoPlayer.videoFormat?.frameRate ?: 0f,
+                    speed = exoPlayer.playbackParameters.speed,
+                    active = startupProgress.snapshot().playbackEstablished &&
+                        exoPlayer.isPlaying && exoPlayer.playbackState == Player.STATE_READY &&
+                        !exoPlayer.isPlayingAd && surface?.isAttachedToWindow == true &&
+                        surface.visibility == View.VISIBLE,
+                )
+                if (slow) {
+                    if (!slowVideoRecovery) {
+                        pendingAudioTrackSelection.clear()
+                        exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
+                        val subtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()
+                        if (subtitle >= 0) { pendingSubtitleTrackIndex.clear(); pendingSubtitleTrackIndex.add(subtitle) }
+                        fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        avoidVideoDecoder = initializedVideoDecoderName
+                        slowVideoRecovery = true
+                        performanceDirectOutput = true
+                        InAppLogger.warn("ExoPlayer/Android", "Sustained low native frame output; retry direct Media3 with alternate hardware when available")
+                        animeRebuildGeneration++
+                    } else {
+                        latestOnError.value("Media3 severe playback lag: sustained low native frame output after recovery")
+                    }
+                    break
+                }
             }
             dispatchExoPlayerSnapshot()
             delay(250L)
