@@ -20,9 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4a776bdc199f87251dc033f5fe18de2ff8d457ee
+          ref: de7f4d77bb0650b9b276a8abf55e16a49429c05d
       - name: Verify exact repair source
-        run: test "$(git rev-parse HEAD)" = 4a776bdc199f87251dc033f5fe18de2ff8d457ee
+        run: test "$(git rev-parse HEAD)" = de7f4d77bb0650b9b276a8abf55e16a49429c05d
       - name: Run source preservation checks
         run: |
           python3 -m unittest discover -s tests -p test_original_ui_preservation.py -v
