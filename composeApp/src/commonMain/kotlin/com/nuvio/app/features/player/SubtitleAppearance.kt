@@ -15,7 +15,7 @@ data class SubtitleAppearance(
     val outlineBlur: Int = 0,
     val customizeAss: Boolean = false,
     val backgroundPerLine: Boolean = true,
-    val bottomMarginDp: Int = 8,
+    val bottomMarginDp: Int = -1,
     val horizontalMarginDp: Int = 16,
     val lineSpacingDp: Int = 0,
     /** -1 authored; 0 left, 1 centre, 2 right (text only). */
@@ -35,7 +35,7 @@ data class SubtitleAppearance(
     fun normalized(): SubtitleAppearance = copy(
         fontId = fontId.takeIf { it in BuiltInSubtitleFonts || it.matches(Regex("custom-[a-f0-9-]{36}")) } ?: "default",
         backgroundRadius = backgroundRadius.coerceIn(0, 24),
-        bottomMarginDp = bottomMarginDp.coerceIn(0, 96),
+        bottomMarginDp = bottomMarginDp.coerceIn(-1, 96),
         horizontalMarginDp = horizontalMarginDp.coerceIn(0, 96),
         lineSpacingDp = lineSpacingDp.coerceIn(0, 24),
         textAlignment = textAlignment.coerceIn(-1, 2),
@@ -223,3 +223,8 @@ internal fun SubtitleStyleState.resetAppearance(): SubtitleStyleState = Subtitle
     useForcedSubtitles = useForcedSubtitles,
     showOnlyPreferredLanguages = showOnlyPreferredLanguages,
 )
+
+/** Missing margin in pre349 records reuses the old offset value; it is not added twice.
+ * The legacy key remains for downgrade/sync compatibility but has no duplicate UI control. */
+internal val SubtitleStyleState.subtitleBottomMarginDp: Int
+    get() = appearance.bottomMarginDp.takeIf { it >= 0 } ?: bottomOffset.coerceIn(0, 96)

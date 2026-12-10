@@ -268,6 +268,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         { value -> runtime.subtitleControlsBottomPx = value }
     }
     CompositionLocalProvider(
+        LocalPlayerSubtitleTextLayoutSupported provides !isAssSubtitleStyleActive,
+        LocalPlayerSubtitleEngine provides (playerController?.playbackEngine?.name ?: "primary"),
         LocalPlayerSubtitleVerticalPositionSupported provides (playerController?.playbackEngine != AndroidPlaybackEngine.VLC),
         LocalPlayerSubtitleBottomClearance provides subtitleClearance,
         LocalPlayerSubtitleClearanceReporter provides reportSubtitleClearance,

@@ -52,10 +52,8 @@ object PluginManager {
         unregister(absolutePath)
     }
 
-    suspend fun loadSinglePlugin(context: android.content.Context, pluginPath: String): Boolean {
-        com.nuvio.app.features.cloudstream.CloudStreamPlatformRuntime.unloadByFilePath(pluginPath)
-        return true
-    }
+    suspend fun loadSinglePlugin(context: android.content.Context, apiName: String): Boolean =
+        com.nuvio.app.features.cloudstream.CloudStreamPlatformRuntime.reloadInstalledPlugin(context, apiName)
 
     /** Nuvio owns installed packages; plugins may request deletion but cannot mutate host state. */
     suspend fun deletePlugin(file: File): Boolean = false

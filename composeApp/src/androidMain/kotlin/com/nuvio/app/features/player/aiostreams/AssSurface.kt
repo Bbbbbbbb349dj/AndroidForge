@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -216,13 +215,12 @@ internal class AssSurface(context: Context, font: () -> File) : SurfaceHolder.Ca
     override fun surfaceCreated(holder: SurfaceHolder) {}
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        // The compositor scales a smaller buffer up for free.
-        val scale = sqrt(MAX_PIXELS.toDouble() / (width.toLong() * height)).coerceAtMost(1.0)
+        if (width <= 0 || height <= 0) return
         worker.post {
             if (native == 0L) return@post
             surface = holder.surface
-            this.width = (width * scale).roundToInt()
-            this.height = (height * scale).roundToInt()
+            this.width = width
+            this.height = height
             nativeSetWindow(native, surface, this.width, this.height)
             applyLayout()
             draw(force = true)
@@ -292,6 +290,8 @@ internal class AssSurface(context: Context, font: () -> File) : SurfaceHolder.Ca
         worker.post { draw(force = true) }
     }
 
+    private var oversizedNoticeShown = false
+    private var lastMeasuredBlockHeight = -1
     private fun draw(force: Boolean) {
         apply()
         if (native == 0L || surface == null) return
@@ -299,6 +299,17 @@ internal class AssSurface(context: Context, font: () -> File) : SurfaceHolder.Ca
         val start = System.nanoTime()
         val changed = nativeRender(native, track, timeUs / 1000, force || track != drawn)
         drawn = track
+        val blockHeight = nativeBlockHeight(native)
+        val oversized = blockHeight > layout.video.height()
+        if (oversized && !oversizedNoticeShown) view.post {
+            com.nuvio.app.core.ui.NuvioToastController.show("Authored ASS subtitle exceeds the safe area. Its size and positioning are preserved; customize the subtitle style manually if needed.")
+        }
+        oversizedNoticeShown = oversized
+        if (blockHeight != lastMeasuredBlockHeight) {
+            lastMeasuredBlockHeight = blockHeight
+            com.nuvio.app.features.player.RenderingDiagnostics.subtitles("Media3", "libass native glyphs", width.toFloat(), height.toFloat(),
+                (layout.stageHeight - layout.video.bottom).toFloat(), blockHeight.toFloat())
+        }
         if (!changed) return
         val rendered = System.nanoTime()
         if (!nativeDraw(native)) return
@@ -349,7 +360,6 @@ internal class AssSurface(context: Context, font: () -> File) : SurfaceHolder.Ca
         const val TAG = "ass"
 
         /** A 1080p picture: subtitles drawn larger only cost more to blend. */
-        const val MAX_PIXELS = 1920 * 1080
         const val REFRESH_NANOS = 8_000_000L
 
         /** Lines a track keeps from before the playhead, for one it shows later; signs can stay up a while. */
@@ -405,6 +415,9 @@ internal class AssSurface(context: Context, font: () -> File) : SurfaceHolder.Ca
 
         @JvmStatic
         external fun nativeDraw(handle: Long): Boolean
+
+        @JvmStatic
+        external fun nativeBlockHeight(handle: Long): Int
 
         @JvmStatic
         external fun nativePost(handle: Long)

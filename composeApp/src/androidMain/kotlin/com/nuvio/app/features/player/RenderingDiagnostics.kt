@@ -17,3 +17,11 @@ internal object RenderingDiagnostics {
         InAppLogger.info("RenderGeometry", "engine=$engine subtitleRenderer=$renderer safe=${width}x$height bottomMargin=$bottomMargin measuredBlockHeight=$blockHeight")
     }
 }
+
+private val lastSubtitleMeasurements = java.util.concurrent.ConcurrentHashMap<String, List<Int>>()
+internal actual fun reportSubtitleMeasurement(engine: String, safeWidth: Float, safeHeight: Float, blockHeight: Float, margin: Float) {
+    val state = listOf(safeWidth.toInt(), safeHeight.toInt(), blockHeight.toInt(), margin.toInt())
+    if (lastSubtitleMeasurements.put(engine, state) != state) {
+        RenderingDiagnostics.subtitles(engine, "Compose measured text", safeWidth, safeHeight, margin, blockHeight)
+    }
+}

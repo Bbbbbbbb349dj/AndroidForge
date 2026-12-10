@@ -52,6 +52,7 @@ typedef struct {
     int cache_mb;
     int safe_left, safe_top, safe_right, safe_bottom;
     int shift_x, shift_y;
+    int measured_block_height;
 } Surface;
 
 static void message(int level, const char *format, va_list args, void *data) {
@@ -314,10 +315,19 @@ JNIEXPORT jboolean JNICALL METHOD(nativeRender)(
     if (!surface->window) return JNI_FALSE;
     int changed = 0;
     surface->images = track ? libass.render_frame(surface->renderer, (ASS_Track *) track, timeMs, &changed) : NULL;
+    ARect glyphs = {0, 0, 0, 0};
+    for (ASS_Image *image = surface->images; image; image = image->next) {
+        if (image->w > 0 && image->h > 0) include(&glyphs, image->dst_x, image->dst_y, image->dst_x + image->w, image->dst_y + image->h);
+    }
+    surface->measured_block_height = empty(&glyphs) ? 0 : glyphs.bottom - glyphs.top;
     // Keep authored ASS positions/animation. Safety clipping must not translate cached glyphs.
     surface->shift_x = 0; surface->shift_y = 0;
     if (!surface->images && empty(&surface->drawn)) return JNI_FALSE;
     return changed || force;
+}
+
+JNIEXPORT jint JNICALL METHOD(nativeBlockHeight)(JNIEnv *env, jclass clazz, jlong handle) {
+    return ((Surface *) handle)->measured_block_height;
 }
 
 // Blends the rendered images into the next buffer, clearing only what changed.

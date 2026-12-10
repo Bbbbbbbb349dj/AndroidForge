@@ -2,10 +2,6 @@ name: Controlled Android playback renderer fixtures
 on:
   workflow_dispatch:
     inputs:
-      library_badges_only:
-        description: Headless Library badge/style and discovery exclusion/persistence tests on disposable API36 debug app; no captures
-        type: boolean
-        default: false
       resize_only:
         description: Headless all-engine native resize/track/session matrix; no images or live viewer
         type: boolean
@@ -75,15 +71,13 @@ jobs:
           rustup default stable
           rustup target add x86_64-linux-android
           cargo install cargo-ndk --version 3.5.4 --locked
-          if [[ '${{ inputs.library_badges_only }}' != true ]]; then
-            python3 -m pip install imageio-ffmpeg==0.8.2
-            if [[ '${{ inputs.resize_only }}' == true ]]; then
-              python3 qa/generate_resize_fixtures.py > "$RUNNER_TEMP/fixture-generation.json"
-            else
-              python3 qa/generate_playback_fixtures.py > "$RUNNER_TEMP/fixture-generation.json"
-            fi
-            python3 qa/media_fixture_server.py --port 8088 > "$RUNNER_TEMP/fixture-server.log" 2>&1 &
+          python3 -m pip install imageio-ffmpeg==0.8.2
+          if [[ '${{ inputs.resize_only }}' == true ]]; then
+            python3 qa/generate_resize_fixtures.py > "$RUNNER_TEMP/fixture-generation.json"
+          else
+            python3 qa/generate_playback_fixtures.py > "$RUNNER_TEMP/fixture-generation.json"
           fi
+          python3 qa/media_fixture_server.py --port 8088 > "$RUNNER_TEMP/fixture-server.log" 2>&1 &
       - name: Build current debug app and benchmark test APK (not a release)
         run: |
           set -o pipefail
@@ -101,7 +95,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SCREEN_ONLY: ${{ inputs.screen_only }}
           RESIZE_ONLY: ${{ inputs.resize_only }}
-          LIBRARY_BADGES_ONLY: ${{ inputs.library_badges_only }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -112,9 +105,9 @@ jobs:
           ram-size: 2048M
           heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash -c 'if [[ "$LIBRARY_BADGES_ONLY" == true ]]; then bash scripts/run_library_badges.sh; elif [[ "$RESIZE_ONLY" == true ]]; then bash scripts/run_video_resize_matrix.sh; else bash scripts/run_playback_renderer_fixtures.sh; fi'
+          script: bash -c 'if [[ "$RESIZE_ONLY" == true ]]; then bash scripts/run_video_resize_matrix.sh; else bash scripts/run_playback_renderer_fixtures.sh; fi'
       - name: Summarize measured median, p95 and maximum without filling missing cases
-        if: ${{ always() && !inputs.screen_only && !inputs.resize_only && !inputs.library_badges_only }}
+        if: ${{ always() && !inputs.screen_only && !inputs.resize_only }}
         run: |
           mkdir -p playback-renderer-evidence
           python3 qa/summarize_rendered_startup.py playback-renderer-evidence/measurements.jsonl \
@@ -124,7 +117,6 @@ jobs:
         uses: actions/github-script@v7
         env:
           RESIZE_ONLY: ${{ inputs.resize_only }}
-          LIBRARY_BADGES_ONLY: ${{ inputs.library_badges_only }}
           RUNTIME_OUTCOME: ${{ steps.runtime.outcome }}
         with:
           script: |
@@ -135,16 +127,6 @@ jobs:
             const errors = build.split('\n').filter(line => /^e: |FAILURE:|What went wrong:|Execution failed|^> Task.*FAILED/.test(line));
             const instrument = fs.existsSync('playback-renderer-evidence/instrumentation.txt') ? fs.readFileSync('playback-renderer-evidence/instrumentation.txt', 'utf8') : '';
             const screen = fs.existsSync('playback-renderer-evidence') ? fs.readdirSync('playback-renderer-evidence').filter(n => /^screen-.*\.txt$/.test(n)).map(n => n + '\n' + fs.readFileSync('playback-renderer-evidence/' + n, 'utf8')).join('\n') : '';
-            if (process.env.LIBRARY_BADGES_ONLY === 'true') {
-              const p = 'playback-renderer-evidence/library-badges-instrumentation.txt';
-              const result = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : 'No instrumentation results produced';
-              await github.rest.checks.create({...context.repo, head_sha:context.sha,
-                name:'library-badges-api36-evidence',status:'completed',
-                conclusion:process.env.RUNTIME_OUTCOME === 'success' ? 'success' : 'failure',
-                output:{title:'Headless API36 badges and discovery exclusions/storage; NOT full app acceptance',
-                  summary:'```text\n'+errors.join('\n')+'\n'+result+'\n```'}});
-              return;
-            }
             if (process.env.RESIZE_ONLY === 'true') {
               const dir = 'playback-renderer-evidence';
               const geometry = fs.existsSync(dir) ? fs.readdirSync(dir).filter(n => /^resize-.*\.jsonl$/.test(n))

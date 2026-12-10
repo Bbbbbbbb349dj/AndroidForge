@@ -222,7 +222,7 @@ jobs:
               native = [p for p in apk.namelist() if p.startswith('lib/') and p.endswith('.so')]
               assert native and all(p.startswith('lib/arm64-v8a/') for p in native)
               assert any(p.endswith('/libvlc.so') for p in native), 'Embedded VLC native engine missing'
-              assert any(p.endswith('/libvlcjni.so') for p in native), 'Embedded VLC JNI missing' 
+              assert any(p.endswith('/libvlcjni.so') for p in native), 'Embedded VLC JNI missing'
           PY
           git archive --format=zip HEAD -o output/Nuvio-Player330-v1.47-source.zip
           printf 'Source: %s\nVersion: 1.47 (349)\nPackage: com.nuvio.enhanced.player330\nIn-place update from Player330 build347; same pinned signing identity\nValidation: USER-REQUESTED UNVALIDATED TEST CANDIDATE. Signature/package/ABI verified. Native resize and all-screen runtime verification incomplete; full-suite failures unresolved.\n' "$GITHUB_SHA" > output/BUILD.txt
@@ -268,8 +268,8 @@ jobs:
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           test -s output/TEST_CANDIDATE_STATUS.json
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-build349-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 1.47 build349 — UNVALIDATED rendering correction candidate — UNTESTED' \
+          gh release create nuvio-player330-build349-r2-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 1.47 build349 r2 — Rendering / Original UI / Native settings — RUNTIME UNVERIFIED' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             "output/$APK_NAME" output/Nuvio-Player330-v1.47-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/TEST_CANDIDATE_STATUS.json output/BUILD.txt output/SIGNATURE.txt \

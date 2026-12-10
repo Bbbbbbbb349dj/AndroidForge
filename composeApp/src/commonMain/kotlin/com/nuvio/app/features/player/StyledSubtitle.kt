@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -59,6 +61,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
 
 // Transient control avoidance, not a persisted change to the user's subtitle position.
+internal val LocalPlayerSubtitleTextLayoutSupported = staticCompositionLocalOf { true }
+internal val LocalPlayerSubtitleEngine = staticCompositionLocalOf { "Compose" }
 internal val LocalPlayerSubtitleVerticalPositionSupported = staticCompositionLocalOf { true }
 internal val LocalPlayerSubtitleBottomClearance = staticCompositionLocalOf { 0.dp }
 internal val LocalPlayerSubtitleClearanceReporter = staticCompositionLocalOf<(Float) -> Unit> { {} }
@@ -80,9 +84,10 @@ internal fun StyledSubtitleOverlay(
     val fontFamily = rememberSubtitleFontFamily(style.appearance.fontId)
     if (cues.isEmpty) return
     val density = LocalDensity.current
+    val subtitleEngine = LocalPlayerSubtitleEngine.current
     val controlsClearance = LocalPlayerSubtitleBottomClearance.current
     val window = LocalWindowInfo.current.containerSize
-    val safe = WindowInsets.safeDrawing
+    val safe = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
     var origin by remember { mutableStateOf(Offset.Zero) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     val insets = SubtitleSafeInsets(
@@ -97,8 +102,8 @@ internal fun StyledSubtitleOverlay(
         // Subtitle composition is window-relative, never scaled or cropped with the video.
         val rendered = Rect(0f, 0f, width, height)
         val visible = subtitleVisibleRect(width, height, rendered, insets)
-        val margin = with(density) { style.appearance.bottomMarginDp.dp.toPx() }
-        val preferred = visible.height * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f) + margin
+        val margin = with(density) { style.subtitleBottomMarginDp.dp.toPx() }
+        val preferred = margin
         val controlBottom = with(density) { controlsClearance.toPx() }
         val bottom = minOf(visible.bottom - preferred, height - controlBottom).coerceAtLeast(visible.top + 1)
         val side = with(density) { style.appearance.horizontalMarginDp.dp.toPx() }.coerceAtMost(visible.width * .1f)
@@ -111,7 +116,10 @@ internal fun StyledSubtitleOverlay(
                         Text("Subtitle exceeds safe area · scroll to read", color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
                     }
-                    StyledSubtitleText(block.text, style, modifier = Modifier.onSizeChanged { measuredHeight = it.height },
+                    StyledSubtitleText(block.text, style, modifier = Modifier.onSizeChanged {
+                        measuredHeight = it.height
+                        reportSubtitleMeasurement(subtitleEngine, visible.width, bottom - visible.top, it.height.toFloat(), preferred)
+                    },
                         scale = 1f, videoWidthPx = visible.width, videoHeightPx = visible.height,
                         fontFamily = fontFamily, horizontal = when (style.appearance.textAlignment) {
                             0 -> SubtitleHorizontalPosition.START

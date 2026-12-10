@@ -11,7 +11,7 @@ internal fun androidSubtitleVisibleRect(view: View, renderedVideo: RectF? = null
     val root = view.rootView
     val origin = IntArray(2); val rootOrigin = IntArray(2)
     view.getLocationInWindow(origin); root.getLocationInWindow(rootOrigin)
-    val windowInsets = ViewCompat.getRootWindowInsets(view)?.getInsets(
+    val windowInsets = ViewCompat.getRootWindowInsets(view)?.getInsetsIgnoringVisibility(
         WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
     val safe = SubtitleSafeInsets(
         ((windowInsets?.left ?: 0) + rootOrigin[0] - origin[0]).coerceAtLeast(0).toFloat(),

@@ -102,7 +102,7 @@ internal actual object CloudStreamPlatformRuntime {
     }
 
     actual suspend fun provider(plugin: CloudStreamPluginItem): CloudStreamProvider? {
-        if (plugin.compatibility.runtimeKind != CloudStreamRuntimeKind.AndroidDex) return null
+        if (!plugin.enabled || plugin.compatibility.runtimeKind != CloudStreamRuntimeKind.AndroidDex) return null
         return withContext(Dispatchers.IO) {
             var loadedNow = false
             val loadedPlugin = loadMutex.withLock {
@@ -150,7 +150,14 @@ internal actual object CloudStreamPlatformRuntime {
             val previousLoader = thread.contextClassLoader
             try {
                 thread.contextClassLoader = configurablePlugin.javaClass.classLoader
-                openSettings.invoke(activity)
+                (activity as? com.nuvio.app.MainActivity)?.nativeExtensionUiClassLoader = configurablePlugin.javaClass.classLoader
+                // Keep Activity inflation compatible for nested/asynchronously opened dialogs too.
+                try {
+                    openSettings.invoke(activity)
+                } catch (failure: Throwable) {
+                    (activity as? com.nuvio.app.MainActivity)?.nativeExtensionUiClassLoader = null
+                    throw IllegalStateException("Native settings failed (${failure.javaClass.simpleName}): ${failure.message ?: "missing host API or resource"}", failure)
+                }
             } finally {
                 thread.contextClassLoader = previousLoader
             }
@@ -290,6 +297,25 @@ internal actual object CloudStreamPlatformRuntime {
             }
         }
 
+    internal suspend fun reloadInstalledPlugin(context: Context, apiName: String): Boolean = runCatching {
+        initialize(context)
+        val name = File(apiName).name
+        val item = CloudStreamRepository.uiState.value.plugins.firstOrNull { item ->
+            item.isInstalled && item.verified && item.compatibility.isRunnable &&
+                (item.metadata.internalName.replace("provider", "", true).equals(apiName, true) ||
+                    item.metadata.internalName.equals(apiName, true) ||
+                    File(CloudStreamPlatformStorage.packagePath(item.metadata.id.storageKey).orEmpty()).name == name)
+        } ?: return@runCatching false
+        withContext(Dispatchers.Main.immediate) {
+            loadMutex.withLock {
+                synchronized(loadedLock) { loaded.remove(item.metadata.id.value) }?.unload()
+                val plugin = loadPlugin(item, settingsOnly = !item.enabled)
+                synchronized(loadedLock) { loaded[item.metadata.id.value] = plugin }
+                true
+            }
+        }
+    }.onFailure { log.w(it) { "CloudStream requested plugin reload failed" } }.getOrDefault(false)
+
     internal suspend fun hasNativeSettings(item: CloudStreamPluginItem): Boolean {
         if (!item.isInstalled || !item.verified || !item.compatibility.isRunnable) return false
         val activity = activityReference?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
@@ -345,7 +371,7 @@ internal actual object CloudStreamPlatformRuntime {
         val pluginClassName = manifest.pluginClassName?.takeIf(String::isNotBlank)
             ?: error("CloudStream manifest has no pluginClassName")
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
-        val loader = PathClassLoader(file.absolutePath, nativeLibDir, context.classLoader)
+        val loader = PathClassLoader(file.absolutePath, nativeLibDir, context.applicationContext.classLoader)
         val pluginClass = loader.loadClass(pluginClassName)
         require(BasePlugin::class.java.isAssignableFrom(pluginClass)) {
             "CloudStream entry point does not extend BasePlugin"
@@ -400,7 +426,7 @@ internal actual object CloudStreamPlatformRuntime {
             RuntimeDiagnostics.recordLog(
                 "CloudStream plugin-load-success id=" + item.metadata.id.value + " providers=" + providers.size,
             )
-            providers.forEach(MainAPI::init)
+            if (!settingsOnly) providers.forEach(MainAPI::init)
             val registeredExtractors = extractorApis
                 .filter { it !in extractorsBefore || it.sourcePlugin == file.absolutePath }
                 .distinct()
@@ -410,6 +436,7 @@ internal actual object CloudStreamPlatformRuntime {
             }
             if (settingsOnly) {
                 APIHolder.allProviders.removeAll(providers.toSet())
+                providers.forEach(APIHolder::removePluginMapping)
                 extractorApis.removeAll(registeredExtractors.toSet())
             }
             return LoadedPlugin(
@@ -622,6 +649,11 @@ internal actual object CloudStreamPlatformRuntime {
             extractorApis.removeAll(extractors.toSet())
             VideoClickActionHolder.allVideoClickActions.removeAll { it.sourcePlugin == path }
             PluginManager.unregister(path)
+            (CommonActivity.activity as? com.nuvio.app.MainActivity)?.let { activity ->
+                activity.runOnUiThread {
+                    if (activity.nativeExtensionUiClassLoader === instance.javaClass.classLoader) activity.nativeExtensionUiClassLoader = null
+                }
+            }
         }
     }
 }

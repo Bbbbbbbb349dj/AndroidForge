@@ -107,6 +107,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 open class MainActivity : AppCompatActivity() {
+    /** The active native extension UI may inflate plugin-defined Android View classes.
+     * Its parent loader remains the host loader; normal Nuvio classes still resolve normally. */
+    var nativeExtensionUiClassLoader: ClassLoader? = null
+    override fun getClassLoader(): ClassLoader = nativeExtensionUiClassLoader ?: super.getClassLoader()
+
     private val startupScope = MainScope()
     protected var contentReady = false
 
@@ -269,6 +274,7 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        nativeExtensionUiClassLoader = null
         startupScope.cancel()
         AppSystemUiController.unbind(this)
         EpisodeReleaseNotificationPlatform.unbindActivity(this)

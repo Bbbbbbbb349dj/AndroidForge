@@ -1,0 +1,419 @@
+{
+  "status": "STATIC_ARITHMETIC_ONLY_NOT_NATIVE_RUNTIME_VALIDATION",
+  "implementation": "VideoResizeGeometry.kt + effectiveVideoSize; native mpv uses corresponding engine properties; Media3/VLC/TextureView translate to native layout/transform",
+  "cases": [
+    {
+      "case": "1080p",
+      "raster": [
+        1920,
+        1080
+      ],
+      "pixel_aspect": 1,
+      "rotation": 0,
+      "effective": [
+        1920,
+        1080
+      ],
+      "viewport": [
+        2400,
+        1080
+      ],
+      "geometry": {
+        "Fit": {
+          "output": [
+            1920.0,
+            1080.0
+          ],
+          "offset": [
+            240.0,
+            0.0
+          ]
+        },
+        "Zoom": {
+          "output": [
+            2400.0,
+            1350.0
+          ],
+          "offset": [
+            0.0,
+            -135.0
+          ]
+        },
+        "Stretch": {
+          "output": [
+            2400,
+            1080
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        "Original": {
+          "output": [
+            1920,
+            1080
+          ],
+          "offset": [
+            240.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "case": "4K",
+      "raster": [
+        3840,
+        2160
+      ],
+      "pixel_aspect": 1,
+      "rotation": 0,
+      "effective": [
+        3840,
+        2160
+      ],
+      "viewport": [
+        2400,
+        1080
+      ],
+      "geometry": {
+        "Fit": {
+          "output": [
+            1920.0,
+            1080.0
+          ],
+          "offset": [
+            240.0,
+            0.0
+          ]
+        },
+        "Zoom": {
+          "output": [
+            2400.0,
+            1350.0
+          ],
+          "offset": [
+            0.0,
+            -135.0
+          ]
+        },
+        "Stretch": {
+          "output": [
+            2400,
+            1080
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        "Original": {
+          "output": [
+            3840,
+            2160
+          ],
+          "offset": [
+            -720.0,
+            -540.0
+          ]
+        }
+      }
+    },
+    {
+      "case": "4:3",
+      "raster": [
+        1440,
+        1080
+      ],
+      "pixel_aspect": 1,
+      "rotation": 0,
+      "effective": [
+        1440,
+        1080
+      ],
+      "viewport": [
+        2400,
+        1080
+      ],
+      "geometry": {
+        "Fit": {
+          "output": [
+            1440.0,
+            1080.0
+          ],
+          "offset": [
+            480.0,
+            0.0
+          ]
+        },
+        "Zoom": {
+          "output": [
+            2400.0,
+            1800.0
+          ],
+          "offset": [
+            0.0,
+            -360.0
+          ]
+        },
+        "Stretch": {
+          "output": [
+            2400,
+            1080
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        "Original": {
+          "output": [
+            1440,
+            1080
+          ],
+          "offset": [
+            480.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "case": "ultrawide",
+      "raster": [
+        2520,
+        1080
+      ],
+      "pixel_aspect": 1,
+      "rotation": 0,
+      "effective": [
+        2520,
+        1080
+      ],
+      "viewport": [
+        2400,
+        1080
+      ],
+      "geometry": {
+        "Fit": {
+          "output": [
+            2400.0,
+            1028.5714
+          ],
+          "offset": [
+            0.0,
+            25.7143
+          ]
+        },
+        "Zoom": {
+          "output": [
+            2520.0,
+            1080.0
+          ],
+          "offset": [
+            -60.0,
+            0.0
+          ]
+        },
+        "Stretch": {
+          "output": [
+            2400,
+            1080
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        "Original": {
+          "output": [
+            2520,
+            1080
+          ],
+          "offset": [
+            -60.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "case": "vertical",
+      "raster": [
+        1080,
+        1920
+      ],
+      "pixel_aspect": 1,
+      "rotation": 0,
+      "effective": [
+        1080,
+        1920
+      ],
+      "viewport": [
+        2400,
+        1080
+      ],
+      "geometry": {
+        "Fit": {
+          "output": [
+            607.5,
+            1080.0
+          ],
+          "offset": [
+            896.25,
+            0.0
+          ]
+        },
+        "Zoom": {
+          "output": [
+            2400.0,
+            4266.6667
+          ],
+          "offset": [
+            0.0,
+            -1593.3333
+          ]
+        },
+        "Stretch": {
+          "output": [
+            2400,
+            1080
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        "Original": {
+          "output": [
+            1080,
+            1920
+          ],
+          "offset": [
+            660.0,
+            -420.0
+          ]
+        }
+      }
+    },
+    {
+      "case": "rotation90",
+      "raster": [
+        1920,
+        1080
+      ],
+      "pixel_aspect": 1,
+      "rotation": 90,
+      "effective": [
+        1080,
+        1920
+      ],
+      "viewport": [
+        2400,
+        1080
+      ],
+      "geometry": {
+        "Fit": {
+          "output": [
+            607.5,
+            1080.0
+          ],
+          "offset": [
+            896.25,
+            0.0
+          ]
+        },
+        "Zoom": {
+          "output": [
+            2400.0,
+            4266.6667
+          ],
+          "offset": [
+            0.0,
+            -1593.3333
+          ]
+        },
+        "Stretch": {
+          "output": [
+            2400,
+            1080
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        "Original": {
+          "output": [
+            1080,
+            1920
+          ],
+          "offset": [
+            660.0,
+            -420.0
+          ]
+        }
+      }
+    },
+    {
+      "case": "anamorphic",
+      "raster": [
+        1440,
+        1080
+      ],
+      "pixel_aspect": 1.3333333333333333,
+      "rotation": 0,
+      "effective": [
+        1920.0,
+        1080
+      ],
+      "viewport": [
+        2400,
+        1080
+      ],
+      "geometry": {
+        "Fit": {
+          "output": [
+            1920.0,
+            1080.0
+          ],
+          "offset": [
+            240.0,
+            0.0
+          ]
+        },
+        "Zoom": {
+          "output": [
+            2400.0,
+            1350.0
+          ],
+          "offset": [
+            0.0,
+            -135.0
+          ]
+        },
+        "Stretch": {
+          "output": [
+            2400,
+            1080
+          ],
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        "Original": {
+          "output": [
+            1920.0,
+            1080
+          ],
+          "offset": [
+            240.0,
+            0.0
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -2871,7 +2871,7 @@ private class NuvioLibmpvView(
         val safe = androidSubtitleVisibleRect(this)
         val style = appliedSubtitleStyle
         val density = resources.displayMetrics.density
-        val margin = style.appearance.bottomMarginDp * density + height * (.0533f + style.bottomOffset / 1000f)
+        val margin = style.subtitleBottomMarginDp * density
         val bottom = maxOf(subtitleControlsBottomPx, (height - safe.bottom + margin).toInt()).coerceIn(0, (height * .8f).toInt())
         val signature = listOf(width, height, latestSnapshot.videoWidth, latestSnapshot.videoHeight, safe.left.toInt(), safe.top.toInt(), safe.right.toInt(), safe.bottom.toInt(), bottom, style.appearance.verticalPosition)
         if (signature == subtitleViewportSignature) return
@@ -4663,10 +4663,10 @@ private fun PlayerView.syncLibassOverlayGeometry() {
     val overlayWidth = overlay?.width ?: 0
     val overlayHeight = overlay?.height ?: 0
     val rendered = transformedChildBoundsInParent(contentFrame) ?: return
-    val videoBounds = androidSubtitleVisibleRect(this, rendered)
+    val videoBounds = androidSubtitleVisibleRect(this)
     val state = getTag(R.id.subtitle_viewport_state) as? SubtitleViewportState
     val style = state?.style ?: SubtitleStyleState.DEFAULT
-    val margin = style.appearance.bottomMarginDp * resources.displayMetrics.density + videoBounds.height() * (.0533f + style.bottomOffset / 1000f)
+    val margin = style.subtitleBottomMarginDp * resources.displayMetrics.density
     videoBounds.bottom = minOf(videoBounds.bottom - margin, height - (state?.controls ?: 0).toFloat()).coerceAtLeast(videoBounds.top + 1)
     val margins = libassOverlayMargins(overlayWidth, overlayHeight, videoBounds) ?: return
 
@@ -4698,7 +4698,7 @@ private fun PlayerView.updateSubtitleViewport(style: SubtitleStyleState, control
     val state = SubtitleViewportState(width, height, safe, style, controlsBottomPx)
     if (getTag(R.id.subtitle_viewport_state) == state) return
     setTag(R.id.subtitle_viewport_state, state)
-    val margin = style.appearance.bottomMarginDp * resources.displayMetrics.density + safe.height() * (.0533f + style.bottomOffset / 1000f)
+    val margin = style.subtitleBottomMarginDp * resources.displayMetrics.density
     val left = (safe.left + style.appearance.horizontalMarginDp * resources.displayMetrics.density).roundToInt().coerceAtMost(width / 3)
     val right = (width - safe.right + style.appearance.horizontalMarginDp * resources.displayMetrics.density).roundToInt().coerceAtMost(width / 3)
     val top = safe.top.roundToInt()

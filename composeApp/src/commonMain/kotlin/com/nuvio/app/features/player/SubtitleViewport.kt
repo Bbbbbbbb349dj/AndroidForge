@@ -21,3 +21,6 @@ internal fun subtitleBlockTop(top: Float, bottom: Float, blockHeight: Float, pos
     val travel = (bottom - top - blockHeight).coerceAtLeast(0f)
     return top + travel * position.coerceIn(0f, 1f)
 }
+
+/** Runtime readback from text measurement, not inferred from caption length. */
+internal expect fun reportSubtitleMeasurement(engine: String, safeWidth: Float, safeHeight: Float, blockHeight: Float, margin: Float)

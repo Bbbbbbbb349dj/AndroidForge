@@ -35,6 +35,7 @@ import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.ui.PlayerView
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
+import com.nuvio.app.features.player.subtitleBottomMarginDp
 import com.nuvio.app.features.player.SubtitleStyleState
 import com.nuvio.app.features.player.androidSubtitleVisibleRect
 import com.nuvio.app.features.player.subtitleRenderedChildBounds
@@ -350,7 +351,7 @@ internal class AiostreamsAssEngine(
         val frame = view.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
         if (view.width <= 0 || view.height <= 0 || frame.width <= 0 || frame.height <= 0) return
         val visible = androidSubtitleVisibleRect(view)
-        val margin = style.appearance.bottomMarginDp * view.resources.displayMetrics.density + visible.height() * (.0533f + style.bottomOffset / 1000f)
+        val margin = style.subtitleBottomMarginDp * view.resources.displayMetrics.density
         visible.bottom = minOf(visible.bottom - margin, view.height - bottomClearancePx.toFloat()).coerceAtLeast(visible.top + 1)
         val side = style.appearance.horizontalMarginDp * view.resources.displayMetrics.density
         visible.left = (visible.left + side).coerceAtMost(visible.right - 1)

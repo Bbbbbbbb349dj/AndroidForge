@@ -50,6 +50,7 @@ internal fun SubtitleAppearanceControls(
 ) {
     var showFonts by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+        Text("Font, line spacing and text alignment apply to text subtitles only. Bitmap and burned-in subtitles cannot use text formatting; authored ASS layout is retained unless customization is enabled.", color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
         if (LocalPlayerSubtitleVerticalPositionSupported.current) {
         if (supportsAssStyleCustomization) {
             SubtitleToggleControl(
@@ -134,13 +135,13 @@ internal fun SubtitleAppearanceControls(
             }
         }
         } else Text("VLC uses its native subtitle fonts and authored styles. Live font/style overrides are not exposed by libVLC 3.6.5. Margin controls below affect the native subtitle window.", color = Color.White, style = MaterialTheme.typography.bodySmall)
-        SubtitleValueControl("Subtitle bottom margin (dp)", style.appearance.bottomMarginDp, 0..96, 2) {
+        SubtitleValueControl("Subtitle bottom margin (dp)", style.subtitleBottomMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
         }
         SubtitleValueControl("Horizontal margin (dp)", style.appearance.horizontalMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(horizontalMarginDp = it)))
         }
-        if (LocalPlayerSubtitleVerticalPositionSupported.current) {
+        if (LocalPlayerSubtitleVerticalPositionSupported.current && LocalPlayerSubtitleTextLayoutSupported.current) {
             SubtitleValueControl("Line spacing (dp, supported text renderers)", style.appearance.lineSpacingDp, 0..24, 1) {
                 onStyleChanged(style.copy(appearance = style.appearance.copy(lineSpacingDp = it)))
             }
@@ -159,9 +160,7 @@ internal fun SubtitleAppearanceControls(
             }
         }
         } else Text("VLC retains authored vertical alignment. Safe bottom margin and bottom offset remain adjustable.", style = MaterialTheme.typography.bodySmall)
-        SubtitleValueControl(stringResource(Res.string.compose_player_bottom_offset), style.bottomOffset, 0..200, 5) {
-            onStyleChanged(style.copy(bottomOffset = it))
-        }
+
     }
     if (showFonts) {
         SubtitleFontPicker(

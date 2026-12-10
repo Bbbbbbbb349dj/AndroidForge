@@ -32,7 +32,7 @@ internal class VlcSubtitleVideoLayout(context: Context) : FrameLayout(context) {
             (width + rendered.width) / 2, (height + rendered.height) / 2) else RectF(0f, 0f, width.toFloat(), height.toFloat())
         val safe = androidSubtitleVisibleRect(this)
         val density = resources.displayMetrics.density
-        val margin = style.appearance.bottomMarginDp * density + safe.height() * (.0533f + style.bottomOffset / 1000f)
+        val margin = style.subtitleBottomMarginDp * density
         val bottom = minOf(safe.bottom - margin, height - controlsBottomPx.toFloat()).coerceAtLeast(safe.top + 1)
         val side = style.appearance.horizontalMarginDp * density
         safe.left = (safe.left + side).coerceAtMost(safe.right - 1)

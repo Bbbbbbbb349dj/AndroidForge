@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -274,9 +276,9 @@ internal fun PlayerControlsShell(
                             val statusSettings by NuvioEnhancedSettingsRepository.uiState.collectAsStateWithLifecycle()
                             if (statusSettings.playerStatusOverlayEnabled) {
                                 PlayerDeviceStatusOverlay(status = rememberPlayerDeviceStatus(), playbackSnapshot = playbackSnapshot,
-                                    metrics = metrics, modifier = Modifier.padding(start = 8.dp))
+                                    metrics = metrics, modifier = Modifier.weight(.65f).padding(start = 8.dp))
                             } else if (statusSettings.playerClockEndTimeEnabled) {
-                                PlayerClockEndTimeOverlay(playbackSnapshot = playbackSnapshot, modifier = Modifier.padding(start = 8.dp))
+                                PlayerClockEndTimeOverlay(playbackSnapshot = playbackSnapshot, modifier = Modifier.weight(.65f).padding(start = 8.dp))
                             }
                         }
                     }
@@ -622,15 +624,15 @@ private fun OriginalPlayerHeader(
 
             if (enhancedSettings.playerStatusOverlayEnabled) {
                 PlayerDeviceStatusOverlay(status = rememberPlayerDeviceStatus(), playbackSnapshot = headerSnapshot,
-                    metrics = metrics, modifier = Modifier.padding(horizontal = 8.dp))
+                    metrics = metrics, modifier = Modifier.weight(.75f).padding(horizontal = 8.dp))
             } else if (enhancedSettings.playerClockEndTimeEnabled) {
-                PlayerClockEndTimeOverlay(playbackSnapshot = headerSnapshot, modifier = Modifier.padding(horizontal = 8.dp))
+                PlayerClockEndTimeOverlay(playbackSnapshot = headerSnapshot, modifier = Modifier.weight(.75f).padding(horizontal = 8.dp))
             }
             if (showActions) {
-                Row(
-                    modifier = Modifier.padding(start = if (enhancedSettings.playerStatusOverlayEnabled) 36.dp else 0.dp),
+                FlowRow(
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (onSubmitIntroClick != null && !enhancedSettings.hidePlayerSubmitIntro) {
                         PlayerHeaderIconButton(
@@ -1387,10 +1389,10 @@ private fun PlayerDeviceStatusOverlay(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             PlayerDeviceStatusItem(
                 icon = when (status.networkType) {
@@ -1443,16 +1445,7 @@ private fun playerFinishClockLabel(
     val remainingMs = (durationMs - snapshot.positionMs).coerceAtLeast(0L)
     if (remainingMs <= 0L) return null
     val speed = snapshot.playbackSpeed.takeIf { it > 0.05f } ?: 1f
-    val adjustedMinutes = ((remainingMs / speed) / 60_000f).roundToLong().coerceAtLeast(1L)
-    val clockMatch = Regex("""(\d{1,2})\D+(\d{2})""").find(currentTimeLabel) ?: return null
-    val hour = clockMatch.groupValues.getOrNull(1)?.toIntOrNull() ?: return null
-    val minute = clockMatch.groupValues.getOrNull(2)?.toIntOrNull() ?: return null
-    val totalMinutes = ((hour * 60L + minute + adjustedMinutes) % (24L * 60L)).let { value ->
-        if (value < 0L) value + 24L * 60L else value
-    }
-    val finishHour = (totalMinutes / 60L).toInt()
-    val finishMinute = (totalMinutes % 60L).toInt()
-    return "${finishHour.toString().padStart(2, '0')}:${finishMinute.toString().padStart(2, '0')}"
+    return PlayerWallClock.snapshotForRemaining((remainingMs / speed).roundToLong()).endTime
 }
 
 private fun playerFinishRemainingLabel(snapshot: PlayerPlaybackSnapshot): String? {
