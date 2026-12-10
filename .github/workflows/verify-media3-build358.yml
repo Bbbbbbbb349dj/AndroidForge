@@ -1,0 +1,12 @@
+name: Media3 build358 runtime verification
+on:
+  push:
+    branches: [chatgpt/player330-media3-repair]
+    paths: [.github/workflows/verify-media3-build358.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  checks: write
+jobs:
+  local-playback:
+    uses: ./.github/workflows/local-playback-validation.yml
