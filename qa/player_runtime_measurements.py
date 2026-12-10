@@ -52,7 +52,7 @@ def sample(adb, folder, package, seconds):
     sf_counters = '\n'.join(line for line in sf.splitlines() if any(token in line for token in
         ('statsStart', 'statsEnd', 'Time', 'Duration', 'layerName', 'packageName', 'uid =',
          'totalFrames', 'droppedFrames', 'lateAcquireFrames', 'totalTimelineFrames', 'jankyFrames',
-         'JankyFrames', 'displayRefreshRate', 'renderRate')))
+         'JankyFrames', 'displayRefreshRate', 'renderRate', 'averageFPS', 'frameRate =')))
     media_counters = '\n'.join(line for line in media.splitlines() if any(token in line.lower() for token in
         ('codec', 'video', 'framerate', 'dropped', 'framesrendered', 'framesdecoded')))
     fixture = Path('qa-fixture-data/media/qa-pattern-180.mp4')

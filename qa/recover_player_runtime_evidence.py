@@ -17,6 +17,19 @@ def relevant(text, tokens, limit=18000):
     return '\n'.join(line for line in text.splitlines() if any(t.lower() in line.lower() for t in tokens))[-limit:]
 
 
+def player_logs(text):
+    lines = text.splitlines()
+    selected = set()
+    for index, line in enumerate(lines):
+        if any(token in line for token in ('PlaybackPerf', 'RenderGeometry', 'ParentalGuide',
+                'firstFrame', 'droppedFrames', 'severe playback lag', 'video_output_stalled')):
+            selected.add(index)
+        if any(token in line for token in ('FATAL EXCEPTION', 'Fatal signal',
+                'WATCHDOG KILLING SYSTEM PROCESS', 'system_server_crash', 'system_server_watchdog')):
+            selected.update(range(max(0, index-3), min(len(lines), index+65)))
+    return '\n'.join(lines[i] for i in sorted(selected))[-22000:]
+
+
 def main():
     run = os.environ['EVIDENCE_RUN']
     if not run.isdigit():
@@ -39,9 +52,7 @@ def main():
                 text = relevant(path.read_text(errors='replace'), ('statsStart','statsEnd','Duration','layerName',
                     'packageName','uid =','totalFrames','droppedFrames','averageFPS','frameRate ='), 10000)
             elif path.name == 'logcat.txt' and path.parent.name.startswith('continuous-'):
-                text = relevant(path.read_text(errors='replace'), ('PlaybackPerf','RenderGeometry','ParentalGuide',
-                    'firstFrame','droppedFrames','severe playback lag','video_output_stalled',
-                    'FATAL EXCEPTION','Fatal signal','WATCHDOG','system_server_crash','system_server_watchdog'), 16000)
+                text = player_logs(path.read_text(errors='replace'))
             elif path.name == 'report.json':
                 report = json.loads(path.read_text())
                 text = json.dumps({k: v for k, v in report.items() if k in ('package','sampling_elapsed_seconds',
