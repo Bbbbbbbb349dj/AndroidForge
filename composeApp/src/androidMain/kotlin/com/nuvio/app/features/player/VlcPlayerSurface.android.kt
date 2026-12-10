@@ -91,7 +91,15 @@ private class VlcPlaybackSession(
     private val requestKey: String?, private val initialHandled: (String, Boolean) -> Unit,
     private val error: (String?) -> Unit,
 ) : PlayerEngineController {
-    private val lib = LibVLC(context.applicationContext, arrayListOf("--no-video-title-show", "--no-osd", "--stats"))
+    // LibVLC 3.x supports a native SPU margin option at construction, not a
+    // reliable live Java setter. Do not resize or reattach its video surface.
+    private val nativeSubtitleMargin = run {
+        PlayerSettingsRepository.ensureLoaded()
+        val margin = PlayerSettingsRepository.uiState.value.subtitleStyle.subtitleBottomMarginDp
+        (margin.coerceAtLeast(24) * context.resources.displayMetrics.density).toInt().coerceIn(24, 240)
+    }
+    private val lib = LibVLC(context.applicationContext,
+        arrayListOf("--no-video-title-show", "--no-osd", "--stats", "--sub-margin=$nativeSubtitleMargin"))
     private val player = MediaPlayer(lib)
     private val progress = PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime)
     private var media: Media? = null
