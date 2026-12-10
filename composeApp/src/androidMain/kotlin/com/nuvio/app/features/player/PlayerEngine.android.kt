@@ -401,7 +401,7 @@ private enum class ResolvedAndroidPlaybackEngine {
 
 private fun AndroidPlaybackEngine.initialAndroidEngine(source: String): ResolvedAndroidPlaybackEngine =
     when (this) {
-        AndroidPlaybackEngine.Auto -> ResolvedAndroidPlaybackEngine.ExoPlayer
+        AndroidPlaybackEngine.Auto -> if (isLocalPlaybackUri(source)) ResolvedAndroidPlaybackEngine.VLC else ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.VLC -> ResolvedAndroidPlaybackEngine.VLC
         AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
@@ -478,7 +478,7 @@ private fun ExoPlayerSurface(
     val aiostreamsAss = remember {
         if (useLibmpvAss) AiostreamsAssEngine(context, playerSettings.tunnelingEnabled) else null
     }
-    val libassRenderMode = "OVERLAY" // Subtitle output must remain independent of video crop/zoom.
+    val libassRenderMode = playerSettings.libassRenderMode
     val playerSourceKey = listOf(
         sourceUrl,
         sourceAudioUrl.orEmpty(),
@@ -928,6 +928,7 @@ private fun ExoPlayerSurface(
                 if (videoEffectsNeeded) {
                     val effectiveMode = when {
                         effectiveTunneling || decoderRetryCount > 0 || performanceDirectOutput -> "OVERLAY"
+                        animeVideoEffects.isNotEmpty() -> "VIDEO_EFFECT"
                         else -> "OVERLAY"
                     }
                     if (effectiveMode != "OVERLAY") {
@@ -2242,6 +2243,15 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(exoPlayer) {
+        while (isActive) {
+            dispatchExoPlayerSnapshot()
+            delay(250L)
+        }
+    }
+
+    val controlsSubtitleClearance = LocalPlayerSubtitleBottomClearance.current
+    val controlsSubtitleClearancePx = with(LocalDensity.current) { controlsSubtitleClearance.roundToPx() }
+    LaunchedEffect(exoPlayer) {
         val performance = PlaybackPerformanceWindow("Media3")
         while (isActive) {
             exoPlayer.videoDecoderCounters?.let { counters ->
@@ -2261,10 +2271,6 @@ private fun ExoPlayerSurface(
         }
     }
 
-    val controlsSubtitleClearance = LocalPlayerSubtitleBottomClearance.current
-    val controlsSubtitleClearancePx = with(LocalDensity.current) { controlsSubtitleClearance.roundToPx() }
-    val latestSubtitleClearance = rememberUpdatedState(controlsSubtitleClearancePx)
-    val latestViewportStyle = rememberUpdatedState(currentSubtitleStyle)
     Box(modifier = modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -2277,10 +2283,6 @@ private fun ExoPlayerSurface(
                     applyVideoResizeMode(resizeMode, force = true)
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     playerViewRef = this
-                    viewTreeObserver.addOnPreDrawListener {
-                        updateSubtitleViewport(latestViewportStyle.value, latestSubtitleClearance.value)
-                        true
-                    }
                     sidecarController.bindSubtitleView(this.subtitleView)
                     subtitleView?.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
                         val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
@@ -2294,19 +2296,24 @@ private fun ExoPlayerSurface(
                     syncLibassOverlay(
                         player = exoPlayer,
                         enabled = useLibass,
-                        renderMode = if (performanceDirectOutput || decoderRetryCount > 0) "OVERLAY" else "OVERLAY",
+                        renderMode = "OVERLAY",
                         tunnelingEnabled = playerSettings.tunnelingEnabled,
                     )
                     aiostreamsAss?.attach(this)
                     aiostreamsAss?.setStyle(currentSubtitleStyle)
-                    aiostreamsAss?.setBottomClearance(controlsSubtitleClearancePx)
                     if (subtitleStyleGuard.shouldApply(this, currentSubtitleStyle, pipVideoHeightPx)) {
                         applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx)
                     }
                 }
             },
             update = { playerView ->
-                playerView.updateSubtitleViewport(currentSubtitleStyle, controlsSubtitleClearancePx)
+                // SRT/embedded Media3 cues use SubtitleView, not StyledSubtitleOverlay.
+                // Reserve transient controls clearance without changing saved styling or video geometry.
+                playerView.subtitleView?.apply {
+                    if (paddingBottom != controlsSubtitleClearancePx) {
+                        setPadding(paddingLeft, paddingTop, paddingRight, controlsSubtitleClearancePx)
+                    }
+                }
                 playerView.player = exoPlayer
                 playerView.useController = useNativeController
                 playerView.applyVideoResizeMode(resizeMode)
@@ -2316,12 +2323,11 @@ private fun ExoPlayerSurface(
                 playerView.syncLibassOverlay(
                     player = exoPlayer,
                     enabled = useLibass,
-                    renderMode = if (performanceDirectOutput || decoderRetryCount > 0) "OVERLAY" else "OVERLAY",
+                    renderMode = "OVERLAY",
                     tunnelingEnabled = playerSettings.tunnelingEnabled,
                 )
                 aiostreamsAss?.attach(playerView)
                 aiostreamsAss?.setStyle(currentSubtitleStyle)
-                aiostreamsAss?.setBottomClearance(controlsSubtitleClearancePx)
                 if (subtitleStyleGuard.shouldApply(playerView, currentSubtitleStyle, pipVideoHeightPx)) {
                     playerView.applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx)
                 }
@@ -2332,8 +2338,6 @@ private fun ExoPlayerSurface(
             currentSubtitleStyle,
             videoAspectRatio = videoAspectRatio,
             videoResizeMode = resizeMode,
-            videoPixelWidth = exoPlayer.videoSize.width,
-            videoPixelHeight = exoPlayer.videoSize.height,
         )
     }
 }
@@ -2504,11 +2508,7 @@ private fun LibmpvPlayerSurface(
                         view.updateStyledSubtitle()
                         dispatchSnapshot()
                     }
-                    "video-params" -> {
-                        InAppLogger.info("MPV/Android", "videoParams=${value.toMpvNodeSummary()}")
-                        view.onVideoOutputChanged()
-                    }
-                    "video-out-params" -> view.onVideoOutputChanged()
+                    "video-params" -> InAppLogger.info("MPV/Android", "videoParams=${value.toMpvNodeSummary()}")
                     "audio-params" -> InAppLogger.info("MPV/Android", "audioParams=${value.toMpvNodeSummary()}")
                 }
             }
@@ -2704,7 +2704,6 @@ private fun LibmpvPlayerSurface(
         }
     }
 
-    val mpvSubtitleClearance = with(LocalDensity.current) { LocalPlayerSubtitleBottomClearance.current.roundToPx() }
     Box(modifier = modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -2726,13 +2725,11 @@ private fun LibmpvPlayerSurface(
                         latestOnError.value(error.localizedMessage ?: "libmpv unavailable")
                     }
                     playerViewRef = this
-                    viewTreeObserver.addOnPreDrawListener { updateSubtitleViewport(); true }
                 }
             },
             update = { view ->
                 playerViewRef = view
                 view.applyResizeMode(resizeMode)
-                view.updateSubtitleViewport(mpvSubtitleClearance)
             },
             onRelease = { view ->
                 if (playerViewRef === view) playerViewRef = null
@@ -2851,7 +2848,7 @@ private class NuvioLibmpvView(
         private set
     var subtitleStyle by mutableStateOf(SubtitleStyleState.DEFAULT)
         private set
-    @Volatile private var appliedSubtitleStyle = SubtitleStyleState.DEFAULT
+    private var appliedSubtitleStyle = SubtitleStyleState.DEFAULT
     private var styledSubtitleVisible = false
 
     fun updateStyledSubtitle() {
@@ -2877,38 +2874,6 @@ private class NuvioLibmpvView(
                     subtitleStyle = style
                 }
             }
-        }
-    }
-
-    private var subtitleViewportSignature: List<Int> = emptyList()
-    private var subtitleControlsBottomPx = 0
-    fun updateSubtitleViewport(controlsBottomPx: Int = subtitleControlsBottomPx) {
-        subtitleControlsBottomPx = controlsBottomPx
-        if (width <= 0 || height <= 0 || released.get()) return
-        val safe = androidSubtitleVisibleRect(this)
-        val style = appliedSubtitleStyle
-        val density = resources.displayMetrics.density
-        val margin = style.subtitleBottomMarginDp * density
-        val bottom = maxOf(subtitleControlsBottomPx, (height - safe.bottom + margin).toInt()).coerceIn(0, (height * .8f).toInt())
-        val signature = listOf(width, height, latestSnapshot.videoWidth, latestSnapshot.videoHeight, safe.left.toInt(), safe.top.toInt(), safe.right.toInt(), safe.bottom.toInt(), bottom, style.appearance.verticalPosition)
-        if (signature == subtitleViewportSignature) return
-        subtitleViewportSignature = signature
-        val viewportWidth = width
-        val viewportHeight = height
-        executeMpv {
-            // OSD subtitles belong to the visible window, not the zoomed/cropped video rectangle.
-            mpv.setPropertyBoolean("sub-use-margins", true)
-            // Do not force authored ASS into the ordinary text subtitle margins.
-            mpv.setPropertyBoolean("sub-ass-force-margins", style.appearance.customizeAss)
-            mpv.setPropertyBoolean("sub-scale-with-window", true)
-            mpv.setPropertyInt("sub-margin-x", ((maxOf(safe.left, viewportWidth - safe.right) + style.appearance.horizontalMarginDp * density) * 1280 / viewportWidth).toInt())
-            mpv.setPropertyInt("sub-margin-y", (maxOf(safe.top, bottom.toFloat()) * 720 / viewportHeight).toInt())
-            mpv.setPropertyDouble("sub-spacing", style.appearance.lineSpacingDp * density * 720.0 / viewportHeight)
-            if (style.appearance.textAlignment >= 0) mpv.setPropertyString("sub-align-x", listOf("left", "center", "right")[style.appearance.textAlignment])
-            else mpv.setPropertyString("sub-align-x", "center")
-            RenderingDiagnostics.subtitles("libmpv", "native OSD/libass", safe.width(), safe.height(), bottom.toFloat())
-            val position = if (style.appearance.verticalPosition >= 0) style.appearance.verticalPosition else 100
-            mpv.setPropertyInt("sub-pos", position)
         }
     }
 
@@ -2947,17 +2912,6 @@ private class NuvioLibmpvView(
         surfaceReady.complete(Unit)
     }
 
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        // Serialize against resize properties; no stale physical-display dimensions after rotation/PiP.
-        if (width <= 0 || height <= 0) return
-        resizeViewport = VideoRenderSize(width.toFloat(), height.toFloat())
-        executeMpv {
-            mpv.setPropertyString("android-surface-size", "${width}x${height}")
-            applyMpvResizeProperties()
-        }
-        subtitleViewportSignature = emptyList()
-    }
-
     override fun observeProperties() {
         val props = mapOf(
             "pause" to MPV.mpvFormat.MPV_FORMAT_FLAG,
@@ -2979,7 +2933,6 @@ private class NuvioLibmpvView(
             "audio-codec" to MPV.mpvFormat.MPV_FORMAT_STRING,
             "hwdec-current" to MPV.mpvFormat.MPV_FORMAT_STRING,
             "video-params" to MPV.mpvFormat.MPV_FORMAT_NODE,
-            "video-out-params" to MPV.mpvFormat.MPV_FORMAT_NODE,
             "audio-params" to MPV.mpvFormat.MPV_FORMAT_NODE,
             "sid" to MPV.mpvFormat.MPV_FORMAT_INT64,
             "sub-text" to MPV.mpvFormat.MPV_FORMAT_STRING,
@@ -3422,61 +3375,26 @@ private class NuvioLibmpvView(
         }
     }
 
-    @Volatile private var resizeSelection = PlayerResizeMode.Fit
-    @Volatile private var manualVideoZoom = 1f
     fun applyResizeMode(resizeMode: PlayerResizeMode) {
-        if (resizeSelection == resizeMode && resizePropertiesApplied) return
-        resizeSelection = resizeMode
-        subtitleViewportSignature = emptyList()
-        executeMpv { applyMpvResizeProperties() }
-    }
-    @Volatile private var resizePropertiesApplied = false
-    @Volatile private var resizeViewport = VideoRenderSize(0f, 0f)
-
-    fun onVideoOutputChanged() {
-        executeMpv { applyMpvResizeProperties() }
-    }
-
-    private fun applyMpvResizeProperties() {
-        val mode = resizeSelection
-        // Reset every incompatible framing property on every mode transition. Native mpv owns
-        // SAR/rotation and crop; the SurfaceView itself always remains the full viewport.
-        mpv.setPropertyDouble("video-pan-x", 0.0)
-        mpv.setPropertyDouble("video-pan-y", 0.0)
-        mpv.setPropertyDouble("video-align-x", 0.0)
-        mpv.setPropertyDouble("video-align-y", 0.0)
-        mpv.setPropertyDouble("video-scale-x", 1.0)
-        mpv.setPropertyDouble("video-scale-y", 1.0)
-        mpv.setPropertyString("video-aspect-override", "no")
-        // Native panscan expands an already integer-rounded FIT rectangle. For 840x360
-        // in 1080x2400 that produces 5610x2400 instead of 5600x2400. Scale the native
-        // intended display pixels once instead; mpv still owns rotation/SAR and clipping.
-        val displayWidth = mpv.getPropertyInt("video-out-params/dw") ?: mpv.getPropertyInt("video-params/dw") ?: 0
-        val displayHeight = mpv.getPropertyInt("video-out-params/dh") ?: mpv.getPropertyInt("video-params/dh") ?: 0
-        val rotation = mpv.getPropertyInt("video-out-params/rotate") ?: mpv.getPropertyInt("video-params/rotate") ?: 0
-        val display = effectiveVideoSize(displayWidth.toFloat(), displayHeight.toFloat(), rotation = rotation)
-        val viewport = resizeViewport
-        val zoomOutput = videoRenderSize(display.width, display.height, viewport.width, viewport.height, PlayerResizeMode.Zoom)
-        val exactZoom = mode == PlayerResizeMode.Zoom && zoomOutput.width > 0f && zoomOutput.height > 0f
-        if (exactZoom) {
-            val scale = zoomOutput.width.toDouble() / display.width
-            mpv.setPropertyDouble("video-scale-x", scale)
-            mpv.setPropertyDouble("video-scale-y", scale)
-        }
-        mpv.setPropertyString("video-unscaled", if (mode == PlayerResizeMode.Original || exactZoom) "yes" else "no")
-        mpv.setPropertyBoolean("keepaspect", mode != PlayerResizeMode.Fill)
-        // Use native panscan only while decoder display dimensions are not available yet.
-        mpv.setPropertyDouble("panscan", if (mode == PlayerResizeMode.Zoom && !exactZoom) 1.0 else 0.0)
-        mpv.setPropertyDouble("video-zoom", kotlin.math.ln(manualVideoZoom.toDouble()) / kotlin.math.ln(2.0))
-        resizePropertiesApplied = true
-        val w = mpv.getPropertyInt("osd-dimensions/w")
-        val h = mpv.getPropertyInt("osd-dimensions/h")
-        if (w != null && h != null) {
-            val ml = mpv.getPropertyInt("osd-dimensions/ml") ?: 0
-            val mr = mpv.getPropertyInt("osd-dimensions/mr") ?: 0
-            val mt = mpv.getPropertyInt("osd-dimensions/mt") ?: 0
-            val mb = mpv.getPropertyInt("osd-dimensions/mb") ?: 0
-            InAppLogger.info("RenderGeometry", "engine=libmpv mode=$mode viewport=${w}x$h surface=${width}x$height rendered=${w-ml-mr}x${h-mt-mb} offset=$ml,$mt videoParams=${mpv.getPropertyString("video-params")} outputParams=${mpv.getPropertyString("video-out-params")}")
+        executeMpv {
+            mpv.setPropertyString("video-unscaled", if (resizeMode == PlayerResizeMode.Original) "yes" else "no")
+            when (resizeMode) {
+                PlayerResizeMode.Fit, PlayerResizeMode.Original -> {
+                    mpv.setPropertyString("keepaspect", "yes")
+                    mpv.setPropertyDouble("panscan", 0.0)
+                    mpv.setPropertyString("video-aspect-override", "no")
+                }
+                PlayerResizeMode.Fill -> {
+                    mpv.setPropertyString("keepaspect", "no")
+                    mpv.setPropertyDouble("panscan", 0.0)
+                    mpv.setPropertyString("video-aspect-override", "no")
+                }
+                PlayerResizeMode.Zoom -> {
+                    mpv.setPropertyString("keepaspect", "yes")
+                    mpv.setPropertyDouble("panscan", 1.0)
+                    mpv.setPropertyString("video-aspect-override", "no")
+                }
+            }
         }
     }
 
@@ -3572,8 +3490,8 @@ private class NuvioLibmpvView(
             }
 
             override fun setVideoZoom(scale: Float) {
-                manualVideoZoom = scale.takeIf { it.isFinite() }?.coerceIn(.8f, 4f) ?: 1f
-                executeMpv { applyMpvResizeProperties() }
+                val zoom = kotlin.math.ln(scale.coerceIn(0.25f, 4f).toDouble()) / kotlin.math.ln(2.0)
+                executeMpv { mpv.setPropertyDouble("video-zoom", zoom) }
             }
 
             override fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {
@@ -3750,7 +3668,7 @@ private class NuvioLibmpvView(
                 )
                 executeMpv {
                     appliedSubtitleStyle = style
-                    post { subtitleViewportSignature = emptyList(); updateSubtitleViewport() }
+                    mpv.setPropertyBoolean("sub-ass-force-margins", style.appearance.customizeAss)
                     val codec = mpv.getPropertyString("current-tracks/sub/codec").orEmpty()
                     val override = SubtitleRendering.assOverride(codec, style.appearance.customizeAss, style.assScale)
                     mpv.setPropertyString("sub-ass-override", override)
@@ -3766,7 +3684,7 @@ private class NuvioLibmpvView(
                     mpv.setPropertyInt("sub-border-size", style.toMpvSubtitleOutlineSize())
                     // Use mpv/libass's native Gaussian border blur, matching Umbra's sub-blur path.
                     mpv.setPropertyString("sub-blur", style.mpvNativeOutlineBlurLevel.toString())
-                    post { updateSubtitleViewport() }
+                    mpv.setPropertyInt("sub-pos", (100 - style.bottomOffset / 10).coerceIn(0, 100))
                     mpv.setPropertyBoolean("sub-filter-sdh", style.stripSdh)
                     mpv.setPropertyBoolean("sub-filter-sdh-harder", style.stripSdh)
                     updateStyledSubtitle()
@@ -4704,12 +4622,7 @@ private fun PlayerView.syncLibassOverlayGeometry() {
 
     val overlayWidth = overlay?.width ?: 0
     val overlayHeight = overlay?.height ?: 0
-    val rendered = transformedChildBoundsInParent(contentFrame) ?: return
-    val videoBounds = androidSubtitleVisibleRect(this)
-    val state = getTag(R.id.subtitle_viewport_state) as? SubtitleViewportState
-    val style = state?.style ?: SubtitleStyleState.DEFAULT
-    val margin = style.subtitleBottomMarginDp * resources.displayMetrics.density
-    videoBounds.bottom = minOf(videoBounds.bottom - margin, height - (state?.controls ?: 0).toFloat()).coerceAtLeast(videoBounds.top + 1)
+    val videoBounds = transformedChildBoundsInParent(contentFrame) ?: return
     val margins = libassOverlayMargins(overlayWidth, overlayHeight, videoBounds) ?: return
 
     assHandler.setMargins(margins.top, margins.bottom, margins.left, margins.right)
@@ -4731,29 +4644,6 @@ private fun android.widget.FrameLayout.findAssOverlayChild(): AssSubtitleSurface
  * [pipVideoHeightPx] is null outside PiP. In PiP it is the video height outside PiP (0 if unknown),
  * so subtitles shrink and grow with the video exactly as it is shown full screen.
  */
-private data class SubtitleViewportState(val width: Int, val height: Int, val visible: RectF, val style: SubtitleStyleState, val controls: Int)
-
-private fun PlayerView.updateSubtitleViewport(style: SubtitleStyleState, controlsBottomPx: Int) {
-    if (width <= 0 || height <= 0) return
-    val frame = findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)
-    val safe = androidSubtitleVisibleRect(this)
-    val state = SubtitleViewportState(width, height, safe, style, controlsBottomPx)
-    if (getTag(R.id.subtitle_viewport_state) == state) return
-    setTag(R.id.subtitle_viewport_state, state)
-    val margin = style.subtitleBottomMarginDp * resources.displayMetrics.density
-    val left = (safe.left + style.appearance.horizontalMarginDp * resources.displayMetrics.density).roundToInt().coerceAtMost(width / 3)
-    val right = (width - safe.right + style.appearance.horizontalMarginDp * resources.displayMetrics.density).roundToInt().coerceAtMost(width / 3)
-    val top = safe.top.roundToInt()
-    val bottom = maxOf(controlsBottomPx, (height - safe.bottom + margin).roundToInt()).coerceAtMost((height - top).coerceAtLeast(1) * 4 / 5)
-    subtitleView?.apply {
-        if (paddingLeft != left || paddingTop != top || paddingRight != right || paddingBottom != bottom) {
-            setPadding(left, top, right, bottom)
-        }
-        setBottomPaddingFraction(0f)
-    }
-    syncLibassOverlayGeometry()
-}
-
 private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHeightPx: Float? = null) {
     subtitleView?.apply {
         val baseBottomPaddingFraction = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
@@ -4762,7 +4652,7 @@ private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHei
 
         setApplyEmbeddedStyles(false)
         setApplyEmbeddedFontSizes(false)
-        setBottomPaddingFraction(0f)
+        setBottomPaddingFraction(bottomPaddingFraction)
         setStyle(
             CaptionStyleCompat(
                 style.textColor.toArgb(),
@@ -5520,7 +5410,7 @@ internal class SubtitleRequestHeaderDataSource(
         val url = dataSpec.uri.toString()
         val subtitle = externalSubtitles.find { it.url == url }
         val headers = subtitle?.headers
-
+        
         return if (headers.isNullOrEmpty()) {
             upstream.open(dataSpec)
         } else {
