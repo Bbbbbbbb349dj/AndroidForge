@@ -1,0 +1,16 @@
+{
+  "metas": [
+    {
+      "id": "tt0120737",
+      "type": "movie",
+      "name": "QA \u00b7 Warning lifecycle",
+      "description": "Synthetic authorized test pattern. IMDb metadata ID is borrowed only to exercise the real parental-guide fetch; warnings do not describe the generated pattern.",
+      "poster": "http://10.0.2.2:8090/art/3.png",
+      "background": "http://10.0.2.2:8090/art/wide-3.png",
+      "genres": [
+        "QA fixture"
+      ],
+      "runtime": "3 min"
+    }
+  ]
+}

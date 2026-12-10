@@ -1,0 +1,19 @@
+{
+  "streams": [
+    {
+      "name": "QA generated pattern",
+      "title": "Synthetic media / real warning metadata lookup",
+      "url": "http://10.0.2.2:8090/media/qa-pattern-180.mp4",
+      "behaviorHints": {
+        "filename": "QA.Warning.Pattern.mp4"
+      },
+      "subtitles": [
+        {
+          "id": "qa-en",
+          "url": "http://10.0.2.2:8090/media/qa-en.srt",
+          "lang": "en"
+        }
+      ]
+    }
+  ]
+}

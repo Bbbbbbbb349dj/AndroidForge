@@ -1,0 +1,24 @@
+{
+  "id": "org.nuvio.qa.warning-lifecycle",
+  "version": "1.0.0",
+  "name": "QA Warning Lifecycle (synthetic media)",
+  "description": "Disposable emulator only. Generated video with borrowed IMDb identifier for actual warning lifecycle checks. No commercial media.",
+  "resources": [
+    "catalog",
+    "meta",
+    "stream"
+  ],
+  "types": [
+    "movie"
+  ],
+  "idPrefixes": [
+    "tt0120737"
+  ],
+  "catalogs": [
+    {
+      "type": "movie",
+      "id": "warning",
+      "name": "QA Warning Lifecycle"
+    }
+  ]
+}
