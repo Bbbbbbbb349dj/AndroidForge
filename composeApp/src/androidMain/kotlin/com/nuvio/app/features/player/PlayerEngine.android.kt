@@ -2491,7 +2491,11 @@ private fun LibmpvPlayerSurface(
                         view.updateStyledSubtitle()
                         dispatchSnapshot()
                     }
-                    "video-params" -> InAppLogger.info("MPV/Android", "videoParams=${value.toMpvNodeSummary()}")
+                    "video-params" -> {
+                        InAppLogger.info("MPV/Android", "videoParams=${value.toMpvNodeSummary()}")
+                        view.onVideoOutputChanged()
+                    }
+                    "video-out-params" -> view.onVideoOutputChanged()
                     "audio-params" -> InAppLogger.info("MPV/Android", "audioParams=${value.toMpvNodeSummary()}")
                 }
             }
@@ -2933,6 +2937,7 @@ private class NuvioLibmpvView(
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         // Serialize against resize properties; no stale physical-display dimensions after rotation/PiP.
         if (width <= 0 || height <= 0) return
+        resizeViewport = VideoRenderSize(width.toFloat(), height.toFloat())
         executeMpv {
             mpv.setPropertyString("android-surface-size", "${width}x${height}")
             applyMpvResizeProperties()
@@ -2961,6 +2966,7 @@ private class NuvioLibmpvView(
             "audio-codec" to MPV.mpvFormat.MPV_FORMAT_STRING,
             "hwdec-current" to MPV.mpvFormat.MPV_FORMAT_STRING,
             "video-params" to MPV.mpvFormat.MPV_FORMAT_NODE,
+            "video-out-params" to MPV.mpvFormat.MPV_FORMAT_NODE,
             "audio-params" to MPV.mpvFormat.MPV_FORMAT_NODE,
             "sid" to MPV.mpvFormat.MPV_FORMAT_INT64,
             "sub-text" to MPV.mpvFormat.MPV_FORMAT_STRING,
@@ -3412,6 +3418,12 @@ private class NuvioLibmpvView(
         executeMpv { applyMpvResizeProperties() }
     }
     @Volatile private var resizePropertiesApplied = false
+    @Volatile private var resizeViewport = VideoRenderSize(0f, 0f)
+
+    fun onVideoOutputChanged() {
+        executeMpv { applyMpvResizeProperties() }
+    }
+
     private fun applyMpvResizeProperties() {
         val mode = resizeSelection
         // Reset every incompatible framing property on every mode transition. Native mpv owns
@@ -3423,9 +3435,25 @@ private class NuvioLibmpvView(
         mpv.setPropertyDouble("video-scale-x", 1.0)
         mpv.setPropertyDouble("video-scale-y", 1.0)
         mpv.setPropertyString("video-aspect-override", "no")
-        mpv.setPropertyString("video-unscaled", if (mode == PlayerResizeMode.Original) "yes" else "no")
+        // Native panscan expands an already integer-rounded FIT rectangle. For 840x360
+        // in 1080x2400 that produces 5610x2400 instead of 5600x2400. Scale the native
+        // intended display pixels once instead; mpv still owns rotation/SAR and clipping.
+        val displayWidth = mpv.getPropertyInt("video-out-params/dw") ?: mpv.getPropertyInt("video-params/dw") ?: 0
+        val displayHeight = mpv.getPropertyInt("video-out-params/dh") ?: mpv.getPropertyInt("video-params/dh") ?: 0
+        val rotation = mpv.getPropertyInt("video-out-params/rotate") ?: mpv.getPropertyInt("video-params/rotate") ?: 0
+        val display = effectiveVideoSize(displayWidth.toFloat(), displayHeight.toFloat(), rotation = rotation)
+        val viewport = resizeViewport
+        val zoomOutput = videoRenderSize(display.width, display.height, viewport.width, viewport.height, PlayerResizeMode.Zoom)
+        val exactZoom = mode == PlayerResizeMode.Zoom && zoomOutput.width > 0f && zoomOutput.height > 0f
+        if (exactZoom) {
+            val scale = zoomOutput.width.toDouble() / display.width
+            mpv.setPropertyDouble("video-scale-x", scale)
+            mpv.setPropertyDouble("video-scale-y", scale)
+        }
+        mpv.setPropertyString("video-unscaled", if (mode == PlayerResizeMode.Original || exactZoom) "yes" else "no")
         mpv.setPropertyBoolean("keepaspect", mode != PlayerResizeMode.Fill)
-        mpv.setPropertyDouble("panscan", if (mode == PlayerResizeMode.Zoom) 1.0 else 0.0)
+        // Use native panscan only while decoder display dimensions are not available yet.
+        mpv.setPropertyDouble("panscan", if (mode == PlayerResizeMode.Zoom && !exactZoom) 1.0 else 0.0)
         mpv.setPropertyDouble("video-zoom", kotlin.math.ln(manualVideoZoom.toDouble()) / kotlin.math.ln(2.0))
         resizePropertiesApplied = true
         val w = mpv.getPropertyInt("osd-dimensions/w")

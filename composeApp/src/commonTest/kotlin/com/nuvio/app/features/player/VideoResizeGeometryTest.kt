@@ -42,4 +42,11 @@ class VideoResizeGeometryTest {
             assertEquals(VideoRenderSize(1080f, 1920f), effectiveVideoSize(1440f, 1080f, 4f / 3f, rotation))
         }
     }
+    @Test fun ultrawideZoomDoesNotMagnifyAnIntegerRoundedFitRectangle() {
+        val output = videoRenderSize(840f, 360f, 1080f, 2400f, PlayerResizeMode.Zoom)
+        assertEquals(VideoRenderSize(5600f, 2400f), output)
+        val nativeScale = output.width.toDouble() / 840
+        assertEquals(5600.0, 840 * nativeScale, .001)
+        assertEquals(2400.0, 360 * nativeScale, .001)
+    }
 }
