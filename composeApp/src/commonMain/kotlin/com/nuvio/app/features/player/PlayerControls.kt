@@ -214,6 +214,8 @@ internal fun PlayerControlsShell(
     var titleDetailsHeight by remember { mutableStateOf(0.dp) }
     var sourceLineHeight by remember { mutableStateOf(0.dp) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val viewportWidth = maxWidth
+        val viewportHeight = maxHeight
         val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
         // The screenshot-style title block (6f4f779) made the bottom column
         // taller, and this lift formula grows with that height, so it pushed
@@ -297,13 +299,13 @@ internal fun PlayerControlsShell(
             // Never feed its bounds back into a native renderer or change video geometry.
             val picture = with(density) {
                 videoRenderSize(playbackSnapshot.videoWidth.toFloat(), playbackSnapshot.videoHeight.toFloat(),
-                    maxWidth.toPx(), maxHeight.toPx(), resizeMode, manualVideoZoom)
+                    viewportWidth.toPx(), viewportHeight.toPx(), resizeMode, manualVideoZoom)
             }
             val pictureInsetX = if (picture.width > 0f) with(density) {
-                ((maxWidth.toPx() - picture.width) / 2f).coerceAtLeast(0f).toDp()
+                ((viewportWidth.toPx() - picture.width) / 2f).coerceAtLeast(0f).toDp()
             } else 0.dp
             val pictureInsetY = if (picture.height > 0f) with(density) {
-                ((maxHeight.toPx() - picture.height) / 2f).coerceAtLeast(0f).toDp()
+                ((viewportHeight.toPx() - picture.height) / 2f).coerceAtLeast(0f).toDp()
             } else 0.dp
             ParentalGuideOverlay(
                 warnings = parentalWarnings,
