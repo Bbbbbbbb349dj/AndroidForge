@@ -574,6 +574,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
         val playerTitleLogo = if (isLiveTvPlayback) null else logo
         val showPlayerTitleLogo = playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback
         PlayerControlsShell(
+            manualVideoZoom = videoZoom,
             bottomActions = {
         PlayerFeatureActions(
             nightModeVisible = false, // Routed through the shared customizable toolbar, including fold mode.
