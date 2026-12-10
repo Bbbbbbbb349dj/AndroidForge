@@ -18,20 +18,9 @@ internal fun resolveAutoPlaybackEngine(
 ): AndroidPlaybackEngine? {
     if (playbackEngineSetting != AndroidPlaybackEngine.Auto) return null
 
-    val streamMetadataText = buildString {
-        streamFilename?.let { appendLine(it) }
-        streamName?.let { appendLine(it) }
-        streamDescription?.let { appendLine(it) }
-        append(contentTitle.orEmpty())
-    }
-    if (HDR_OR_DOLBY_VISION_REGEX.containsMatchIn(streamMetadataText)) {
-        return AndroidPlaybackEngine.ExoPlayer
-    }
-    // Preserve the newer optional GL effects while restoring the reference engine policy.
-    if (isAnimeContent(videoId, genres, country) && !animeEnhancementEnabled) {
-        return AndroidPlaybackEngine.Libmpv
-    }
-    return AndroidPlaybackEngine.ExoPlayer
+    // The platform resolves Automatic from the actual source URI, not anime/HDR
+    // filename heuristics: local -> embedded VLC, network -> Media3.
+    return AndroidPlaybackEngine.Auto
 }
 
 internal fun isAnimeContent(
