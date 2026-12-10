@@ -18,7 +18,9 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
-PACKAGE = 'com.nuviodebug.com'
+# Only these two isolated emulator targets are supported; never accept an arbitrary package.
+ORIGINAL_REFERENCE = os.environ.get('QA_ORIGINAL_NUVIO_REFERENCE') == 'true'
+PACKAGE = 'com.nuvio.app' if ORIGINAL_REFERENCE else 'com.nuviodebug.com'
 ROOT = Path('emulator-evidence')
 RECORDING = None
 
@@ -107,6 +109,8 @@ def snapshot(folder, immediate_image=False):
 def perform(action):
     global RECORDING
     op = action['op']
+    if ORIGINAL_REFERENCE and op in ('engine_checkpoint', 'engine_report', 'install_from_run', 'storage'):
+        raise ValueError('QA-only data/install operation is not allowed on the original release reference')
     if op == 'engine_checkpoint':
         import download_engine_fixture
         return download_engine_fixture.preservation_checkpoint()
@@ -140,7 +144,7 @@ def perform(action):
         adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml')
         tree = ET.fromstring(adb('exec-out', 'cat', '/sdcard/window.xml'))
         needle = str(action['text']).casefold()
-        matches = [n for n in tree.iter('node') if needle in (n.get('text', '') + ' ' + n.get('content-desc', '')).casefold()]
+        matches = [n for n in tree.iter('node') if ((needle == n.get('text', '').casefold() or needle == n.get('content-desc', '').casefold()) if action.get('exact', False) else needle in (n.get('text', '') + ' ' + n.get('content-desc', '')).casefold())]
         index = int(action.get('match', 0))
         if not matches or not 0 <= index < len(matches):
             raise ValueError('Visible element not found: ' + needle)

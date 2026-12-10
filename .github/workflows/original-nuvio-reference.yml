@@ -1,0 +1,60 @@
+name: Original NuvioMobile 1.0.1 runtime reference (not acceptance)
+on:
+  workflow_call:
+    inputs:
+      minutes:
+        type: number
+        default: 55
+permissions:
+  contents: read
+  checks: write
+  actions: read
+concurrency:
+  group: original-nuvio-reference-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 145
+    env:
+      GH_TOKEN: ${{ github.token }}
+      QA_ORIGINAL_NUVIO_REFERENCE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the original author's published release, without rebuilding or resigning
+        run: |
+          set -euo pipefail
+          mkdir -p original-reference
+          gh release download 1.0.1 --repo NuvioMedia/NuvioMobile --pattern androidApp-full-x86_64-release.apk --dir original-reference
+          sha256sum original-reference/*.apk | tee original-reference/sha256.txt
+          gh api repos/NuvioMedia/NuvioMobile/git/ref/tags/1.0.1 > original-reference/release-tag.json
+          python3 -m pip install Pillow==11.3.0
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 qa/exploratory_fixture.py prepare
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Operate the unmodified original APK on a fresh emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          ram-size: 3072M
+          heap-size: 512M
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          script: bash qa/start_original_reference.sh '${{ inputs.minutes }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-nuvio-reference-evidence
+          path: |
+            original-reference/*.txt
+            original-reference/*.json
+            emulator-evidence/
+            original-reference-session.log
+          retention-days: 14

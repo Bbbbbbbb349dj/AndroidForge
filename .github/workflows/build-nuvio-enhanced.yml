@@ -14,6 +14,10 @@ on:
         description: "Bounded payload-free diagnostics using an encrypted source handoff; no APK build"
         type: boolean
         default: false
+      qa_original_reference:
+        description: "Operate original NuvioMobile 1.0.1 published x86_64 APK in an isolated emulator"
+        type: boolean
+        default: false
       qa_source:
         description: "Reuse an exact prior QA source SHA/cache with newer interaction infrastructure"
         type: string
@@ -281,8 +285,15 @@ jobs:
               name:`nuvio-qa-command-${r.run}-${r.command}`,status:'completed',conclusion:'neutral',
               output:{title:'Authenticated exploratory interaction round',summary:'No emulator restart/build/tests.',text:JSON.stringify({actions:r.actions})}});
 
+  original-nuvio-reference:
+    if: ${{ inputs.qa_original_reference == true && inputs.qa_round == '' }}
+    uses: ./.github/workflows/original-nuvio-reference.yml
+    with:
+      minutes: ${{ fromJSON(inputs.qa_minutes || '55') }}
+    secrets: inherit
+
   interactive-qa:
-    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.exploratory_qa == true) }}
+    if: ${{ inputs.download_engine_validation != true && (inputs.download_source_probe != true && inputs.qa_round == '' && inputs.qa_original_reference != true && inputs.exploratory_qa == true) }}
     uses: ./.github/workflows/exploratory-android.yml
     with:
       source_sha: ${{ inputs.qa_source }}
