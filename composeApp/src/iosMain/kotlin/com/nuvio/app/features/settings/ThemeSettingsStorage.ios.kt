@@ -13,8 +13,12 @@ import platform.UIKit.UIDevice
 import platform.UIKit.UIUserInterfaceIdiomPad
 
 actual object ThemeSettingsStorage {
-    actual fun loadInterfaceStyle(): String? = NSUserDefaults.standardUserDefaults.stringForKey("device_interface_style_v1")
-    actual fun saveInterfaceStyle(value: String) { NSUserDefaults.standardUserDefaults.setObject(value, forKey = "device_interface_style_v1") }
+    private var retiredPresentationPreferenceRemoved = false
+    actual fun removeRetiredPresentationPreference() {
+        if (retiredPresentationPreferenceRemoved) return
+        NSUserDefaults.standardUserDefaults.removeObjectForKey("device_interface_style_v1")
+        retiredPresentationPreferenceRemoved = true
+    }
 
     private const val selectedThemeKey = "selected_theme"
     private const val customThemeColorsKey = "custom_theme_colors"

@@ -116,12 +116,12 @@ internal object PluginRuntime {
                             }
                         })();
                     """.trimIndent()
-                    
+
                     function("__capture_settings_result") { args: Array<Any?> ->
                         deferred.complete(args.getOrNull(0)?.toString())
                         null
                     }
-                    
+
                     evaluate<Any?>(callCode)
                     deferred.await()
                 }
@@ -198,10 +198,10 @@ internal object PluginRuntime {
                     })();
                 """.trimIndent()
                 evaluate<Any?>(callCode)
-                
+
                 deferred.await()
             }
-            
+
             // Result is captured inside use block, but returned outside to satisfy compiler
             val rawResult = deferred.await()
             val parsedResults = parseJsonResults(rawResult)

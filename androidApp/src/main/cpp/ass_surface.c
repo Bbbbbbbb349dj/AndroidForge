@@ -314,23 +314,10 @@ JNIEXPORT jboolean JNICALL METHOD(nativeRender)(
     if (!surface->window) return JNI_FALSE;
     int changed = 0;
     surface->images = track ? libass.render_frame(surface->renderer, (ASS_Track *) track, timeMs, &changed) : NULL;
-    ARect ink = {0, 0, 0, 0};
-    for (ASS_Image *image = surface->images; image; image = image->next) {
-        if (image->w > 0 && image->h > 0) include(&ink, image->dst_x, image->dst_y, image->dst_x + image->w, image->dst_y + image->h);
-    }
-    int dx = 0, dy = 0;
-    int right = surface->width - surface->safe_right, bottom = surface->height - surface->safe_bottom;
-    if (!empty(&ink)) {
-        // Translate the complete glyph block, never each line independently. Font/style/timing stay intact.
-        if (ink.right > right) dx = right - ink.right;
-        if (ink.left + dx < surface->safe_left) dx = surface->safe_left - ink.left;
-        if (ink.bottom > bottom) dy = bottom - ink.bottom;
-        if (ink.top + dy < surface->safe_top) dy = surface->safe_top - ink.top;
-    }
-    int moved = dx != surface->shift_x || dy != surface->shift_y;
-    surface->shift_x = dx; surface->shift_y = dy;
+    // Keep authored ASS positions/animation. Safety clipping must not translate cached glyphs.
+    surface->shift_x = 0; surface->shift_y = 0;
     if (!surface->images && empty(&surface->drawn)) return JNI_FALSE;
-    return changed || force || moved;
+    return changed || force;
 }
 
 // Blends the rendered images into the next buffer, clearing only what changed.

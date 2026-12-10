@@ -12,12 +12,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.features.livetv.formatLiveTvEpgTime
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.player_clock_ends_tomorrow
-import nuvio.composeapp.generated.resources.player_clock_ends_on
 import nuvio.composeapp.generated.resources.compose_player_ends_at
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 @Composable
 internal fun PlayerEndTimeLabel(
@@ -30,17 +30,20 @@ internal fun PlayerEndTimeLabel(
 ) {
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     if (!playerSettings.showEndTime || durationMs <= 0L) return
-    val remainingMs = remainingPlaybackWallTimeMs(durationMs, positionMs, playbackSpeed) ?: return
-    // Tick while controls are visible, including paused/buffering states. Seeking,
-    // source duration and speed changes restart this small effect immediately.
-    val clock by produceState(PlayerWallClock.snapshotForRemaining(remainingMs), remainingMs) {
-        while (true) {
-            value = PlayerWallClock.snapshotForRemaining(remainingMs)
-            delay(1_000)
+    val pausedTick by produceState(0, isPlaying) {
+        if (!isPlaying) {
+            while (true) {
+                delay(30_000)
+                value += 1
+            }
         }
     }
+    val remainingMs = (durationMs - positionMs.coerceAtLeast(0L)).coerceAtLeast(0L)
+    val speed = playbackSpeed.takeIf { it > 0f } ?: 1f
+    val nowMs = pausedTick.let { Clock.System.now().toEpochMilliseconds() }
+    val endAtMs = nowMs + (remainingMs / speed).toLong()
     Text(
-        text = playbackEndTimeLabel(clock),
+        text = stringResource(Res.string.compose_player_ends_at, formatLiveTvEpgTime(endAtMs)),
         style = MaterialTheme.nuvioTypeScale.labelSm.copy(
             fontSize = metrics.metadataSize,
             fontWeight = FontWeight.Medium,
@@ -49,11 +52,4 @@ internal fun PlayerEndTimeLabel(
         maxLines = 1,
         modifier = modifier.padding(horizontal = PlayerTimelineContentInset, vertical = 2.dp),
     )
-}
-
-@Composable
-internal fun playbackEndTimeLabel(clock: PlayerWallClockSnapshot): String = when (clock.endDayOffset) {
-    0 -> stringResource(Res.string.compose_player_ends_at, clock.endTime)
-    1 -> stringResource(Res.string.player_clock_ends_tomorrow, clock.endTime)
-    else -> stringResource(Res.string.player_clock_ends_on, clock.endDate, clock.endTime)
 }

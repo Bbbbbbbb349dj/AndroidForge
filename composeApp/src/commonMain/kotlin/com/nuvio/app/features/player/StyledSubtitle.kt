@@ -1,5 +1,11 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -87,22 +94,32 @@ internal fun StyledSubtitleOverlay(
     BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow(); viewport = it.size }) {
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
-        val fitted = if (videoPixelWidth > 0 && videoPixelHeight > 0) {
-            val size = videoRenderSize(videoPixelWidth.toFloat(), videoPixelHeight.toFloat(), width, height, videoResizeMode, videoZoom)
-            SubtitleVideoBoundsPx(size.width, size.height)
-        } else subtitleVideoBoundsPx(width, height, videoAspectRatio, videoResizeMode)
-        val rendered = Rect((width - fitted.width) / 2, (height - fitted.height) / 2,
-            (width + fitted.width) / 2, (height + fitted.height) / 2)
+        // Subtitle composition is window-relative, never scaled or cropped with the video.
+        val rendered = Rect(0f, 0f, width, height)
         val visible = subtitleVisibleRect(width, height, rendered, insets)
         val margin = with(density) { style.appearance.bottomMarginDp.dp.toPx() }
         val preferred = visible.height * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f) + margin
         val controlBottom = with(density) { controlsClearance.toPx() }
         val bottom = minOf(visible.bottom - preferred, height - controlBottom).coerceAtLeast(visible.top + 1)
-        val side = with(density) { 16.dp.toPx() }.coerceAtMost(visible.width * .1f)
+        val side = with(density) { style.appearance.horizontalMarginDp.dp.toPx() }.coerceAtMost(visible.width * .1f)
         Layout(modifier = Modifier.fillMaxSize(), content = {
             cues.blocks.forEach { block ->
-                StyledSubtitleText(block.text, style, scale = 1f, videoWidthPx = visible.width,
-                    videoHeightPx = visible.height, fontFamily = fontFamily, horizontal = block.horizontal)
+                var measuredHeight by remember(block.text, style) { mutableStateOf(0) }
+                val safeHeight = with(density) { (bottom - visible.top).coerceAtLeast(1f).toDp() }
+                Column(Modifier.heightIn(max = safeHeight).verticalScroll(rememberScrollState())) {
+                    if (measuredHeight > bottom - visible.top) {
+                        Text("Subtitle exceeds safe area · scroll to read", color = Color.White,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                    StyledSubtitleText(block.text, style, modifier = Modifier.onSizeChanged { measuredHeight = it.height },
+                        scale = 1f, videoWidthPx = visible.width, videoHeightPx = visible.height,
+                        fontFamily = fontFamily, horizontal = when (style.appearance.textAlignment) {
+                            0 -> SubtitleHorizontalPosition.START
+                            1 -> SubtitleHorizontalPosition.CENTER
+                            2 -> SubtitleHorizontalPosition.END
+                            else -> block.horizontal
+                        })
+                }
             }
         }) { measurables, parent ->
             val textWidth = (visible.width - side * 2).roundToInt().coerceAtLeast(1)
@@ -206,6 +223,9 @@ internal fun StyledSubtitleText(
             fontFamily = fontFamily,
             fontSize = (style.fontSizeSp * scale).sp,
             fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
+            lineHeight = if (style.appearance.lineSpacingDp > 0) with(density) {
+                ((style.fontSizeSp * scale).sp.toPx() * 1.2f + style.appearance.lineSpacingDp.dp.toPx()).toSp()
+            } else androidx.compose.ui.unit.TextUnit.Unspecified,
             textAlign = when (horizontal) {
                 SubtitleHorizontalPosition.START -> TextAlign.Left
                 SubtitleHorizontalPosition.CENTER -> TextAlign.Center

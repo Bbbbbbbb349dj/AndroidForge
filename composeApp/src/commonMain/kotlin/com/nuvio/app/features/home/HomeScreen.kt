@@ -197,8 +197,7 @@ fun HomeScreen(
     }
 
     val addonsUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
-    val homeUiState by com.nuvio.app.features.discovery.DiscoveryRepository.visibleHome.collectAsStateWithLifecycle()
-    val discoveryVisibility by com.nuvio.app.features.discovery.DiscoveryRepository.visibility.collectAsStateWithLifecycle()
+    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
     val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
@@ -681,7 +680,6 @@ fun HomeScreen(
     }
 
     val homeSmartShelves = remember(
-        discoveryVisibility,
         continueWatchingItems,
         libraryUiState.items,
         homeUiState.sections,
@@ -696,12 +694,11 @@ fun HomeScreen(
                 continueWatchingItems = continueWatchingItems,
                 libraryItems = libraryUiState.items,
                 catalogSections = homeUiState.sections,
-            ).map { it.copy(items = discoveryVisibility.filter(it.items)) }.filter { it.items.isNotEmpty() }
+            )
         }
     }
 
     val homeConciergeState = remember(
-        discoveryVisibility,
         activeProfileId,
         profileState.activeProfile?.name,
         continueWatchingItems,
@@ -724,10 +721,7 @@ fun HomeScreen(
                     releaseRadarEnabled = enhancedSettings.releaseRadarHomeSignalsEnabled,
                     profileStatsEnabled = enhancedSettings.profileStatsEnabled,
                 )
-            }.getOrNull()?.let { state -> state.copy(cards = state.cards.filter { card ->
-                // Continue Watching is explicit history, not a recommendation.
-                card.continueWatchingItem != null || card.preview?.let(discoveryVisibility::allows) != false
-            }) }
+            }.getOrNull()
         }
     }
 
@@ -1175,20 +1169,16 @@ fun HomeScreen(
             { url -> activeHeroArtworkUrl = url }
         }
 
-        val modernInterface = com.nuvio.app.core.ui.isModernInterface
+
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
             NuvioScreen(
                 modifier = Modifier.fillMaxSize().then(heroStretchModifier),
                 horizontalPadding = 0.dp,
-                topPadding = if (showHeroSlot || modernInterface) 0.dp else null,
+                topPadding = null,
                 listState = homeListState,
                 autoHidesNativeTabBar = true,
             ) {
-                if (modernInterface) {
-                    item(key = "modern-discovery-header", contentType = "modern-header") {
-                        com.nuvio.app.core.ui.ModernDiscoveryHeader(onSearchClick)
-                    }
-                }
+
                 if (showHeroSlot) {
                     item(key = "home_hero", contentType = "hero") {
                         Crossfade(
@@ -1429,12 +1419,6 @@ fun HomeScreen(
                             disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
 
-                        item(key = "personalised-discovery") {
-                            val discoveryPreferences by com.nuvio.app.features.discovery.DiscoveryRepository.stored.collectAsStateWithLifecycle()
-                            if (discoveryPreferences.preferences.showOnHome) {
-                                com.nuvio.app.features.discovery.DiscoveryHomeSection(homeSectionPadding, onPosterClick)
-                            }
-                        }
                         if (homeConciergeState != null) {
                             item(key = "home_concierge_section", contentType = "concierge") {
                                 HomeConciergeSection(

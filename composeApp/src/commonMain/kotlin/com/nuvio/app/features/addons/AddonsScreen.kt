@@ -515,11 +515,7 @@ private fun InstalledAddonCard(
     onConfigureClick: (() -> Unit)?,
     onDeleteClick: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) {
-        ModernInstalledAddonCard(addon, onMoveUpClick, onMoveDownClick, onRefreshClick,
-            onEnabledChange, onConfigureClick, onDeleteClick)
-        return
-    }
+
     val manifest = addon.manifest
 
     NuvioSurfaceCard {
@@ -813,42 +809,5 @@ private fun String.toConfigureUrl(): String {
         base.removeSuffix("/manifest.json") + "/configure"
     } else {
         "$base/configure"
-    }
-}
-
-
-@Composable
-private fun ModernInstalledAddonCard(addon: ManagedAddon, onMoveUpClick: (() -> Unit)?,
-    onMoveDownClick: (() -> Unit)?, onRefreshClick: () -> Unit, onEnabledChange: (Boolean) -> Unit,
-    onConfigureClick: (() -> Unit)?, onDeleteClick: () -> Unit) {
-    val manifest = addon.manifest
-    com.nuvio.app.core.ui.ModernPanel {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            AddonIconBadge(manifest?.logoUrl, Icons.Rounded.Extension, MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
-                Text(addon.displayTitle, style = MaterialTheme.typography.titleLarge)
-                manifest?.version?.let { Text(stringResource(Res.string.addons_version_format, it), style = MaterialTheme.typography.labelMedium) }
-            }
-            Switch(addon.enabled, onEnabledChange)
-        }
-        Text(when {
-            !addon.enabled -> stringResource(Res.string.addons_badge_disabled)
-            addon.isRefreshing -> stringResource(Res.string.addons_badge_refreshing)
-            manifest != null -> stringResource(Res.string.addons_badge_active)
-            else -> stringResource(Res.string.addons_badge_unavailable)
-        }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        if (addon.isRefreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        manifest?.description?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (manifest != null) Text(manifestSummary(manifest), style = MaterialTheme.typography.bodySmall)
-        addon.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            onMoveUpClick?.let { NuvioIconActionButton(Icons.Rounded.ArrowUpward, stringResource(Res.string.addons_move_up), onClick = it) }
-            onMoveDownClick?.let { NuvioIconActionButton(Icons.Rounded.ArrowDownward, stringResource(Res.string.addons_move_down), onClick = it) }
-            NuvioIconActionButton(Icons.Rounded.Refresh, stringResource(Res.string.addons_refresh), onClick = onRefreshClick)
-            onConfigureClick?.let { NuvioIconActionButton(Icons.Rounded.Settings, stringResource(Res.string.addons_configure), onClick = it) }
-            NuvioIconActionButton(Icons.Rounded.Delete, stringResource(Res.string.addons_delete), tint = MaterialTheme.colorScheme.error, onClick = onDeleteClick)
-        }
     }
 }

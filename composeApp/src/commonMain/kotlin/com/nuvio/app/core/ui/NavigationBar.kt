@@ -122,10 +122,7 @@ fun NuvioNavigationBar(
     compactSize: Boolean = false,
     content: @Composable NuvioNavigationBarScope.() -> Unit,
 ) {
-    if (isModernInterface) {
-        ModernScopedNavigationBar(modifier, contentPadding, content)
-        return
-    }
+
     val labelFraction by animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
         animationSpec = tween(
@@ -407,10 +404,7 @@ fun NuvioClassicNavigationBar(
     modifier: Modifier = Modifier,
     content: @Composable NuvioNavigationBarScope.() -> Unit,
 ) {
-    if (isModernInterface) {
-        ModernScopedNavigationBar(modifier, nuvioBottomNavigationBarInsets().asPaddingValues(), content)
-        return
-    }
+
     val tokens = MaterialTheme.nuvio
     Column(modifier.fillMaxWidth()) {
         androidx.compose.material3.HorizontalDivider(
@@ -542,65 +536,3 @@ private class NuvioClassicNavigationBarScopeImpl(
 
 
 /** Uses the same slots and callbacks for classic/legacy entry points without leaking Original chrome. */
-@Composable
-private fun ModernScopedNavigationBar(
-    modifier: Modifier,
-    contentPadding: PaddingValues,
-    content: @Composable NuvioNavigationBarScope.() -> Unit,
-) {
-    val colors = MaterialTheme.nuvio.colors
-    Box(modifier.fillMaxWidth().padding(contentPadding), contentAlignment = Alignment.BottomCenter) {
-        androidx.compose.material3.Surface(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                .widthIn(max = NuvioNavigationBarMaxWidth).fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp), color = colors.surfaceElevated,
-            border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderSubtle),
-        ) {
-            Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                ModernNavigationBarScopeImpl(this).content()
-            }
-        }
-    }
-}
-
-private class ModernNavigationBarScopeImpl(
-    private val rowScope: androidx.compose.foundation.layout.RowScope,
-) : NuvioNavigationBarScope {
-    @Composable
-    override fun NavItem(selected: Boolean, onClick: () -> Unit, icon: ImageVector,
-        contentDescription: String?, modifier: Modifier, label: String?) {
-        NavItem(selected, onClick, modifier, label ?: contentDescription) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp),
-                tint = if (selected) MaterialTheme.nuvio.colors.accent else MaterialTheme.nuvio.colors.textMuted)
-        }
-    }
-
-    @Composable
-    override fun NavItem(selected: Boolean, onClick: () -> Unit, icon: DrawableResource,
-        contentDescription: String?, modifier: Modifier, label: String?) {
-        NavItem(selected, onClick, modifier, label ?: contentDescription) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp),
-                tint = if (selected) MaterialTheme.nuvio.colors.accent else MaterialTheme.nuvio.colors.textMuted)
-        }
-    }
-
-    @Composable
-    override fun NavItem(selected: Boolean, onClick: () -> Unit, modifier: Modifier,
-        label: String?, content: @Composable () -> Unit) {
-        val colors = MaterialTheme.nuvio.colors
-        with(rowScope) {
-            Column(modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-                .background(if (selected) colors.accent.copy(alpha = .13f) else Color.Transparent)
-                .selectable(selected, role = Role.Tab, onClick = onClick)
-                .heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                content()
-                if (label != null) Text(label, style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) colors.accent else colors.textMuted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}

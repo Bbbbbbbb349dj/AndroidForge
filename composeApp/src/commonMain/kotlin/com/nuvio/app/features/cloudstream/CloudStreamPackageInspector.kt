@@ -95,4 +95,3 @@ private fun ByteArray.readInt32Le(offset: Int): Int {
 }
 
 private fun ByteArray.readUInt32Le(offset: Int): Long = readInt32Le(offset).toLong() and 0xffffffffL
-

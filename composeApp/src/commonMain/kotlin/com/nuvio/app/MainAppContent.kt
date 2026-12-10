@@ -33,7 +33,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -329,22 +328,9 @@ internal fun MainAppContent(
             AddonRepository.uiState
         }.collectAsStateWithLifecycle()
         val libraryUiState by remember {
-            com.nuvio.app.features.library.LibraryDisplaySettingsRepository.ensureLoaded()
             LibraryRepository.ensureLoaded()
-            com.nuvio.app.features.details.FavoritePeopleRepository.ensureLoaded()
-            com.nuvio.app.features.discovery.DiscoveryRepository.ensureLoaded()
-            com.nuvio.app.features.collection.LocalFolderRepository.start()
             LibraryRepository.uiState
         }.collectAsStateWithLifecycle()
-        val discoveryMeta by com.nuvio.app.features.details.MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
-        LaunchedEffect(discoveryMeta.meta) {
-            discoveryMeta.meta?.let { meta ->
-                val profileId = ProfileRepository.activeProfileId
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    com.nuvio.app.features.discovery.DiscoveryRepository.recordMetadata(meta, profileId)
-                }
-            }
-        }
         LaunchedEffect(libraryUiState.items) {
             warmLibraryReleaseSchedule(libraryUiState.items)
         }
@@ -1304,21 +1290,6 @@ internal fun MainAppContent(
                 )
             }
 
-        val latestQueuePlayer by rememberUpdatedState(onPlay)
-        LaunchedEffect(Unit) {
-            com.nuvio.app.features.queue.WatchNextController.playbackRequests.collect { request ->
-                if (request.profileId == ProfileRepository.activeProfileId &&
-                    com.nuvio.app.features.discovery.DiscoveryRepository.stored.value.watchNext.any { it.key == request.entry.key }) {
-                    val entry = request.entry
-                    if (navController.currentRoute is PlayerRoute) navController.popBackStack()
-                    MiniPlayerController.close()
-                    latestQueuePlayer(entry.type, entry.videoId, entry.id, entry.type, entry.name,
-                        entry.logo, entry.poster, entry.background, entry.season, entry.episode, entry.episodeTitle,
-                        entry.thumbnail, null, null)
-                }
-            }
-        }
-
         val onPlayManually: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
                 launchPlaybackWithDownloadPreference(
@@ -1684,9 +1655,6 @@ internal fun MainAppContent(
             SharedTransitionLayout {
                 CompositionLocalProvider(
                     LocalNuvioBottomNavigationOverlayPadding provides settingsRouteBottomOverlay,
-                    com.nuvio.app.core.ui.LocalPosterQuickActions provides { meta ->
-                        openPosterActions(PosterActionTarget(preview = meta))
-                    },
                     LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
                     LocalUseNativeNavigation provides useNativeNavigation,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),
@@ -2163,7 +2131,6 @@ internal fun MainAppContent(
                 )
             }
 
-            com.nuvio.app.features.queue.WatchNextOverlay()
             selectedPosterActionTarget?.let { posterActionTarget ->
                 key(posterActionTarget) {
                     val preview = posterActionTarget.preview
@@ -2254,26 +2221,12 @@ internal fun MainAppContent(
                                 ?: preview.toLibraryItem(savedAtEpochMs = 0L)
                             selectedPosterActionTarget = null
                             selectedPosterAnchor = null
-                            LibraryRepository.removeLocal(libraryItem)
+                            LibraryRepository.remove(libraryItem.id)
                         },
                         onToggleWatched = {
                             coroutineScope.launch {
                                 WatchingActions.togglePosterWatched(preview)
                             }
-                        },
-                        onPlay = { target ->
-                            selectedPosterActionTarget = null
-                            selectedPosterAnchor = null
-                            onPlay(preview.type, target.videoId, preview.id, preview.type, preview.name,
-                                preview.logo, preview.poster, preview.banner, target.season, target.episode,
-                                target.episodeTitle, target.thumbnail, null, target.resumePositionMs)
-                        },
-                        onDownload = { target ->
-                            selectedPosterActionTarget = null
-                            selectedPosterAnchor = null
-                            onDownloadContent(preview.type, target.videoId, preview.id, preview.type, preview.name,
-                                preview.logo, preview.poster, preview.banner, target.season, target.episode,
-                                target.episodeTitle, target.thumbnail, null, target.resumePositionMs)
                         },
                         onDismiss = {
                             selectedPosterActionTarget = null

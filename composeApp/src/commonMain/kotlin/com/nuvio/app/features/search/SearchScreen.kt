@@ -1,6 +1,5 @@
 package com.nuvio.app.features.search
 
-import com.nuvio.app.features.discovery.*
 import com.nuvio.app.core.ui.nuvio
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.background.appBackgroundCover
@@ -115,11 +114,6 @@ fun SearchScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     val commitFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    var discoverMode by rememberSaveable { mutableStateOf("For You") }
-    val eclipseDiscovery by DiscoveryRepository.uiState.collectAsStateWithLifecycle()
-    val eclipseStored by DiscoveryRepository.stored.collectAsStateWithLifecycle()
-    val eclipseError by DiscoveryRepository.lastError.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { DiscoveryRepository.ensureLoaded() }
     var isSearchFocused by remember { mutableStateOf(false) }
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
     var searchFocusRequest by remember { mutableIntStateOf(0) }
@@ -225,8 +219,8 @@ fun SearchScreen(
         }.getOrDefault(emptyList())
     }
 
-    ScreenActivityEffect(listState, query, discoverMode, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
-        if (!screenActive || query.isNotBlank() || discoverMode != "Catalogues") return@ScreenActivityEffect
+    ScreenActivityEffect(listState, query, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
+        if (!screenActive || query.isNotBlank()) return@ScreenActivityEffect
 
         snapshotFlow { listState.layoutInfo }
             .map { layoutInfo ->
@@ -420,8 +414,7 @@ fun SearchScreen(
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
                     }
                     }
-                    if (query.isBlank() && !searchShown) EclipseDiscoverTabs(discoverMode) { discoverMode = it }
-                    if (query.isBlank() && (discoverMode == "Catalogues" || searchShown)) {
+                    if (query.isBlank()) {
                         DiscoverFilterRow(
                             state = discoverUiState,
                             modifier = Modifier
@@ -436,7 +429,7 @@ fun SearchScreen(
             }
 
             // Search spans every searchable catalog, independent of Discover's type.
-            val modernInterface = com.nuvio.app.core.ui.isModernInterface
+
             val searchResultSections = uiState.sections
             NuvioScreen(
                 horizontalPadding = 0.dp,
@@ -445,16 +438,7 @@ fun SearchScreen(
                 autoHidesNativeTabBar = true,
                 modifier = Modifier.weight(1f),
             ) {
-                if (modernInterface && query.isNotBlank()) {
-                    item(key = "modern-search-context") {
-                        com.nuvio.app.core.ui.ModernPanel(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                            Text(query, style = MaterialTheme.typography.headlineLarge, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis)
-                            Text("Results across enabled sources", style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.nuvio.colors.textMuted)
-                        }
-                    }
-                }
+
                 if (query.isBlank()) {
                     if ((isSearchFocused || isSearchVisible) && recentSearches.isNotEmpty()) {
                         item(key = "recent_searches") {
@@ -471,15 +455,7 @@ fun SearchScreen(
                             )
                         }
                     }
-                    if (!searchShown && discoverMode != "Catalogues") {
-                        eclipseError?.let { message -> item {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(message, color = MaterialTheme.colorScheme.error)
-                                androidx.compose.material3.TextButton(onClick = { DiscoveryRepository.dispatch { DiscoveryRepository.retryLoad() } }) { Text("Retry saved data") }
-                            }
-                        } }
-                        eclipseDiscoverContent(discoverMode, eclipseDiscovery, eclipseStored, discoverColumns, onPosterClick, onPosterLongClick)
-                    } else discoverContent(
+                    discoverContent(
                         state = discoverUiState,
                         isSourceLoading = addonManifestsLoading,
                         columns = discoverColumns,
@@ -693,15 +669,7 @@ internal fun SearchRecentRow(
     onRemovePress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) {
-        com.nuvio.app.core.ui.ModernMediaRow(query, null, onSearchPress, modifier = modifier,
-            trailing = {
-                IconButton(onClick = onRemovePress) {
-                    Icon(Icons.Rounded.Close, stringResource(Res.string.compose_search_remove_recent_search))
-                }
-            })
-        return
-    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()

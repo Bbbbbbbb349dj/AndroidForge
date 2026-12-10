@@ -59,4 +59,3 @@ class CloudStreamPackageInspectorTest {
         (value ushr 24).toByte(),
     )
 }
-

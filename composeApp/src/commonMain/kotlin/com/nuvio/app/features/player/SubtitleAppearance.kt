@@ -16,6 +16,10 @@ data class SubtitleAppearance(
     val customizeAss: Boolean = false,
     val backgroundPerLine: Boolean = true,
     val bottomMarginDp: Int = 8,
+    val horizontalMarginDp: Int = 16,
+    val lineSpacingDp: Int = 0,
+    /** -1 authored; 0 left, 1 centre, 2 right (text only). */
+    val textAlignment: Int = -1,
     /** -1 preserves authored top/middle/bottom placement; otherwise 0=top, 100=bottom. */
     val verticalPosition: Int = -1,
 ) {
@@ -32,6 +36,9 @@ data class SubtitleAppearance(
         fontId = fontId.takeIf { it in BuiltInSubtitleFonts || it.matches(Regex("custom-[a-f0-9-]{36}")) } ?: "default",
         backgroundRadius = backgroundRadius.coerceIn(0, 24),
         bottomMarginDp = bottomMarginDp.coerceIn(0, 96),
+        horizontalMarginDp = horizontalMarginDp.coerceIn(0, 96),
+        lineSpacingDp = lineSpacingDp.coerceIn(0, 24),
+        textAlignment = textAlignment.coerceIn(-1, 2),
         verticalPosition = verticalPosition.coerceIn(-1, 100),
         shadowOpacity = shadowOpacity.coerceIn(0, 100),
         shadowSize = shadowSize.coerceIn(1, 8),
@@ -166,7 +173,7 @@ internal fun SubtitleStyleState.encodeAssStyle(): String = subtitleAppearanceJso
 )
 
 internal val SubtitleStyleState.requiresComposeStyledOverlay: Boolean
-    get() = appearance.verticalPosition >= 0 || appearance.fontId != "default" ||
+    get() = appearance.textAlignment >= 0 || appearance.lineSpacingDp > 0 || appearance.verticalPosition >= 0 || appearance.fontId != "default" ||
         backgroundColor.alpha > 0f ||
         appearance.shadowEnabled ||
         (outlineEnabled && outlineWidth != SUBTITLE_OUTLINE_WIDTH_DEFAULT)

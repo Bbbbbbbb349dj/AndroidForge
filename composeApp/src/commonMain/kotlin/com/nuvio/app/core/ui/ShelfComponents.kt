@@ -141,7 +141,6 @@ private fun OriginalNuvioPosterCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState(),
-    libraryIdentity: com.nuvio.app.features.library.LibraryContentIdentity? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val cardWidth = shape.cardWidth(basePosterWidthDp = posterCardStyle.widthDp)
@@ -246,7 +245,6 @@ private fun OriginalNuvioPosterCard(
                 }
             }
 
-            LibraryMembershipBadges(libraryIdentity)
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (shouldShowTitleBelow) {
@@ -281,8 +279,7 @@ private fun NuvioShelfSectionHeader(
     onViewAllClick: (() -> Unit)? = null,
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioShelfSectionHeader(title = title, modifier = modifier, onViewAllClick = onViewAllClick, viewAllPillSize = viewAllPillSize)
-    else OriginalNuvioShelfSectionHeader(title = title, modifier = modifier, onViewAllClick = onViewAllClick, viewAllPillSize = viewAllPillSize)
+    OriginalNuvioShelfSectionHeader(title = title, modifier = modifier, onViewAllClick = onViewAllClick, viewAllPillSize = viewAllPillSize)
 }
 
 @Composable
@@ -412,16 +409,12 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
     fallbackImageUrl: String? = null, shape: NuvioPosterShape = NuvioPosterShape.Poster,
     detailLine: String? = null, showTitleBelow: Boolean = true, bottomLeftLogoUrl: String? = null,
     bottomLeftText: String? = null, isWatched: Boolean = false, onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null, posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState(),
-    libraryIdentity: com.nuvio.app.features.library.LibraryContentIdentity? = null) {
-    val universalAction = libraryIdentity?.let {
-        posterQuickAction(com.nuvio.app.features.home.MetaPreview(it.id, it.type, title, poster = imageUrl, releaseInfo = detailLine), onLongClick)
-    } ?: onLongClick
-    if (!isModernInterface) {
+    onLongClick: (() -> Unit)? = null, posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState()) {
+
         OriginalNuvioPosterCard(title, imageUrl, modifier, fallbackImageUrl, shape, detailLine, showTitleBelow,
-            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, universalAction, posterCardStyle, libraryIdentity)
+            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, onLongClick, posterCardStyle)
         return
-    }
+
     val tokens = MaterialTheme.nuvio
     val cardShape = RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp)
     val context = coil3.compose.LocalPlatformContext.current
@@ -431,7 +424,7 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
     Column(modifier.width(shape.cardWidth(posterCardStyle.widthDp)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(shape.aspectRatio).clip(cardShape)
             .background(tokens.colors.surface)
-            .posterCardClickable(onClick = onClick, onLongClick = universalAction, zoomImageUrl = imageUrl,
+            .posterCardClickable(onClick = onClick, onLongClick = onLongClick, zoomImageUrl = imageUrl,
                 zoomCornerRadius = posterCardStyle.cornerRadiusDp.dp)) {
             if (model != null) AsyncImage(model, title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             else Text(title, Modifier.padding(12.dp), color = tokens.colors.textMuted, maxLines = 3)
@@ -444,7 +437,6 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
                     else Text(bottomLeftText.orEmpty(), color = Color.White, maxLines = 2, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            LibraryMembershipBadges(libraryIdentity)
             NuvioPosterWatchedOverlay(isWatched)
         }
         if (showTitleBelow && !posterCardStyle.hideLabelsEnabled) {
@@ -453,19 +445,5 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
             if (!detailLine.isNullOrBlank()) Text(detailLine, style = MaterialTheme.typography.labelSmall,
                 color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernNuvioShelfSectionHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-    onViewAllClick: (() -> Unit)? = null,
-    viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
-) {
-    ModernSectionHeading(title, modifier) {
-        if (onViewAllClick != null) NuvioViewAllPill(onClick = onViewAllClick, size = viewAllPillSize)
     }
 }

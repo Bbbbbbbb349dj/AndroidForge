@@ -22,7 +22,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -39,13 +38,6 @@ import com.nuvio.app.features.player.seekpreview.rememberSeekPreviewController
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.core.logging.InAppLogger
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import com.nuvio.app.features.insights.ViewingRecorder
-import com.nuvio.app.features.insights.ViewedTitle
-import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.downloads.LocalEpisodePlaylistRegistry
@@ -80,45 +72,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 ) {
     val runtime = this
     val isInPip = rememberIsInPictureInPicture()
-    val viewingRecorder = remember(profileId, parentMetaType, parentMetaId, activeVideoId) { ViewingRecorder(profileId) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(viewingRecorder, lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_PAUSE) viewingRecorder.breakInterval()
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); viewingRecorder.breakInterval() }
-    }
-    // A renderer/source change is a discontinuity, not a second watch session.
-    DisposableEffect(viewingRecorder, activePlaybackKey) {
-        viewingRecorder.breakInterval()
-        onDispose { viewingRecorder.breakInterval() }
-    }
-    val viewedTitle = ViewedTitle(parentMetaId, parentMetaType, title, activeVideoId ?: "$parentMetaId:${activeSeasonNumber ?: "movie"}:${activeEpisodeNumber ?: "movie"}",
-        activeSeasonNumber, activeEpisodeNumber, playerMeta?.genres.orEmpty(), playerMeta?.language,
-        playerMeta?.country, playerMeta?.releaseInfo?.let { Regex("(19|20)\\d{2}").find(it)?.value?.toIntOrNull() },
-        playerMeta?.cast.orEmpty().map { it.name }, playerMeta?.director.orEmpty())
-    val queueState by com.nuvio.app.features.discovery.DiscoveryRepository.stored.collectAsStateWithLifecycle()
-    var queueAdvanced by androidx.compose.runtime.remember(activeVideoId) { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(playbackSnapshot.isPlaying, activeVideoId) {
-        if (playbackSnapshot.isPlaying && !playbackSnapshot.isLoading && profileId == ProfileRepository.activeProfileId) {
-            queueState.watchNext.firstOrNull { it.matches(parentMetaType, parentMetaId, activeVideoId) }?.let { entry ->
-                com.nuvio.app.features.discovery.DiscoveryRepository.dispatch { com.nuvio.app.features.discovery.DiscoveryRepository.removeWatchNext(entry.key) }
-            }
-        }
-    }
-    LaunchedEffect(playbackSnapshot.isEnded, queueState.queueAutoAdvance) {
-        if (playbackSnapshot.isEnded && queueState.queueAutoAdvance && !queueAdvanced &&
-            profileId == ProfileRepository.activeProfileId && PartyRepository.state.value.party == null) {
-            queueState.watchNext.firstOrNull { !it.matches(parentMetaType, parentMetaId, activeVideoId) }?.let { entry ->
-                queueAdvanced = true
-                cancelNextEpisodeAutoPlay()
-                flushWatchProgress()
-                playerController?.releaseForExit()
-                com.nuvio.app.features.queue.WatchNextController.play(entry, profileId)
-            }
-        }
-    }
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
     val currentGestureFeedback = liveGestureFeedback ?: gestureFeedback
     val isP2pPlaybackActive = activeTorrentInfoHash != null
@@ -442,11 +395,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onSnapshot = { snapshot ->
                         if (!active.value || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
-                        viewingRecorder.sample(snapshot, viewedTitle,
-                            eligible = shouldTrackWatchProgress && !isScrubbingTimeline && pendingSeekTarget == null &&
-                                profileId == ProfileRepository.activeProfileId &&
-                                (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || isInPip),
-                            nowEpochMs = WatchProgressClock.nowEpochMs())
                         checkAutoSubtitleRewindWatermark(snapshot.positionMs)
                         refreshAudioTracksIfChanged()
                         if (!snapshot.isLoading && !snapshot.isOpening && (snapshot.isPlaying || snapshot.positionMs > 0L)) initialLoadCompleted = true
@@ -1453,4 +1401,3 @@ internal val PlayerScreenRuntime.movieRecommendationCandidates: List<MetaPreview
             .take(MOVIE_RECOMMENDATION_LIMIT)
             .toList()
     }
-

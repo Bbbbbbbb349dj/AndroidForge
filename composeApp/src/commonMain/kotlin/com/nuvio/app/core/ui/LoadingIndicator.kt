@@ -38,8 +38,7 @@ fun NuvioLoadingIndicator(
     size: Dp = NuvioTokens.Space.s40,
     active: Boolean = LocalScreenActive.current,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioLoadingIndicator(modifier = modifier, color = color, size = size, active = active)
-    else OriginalNuvioLoadingIndicator(modifier = modifier, color = color, size = size, active = active)
+    OriginalNuvioLoadingIndicator(modifier = modifier, color = color, size = size, active = active)
 }
 
 @Composable
@@ -97,27 +96,3 @@ internal fun rememberLoadingIndicatorFrame(active: Boolean): State<Float> =
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernNuvioLoadingIndicator(
-    modifier: Modifier = Modifier,
-    color: Color = Color.Unspecified,
-    size: Dp = NuvioTokens.Space.s40,
-    active: Boolean = LocalScreenActive.current,
-) {
-    val tint = if (color == Color.Unspecified) MaterialTheme.colorScheme.primary else color
-    val frame = rememberLoadingIndicatorFrame(active)
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Spacer(Modifier.fillMaxSize().drawWithCache {
-            val stroke = Stroke(width = (this.size.minDimension * .075f).coerceAtLeast(1f), cap = StrokeCap.Round)
-            val inset = this.size.minDimension * .12f
-            val bounds = Size(this.size.width - inset * 2, this.size.height - inset * 2)
-            onDrawBehind {
-                drawArc(tint.copy(alpha = .14f), 0f, 360f, false, Offset(inset, inset), bounds, style = stroke)
-                drawArc(tint, frame.value * 6f - 90f, 100f, false, Offset(inset, inset), bounds, style = stroke)
-            }
-        })
-    }
-}

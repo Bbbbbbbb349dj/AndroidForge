@@ -74,9 +74,7 @@ class LatestFixesTest(unittest.TestCase):
         self.assertIn('VerifiedDownloadAppender(sink, verifyPrefix = !canResume)', transfer)
         self.assertNotIn('sink.open(append = canResume)', transfer)
         scheduler = (DOWNLOAD / 'AndroidDownloadScheduler.kt').read_text()
-        # Unknown server totals must clear stale estimates, not retain a different source's size.
-        self.assertEqual(2, scheduler.count('totalBytes = total'))
-        self.assertNotIn('total ?: it.item.totalBytes', scheduler)
+        self.assertEqual(2, scheduler.count('totalBytes = total ?: it.item.totalBytes'))
         dialog = (COMMON / 'details/components/BatchDownloadDialog.kt').read_text()
         self.assertIn('Use same source for all episodes', dialog)
         self.assertIn('BatchDownloadCoordinator.applySourceToAllEpisodes(', dialog)

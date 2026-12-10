@@ -106,18 +106,9 @@ private fun ServerLibraryShelf(
     onPosterClick: ((MetaPreview) -> Unit)?,
     onPosterLongClick: ((MetaPreview) -> Unit)?,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) {
-        com.nuvio.app.core.ui.ModernPanel(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            androidx.compose.material3.Text(section.addonName,
-                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-            HomeCatalogRowSection(section = section, watchedKeys = watchedKeys,
-                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys, onViewAllClick = onViewAllClick,
-                onPosterClick = onPosterClick, onPosterLongClick = onPosterLongClick)
-        }
-    } else {
+
         HomeCatalogRowSection(section = section, watchedKeys = watchedKeys,
             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys, onViewAllClick = onViewAllClick,
             onPosterClick = onPosterClick, onPosterLongClick = onPosterLongClick)
-    }
+
 }

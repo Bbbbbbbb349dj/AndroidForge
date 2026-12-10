@@ -176,8 +176,7 @@ private fun ChapterRow(
     remainingMs: Long?,
     onClick: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernChapterRow(number = number, chapter = chapter, isCurrent = isCurrent, progress = progress, remainingMs = remainingMs, onClick = onClick)
-    else OriginalChapterRow(number = number, chapter = chapter, isCurrent = isCurrent, progress = progress, remainingMs = remainingMs, onClick = onClick)
+    OriginalChapterRow(number = number, chapter = chapter, isCurrent = isCurrent, progress = progress, remainingMs = remainingMs, onClick = onClick)
 }
 
 @Composable
@@ -206,94 +205,6 @@ private fun OriginalChapterRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-                if (isCurrent) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                } else {
-                    Text(
-                        text = number.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tokens.colors.textMuted,
-                    )
-                }
-            }
-            Text(
-                text = chapter.title ?: stringResource(Res.string.compose_player_chapter_number, number),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrent) accent else tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = formatPlaybackTime(chapter.startMs),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.colors.textSecondary,
-            )
-        }
-        if (progress != null && remainingMs != null) {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(start = 40.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White.copy(alpha = 0.2f)),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(progress)
-                            .background(accent),
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.compose_player_chapter_remaining, formatPlaybackTime(remainingMs)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textMuted,
-                )
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernChapterRow(
-    number: Int,
-    chapter: PlayerChapter,
-    isCurrent: Boolean,
-    progress: Float?,
-    remainingMs: Long?,
-    onClick: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val accent = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(tokens.colors.surfaceCard)
-            .then(if (isCurrent) Modifier.border(2.dp, tokens.colors.focusRing, shape) else Modifier)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = .1f)), contentAlignment = Alignment.Center) {
                 if (isCurrent) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,

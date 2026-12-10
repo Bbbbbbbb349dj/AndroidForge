@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.features.settings.ThemeSettingsStorage
+
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
@@ -13,8 +15,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.nuvio.app.features.settings.InterfaceStyleRepository
-import com.nuvio.app.features.settings.InterfaceStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -233,12 +233,8 @@ fun NuvioTheme(
     catppuccinAccent: CatppuccinAccent = CatppuccinPalettes.activeAccent,
     content: @Composable () -> Unit,
 ) {
-    InterfaceStyleRepository.ensureLoaded()
-    val interfaceStyle by InterfaceStyleRepository.style.collectAsState()
-    val modern = interfaceStyle != InterfaceStyle.Original
-    val explicitTheme by com.nuvio.app.features.settings.ThemeSettingsRepository.selectedThemePreference.collectAsState()
-    // A fresh installation starts dark; an explicitly chosen palette (including White) always wins.
-    val effectiveAppTheme = if (modern && explicitTheme == null && appTheme == AppTheme.WHITE) AppTheme.GRAPHITE else appTheme
+    ThemeSettingsStorage.removeRetiredPresentationPreference()
+    val effectiveAppTheme = appTheme
     val palette = remember(effectiveAppTheme, customFirst, customSecond, catppuccinAccent) {
         ThemeColors.getColorPalette(
             theme = effectiveAppTheme,
@@ -249,9 +245,9 @@ fun NuvioTheme(
     }
     val animatedVisuals = rememberAnimatedThemeVisuals(effectiveAppTheme, customFirst, customSecond)
     val originalColorScheme = buildColorScheme(palette, amoled = amoled)
-    val colorScheme = if (modern) ModernDesign.colors(originalColorScheme) else originalColorScheme
+    val colorScheme = originalColorScheme
     val originalTokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = originalColorScheme)
-    val tokens = interfaceTokens(originalTokens, colorScheme, interfaceStyle)
+    val tokens = originalTokens
     val rippleConfig = remember(palette.isLight, palette.textPrimary) {
         RippleConfiguration(color = if (palette.isLight) palette.textPrimary else Color.Black)
     }
@@ -262,7 +258,6 @@ fun NuvioTheme(
 
     val density = LocalDensity.current
     CompositionLocalProvider(
-        LocalInterfaceStyle provides interfaceStyle,
         LocalDensity provides Density(
             density = density.density,
             fontScale = density.fontScale,
@@ -276,13 +271,8 @@ fun NuvioTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = interfaceTypography(NuvioTypography, interfaceStyle),
-            shapes = if (modern) androidx.compose.material3.Shapes(
-                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)) else androidx.compose.material3.Shapes(),
+            typography = NuvioTypography,
+            shapes = androidx.compose.material3.Shapes(),
         ) {
             SharedCardStylesProvider {
                 SkeletonAnimationProvider(content = content)

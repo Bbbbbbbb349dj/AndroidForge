@@ -27,10 +27,10 @@ internal fun InterfaceAlertDialog(
     properties: DialogProperties = DialogProperties(),
     content: @Composable () -> Unit,
 ) {
-    if (!isModernInterface) {
+
         BasicAlertDialog(onDismissRequest, modifier, properties, content)
         return
-    }
+
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
         BoxWithConstraints {
             val maximumHeight = maxHeight * .92f

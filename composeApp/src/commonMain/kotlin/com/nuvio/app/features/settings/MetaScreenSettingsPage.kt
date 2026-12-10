@@ -441,7 +441,7 @@ private fun MetaSectionRow(
             }
         }
 
-        
+
         AnimatedVisibility(
             visible = tabLayout && item.enabled && item.key.canBeTabbed,
             enter = expandVertically(),

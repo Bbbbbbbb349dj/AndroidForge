@@ -976,7 +976,7 @@ object MetaDetailsRepository {
         )
     }
 
-   
+
     fun findEmbeddedStreams(videoId: String): List<com.nuvio.app.features.streams.StreamItem> =
         _uiState.value.meta?.findEmbeddedStreams(videoId).orEmpty()
 }

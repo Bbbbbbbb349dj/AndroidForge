@@ -31,34 +31,10 @@
     "implementation_optional_tests": "not_run_as_requested"
   },
   "user_authorized_test_candidate": {
-    "version_code": 347,
-    "version_name": "1.45",
+    "version_code": 346,
+    "version_name": "1.44",
     "packaging_allowed": true,
     "runtime_certified": false,
-    "requested_implementation_complete": false,
-    "reason": "Latest user direction requests signed APK labelled untested and prohibits formal tests/screenshots. This bounded candidate exception does not certify feature completion or waive known failures. Normal validated release remains blocked.",
-    "changelog": "docs/releases/BUILD347_CHANGELOG.md"
-  },
-  "intelligent_expansion": {
-    "status": "implementation_in_progress_not_release_ready",
-    "apk_packaging_allowed": false,
-    "previous_build346_waiver_applies_to_this_expansion": false,
-    "required": "Full implementation and runtime validation still required for a completed/validated release; no formal tests are authorized in this build-only candidate turn.",
-    "ledger": "docs/INTELLIGENT_EXPANSION_IMPLEMENTATION.md",
-    "completion_sequence": [
-      "Build signed untested candidate with package/signer integrity checks only",
-      "Publish matching source, changelog and incomplete/unverified scope explicitly",
-      "Do not claim all requested implementation is complete or historical failures fixed"
-    ],
-    "current_full_host": {
-      "run": 48395517212,
-      "source": "2ba81dc81973ad7badda034ced1a029fc3fedb92",
-      "tests": 2712,
-      "failures": 122,
-      "errors": 0,
-      "skipped": 1,
-      "packaging_gate": "blocked"
-    },
-    "untested_candidate_packaging_authorized": true
+    "reason": "User explicitly requested the APK immediately despite remaining implementation/testing. Candidate-only workflow retains package/signature/native checks, skips optional tests/runtime gates and labels the prerelease UNVALIDATED. Normal validated publication remains blocked."
   }
 }

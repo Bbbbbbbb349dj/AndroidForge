@@ -3,8 +3,7 @@ package com.nuvio.app.features.settings
 import kotlinx.serialization.json.JsonObject
 
 internal expect object ThemeSettingsStorage {
-    fun loadInterfaceStyle(): String?
-    fun saveInterfaceStyle(value: String)
+    fun removeRetiredPresentationPreference()
     fun loadSelectedTheme(): String?
     fun saveSelectedTheme(themeName: String)
     fun loadCustomThemeFirstColor(): String?

@@ -136,4 +136,3 @@ fun profileAvatarImageUrl(profile: NuvioProfile, avatar: AvatarCatalogItem?): St
 
 fun profileBackgroundImageUrl(profile: NuvioProfile): String? =
     profile.profileBackgroundUrl?.trim()?.takeIf { it.isValidAvatarUrl() }
-

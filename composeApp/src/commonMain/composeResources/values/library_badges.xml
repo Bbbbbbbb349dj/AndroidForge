@@ -1,9 +1,0 @@
-<resources>
-    <string name="library_badges_memberships">Library memberships</string>
-    <string name="library_badges_more">Show %1$d more Library categories</string>
-    <string name="library_badges_close">Close</string>
-    <string name="library_badges_setting_title">Show Library Badges</string>
-    <string name="library_badges_setting_description">Show your Library categories on title posters throughout the app</string>
-    <string name="player_clock_ends_tomorrow">Ends tomorrow at %1$s</string>
-    <string name="player_clock_ends_on">Ends on %1$s at %2$s</string>
-</resources>

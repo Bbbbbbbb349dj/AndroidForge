@@ -34,7 +34,6 @@ fun HomePosterCard(
 
     NuvioPosterCard(
         title = item.name,
-        libraryIdentity = com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type),
         imageUrl = imageUrl,
         modifier = modifier,
         fallbackImageUrl = fallbackImageUrl,
@@ -46,7 +45,7 @@ fun HomePosterCard(
         bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
         isWatched = isWatched,
         onClick = onClick,
-        onLongClick = com.nuvio.app.core.ui.posterQuickAction(item, onLongClick),
+        onLongClick = onLongClick,
     )
 }
 

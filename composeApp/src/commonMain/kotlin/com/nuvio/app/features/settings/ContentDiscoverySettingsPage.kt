@@ -30,15 +30,7 @@ internal fun LazyListScope.contentDiscoveryContent(
     onPluginsClick: () -> Unit,
     onMediaServersClick: () -> Unit,
     onCloudStreamClick: () -> Unit = {},
-    onRecommendationsClick: () -> Unit = {},
 ) {
-    item {
-        SettingsSection(title = "Personalised discovery", isTablet = isTablet) {
-            SettingsGroup(isTablet = isTablet) {
-                SettingsNavigationRow(title = "Recommendations and exclusions", description = "Preferences, Hidden Gems, feedback and permanently excluded titles", isTablet = isTablet, onClick = onRecommendationsClick)
-            }
-        }
-    }
     item {
         val recentSearchesEnabled by remember {
             SearchHistoryRepository.ensureLoaded()

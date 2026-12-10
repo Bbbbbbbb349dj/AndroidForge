@@ -64,8 +64,7 @@ fun MenuItem(
     selected: Boolean = false,
     enabled: Boolean = true,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernMenuItem(text = text, onClick = onClick, modifier = modifier, selected = selected, enabled = enabled)
-    else OriginalMenuItem(text = text, onClick = onClick, modifier = modifier, selected = selected, enabled = enabled)
+    OriginalMenuItem(text = text, onClick = onClick, modifier = modifier, selected = selected, enabled = enabled)
 }
 
 @Composable
@@ -106,20 +105,4 @@ fun OriginalMenuItem(
             )
         }
     }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernMenuItem(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-    enabled: Boolean = true,
-) {
-    ModernChoiceRow(text, selected = selected, enabled = enabled, onClick = onClick,
-        modifier = modifier.padding(horizontal = 6.dp, vertical = 2.dp), trailing = {
-            if (selected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.nuvio.colors.accent)
-        })
 }

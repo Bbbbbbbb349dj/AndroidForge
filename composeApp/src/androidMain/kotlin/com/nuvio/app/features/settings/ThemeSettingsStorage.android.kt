@@ -14,8 +14,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 actual object ThemeSettingsStorage {
-    actual fun loadInterfaceStyle(): String? = preferences?.getString("device_interface_style_v1", null)
-    actual fun saveInterfaceStyle(value: String) { preferences?.edit()?.putString("device_interface_style_v1", value)?.apply() }
+    private var retiredPresentationPreferenceRemoved = false
+    actual fun removeRetiredPresentationPreference() {
+        if (retiredPresentationPreferenceRemoved) return
+        val store = preferences ?: return
+        store.edit().remove("device_interface_style_v1").apply()
+        retiredPresentationPreferenceRemoved = true
+    }
 
     private const val preferencesName = "nuvio_theme_settings"
     private const val selectedThemeKey = "selected_theme"

@@ -1914,4 +1914,3 @@ private fun WatchProgressEntry.isLiveTvEntry(): Boolean =
         parentMetaType.equals("live", ignoreCase = true) ||
         providerName?.equals("Live TV", ignoreCase = true) == true ||
         providerAddonId?.equals("live-tv", ignoreCase = true) == true
-

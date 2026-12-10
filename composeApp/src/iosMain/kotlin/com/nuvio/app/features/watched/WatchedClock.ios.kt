@@ -7,4 +7,3 @@ actual object WatchedClock {
     @OptIn(ExperimentalForeignApi::class)
     actual fun nowEpochMs(): Long = time(null) * 1000L
 }
-

@@ -12,4 +12,3 @@ actual object WatchedStorage {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = payloadKey(profileId))
     }
 }
-

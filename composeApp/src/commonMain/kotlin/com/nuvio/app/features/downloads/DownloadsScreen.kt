@@ -212,7 +212,7 @@ fun DownloadsScreen(
         }
     }
 
-    val modernInterface = com.nuvio.app.core.ui.isModernInterface
+
     NuvioScreen {
         stickyHeader {
             NuvioScreenHeader(
@@ -242,15 +242,7 @@ fun DownloadsScreen(
             )
         }
 
-        if (modernInterface && selectedShowId == null && activeLocalSeries == null) {
-            item(key = "modern-download-summary") {
-                com.nuvio.app.core.ui.ModernPanel {
-                    Text("Your offline collection", style = MaterialTheme.typography.titleLarge)
-                    Text("${uiState.completedItems.size} ready to watch · ${uiState.items.size} in manager",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.nuvio.colors.textMuted)
-                }
-            }
-        }
+
         val showId = selectedShowId
         if (activeLocalSeries != null) {
             localSeriesShowContent(
@@ -628,10 +620,7 @@ private fun DownloadsEmptyState(
     title: String,
     message: String? = null,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) {
-        com.nuvio.app.core.ui.ModernEmptyState(title, message)
-        return
-    }
+
     val tokens = MaterialTheme.nuvio
     Column(
         modifier = Modifier
@@ -1031,8 +1020,7 @@ private fun LocalMovieRow(
     isCompleted: Boolean,
     onPlay: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLocalMovieRow(movie = movie, progressFraction = progressFraction, isCompleted = isCompleted, onPlay = onPlay)
-    else OriginalLocalMovieRow(movie = movie, progressFraction = progressFraction, isCompleted = isCompleted, onPlay = onPlay)
+    OriginalLocalMovieRow(movie = movie, progressFraction = progressFraction, isCompleted = isCompleted, onPlay = onPlay)
 }
 
 @Composable
@@ -1111,8 +1099,7 @@ private fun LocalSeriesRow(
     series: LocalSeriesGroup,
     onOpen: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLocalSeriesRow(series = series, onOpen = onOpen)
-    else OriginalLocalSeriesRow(series = series, onOpen = onOpen)
+    OriginalLocalSeriesRow(series = series, onOpen = onOpen)
 }
 
 @Composable
@@ -1180,8 +1167,7 @@ private fun LocalSeriesEpisodeRow(
     isCompleted: Boolean,
     onPlay: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLocalSeriesEpisodeRow(episode = episode, fallbackLandscapeUrl = fallbackLandscapeUrl, progressFraction = progressFraction, isCompleted = isCompleted, onPlay = onPlay)
-    else OriginalLocalSeriesEpisodeRow(episode = episode, fallbackLandscapeUrl = fallbackLandscapeUrl, progressFraction = progressFraction, isCompleted = isCompleted, onPlay = onPlay)
+    OriginalLocalSeriesEpisodeRow(episode = episode, fallbackLandscapeUrl = fallbackLandscapeUrl, progressFraction = progressFraction, isCompleted = isCompleted, onPlay = onPlay)
 }
 
 @Composable
@@ -1221,170 +1207,6 @@ private fun OriginalLocalSeriesEpisodeRow(
             .fillMaxWidth()
             .clickable(onClick = onPlay),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        DownloadThumbnail(
-            imageUrl = episode.episodeThumbnailUrl ?: fallbackLandscapeUrl,
-            watchProgress = if (isCompleted) 1f else progressFraction,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
-        ) {
-            Text(
-                text = rowTitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.nuvioTypeScale.bodySm,
-                color = tokens.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        IconButton(onClick = onPlay) {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = "Play $rowTitle",
-                tint = tokens.colors.accent,
-            )
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLocalMovieRow(
-    movie: LocalVideoFileItem,
-    progressFraction: Float,
-    isCompleted: Boolean,
-    onPlay: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val subtitle = listOfNotNull(
-        stringResource(Res.string.media_movie),
-        movie.year?.toString(),
-        movie.extensionLabel,
-        movie.sizeBytes.takeIf { it > 0L }?.let(::formatBytes),
-    ).joinToString(DownloadTextSeparator)
-
-    val statusLabel = when {
-        isCompleted -> "Watched"
-        progressFraction > 0.02f -> "${(progressFraction * 100).toInt()}% watched • ${movie.folderName}"
-        else -> movie.folderName
-    }
-
-    com.nuvio.app.core.ui.ModernMediaRow(movie.title, subtitle, onClick = onPlay,
-        artwork = { NuvioPosterCard(movie.title, movie.posterUrl, Modifier.width(48.dp), showTitleBelow = false) },
-        footer = { Text(statusLabel, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted) },
-        trailing = { IconButton(onClick = onPlay) { Icon(Icons.Rounded.PlayArrow, "Play ${movie.title}", tint = tokens.colors.accent) } })
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLocalSeriesRow(
-    series: LocalSeriesGroup,
-    onOpen: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val seasonsLabel = "${series.seasonCount} ${if (series.seasonCount == 1) "Season" else "Seasons"}"
-    val subtitle = listOfNotNull(
-        stringResource(Res.string.media_series),
-        series.year?.toString(),
-        seasonsLabel,
-        pluralStringResource(Res.plurals.downloads_episodes, series.episodes.size, series.episodes.size),
-        series.totalSizeBytes.takeIf { it > 0L }?.let(::formatBytes),
-    ).joinToString(DownloadTextSeparator)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-            .background(tokens.colors.surfaceCard).padding(14.dp)
-            .clickable(onClick = onOpen),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NuvioPosterCard(
-            title = series.title,
-            imageUrl = series.posterUrl,
-            fallbackImageUrl = series.posterUrl,
-            modifier = Modifier.width(NuvioTokens.Space.s48),
-            showTitleBelow = false,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
-        ) {
-            Text(
-                text = series.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.nuvioTypeScale.bodySm,
-                color = tokens.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = tokens.colors.textMuted,
-            modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
-        )
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLocalSeriesEpisodeRow(
-    episode: LocalVideoFileItem,
-    fallbackLandscapeUrl: String?,
-    progressFraction: Float,
-    isCompleted: Boolean,
-    onPlay: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val epCode = buildString {
-        if (episode.seasonNumber != null && episode.episodeNumber != null) {
-            append("S").append(episode.seasonNumber).append(":E").append(episode.episodeNumber)
-        } else if (episode.episodeNumber != null) {
-            append("E").append(episode.episodeNumber)
-        }
-    }
-    val rowTitle = when {
-        epCode.isNotBlank() && !episode.episodeTitle.isNullOrBlank() -> "$epCode • ${episode.episodeTitle}"
-        epCode.isNotBlank() -> "$epCode • Episode ${episode.episodeNumber}"
-        else -> episode.filename
-    }
-    val subtitle = listOfNotNull(
-        episode.extensionLabel,
-        episode.sizeBytes.takeIf { it > 0L }?.let(::formatBytes),
-        when {
-            isCompleted -> "Watched"
-            progressFraction > 0.02f -> "${(progressFraction * 100).toInt()}%"
-            else -> null
-        },
-        if (episode.sidecarSubtitles.isNotEmpty()) "CC" else null,
-    ).joinToString(DownloadTextSeparator)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-            .background(tokens.colors.surfaceCard).padding(14.dp)
-            .clickable(onClick = onPlay),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DownloadThumbnail(

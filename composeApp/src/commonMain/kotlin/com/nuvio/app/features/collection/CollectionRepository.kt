@@ -1,8 +1,6 @@
 package com.nuvio.app.features.collection
 
 import co.touchlab.kermit.Logger
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
@@ -47,22 +45,15 @@ object CollectionRepository {
     internal val localChangeEvents: SharedFlow<Unit> = _localChangeEvents.asSharedFlow()
     private var rawCollectionsJson: JsonElement = JsonArray(emptyList())
 
-    private val mutationLock = SynchronizedObject()
-    private var loadFailed = false
-    private var loadedProfile: Int? = null
     private var hasLoaded = false
 
-    fun initialize(): Unit = synchronized(mutationLock) {
-        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
-        if (hasLoaded && loadedProfile == profile) return@synchronized
+    fun initialize() {
+        if (hasLoaded) return
         hasLoaded = true
-        loadedProfile = profile
-        loadFailed = false
-        _collections.value = emptyList()
-        rawCollectionsJson = JsonArray(emptyList())
+        val payload = CollectionStorage.loadPayload()
+        if (payload.isNullOrBlank()) return
+
         runCatching {
-            val payload = CollectionStorage.loadPayloadForProfile(profile)
-            if (payload.isNullOrBlank()) return@runCatching
             val parsed = json.parseToJsonElement(payload)
             rawCollectionsJson = parsed
             val decoded = json.decodeFromJsonElement<List<Collection>>(parsed)
@@ -72,18 +63,17 @@ object CollectionRepository {
                 persist(sync = false)
             }
         }.onFailure { e ->
-            loadFailed = true
             log.e(e) { "Failed to load collections from storage" }
         }
     }
 
-    fun onProfileChanged(): Unit = synchronized(mutationLock) {
+    fun onProfileChanged() {
         hasLoaded = false
         _collections.value = emptyList()
         rawCollectionsJson = JsonArray(emptyList())
     }
 
-    fun clearLocalState(): Unit = synchronized(mutationLock) {
+    fun clearLocalState() {
         hasLoaded = false
         _collections.value = emptyList()
         rawCollectionsJson = JsonArray(emptyList())
@@ -92,14 +82,14 @@ object CollectionRepository {
     fun getCollection(id: String): Collection? =
         _collections.value.find { it.id == id }
 
-    fun addCollection(collection: Collection): Unit = synchronized(mutationLock) {
+    fun addCollection(collection: Collection) {
         ensureLoaded()
         val decorated = CollectionMobileSettingsRepository.applyToCollection(collection)
         _collections.value = _collections.value.upsertCollectionById(decorated)
         persist()
     }
 
-    fun updateCollection(collection: Collection): Unit = synchronized(mutationLock) {
+    fun updateCollection(collection: Collection) {
         ensureLoaded()
         val decorated = CollectionMobileSettingsRepository.applyToCollection(collection)
         _collections.value = _collections.value.deduplicatedById().map {
@@ -108,41 +98,13 @@ object CollectionRepository {
         persist()
     }
 
-    internal fun editCollectionLocally(id: String, expectedProfile: Int = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId, transform: (Collection) -> Collection): Result<Unit> = mutateLocally(expectedProfile) { current ->
-        check(current.any { it.id == id }) { "Collection no longer exists" }
-        current.map { if (it.id == id) transform(it) else it }
-    }
-    internal fun addCollectionLocally(collection: Collection, expectedProfile: Int = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId): Result<Unit> = mutateLocally(expectedProfile) { current ->
-        check(current.none { it.id == collection.id }) { "Collection already exists" }
-        current + collection
-    }
-
-    /** Durable profile-addressed write before publication; an unreadable store is never replaced. */
-    private fun mutateLocally(expectedProfile: Int, transform: (List<Collection>) -> List<Collection>): Result<Unit> = synchronized(mutationLock) {
-        runCatching {
-            check(expectedProfile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) { "Profile changed" }
-            ensureLoaded()
-            check(loadedProfile == expectedProfile) { "Profile changed" }
-            check(!loadFailed) { "Saved collections could not be read" }
-            val profile = expectedProfile
-            val next = transform(_collections.value)
-            val encoded = CollectionJsonPreserver.merge(json, rawCollectionsJson, next)
-            CollectionStorage.savePayloadForProfile(profile, encoded.toString())
-            if (profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
-                rawCollectionsJson = encoded
-                _collections.value = next
-                _localChangeEvents.tryEmit(Unit)
-            }
-        }
-    }
-
-    fun removeCollection(collectionId: String): Unit = synchronized(mutationLock) {
+    fun removeCollection(collectionId: String) {
         ensureLoaded()
         _collections.value = _collections.value.filter { it.id != collectionId }
         persist()
     }
 
-    fun setCollections(collections: List<Collection>): Unit = synchronized(mutationLock) {
+    fun setCollections(collections: List<Collection>) {
         ensureLoaded()
         val normalized = normalizeCollections(collections, source = "setCollections")
         _collections.value = CollectionMobileSettingsRepository.applyToCollections(normalized)
@@ -157,11 +119,11 @@ object CollectionRepository {
         moveByIndex(index, index + 1)
     }
 
-    fun moveByIndex(fromIndex: Int, toIndex: Int): Unit = synchronized(mutationLock) {
+    fun moveByIndex(fromIndex: Int, toIndex: Int) {
         ensureLoaded()
         val list = _collections.value.toMutableList()
-        if (fromIndex == toIndex) return@synchronized
-        if (fromIndex !in list.indices || toIndex !in list.indices) return@synchronized
+        if (fromIndex == toIndex) return
+        if (fromIndex !in list.indices || toIndex !in list.indices) return
         val item = list.removeAt(fromIndex)
         list.add(toIndex, item)
         _collections.value = list
@@ -265,7 +227,7 @@ object CollectionRepository {
     }
 
     private fun ensureLoaded() {
-        if (!hasLoaded || loadedProfile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) initialize()
+        if (!hasLoaded) initialize()
     }
 
     private fun persist(sync: Boolean = true) {

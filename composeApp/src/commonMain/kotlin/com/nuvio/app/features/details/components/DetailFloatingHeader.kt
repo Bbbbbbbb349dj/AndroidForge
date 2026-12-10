@@ -197,22 +197,7 @@ fun DetailFloatingHeader(
     }
 }
 
-@Composable
-internal fun CinematicHeaderBackdrop(
-    image: ImageBitmap?,
-    screenHeight: Dp,
-    alignment: Alignment = Alignment.Center,
-    scrim: Brush? = null,
-) {
-    val modifier = Modifier
-        .wrapContentHeight(align = Alignment.Top, unbounded = true)
-        .height(screenHeight)
-    if (scrim != null) {
-        ArtworkBackdrop(image = image, alignment = alignment, scrim = scrim, modifier = modifier)
-    } else {
-        ArtworkBackdrop(image = image, alignment = alignment, modifier = modifier)
-    }
-}
+
 
 @Composable
 private fun DetailFloatingHeaderAction(

@@ -23,4 +23,3 @@ actual object WatchedStorage {
             ?.apply()
     }
 }
-

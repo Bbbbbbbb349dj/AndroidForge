@@ -1,7 +1,5 @@
 package com.nuvio.app.features.details.components
 
-import com.nuvio.app.core.ui.LibraryMembershipBadges
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -90,8 +88,7 @@ fun DetailHero(
     onHeroTrailerError: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernDetailHero(meta = meta, isTablet = isTablet, scrollOffset = scrollOffset, stretchPx = stretchPx, contentMaxWidth = contentMaxWidth, onHeightChanged = onHeightChanged, heroTrailerSourceUrl = heroTrailerSourceUrl, heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl, heroTrailerReady = heroTrailerReady, heroTrailerPlayWhenReady = heroTrailerPlayWhenReady, heroTrailerMuted = heroTrailerMuted, heroGradientColor = heroGradientColor, cinematicBackground = cinematicBackground, onBackdropLoaded = onBackdropLoaded, onHeroTrailerMuteToggle = onHeroTrailerMuteToggle, onHeroTrailerReady = onHeroTrailerReady, onHeroTrailerEnded = onHeroTrailerEnded, onHeroTrailerError = onHeroTrailerError, modifier = modifier)
-    else OriginalDetailHero(meta = meta, isTablet = isTablet, scrollOffset = scrollOffset, stretchPx = stretchPx, contentMaxWidth = contentMaxWidth, onHeightChanged = onHeightChanged, heroTrailerSourceUrl = heroTrailerSourceUrl, heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl, heroTrailerReady = heroTrailerReady, heroTrailerPlayWhenReady = heroTrailerPlayWhenReady, heroTrailerMuted = heroTrailerMuted, heroGradientColor = heroGradientColor, cinematicBackground = cinematicBackground, onBackdropLoaded = onBackdropLoaded, onHeroTrailerMuteToggle = onHeroTrailerMuteToggle, onHeroTrailerReady = onHeroTrailerReady, onHeroTrailerEnded = onHeroTrailerEnded, onHeroTrailerError = onHeroTrailerError, modifier = modifier)
+    OriginalDetailHero(meta = meta, isTablet = isTablet, scrollOffset = scrollOffset, stretchPx = stretchPx, contentMaxWidth = contentMaxWidth, onHeightChanged = onHeightChanged, heroTrailerSourceUrl = heroTrailerSourceUrl, heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl, heroTrailerReady = heroTrailerReady, heroTrailerPlayWhenReady = heroTrailerPlayWhenReady, heroTrailerMuted = heroTrailerMuted, heroGradientColor = heroGradientColor, cinematicBackground = cinematicBackground, onBackdropLoaded = onBackdropLoaded, onHeroTrailerMuteToggle = onHeroTrailerMuteToggle, onHeroTrailerReady = onHeroTrailerReady, onHeroTrailerEnded = onHeroTrailerEnded, onHeroTrailerError = onHeroTrailerError, modifier = modifier)
 }
 
 @Composable
@@ -285,9 +282,6 @@ private fun OriginalDetailHero(
                         ),
                 )
 
-                LibraryMembershipBadges(
-                    com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type),
-                    Modifier.padding(top = 64.dp, start = 12.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -331,224 +325,7 @@ private fun OriginalDetailHero(
     }
 }
 
-@Composable
-private fun ModernDetailHero(
-    meta: MetaDetails,
-    isTablet: Boolean = false,
-    scrollOffset: () -> Int = { 0 },
-    stretchPx: () -> Float = { 0f },
-    contentMaxWidth: Dp = 560.dp,
-    onHeightChanged: (Int) -> Unit = {},
-    heroTrailerSourceUrl: String? = null,
-    heroTrailerSourceAudioUrl: String? = null,
-    heroTrailerReady: Boolean = false,
-    heroTrailerPlayWhenReady: () -> Boolean = { false },
-    heroTrailerMuted: Boolean = true,
-    heroGradientColor: Color? = null,
-    cinematicBackground: Boolean = false,
-    onBackdropLoaded: (Painter, ImageBitmap?) -> Unit = { _, _ -> },
-    onHeroTrailerMuteToggle: () -> Unit = {},
-    onHeroTrailerReady: () -> Unit = {},
-    onHeroTrailerEnded: () -> Unit = {},
-    onHeroTrailerError: () -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    BoxWithConstraints(
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        val heroHeight = if (com.nuvio.app.core.ui.isCinematicInterface) {
-            if (isTablet) 520.dp else (maxWidth * 1.35f).coerceIn(380.dp, 600.dp)
-        } else if (isTablet) 360.dp else (maxWidth * .85f).coerceIn(280.dp, 400.dp)
-        val trailerAlpha by animateFloatAsState(
-            targetValue = if (heroTrailerReady) 1f else 0f,
-            animationSpec = tween(durationMillis = 300),
-            label = "detail_hero_trailer_alpha",
-        )
-        val muteIconSize = if (isTablet) 20.dp else 22.dp
-        val nativeBarAnchor = if (LocalUseNativeNavigation.current) platformNativeBarButtonAnchor() else null
-        val heroChromeTopPadding = when {
-            nativeBarAnchor != null -> nativeBarAnchor.centerY - muteIconSize / 2
-            LocalUseNativeNavigation.current -> platformPhysicalTopInset() + 8.dp
-            else -> WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-                8.dp +
-                ((40.dp - muteIconSize) / 2)
-        }
-        val heroChromeEndPadding = nativeBarAnchor?.let { it.trailingCenterX - muteIconSize / 2 }
-            ?: (12.dp + (40.dp - muteIconSize) / 2)
-        val bottomGradientColor = heroGradientColor ?: MaterialTheme.colorScheme.background
-        var logoLoadError by remember(meta.id, meta.logo) {
-            mutableStateOf(false)
-        }
-        val logoUrl = meta.logo?.takeIf { it.isNotBlank() }
 
-        val heroBaseHeightPx = with(LocalDensity.current) { heroHeight.roundToPx() }
-        LaunchedEffect(heroBaseHeightPx) { onHeightChanged(heroBaseHeightPx) }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heroStretchHeight(heroHeight, stretchPx)
-                .graphicsLayer {
-                    clip = true
-                },
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize(),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                ) {
-                    val imageUrl = meta.background ?: meta.poster
-                    if (imageUrl != null) {
-                        val backdropFocus = rememberBackdropFocusState(imageUrl)
-                        AsyncImage(
-                            model = imageUrl,
-                            contentDescription = meta.name,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(heroHeight)
-                                .heroStretchZoom(stretchPx)
-                                .graphicsLayer {
-                                    alpha = backdropFocus.revealAlpha
-                                    translationY = scrollOffset() * 0.5f
-                                    scaleX = 1.08f
-                                    scaleY = 1.08f
-                                },
-                            alignment = backdropFocus.focusedAlignment(
-                                if (isTablet) Alignment.TopCenter else Alignment.Center,
-                            ),
-                            contentScale = ContentScale.Crop,
-                            onSuccess = { state ->
-                                backdropFocus.onImageLoaded(state.result.image)
-                                onBackdropLoaded(
-                                    state.painter,
-                                    loadedBackdropImageBitmap(state.result),
-                                )
-                            },
-                            onError = { backdropFocus.onImageFailed() },
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surface),
-                        )
-                    }
-                    if (heroTrailerSourceUrl != null && !MiniPlayerController.isActive) {
-                        HeroTrailerPlayerSurface(
-                            sourceUrl = heroTrailerSourceUrl,
-                            sourceAudioUrl = heroTrailerSourceAudioUrl,
-                            playWhenReady = heroTrailerPlayWhenReady(),
-                            muted = heroTrailerMuted,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(heroHeight)
-                                .heroStretchZoom(stretchPx)
-                                .graphicsLayer {
-                                    alpha = trailerAlpha
-                                    translationY = scrollOffset() * 0.5f
-                                    scaleX = 1.08f
-                                    scaleY = 1.08f
-                                },
-                            onReady = onHeroTrailerReady,
-                            onEnded = onHeroTrailerEnded,
-                            onError = onHeroTrailerError,
-                        )
-                    }
-                }
-                if (heroTrailerSourceUrl != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                enabled = heroTrailerReady,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = onHeroTrailerMuteToggle,
-                            ),
-                    )
-                    AnimatedContent(
-                        targetState = heroTrailerMuted,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(LocalVerticalBarPadding.current)
-                            .padding(
-                                top = heroChromeTopPadding,
-                                end = heroChromeEndPadding,
-                            )
-                            .graphicsLayer {
-                                alpha = trailerAlpha * 0.72f
-                            },
-                        transitionSpec = {
-                            (fadeIn(animationSpec = tween(120)) + scaleIn(
-                                initialScale = 0.82f,
-                                animationSpec = tween(160),
-                            )) togetherWith (fadeOut(animationSpec = tween(90)) + scaleOut(
-                                targetScale = 1.12f,
-                                animationSpec = tween(100),
-                            ))
-                        },
-                        label = "detail_hero_trailer_mute_icon",
-                    ) { muted ->
-                        Icon(
-                            imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(muteIconSize),
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (isTablet) 360.dp else 320.dp)
-                        .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to Color.Transparent,
-                                    0.16f to bottomGradientColor.copy(alpha = 0.04f),
-                                    0.32f to bottomGradientColor.copy(alpha = 0.14f),
-                                    0.50f to bottomGradientColor.copy(alpha = 0.34f),
-                                    0.68f to bottomGradientColor.copy(alpha = 0.62f),
-                                    0.84f to bottomGradientColor.copy(alpha = 0.84f),
-                                    1.00f to bottomGradientColor,
-                                ),
-                            ),
-                        ),
-                )
-
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),
-                ) {
-                    if (meta.poster != null) Box(Modifier.size(88.dp, 132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
-                        AsyncImage(meta.poster, meta.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        if (logoUrl != null && !logoLoadError) {
-                            AsyncImage(logoUrl, meta.name, Modifier.fillMaxWidth().height(64.dp),
-                                alignment = Alignment.CenterStart, contentScale = ContentScale.Fit,
-                                onError = { logoLoadError = true })
-                        } else Text(meta.name, style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onBackground)
-                        if (meta.genres.isNotEmpty()) Text(meta.genres.take(3).joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
-}
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {

@@ -621,10 +621,10 @@ actual fun PlatformPlayerSurface(
         )
         val subtitleCues = remember(subtitleText) { parseMpvSubtitleText(subtitleText) }
         StyledSubtitleOverlay(subtitleCues, subtitleStyle)
-        
+
         if (useNativeController) {
             var isPlayingLocal by remember { mutableStateOf(playWhenReady) }
-            
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()

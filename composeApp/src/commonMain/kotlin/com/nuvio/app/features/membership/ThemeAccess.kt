@@ -30,4 +30,3 @@ fun resolveAppTheme(
 }
 
 fun resolveCustomThemeColors(colors: CustomThemeColors, memberTier: MemberTier? = MemberTier.SUPPORTER_PLUS): CustomThemeColors = colors
-

@@ -203,8 +203,7 @@ private fun DialogHeader(
     isDownloading: Boolean,
     onClose: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernDialogHeader(subtitle = subtitle, isDownloading = isDownloading, onClose = onClose)
-    else OriginalDialogHeader(subtitle = subtitle, isDownloading = isDownloading, onClose = onClose)
+    OriginalDialogHeader(subtitle = subtitle, isDownloading = isDownloading, onClose = onClose)
 }
 
 @Composable
@@ -606,8 +605,7 @@ private fun ActiveDownloadQueueRow(
     onPlay: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernActiveDownloadQueueRow(item = item, isSelected = isSelected, onSelectedChange = onSelectedChange, onPlay = onPlay, onDelete = onDelete)
-    else OriginalActiveDownloadQueueRow(item = item, isSelected = isSelected, onSelectedChange = onSelectedChange, onPlay = onPlay, onDelete = onDelete)
+    OriginalActiveDownloadQueueRow(item = item, isSelected = isSelected, onSelectedChange = onSelectedChange, onPlay = onPlay, onDelete = onDelete)
 }
 
 @Composable
@@ -766,82 +764,6 @@ private fun QueueRowDetails(item: DownloadItem, modifier: Modifier = Modifier) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernDialogHeader(
-    subtitle: String,
-    isDownloading: Boolean,
-    onClose: () -> Unit,
-) {
-    com.nuvio.app.core.ui.ModernCompactHeader(
-        stringResource(Res.string.downloads_show_active_queued), subtitle) {
-        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(Res.string.action_close)) }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernActiveDownloadQueueRow(
-    item: DownloadItem,
-    isSelected: Boolean,
-    onSelectedChange: (Boolean) -> Unit,
-    onPlay: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val progress = animatedDownloadProgress(item.progressFraction)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable { onSelectedChange(!isSelected) },
-        shape = RoundedCornerShape(20.dp),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = onSelectedChange,
-                    modifier = Modifier.size(24.dp),
-                )
-                QueueRowThumbnail(item = item, progress = progress)
-                QueueRowDetails(item = item, modifier = Modifier.weight(1f))
-                DownloadItemActions(
-                    item = item,
-                    onPlay = onPlay,
-                    onDelete = onDelete,
-                    buttonSize = 32.dp,
-                    iconSize = 18.dp,
-                )
-            }
-            if (item.status == DownloadStatus.Downloading) {
-                DownloadProgressBar(
-                    progress = progress.takeIf { item.knownProgress != null },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                )
-            }
         }
     }
 }

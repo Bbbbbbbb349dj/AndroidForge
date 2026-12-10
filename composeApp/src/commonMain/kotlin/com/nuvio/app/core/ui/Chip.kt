@@ -21,8 +21,7 @@ fun Chip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernChip(label = label, selected = selected, onClick = onClick, modifier = modifier, enabled = enabled)
-    else OriginalChip(label = label, selected = selected, onClick = onClick, modifier = modifier, enabled = enabled)
+    OriginalChip(label = label, selected = selected, onClick = onClick, modifier = modifier, enabled = enabled)
 }
 
 @Composable
@@ -66,17 +65,4 @@ fun OriginalChip(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    ModernTag(label, selected, onClick, modifier, enabled)
 }

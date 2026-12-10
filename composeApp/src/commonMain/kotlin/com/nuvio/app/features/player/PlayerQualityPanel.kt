@@ -211,8 +211,7 @@ private fun QualityOptionRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernQualityOptionRow(title = title, subtitle = subtitle, isSelected = isSelected, hasWarning = hasWarning, enabled = enabled, onClick = onClick)
-    else OriginalQualityOptionRow(title = title, subtitle = subtitle, isSelected = isSelected, hasWarning = hasWarning, enabled = enabled, onClick = onClick)
+    OriginalQualityOptionRow(title = title, subtitle = subtitle, isSelected = isSelected, hasWarning = hasWarning, enabled = enabled, onClick = onClick)
 }
 
 @Composable
@@ -265,22 +264,4 @@ private fun OriginalQualityOptionRow(
             )
         }
     }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernQualityOptionRow(
-    title: String,
-    subtitle: String,
-    isSelected: Boolean,
-    hasWarning: Boolean,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    com.nuvio.app.core.ui.ModernChoiceRow(title, subtitle, selected = isSelected, enabled = enabled, onClick = onClick,
-        trailing = {
-            if (hasWarning) Text("!", color = MaterialTheme.nuvio.colors.warning, style = MaterialTheme.typography.titleLarge)
-            if (isSelected) Text("Selected", color = MaterialTheme.nuvio.colors.accent, style = MaterialTheme.typography.labelSmall)
-        })
 }

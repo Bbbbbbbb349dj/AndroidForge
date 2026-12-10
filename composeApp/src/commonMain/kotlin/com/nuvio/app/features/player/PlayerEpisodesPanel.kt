@@ -330,8 +330,7 @@ private fun EpisodeRow(
     blurUnwatchedEpisodes: Boolean,
     onClick: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernEpisodeRow(episode = episode, isCurrent = isCurrent, isWatched = isWatched, blurUnwatchedEpisodes = blurUnwatchedEpisodes, onClick = onClick)
-    else OriginalEpisodeRow(episode = episode, isCurrent = isCurrent, isWatched = isWatched, blurUnwatchedEpisodes = blurUnwatchedEpisodes, onClick = onClick)
+    OriginalEpisodeRow(episode = episode, isCurrent = isCurrent, isWatched = isWatched, blurUnwatchedEpisodes = blurUnwatchedEpisodes, onClick = onClick)
 }
 
 @Composable
@@ -524,121 +523,5 @@ private fun EpisodeStreamsPanelContent(
             contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
             sharedStream = sharedStream,
         )
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernEpisodeRow(
-    episode: MetaVideo,
-    isCurrent: Boolean,
-    isWatched: Boolean,
-    blurUnwatchedEpisodes: Boolean,
-    onClick: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val cardShape = RoundedCornerShape(22.dp)
-    val shouldBlurArtwork = blurUnwatchedEpisodes && !isWatched
-    val playingDescription = stringResource(Res.string.compose_player_playing)
-    val episodeCode = when {
-        episode.season != null && episode.episode != null -> stringResource(
-            Res.string.compose_player_episode_code_full,
-            episode.season,
-            episode.episode,
-        )
-        episode.episode != null -> stringResource(
-            Res.string.compose_player_episode_code_episode_only,
-            episode.episode,
-        )
-        else -> null
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(tokens.colors.surfaceCard)
-            .then(
-                if (isCurrent) {
-                    Modifier.border(width = 2.dp, color = tokens.colors.focusRing, shape = cardShape)
-                } else {
-                    Modifier
-                },
-            )
-            .semantics {
-                if (isCurrent) stateDescription = playingDescription
-            }
-            .clickable(onClick = onClick)
-            .padding(10.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .width(130.dp)
-                .height(90.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(tokens.colors.surfacePopover),
-        ) {
-            episode.thumbnail?.let { thumbnail ->
-                AsyncImage(
-                    model = thumbnail,
-                    contentDescription = episode.title,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (shouldBlurArtwork) Modifier.blur(NuvioTokens.Space.s18) else Modifier),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            if (episodeCode != null) {
-                Text(
-                    text = episodeCode,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.75f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            NuvioAnimatedWatchedBadge(
-                isVisible = isWatched,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp),
-            )
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = localizedEpisodeTitle(episode.title, episode.episode) ?: episode.title,
-                color = tokens.colors.textPrimary,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            episode.released?.takeIf { it.isNotBlank() }?.let { released ->
-                Text(
-                    text = formatReleaseDateForDisplay(released),
-                    color = tokens.colors.textMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            episode.overview?.takeIf { it.isNotBlank() }?.let { overview ->
-                Text(
-                    text = overview,
-                    color = tokens.colors.textSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }

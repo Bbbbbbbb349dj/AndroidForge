@@ -307,7 +307,6 @@ private fun TabbedGridContent(
                             val item = keyedItem.value
                             NuvioPosterCard(
                                 title = item.name,
-                                libraryIdentity = com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type),
                                 imageUrl = item.poster,
                                 fallbackImageUrl = item.rawPosterUrl,
                                 shape = NuvioPosterShape.Poster,
@@ -407,8 +406,7 @@ private fun LoadingIndicator() {
 
 @Composable
 private fun ErrorMessage(error: String) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernErrorMessage(error = error)
-    else OriginalErrorMessage(error = error)
+    OriginalErrorMessage(error = error)
 }
 
 @Composable
@@ -428,8 +426,7 @@ private fun OriginalErrorMessage(error: String) {
 
 @Composable
 private fun EmptyMessage() {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernEmptyMessage()
-    else OriginalEmptyMessage()
+    OriginalEmptyMessage()
 }
 
 @Composable
@@ -453,21 +450,3 @@ private fun PosterShape.toNuvioPosterShape(): NuvioPosterShape =
         PosterShape.Square -> NuvioPosterShape.Square
         PosterShape.Landscape -> NuvioPosterShape.Landscape
     }
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernErrorMessage(error: String) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        com.nuvio.app.core.ui.ModernEmptyState(error, null)
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernEmptyMessage() {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        com.nuvio.app.core.ui.ModernEmptyState(stringResource(Res.string.collections_folder_empty_items), null)
-    }
-}

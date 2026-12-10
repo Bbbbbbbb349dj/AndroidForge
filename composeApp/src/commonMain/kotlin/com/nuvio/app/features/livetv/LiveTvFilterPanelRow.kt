@@ -116,8 +116,7 @@ internal fun LiveTvPanelFilterChip(
     onClick: () -> Unit,
     count: Int? = null,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvPanelFilterChip(label = label, selected = selected, onClick = onClick, count = count)
-    else OriginalLiveTvPanelFilterChip(label = label, selected = selected, onClick = onClick, count = count)
+    OriginalLiveTvPanelFilterChip(label = label, selected = selected, onClick = onClick, count = count)
 }
 
 @Composable
@@ -427,8 +426,7 @@ private fun LiveTvFilterSheetRow(
     onClick: () -> Unit,
     icon: ImageVector? = null,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvFilterSheetRow(title = title, selected = selected, onClick = onClick, icon = icon)
-    else OriginalLiveTvFilterSheetRow(title = title, selected = selected, onClick = onClick, icon = icon)
+    OriginalLiveTvFilterSheetRow(title = title, selected = selected, onClick = onClick, icon = icon)
 }
 
 @Composable
@@ -477,31 +475,4 @@ private fun OriginalLiveTvFilterSheetRow(
 @Composable
 private fun LiveTvFilterSheetDivider() {
     HorizontalDivider(color = MaterialTheme.nuvio.colors.borderSubtle.copy(alpha = 0.7f))
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLiveTvPanelFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    count: Int? = null,
-) {
-    com.nuvio.app.core.ui.ModernTag(if (count == null) label else "$label · $count", selected, onClick)
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLiveTvFilterSheetRow(
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    icon: ImageVector? = null,
-) {
-    com.nuvio.app.core.ui.ModernChoiceRow(title, selected = selected, onClick = onClick,
-        leading = { icon?.let { Icon(it, null) } }, trailing = {
-            if (selected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-        })
 }

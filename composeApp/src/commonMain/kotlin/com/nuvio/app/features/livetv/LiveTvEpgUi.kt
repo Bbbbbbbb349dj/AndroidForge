@@ -315,8 +315,7 @@ private fun LiveTvEpgProgramRow(
     program: LiveTvEpgProgram,
     nowMillis: Long,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLiveTvEpgProgramRow(program = program, nowMillis = nowMillis)
-    else OriginalLiveTvEpgProgramRow(program = program, nowMillis = nowMillis)
+    OriginalLiveTvEpgProgramRow(program = program, nowMillis = nowMillis)
 }
 
 @Composable
@@ -383,105 +382,6 @@ private fun OriginalLiveTvEpgProgramRow(
             Text(
                 text = program.title,
                 style = MaterialTheme.typography.titleSmall,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (isLive) {
-                val minutesLeft = ((program.endMillis - nowMillis) / 60_000L).coerceAtLeast(1L).toInt()
-                LiveTvEpgProgressBar(
-                    progress = program.progressAt(nowMillis),
-                    trackColor = tokens.colors.borderSubtle,
-                    progressColor = tokens.colors.accent,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = stringResource(Res.string.live_tv_epg_minutes_left, minutesLeft),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.colors.textMuted,
-                    maxLines = 1,
-                )
-            }
-            if (hasDescription) {
-                Text(
-                    text = program.description.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textSecondary,
-                    maxLines = if (expanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLiveTvEpgProgramRow(
-    program: LiveTvEpgProgram,
-    nowMillis: Long,
-) {
-    val tokens = MaterialTheme.nuvio
-    val isLive = program.isAiringAt(nowMillis)
-    var expanded by rememberSaveable(program.startMillis, program.title) { mutableStateOf(false) }
-    val hasDescription = !program.description.isNullOrBlank()
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = if (isLive) tokens.colors.overlaySelected else MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(22.dp),
-        border = if (isLive) null else BorderStroke(NuvioTokens.Border.thin, tokens.colors.borderSubtle),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (hasDescription) Modifier.clickable { expanded = !expanded } else Modifier)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = liveTvEpgTimeRange(program),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isLive) tokens.colors.accent else tokens.colors.textMuted,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-                if (isLive) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(tokens.colors.accent.copy(alpha = 0.18f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.live_tv_epg_on_now),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tokens.colors.accent,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                if (!program.category.isNullOrBlank()) {
-                    Text(
-                        text = program.category,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.colors.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-            }
-            Text(
-                text = program.title,
-                style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,

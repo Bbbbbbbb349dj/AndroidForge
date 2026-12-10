@@ -6,8 +6,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.cloudstream.*
-import com.nuvio.app.features.settings.InterfaceStyle
-import com.nuvio.app.features.settings.InterfaceStyleRepository
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,14 +33,14 @@ class CloudStreamInlineControlsTest {
                 })
             }
         }
-        InterfaceStyle.entries.forEach { style ->
-            compose.runOnIdle { InterfaceStyleRepository.select(style); configurable.value = false }
+        run {
+            compose.runOnIdle { configurable.value = false }
             compose.onNodeWithContentDescription("Settings for Example").assertDoesNotExist()
             compose.onNodeWithContentDescription("Enable Example").assertIsOn().performClick().assertIsOff()
             compose.onNodeWithContentDescription("Enable Example").performClick().assertIsOn()
             compose.runOnIdle { configurable.value = true }
             compose.onNodeWithContentDescription("Settings for Example").performClick()
         }
-        compose.runOnIdle { assertEquals(3, settings); assertEquals(6, toggles) }
+        compose.runOnIdle { assertEquals(1, settings); assertEquals(2, toggles) }
     }
 }

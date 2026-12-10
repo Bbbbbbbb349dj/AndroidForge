@@ -95,7 +95,7 @@ fun PluginSettingsDialog(
                         val options = field["options"]?.jsonArray ?: JsonArray(emptyList())
                         val defaultValue = field["defaultValue"]?.jsonPrimitive?.content ?: ""
                         val currentValue = currentSettings[key]?.jsonPrimitive?.content ?: defaultValue
-                        
+
                         var expanded by remember { mutableStateOf(false) }
 
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -112,10 +112,10 @@ fun PluginSettingsDialog(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val selectedLabel = options.find { 
-                                            it.jsonObject["value"]?.jsonPrimitive?.content == currentValue 
+                                        val selectedLabel = options.find {
+                                            it.jsonObject["value"]?.jsonPrimitive?.content == currentValue
                                         }?.jsonObject?.get("label")?.jsonPrimitive?.content ?: currentValue
-                                        
+
                                         Text(text = selectedLabel.ifBlank { "Select option" })
                                         Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                                     }

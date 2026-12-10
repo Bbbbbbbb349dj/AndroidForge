@@ -16,14 +16,11 @@ import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.filterReleasedItems
 import com.nuvio.app.features.home.stableKey
-import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolver
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +47,6 @@ data class FolderTab(
     val genre: String? = null,
     val supportsPagination: Boolean = false,
     val items: List<MetaPreview> = emptyList(),
-    val unfilteredItems: List<MetaPreview> = emptyList(),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
     val nextSkip: Int? = null,
@@ -107,32 +103,6 @@ object FolderDetailRepository {
     private var activeFolderId: String? = null
     private var activeShowCatalogType: Boolean? = null
 
-    init {
-        scope.launch {
-            LocalFolderRepository.snapshot.collect { snapshot ->
-                if (snapshot.profileId != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) return@collect
-                val collectionId = activeCollectionId ?: return@collect
-                val folderId = activeFolderId ?: return@collect
-                val collection = CollectionRepository.getCollection(collectionId) ?: return@collect
-                val folder = collection.folders.firstOrNull { it.id == folderId } ?: return@collect
-                val localItems = snapshot.items[LocalFolderKey(collectionId, folderId)].orEmpty().map { it.toMetaPreview() }
-                _uiState.update { current ->
-                    if (activeCollectionId != collectionId || activeFolderId != folderId) return@update current
-                    val tabs = current.tabs.map { tab ->
-                        if (tab.sourceKey == "local:folder") tab.copy(items = localItems, isLoading = false)
-                        else if (!tab.isAllTab) tab.copy(items = folder.withoutExcluded(tab.unfilteredItems.ifEmpty { tab.items })) else tab
-                    }.toMutableList()
-                    if ((folder.manualItems.isNotEmpty() || folder.smartRules != null) && tabs.none { it.sourceKey == "local:folder" }) {
-                        // Append, do not shift in-flight catalogue request indices.
-                        tabs += FolderTab(label = "Pinned titles & smart results", sourceKey = "local:folder", items = localItems, isLoading = false)
-                    }
-                    current.copy(folder = folder, collectionTitle = collection.title, tabs = tabs)
-                }
-                rebuildAllTab()
-            }
-        }
-    }
-
     fun initialize(collectionId: String, folderId: String) {
         val current = _uiState.value
         val showCatalogType = HomeCatalogSettingsRepository.snapshot().showCatalogType
@@ -164,8 +134,7 @@ object FolderDetailRepository {
         }
 
         val sources = folder.resolvedSources
-        val hasLocal = folder.manualItems.isNotEmpty() || folder.smartRules != null
-        val showAll = collection.showAllTab && sources.size + (if (hasLocal) 1 else 0) > 1
+        val showAll = collection.showAllTab && sources.size > 1
         val addons = AddonRepository.uiState.value.addons
 
         val tabs = buildList {
@@ -258,15 +227,12 @@ object FolderDetailRepository {
             folder = folder,
             collectionTitle = collection.title,
             viewMode = collection.folderViewMode,
-            tabs = tabs + if (hasLocal) listOf(FolderTab(label = if (folder.smartRules != null) "Smart results & pinned titles" else "Pinned titles",
-                sourceKey = "local:folder", isLoading = false,
-                items = LocalFolderRepository.snapshot.value.items[LocalFolderKey(collectionId, folderId)].orEmpty().map { it.toMetaPreview() })) else emptyList(),
+            tabs = tabs,
             selectedTabIndex = 0,
             isLoading = true,
             showAllTab = showAll,
         )
 
-        rebuildAllTab()
         // Load catalog data for each source
         sources.forEachIndexed { sourceIndex, source ->
             val tabIndex = if (showAll) sourceIndex + 1 else sourceIndex
@@ -338,9 +304,6 @@ object FolderDetailRepository {
     }
 
     private fun loadTabPage(index: Int, reset: Boolean) {
-        val membershipProfile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
-        val membershipCollection = activeCollectionId
-        val membershipFolder = activeFolderId
         val currentTab = _uiState.value.tabs.getOrNull(index) ?: return
         val requestedSkip = if (reset) 0 else currentTab.nextSkip ?: return
         val currentSource = currentTab.source
@@ -392,12 +355,6 @@ object FolderDetailRepository {
                     )
                 }.withUnreleasedFilter()
             }.onSuccess { page ->
-                ensureActive()
-                if (membershipProfile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId || membershipCollection != activeCollectionId || membershipFolder != activeFolderId) return@launch
-                if (membershipCollection != null && membershipFolder != null && currentSource != null) {
-                    com.nuvio.app.features.library.LibraryRepository.recordFolderMemberships(
-                        membershipProfile, membershipCollection, membershipFolder, currentSource, page.items, reset)
-                }
                 val posterPattern = com.nuvio.app.core.poster.CustomPosterUrlRepository.let { repo ->
                     repo.ensureLoaded()
                     repo.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.COLLECTIONS)
@@ -406,10 +363,10 @@ object FolderDetailRepository {
                     val mergedItems = if (reset) {
                         page.items
                     } else {
-                        mergeCatalogItems(tab.unfilteredItems.ifEmpty { tab.items }, page.items)
+                        mergeCatalogItems(tab.items, page.items)
                     }.withCustomPosterUrls(posterPattern)
                     val supportsPagination = tab.supportsPagination || page.rawItemCount >= CATALOG_PAGE_SIZE
-                    val loadedNewItems = reset || mergedItems.size > tab.unfilteredItems.size
+                    val loadedNewItems = reset || mergedItems.size > tab.items.size
                     val paginationState = nextCatalogPaginationState(
                         supportsPagination = supportsPagination,
                         requestedSkip = requestedSkip,
@@ -418,8 +375,7 @@ object FolderDetailRepository {
                         consecutiveDuplicatePages = if (reset) 0 else tab.consecutiveDuplicatePages,
                     )
                     tab.copy(
-                        items = _uiState.value.folder?.withoutExcluded(mergedItems) ?: mergedItems,
-                        unfilteredItems = mergedItems,
+                        items = mergedItems,
                         supportsPagination = supportsPagination,
                         isLoading = false,
                         isLoadingMore = false,
@@ -430,9 +386,6 @@ object FolderDetailRepository {
                 }
                 rebuildAllTab()
             }.onFailure { error ->
-                if (error is CancellationException) throw error
-                ensureActive()
-                if (membershipProfile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId || membershipCollection != activeCollectionId || membershipFolder != activeFolderId) return@launch
                 log.e(error) { "Failed to load source ${currentTab.catalogId}" }
                 updateTab(index) { tab ->
                     tab.copy(

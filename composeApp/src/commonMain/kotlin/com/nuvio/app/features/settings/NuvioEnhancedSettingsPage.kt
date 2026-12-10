@@ -1352,8 +1352,7 @@ private fun EnhancedSettingsCategoryBar(
     hasNewFeatures: Boolean,
     onSelected: (EnhancedSettingsCategory) -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernEnhancedSettingsCategoryBar(selected = selected, hasNewFeatures = hasNewFeatures, onSelected = onSelected)
-    else OriginalEnhancedSettingsCategoryBar(selected = selected, hasNewFeatures = hasNewFeatures, onSelected = onSelected)
+    OriginalEnhancedSettingsCategoryBar(selected = selected, hasNewFeatures = hasNewFeatures, onSelected = onSelected)
 }
 
 @Composable
@@ -1420,8 +1419,7 @@ private fun EnhancedIntroCard(
     hasNewFeatures: Boolean,
     onMarkAllSeen: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernEnhancedIntroCard(isTablet = isTablet, hasNewFeatures = hasNewFeatures, onMarkAllSeen = onMarkAllSeen)
-    else OriginalEnhancedIntroCard(isTablet = isTablet, hasNewFeatures = hasNewFeatures, onMarkAllSeen = onMarkAllSeen)
+    OriginalEnhancedIntroCard(isTablet = isTablet, hasNewFeatures = hasNewFeatures, onMarkAllSeen = onMarkAllSeen)
 }
 
 @Composable
@@ -1566,50 +1564,4 @@ private fun ImportBackupDialog(
             }
         },
     )
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernEnhancedSettingsCategoryBar(
-    selected: EnhancedSettingsCategory,
-    hasNewFeatures: Boolean,
-    onSelected: (EnhancedSettingsCategory) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val categories = buildList {
-        if (hasNewFeatures) {
-            add(EnhancedSettingsCategory.New to stringResource(Res.string.nuvio_enhanced_category_new))
-        }
-        add(EnhancedSettingsCategory.All to stringResource(Res.string.nuvio_enhanced_category_all))
-        add(EnhancedSettingsCategory.Core to stringResource(Res.string.nuvio_enhanced_category_core))
-        add(EnhancedSettingsCategory.Home to stringResource(Res.string.nuvio_enhanced_category_home))
-        add(EnhancedSettingsCategory.Player to stringResource(Res.string.nuvio_enhanced_category_player))
-        add(EnhancedSettingsCategory.System to stringResource(Res.string.nuvio_enhanced_category_system))
-    }
-
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        categories.forEach { (category, label) ->
-            com.nuvio.app.core.ui.ModernTag(label, selected == category, { onSelected(category) })
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernEnhancedIntroCard(
-    isTablet: Boolean,
-    hasNewFeatures: Boolean,
-    onMarkAllSeen: () -> Unit,
-) {
-    com.nuvio.app.core.ui.ModernPanel {
-        Text(stringResource(Res.string.nuvio_enhanced_intro_title), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(Res.string.nuvio_enhanced_intro_desc), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (hasNewFeatures) OutlinedButton(onClick = onMarkAllSeen) {
-            Text(stringResource(Res.string.nuvio_enhanced_mark_all_seen))
-        }
-    }
 }

@@ -21,8 +21,7 @@ fun DetailSection(
     showHeader: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernDetailSection(title = title, modifier = modifier, showHeader = showHeader, content = content)
-    else OriginalDetailSection(title = title, modifier = modifier, showHeader = showHeader, content = content)
+    OriginalDetailSection(title = title, modifier = modifier, showHeader = showHeader, content = content)
 }
 
 @Composable
@@ -49,8 +48,7 @@ fun DetailSectionTitle(
     fullWidth: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernDetailSectionTitle(title = title, fullWidth = fullWidth, modifier = modifier)
-    else OriginalDetailSectionTitle(title = title, fullWidth = fullWidth, modifier = modifier)
+    OriginalDetailSectionTitle(title = title, fullWidth = fullWidth, modifier = modifier)
 }
 
 @Composable
@@ -70,30 +68,5 @@ fun OriginalDetailSectionTitle(
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )
-    }
-}
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernDetailSectionTitle(
-    title: String,
-    fullWidth: Boolean = true,
-    modifier: Modifier = Modifier,
-) {
-    com.nuvio.app.core.ui.ModernSectionHeading(title, modifier)
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernDetailSection(
-    title: String,
-    modifier: Modifier = Modifier,
-    showHeader: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        if (showHeader) com.nuvio.app.core.ui.ModernSectionHeading(title)
-        content()
     }
 }

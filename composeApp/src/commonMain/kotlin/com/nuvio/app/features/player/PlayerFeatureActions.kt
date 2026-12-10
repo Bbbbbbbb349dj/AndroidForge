@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material3.*
@@ -58,8 +57,6 @@ internal fun PlayerFeatureActions(
                 Text("Night", color = tint, style = MaterialTheme.typography.labelMedium)
             }
         }
-        PlayerActionPillButton(label = "Queue", icon = Icons.Rounded.QueuePlayNext,
-            onClick = { dismissOverflow(); com.nuvio.app.features.queue.WatchNextController.open() })
         if (recommendationsVisible) PlayerActionPillButton(
             label = "Discover", icon = Icons.Rounded.AutoAwesome, onClick = { dismissOverflow(); onRecommendations() },
         )
@@ -75,8 +72,7 @@ internal fun PlayerRecommendationsDialog(
     onOpen: (MetaPreview) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernPlayerRecommendationsDialog(visible = visible, items = items, onOpen = onOpen, onDismiss = onDismiss)
-    else OriginalPlayerRecommendationsDialog(visible = visible, items = items, onOpen = onOpen, onDismiss = onDismiss)
+    OriginalPlayerRecommendationsDialog(visible = visible, items = items, onOpen = onOpen, onDismiss = onDismiss)
 }
 
 @Composable
@@ -148,67 +144,6 @@ internal fun PlayerRecommendationsPrompt(onBrowse: () -> Unit, onDismiss: () -> 
             Text("What to watch next", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             TextButton(onClick = onBrowse) { Text("Browse movies") }
             IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Dismiss recommendations") }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernPlayerRecommendationsDialog(
-    visible: Boolean,
-    items: List<MetaPreview>,
-    onOpen: (MetaPreview) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    if (!visible) return
-    com.nuvio.app.core.ui.NuvioModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.v121_recommendations), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Find your next watch", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, stringResource(Res.string.action_close)) }
-        }
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (items.isEmpty()) item {
-                Text(stringResource(Res.string.v121_recommendations_empty), Modifier.padding(16.dp))
-            }
-            items(items, key = { "${it.type}:${it.id}" }) { preview ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable { onOpen(preview) },
-                    shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Box(Modifier.width(64.dp).height(96.dp).clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Movie, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            AsyncImage(preview.poster ?: preview.rawPosterUrl, preview.name,
-                                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(preview.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(preview.releaseInfo?.takeIf { it.isNotBlank() }, preview.imdbRating?.let { "★ $it" }, preview.runtime)
-                                .joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            if (preview.genres.isNotEmpty()) Text(preview.genres.take(3).joinToString(" · "),
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(preview.description?.takeIf { it.isNotBlank() } ?: "No synopsis available from this provider.",
-                                style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("View details →", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
         }
     }
 }

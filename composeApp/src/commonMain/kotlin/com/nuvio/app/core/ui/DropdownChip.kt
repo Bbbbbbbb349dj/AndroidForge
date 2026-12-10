@@ -53,8 +53,7 @@ fun NuvioDropdownChip(
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioDropdownChip(title = title, label = label, selectedKey = selectedKey, options = options, enabled = enabled, onSelected = onSelected, modifier = modifier, fillWidth = fillWidth)
-    else OriginalNuvioDropdownChip(title = title, label = label, selectedKey = selectedKey, options = options, enabled = enabled, onSelected = onSelected, modifier = modifier, fillWidth = fillWidth)
+    OriginalNuvioDropdownChip(title = title, label = label, selectedKey = selectedKey, options = options, enabled = enabled, onSelected = onSelected, modifier = modifier, fillWidth = fillWidth)
 }
 
 @Composable
@@ -182,85 +181,5 @@ private fun NuvioDropdownOptionsSheet(
                 }
             }
         }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernNuvioDropdownChip(
-    title: String,
-    label: String,
-    selectedKey: String?,
-    options: List<NuvioDropdownOption>,
-    enabled: Boolean = true,
-    onSelected: (NuvioDropdownOption) -> Unit,
-    modifier: Modifier = Modifier,
-    fillWidth: Boolean = false,
-) {
-    val tokens = MaterialTheme.nuvio
-    var isSheetVisible by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
-
-    Column {
-    Text(title, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted,
-        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-    Row(
-        modifier = modifier
-            .clip(tokens.shapes.compactCard)
-            .background(tokens.colors.surface)
-            .then(
-                if (enabled) {
-                    Modifier.clickable { isSheetVisible = true }
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
-        )
-        Icon(
-            imageVector = Icons.Rounded.KeyboardArrowDown,
-            contentDescription = null,
-            modifier = Modifier.size(NuvioTokens.Icon.sm + NuvioTokens.Space.s2),
-            tint = if (enabled) tokens.colors.textMuted else tokens.colors.borderDefault,
-        )
-    }
-
-    }
-    if (isSheetVisible) {
-        NuvioDropdownOptionsSheet(
-            title = title,
-            options = options,
-            selectedKey = selectedKey,
-            sheetState = sheetState,
-            onDismiss = {
-                coroutineScope.launch {
-                    dismissNuvioBottomSheet(
-                        sheetState = sheetState,
-                        onDismiss = { isSheetVisible = false },
-                    )
-                }
-            },
-            onSelected = { option ->
-                onSelected(option)
-                coroutineScope.launch {
-                    dismissNuvioBottomSheet(
-                        sheetState = sheetState,
-                        onDismiss = { isSheetVisible = false },
-                    )
-                }
-            },
-        )
     }
 }

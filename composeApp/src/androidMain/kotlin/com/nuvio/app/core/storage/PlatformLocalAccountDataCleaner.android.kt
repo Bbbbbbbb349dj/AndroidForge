@@ -8,7 +8,6 @@ internal actual object PlatformLocalAccountDataCleaner {
         "nuvio_addons",
         "nuvio_library",
         "nuvio_library_display_settings",
-        "nuvio_discovery",
         "nuvio_library_release_schedule",
         "nuvio_home_catalog_settings",
         "nuvio_player_settings",

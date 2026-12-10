@@ -47,14 +47,7 @@ internal fun LibraryListRows(
     }
     LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(tabs, key = { it.key }) { tab ->
-            if (com.nuvio.app.core.ui.isModernInterface) {
-                com.nuvio.app.core.ui.ModernMediaRow(tab.title, tab.privacy?.let { privacyLabel(it) },
-                    onClick = { onEdit(tab) }, artwork = {
-                        Icon(Icons.AutoMirrored.Rounded.ListAlt, null, tint = tokens.colors.accent)
-                    }, trailing = {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = tokens.colors.textMuted)
-                    })
-            } else Surface(onClick = { onEdit(tab) }, shape = tokens.shapes.compactCard,
+            Surface(onClick = { onEdit(tab) }, shape = tokens.shapes.compactCard,
                 color = tokens.colors.surfaceCard, contentColor = tokens.colors.textPrimary) {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),

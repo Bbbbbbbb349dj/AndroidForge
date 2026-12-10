@@ -30,10 +30,13 @@ internal class VlcSubtitleVideoLayout(context: Context) : FrameLayout(context) {
         val rendered = videoRenderSize(vw.toFloat() * sar, vh.toFloat(), width.toFloat(), height.toFloat(), mode, zoom)
         val bounds = if (rendered.width > 0 && rendered.height > 0) RectF((width - rendered.width) / 2, (height - rendered.height) / 2,
             (width + rendered.width) / 2, (height + rendered.height) / 2) else RectF(0f, 0f, width.toFloat(), height.toFloat())
-        val safe = androidSubtitleVisibleRect(this, bounds)
+        val safe = androidSubtitleVisibleRect(this)
         val density = resources.displayMetrics.density
         val margin = style.appearance.bottomMarginDp * density + safe.height() * (.0533f + style.bottomOffset / 1000f)
         val bottom = minOf(safe.bottom - margin, height - controlsBottomPx.toFloat()).coerceAtLeast(safe.top + 1)
+        val side = style.appearance.horizontalMarginDp * density
+        safe.left = (safe.left + side).coerceAtMost(safe.right - 1)
+        safe.right = (safe.right - side).coerceAtLeast(safe.left + 1)
         val textWidth = safe.width().roundToInt().coerceAtLeast(1)
         val textHeight = (bottom - safe.top).roundToInt().coerceAtLeast(1)
         val outputWidth = if (vw > 0) (rendered.width * videoWidth / vw).roundToInt().coerceAtLeast(1) else width
@@ -47,6 +50,8 @@ internal class VlcSubtitleVideoLayout(context: Context) : FrameLayout(context) {
         }
         // VLC renders its subpicture in window coordinates. The video surface is independently
         // sized from decoded pixels; changing subtitle bounds cannot resize the video surface.
+        RenderingDiagnostics.video("VLC", mode, width, height, videoWidth, videoHeight, sar, null, outputWidth.toFloat(), outputHeight.toFloat())
+        RenderingDiagnostics.subtitles("VLC", "libVLC native subpicture", textWidth.toFloat(), textHeight.toFloat(), margin)
         onSubtitleWindow(textWidth, textHeight)
     }
 }

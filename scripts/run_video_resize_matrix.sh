@@ -8,7 +8,6 @@ capture() {
   adb shell dumpsys activity exit-info com.nuviodebug.com > playback-renderer-evidence/resize-exit-info.txt 2>&1 || true
   for engine in ExoPlayer VLC Libmpv AndroidNative; do
     adb exec-out run-as com.nuviodebug.com cat "cache/resize-$engine.jsonl" > "playback-renderer-evidence/resize-$engine.jsonl" 2>/dev/null || true
-    adb exec-out run-as com.nuviodebug.com cat "cache/resize-diagnostic-$engine.jsonl" > "playback-renderer-evidence/resize-diagnostic-$engine.jsonl" 2>/dev/null || true
   done
 }
 trap capture EXIT

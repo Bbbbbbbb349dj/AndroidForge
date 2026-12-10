@@ -112,21 +112,9 @@ internal actual object CloudStreamExtensionConfigBridge {
         )
     }
 
-    /** Persist discovered capability, never load a disabled extension merely to draw its row. */
-    actual suspend fun supportsConfiguration(plugin: CloudStreamPluginItem): Boolean = withContext(Dispatchers.IO) {
-        if (!plugin.isInstalled || !plugin.verified || !plugin.compatibility.isRunnable) return@withContext false
-        val ctx = CloudStreamPlatformRuntime.currentAppContext() ?: return@withContext false
-        val prefs = ctx.getSharedPreferences("nuvio_cloudstream_config_capabilities", Context.MODE_PRIVATE)
-        val key = "${plugin.metadata.id.value}:${plugin.installedVersion}:${plugin.installedFileHash}"
-        if (prefs.contains(key)) return@withContext prefs.getBoolean(key, false)
-        if (!plugin.enabled) return@withContext false
-        // inspect may initialize a trusted enabled extension, just as opening its details does.
-        val snapshot = inspect(plugin).getOrNull()
-        val current = CloudStreamRepository.uiState.value.plugins.firstOrNull { it.metadata.id == plugin.metadata.id }
-        if (current?.enabled != true) CloudStreamPlatformRuntime.unload(plugin.metadata.id.value)
-        if (snapshot == null) return@withContext false
-        snapshot.hasConfiguration.also { prefs.edit().putBoolean(key, it).apply() }
-    }
+    /** The inline gear represents ONLY a registered extension-native settings callback. */
+    actual suspend fun supportsConfiguration(plugin: CloudStreamPluginItem): Boolean =
+        CloudStreamPlatformRuntime.hasNativeSettings(plugin)
 
     actual suspend fun inspect(plugin: CloudStreamPluginItem): Result<CloudStreamPluginConfigSnapshot> =
         withContext(Dispatchers.IO) {

@@ -95,7 +95,7 @@ private class VlcPlaybackSession(
     private val requestKey: String?, private val initialHandled: (String, Boolean) -> Unit,
     private val error: (String?) -> Unit,
 ) : PlayerEngineController {
-    private val lib = LibVLC(context.applicationContext, arrayListOf("--no-video-title-show", "--no-osd", "--stats"))
+    private val lib = LibVLC(context.applicationContext, arrayListOf("--no-video-title-show", "--no-osd", "--stats", "--freetype-fontsize=${(PlayerSettingsRepository.uiState.value.subtitleStyle.fontSizeSp * context.resources.displayMetrics.scaledDensity).toInt()}"))
     private val player = MediaPlayer(lib)
     private val progress = PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime)
     private var media: Media? = null
@@ -173,6 +173,8 @@ private class VlcPlaybackSession(
         val vout = player.vlcVout
         vout.setVideoView(layout.video)
         vout.setSubtitlesView(layout.subtitles)
+        player.setScale(0f)
+        player.setAspectRatio(null)
         vout.attachViews(object : IVLCVout.OnNewVideoLayoutListener {
             override fun onNewVideoLayout(vlcVout: IVLCVout, width: Int, height: Int,
                 visibleWidth: Int, visibleHeight: Int, sarNum: Int, sarDen: Int) {

@@ -2038,7 +2038,7 @@ jobs:
         fingerprints = certificate_fingerprints(text)
         assert len(fingerprints) == 1, 'Exactly one signing certificate is required'
         fingerprint = next(iter(fingerprints))
-        assert fingerprint != '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328'
+        assert fingerprint != '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357349b435647c72ecc328'
         if Path('docs/releases/recovery-signer.json').exists():
             assert fingerprint == json.loads(Path('docs/releases/recovery-signer.json').read_text())['sha256']
         metadata = Path('output/INSTALL_METADATA.txt').read_text()
@@ -2240,7 +2240,7 @@ jobs:
           # The existing v1.31 signing identity must remain upgrade-compatible.
           grep -Fx 'Number of signers: 1' output/SIGNATURE.txt
           if [[ "$RECOVERY_APK" != true ]]; then
-            grep -qi 'certificate SHA-256 digest: 2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328' output/SIGNATURE.txt
+            grep -qi 'certificate SHA-256 digest: 2889c9fbd51510cacb65f870abce2cb625fdbbd75c357349b435647c72ecc328' output/SIGNATURE.txt
           else
             test -s output/RECOVERY_SIGNING_BACKUP.cms
           fi
@@ -2268,7 +2268,7 @@ jobs:
               assert actual == signing['sha256']
               if Path('docs/releases/recovery-signer.json').exists():
                   assert actual == json.loads(Path('docs/releases/recovery-signer.json').read_text())['sha256']
-              assert actual != '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357348b435647c72ecc328'
+              assert actual != '2889c9fbd51510cacb65f870abce2cb625fdbbd75c357349b435647c72ecc328'
               assert Path('output/RECOVERY_SIGNING_BACKUP.cms').stat().st_size > 0
           with zipfile.ZipFile('output/Nuvio-Enhanced-v1.32-source.zip') as source:
               config = source.read('iosApp/Configuration/Version.xcconfig').decode()

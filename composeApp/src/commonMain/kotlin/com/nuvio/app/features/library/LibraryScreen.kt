@@ -703,7 +703,7 @@ fun LibraryScreen(
                 )
             }
 
-            val modernInterface = com.nuvio.app.core.ui.isModernInterface
+
             NuvioScreen(
                 modifier = Modifier.fillMaxSize(),
                 horizontalPadding = 0.dp,
@@ -712,15 +712,7 @@ fun LibraryScreen(
                 autoHidesNativeTabBar = true,
             ) {
 
-            if (modernInterface && sourceMode == LibraryViewMode.Saved) {
-                item(key = "modern-library-overview") {
-                    com.nuvio.app.core.ui.ModernPanel(Modifier.padding(horizontal = 20.dp)) {
-                        Text("Your collection", style = MaterialTheme.typography.headlineLarge)
-                        Text("${uiState.items.size} saved titles", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.nuvio.colors.textMuted)
-                    }
-                }
-            }
+
             if (sourceMode == LibraryViewMode.Cloud) {
                 cloudLibraryContent(
                     uiState = cloudUiState,
@@ -1494,8 +1486,7 @@ private fun CloudLibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCloudLibraryRow(item = item, onClick = onClick, modifier = modifier)
-    else OriginalCloudLibraryRow(item = item, onClick = onClick, modifier = modifier)
+    OriginalCloudLibraryRow(item = item, onClick = onClick, modifier = modifier)
 }
 
 @Composable
@@ -1654,8 +1645,7 @@ private fun CloudLibraryFileRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCloudLibraryFileRow(file = file, onClick = onClick, modifier = modifier)
-    else OriginalCloudLibraryFileRow(file = file, onClick = onClick, modifier = modifier)
+    OriginalCloudLibraryFileRow(file = file, onClick = onClick, modifier = modifier)
 }
 
 @Composable
@@ -2424,8 +2414,7 @@ private fun LibraryCalendarInlineLoading() {
 
 @Composable
 private fun LibraryCalendarEmptyState() {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLibraryCalendarEmptyState()
-    else OriginalLibraryCalendarEmptyState()
+    OriginalLibraryCalendarEmptyState()
 }
 
 @Composable
@@ -2467,8 +2456,7 @@ private fun LibraryCalendarCard(
     onToday: () -> Unit,
     onDateSelected: (LibraryCalendarDate) -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLibraryCalendarCard(month = month, monthEventCount = monthEventCount, eventsByDate = eventsByDate, selectedDateIso = selectedDateIso, todayIso = todayIso, onPrevious = onPrevious, onNext = onNext, onToday = onToday, onDateSelected = onDateSelected)
-    else OriginalLibraryCalendarCard(month = month, monthEventCount = monthEventCount, eventsByDate = eventsByDate, selectedDateIso = selectedDateIso, todayIso = todayIso, onPrevious = onPrevious, onNext = onNext, onToday = onToday, onDateSelected = onDateSelected)
+    OriginalLibraryCalendarCard(month = month, monthEventCount = monthEventCount, eventsByDate = eventsByDate, selectedDateIso = selectedDateIso, todayIso = todayIso, onPrevious = onPrevious, onNext = onNext, onToday = onToday, onDateSelected = onDateSelected)
 }
 
 @Composable
@@ -3771,164 +3759,4 @@ internal fun libraryGridColumnCount(isLandscape: Boolean, isTablet: Boolean): In
     isTablet -> 5
     isLandscape -> 6
     else -> 3
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernCloudLibraryRow(
-    item: CloudLibraryItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val playableCount = item.playableFiles.size
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clickable(enabled = playableCount > 0, onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = cloudLibrarySubtitle(item),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = cloudLibraryStatusLine(item),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (playableCount > 0) {
-                    IconButton(onClick = onClick) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(Res.string.action_play),
-                        )
-                    }
-                }
-            }
-            item.progressFraction?.takeIf { it in 0f..0.999f }?.let { progress ->
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernCloudLibraryFileRow(
-    file: CloudLibraryFile,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    com.nuvio.app.core.ui.ModernChoiceRow(file.name,
-        file.sizeBytes?.let { formatCloudBytes(it) }, onClick = onClick, modifier = modifier,
-        trailing = { Icon(Icons.Rounded.PlayArrow, stringResource(Res.string.cloud_library_play_file), tint = MaterialTheme.colorScheme.primary) })
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLibraryCalendarEmptyState() {
-    com.nuvio.app.core.ui.ModernEmptyState(stringResource(Res.string.library_calendar_empty_title),
-        stringResource(Res.string.library_calendar_empty_message))
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLibraryCalendarCard(
-    month: LibraryCalendarMonth,
-    monthEventCount: Int,
-    eventsByDate: Map<String, List<LibraryCalendarEvent>>,
-    selectedDateIso: String?,
-    todayIso: String,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onToday: () -> Unit,
-    onDateSelected: (LibraryCalendarDate) -> Unit,
-) {
-    val swipeModifier = Modifier.pointerInput(month) {
-        var totalDrag = 0f
-        detectHorizontalDragGestures(
-            onDragStart = { totalDrag = 0f },
-            onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
-            onDragEnd = {
-                when {
-                    totalDrag <= -48f -> onNext()
-                    totalDrag >= 48f -> onPrevious()
-                }
-            },
-            onDragCancel = { totalDrag = 0f },
-        )
-    }
-    Surface(
-        modifier = swipeModifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            com.nuvio.app.core.ui.ModernSectionHeading(month.displayTitle,
-                supporting = libraryCalendarReleaseCountText(monthEventCount))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    stringResource(Res.string.library_calendar_previous_month)) }
-                com.nuvio.app.core.ui.ModernTag(stringResource(Res.string.library_calendar_today), false, onToday)
-                IconButton(onClick = onNext) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    stringResource(Res.string.library_calendar_next_month)) }
-            }
-            LibraryCalendarWeekdayHeader()
-            LibraryCalendarMonthGrid(
-                month = month,
-                eventsByDate = eventsByDate,
-                selectedDateIso = selectedDateIso,
-                todayIso = todayIso,
-                onDateSelected = onDateSelected,
-            )
-        }
-    }
 }

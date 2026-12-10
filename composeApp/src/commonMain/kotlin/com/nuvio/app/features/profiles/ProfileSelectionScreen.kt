@@ -431,8 +431,7 @@ private fun ProfileAvatarCard(
     enabled: Boolean,
     onClick: (Offset) -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernProfileAvatarCard(profile = profile, isEditMode = isEditMode, animDelay = animDelay, enabled = enabled, onClick = onClick)
-    else OriginalProfileAvatarCard(profile = profile, isEditMode = isEditMode, animDelay = animDelay, enabled = enabled, onClick = onClick)
+    OriginalProfileAvatarCard(profile = profile, isEditMode = isEditMode, animDelay = animDelay, enabled = enabled, onClick = onClick)
 }
 
 @Composable
@@ -626,8 +625,7 @@ private fun AddProfileCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernAddProfileCard(animDelay = animDelay, enabled = enabled, onClick = onClick)
-    else OriginalAddProfileCard(animDelay = animDelay, enabled = enabled, onClick = onClick)
+    OriginalAddProfileCard(animDelay = animDelay, enabled = enabled, onClick = onClick)
 }
 
 @Composable
@@ -704,68 +702,5 @@ private fun OriginalAddProfileCard(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernProfileAvatarCard(
-    profile: NuvioProfile,
-    isEditMode: Boolean,
-    animDelay: Int,
-    enabled: Boolean,
-    onClick: (Offset) -> Unit,
-) {
-    val avatarColor = remember(profile.avatarColorHex) {
-        parseHexColor(profile.avatarColorHex)
-    }
-    val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
-    val avatarItem = remember(profile.avatarId, avatars) {
-        profile.avatarId?.let { id -> avatars.find { it.id == id } }
-    }
-    val avatarImageUrl = remember(profile.avatarUrl, avatarItem) {
-        profileAvatarImageUrl(profile, avatarItem)
-    }
-
-    val cinematic = com.nuvio.app.core.ui.isCinematicInterface
-    var center by remember { mutableStateOf(Offset.Zero) }
-    Column(Modifier.width(if (cinematic) 180.dp else 144.dp).clip(RoundedCornerShape(if (cinematic) 6.dp else 16.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainer)
-        .clickable(enabled = enabled) { onClick(center) }
-        .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(if (cinematic) 132.dp else 96.dp).clip(RoundedCornerShape(if (cinematic) 4.dp else 16.dp)).background(avatarColor.copy(alpha = .15f))
-            .onGloballyPositioned { c -> center = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) },
-            contentAlignment = Alignment.Center) {
-            if (avatarImageUrl != null) NuvioAsyncImage(avatarImageUrl, profile.name,
-                Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animateIfPossible = true)
-            else Text(profile.name.take(1).uppercase(), style = MaterialTheme.typography.displaySmall, color = avatarColor)
-        }
-        Text(profile.name.ifBlank { stringResource(Res.string.profile_label_number, profile.profileIndex) },
-            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (isEditMode) Icon(Icons.Rounded.Edit, stringResource(Res.string.profile_edit_accessibility), modifier = Modifier.size(18.dp))
-        else if (profile.pinEnabled) Icon(Icons.Rounded.Lock, stringResource(Res.string.profile_locked_accessibility), modifier = Modifier.size(18.dp))
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernAddProfileCard(
-    animDelay: Int,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(Modifier.width(152.dp).clip(RoundedCornerShape(24.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainer)
-        .clickable(enabled = enabled, onClick = onClick).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(104.dp).clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = .08f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
-        }
-        Text(stringResource(Res.string.compose_profile_add_profile), style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

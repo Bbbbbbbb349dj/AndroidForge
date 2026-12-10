@@ -1,7 +1,5 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.features.discovery.discoverySettingsContent
-
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
@@ -884,13 +882,11 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     uiState = posterCardStyleUiState,
                 )
-                SettingsPage.Recommendations -> discoverySettingsContent(isTablet = false, onPosterClick = onPosterClick)
                 SettingsPage.ContentDiscovery -> contentDiscoveryContent(
                     isTablet = false,
                     showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
                     showCloudStreamEntry = AppFeaturePolicy.pluginsEnabled,
                     onAddonsClick = onAddonsClick,
-                    onRecommendationsClick = { onPageChange(SettingsPage.Recommendations) },
                     onPluginsClick = onPluginsClick,
                     onMediaServersClick = { onPageChange(SettingsPage.MediaServers) },
                     onCloudStreamClick = { onPageChange(SettingsPage.CloudStream) },
@@ -1393,13 +1389,11 @@ private fun TabletSettingsScreen(
                         isTablet = true,
                         uiState = posterCardStyleUiState,
                     )
-                    SettingsPage.Recommendations -> discoverySettingsContent(isTablet = true, onPosterClick = onPosterClick)
                     SettingsPage.ContentDiscovery -> contentDiscoveryContent(
                         isTablet = true,
                         showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
                         showCloudStreamEntry = AppFeaturePolicy.pluginsEnabled,
                         onAddonsClick = { openInlinePage(SettingsPage.Addons) },
-                        onRecommendationsClick = { openInlinePage(SettingsPage.Recommendations) },
                         onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
                         onMediaServersClick = { openInlinePage(SettingsPage.MediaServers) },
                         onCloudStreamClick = { openInlinePage(SettingsPage.CloudStream) },

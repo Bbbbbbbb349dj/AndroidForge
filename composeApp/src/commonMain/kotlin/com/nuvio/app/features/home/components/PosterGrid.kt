@@ -2,8 +2,6 @@
 
 package com.nuvio.app.features.home.components
 
-import com.nuvio.app.core.ui.LibraryMembershipBadges
-
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -46,11 +44,11 @@ import com.nuvio.app.features.watching.application.WatchingState
 internal fun rememberPosterGridColumnCount(availableWidth: Dp): Int {
     val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
-    val cinematic = com.nuvio.app.core.ui.isCinematicInterface
-    return remember(availableWidth, windowSize, density, cinematic) {
+
+    return remember(availableWidth, windowSize, density) {
         val windowWidth = with(density) { windowSize.width.toDp() }
         val windowHeight = with(density) { windowSize.height.toDp() }
-        if (cinematic) (availableWidth.value / 164f).toInt().coerceIn(2, 6) else when {
+        when {
             windowWidth <= windowHeight -> posterGridColumnCountForWidth(availableWidth)
             minOf(windowWidth, windowHeight) >= 600.dp -> 7
             else -> 6
@@ -142,9 +140,7 @@ private fun PosterGridTile(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val universalAction = com.nuvio.app.core.ui.posterQuickAction(item, onLongClick)
-    if (com.nuvio.app.core.ui.isModernInterface) ModernPosterGridTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, modifier = modifier, isWatched = isWatched, onClick = onClick, onLongClick = universalAction)
-    else OriginalPosterGridTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, modifier = modifier, isWatched = isWatched, onClick = onClick, onLongClick = universalAction)
+    OriginalPosterGridTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, modifier = modifier, isWatched = isWatched, onClick = onClick, onLongClick = onLongClick)
 }
 
 @Composable
@@ -200,8 +196,6 @@ private fun OriginalPosterGridTile(
                     contentScale = ContentScale.Crop,
                 )
             }
-            LibraryMembershipBadges(
-                com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (!hideLabels) {
@@ -234,82 +228,3 @@ private fun PosterShape.posterGridAspectRatio(): Float =
         PosterShape.Square -> 1f
         PosterShape.Landscape -> 1.78f
     }
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernPosterGridTile(
-    item: MetaPreview,
-    cornerRadiusDp: Int,
-    hideLabels: Boolean,
-    modifier: Modifier = Modifier,
-    isWatched: Boolean = false,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(item.posterShape.posterGridAspectRatio())
-                .clip(RoundedCornerShape(cornerRadiusDp.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .posterCardClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    zoomImageUrl = item.poster,
-                    zoomCornerRadius = cornerRadiusDp.dp,
-                ),
-        ) {
-            if (item.poster != null) {
-                val platformContext = coil3.compose.LocalPlatformContext.current
-                val hasFallback = !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster
-                val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
-                    if (hasFallback) {
-                        coil3.request.ImageRequest.Builder(platformContext)
-                            .data(item.poster)
-                            .memoryCacheKeyExtras(
-                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!)
-                            )
-                            .build()
-                    } else {
-                        item.poster
-                    }
-                }
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = item.name,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            LibraryMembershipBadges(
-                com.nuvio.app.features.library.LibraryContentIdentity(item.id, item.type))
-            NuvioPosterWatchedOverlay(isWatched = isWatched)
-        }
-        if (!hideLabels) {
-            Text(
-                text = item.name,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val detail = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
-            if (detail != null) {
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-    }
-}

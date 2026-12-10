@@ -806,8 +806,7 @@ internal fun CloudStreamPluginCard(
     onMessage: (String) -> Unit,
     onOpenConfig: () -> Unit = {},
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCloudStreamPluginCard(plugin = plugin, securityWarningAccepted = securityWarningAccepted, pinnedSourceIds = pinnedSourceIds, copy = copy, useNuvioSettingsUi = useNuvioSettingsUi, onMessage = onMessage, onOpenConfig = onOpenConfig)
-    else OriginalCloudStreamPluginCard(plugin = plugin, securityWarningAccepted = securityWarningAccepted, pinnedSourceIds = pinnedSourceIds, copy = copy, useNuvioSettingsUi = useNuvioSettingsUi, onMessage = onMessage, onOpenConfig = onOpenConfig)
+    OriginalCloudStreamPluginCard(plugin = plugin, securityWarningAccepted = securityWarningAccepted, pinnedSourceIds = pinnedSourceIds, copy = copy, useNuvioSettingsUi = useNuvioSettingsUi, onMessage = onMessage, onOpenConfig = onOpenConfig)
 }
 
 @Composable
@@ -860,26 +859,13 @@ internal fun OriginalCloudStreamPluginCard(
                 )
                 if (plugin.isInstalled && configurable) {
                     IconButton(
-                        enabled = plugin.enabled && plugin.verified && plugin.compatibility.isRunnable,
+                        enabled = plugin.verified && plugin.compatibility.isRunnable,
                         onClick = {
-                            if (CloudStreamExtensionConfigBridge.isSupported && useNuvioSettingsUi) {
-                                onOpenConfig()
-                            } else {
-                                scope.launch {
-                                    CloudStreamRepository.openPluginSettings(plugin.metadata.id.value)
-                                        .onFailure { error ->
-                                            if (CloudStreamExtensionConfigBridge.isSupported) {
-                                                NuvioToastController.show(
-                                                    "Native CloudStream UI unavailable — opening Nuvio extension settings",
-                                                )
-                                                onOpenConfig()
-                                            } else {
-                                                val errText = error.message
-                                                    ?: "This extension does not provide configurable settings"
-                                                onMessage(errText)
-                                                NuvioToastController.show(errText)
-                                            }
-                                        }
+                            scope.launch {
+                                CloudStreamRepository.openPluginSettings(plugin.metadata.id.value).onFailure { error ->
+                                    val message = "Native extension settings compatibility error: ${error.message ?: error::class.simpleName}"
+                                    onMessage(message)
+                                    NuvioToastController.show(message)
                                 }
                             }
                         },
@@ -1198,8 +1184,7 @@ private fun CloudStreamFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCloudStreamFilterChip(label = label, selected = selected, onClick = onClick)
-    else OriginalCloudStreamFilterChip(label = label, selected = selected, onClick = onClick)
+    OriginalCloudStreamFilterChip(label = label, selected = selected, onClick = onClick)
 }
 
 @Composable
@@ -1259,27 +1244,10 @@ private fun CloudStreamSettingsUiModeSelector(
                 )
             }
             Text(
-                text = "CloudStream UI is the default. Switch to Nuvio UI if an extension's native settings screen doesn't work.",
+                text = "The settings gear opens the installed extension's native CloudStream interface. Only extensions registering a native settings callback show a gear. Compatibility errors are reported without replacing the extension UI.",
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textSecondary,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                NuvioModeSegmentChip(
-                    label = "CloudStream UI (Default)",
-                    selected = !useNuvioSettingsUi,
-                    onClick = { onModeChange(false) },
-                    modifier = Modifier.weight(1f),
-                )
-                NuvioModeSegmentChip(
-                    label = "Nuvio UI",
-                    selected = useNuvioSettingsUi,
-                    onClick = { onModeChange(true) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
     }
 }
@@ -1764,8 +1732,7 @@ private fun InternalSourceRowCard(
     source: CloudStreamInternalSource,
     onToggle: (Boolean) -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernInternalSourceRowCard(source = source, onToggle = onToggle)
-    else OriginalInternalSourceRowCard(source = source, onToggle = onToggle)
+    OriginalInternalSourceRowCard(source = source, onToggle = onToggle)
 }
 
 @Composable
@@ -1864,8 +1831,7 @@ private fun SubProviderConfigCard(
     sub: CloudStreamSubProviderConfig,
     onSave: (enabled: Boolean, overrideUrl: String) -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernSubProviderConfigCard(sub = sub, onSave = onSave)
-    else OriginalSubProviderConfigCard(sub = sub, onSave = onSave)
+    OriginalSubProviderConfigCard(sub = sub, onSave = onSave)
 }
 
 @Composable
@@ -1964,8 +1930,7 @@ private fun PreferenceEntryCard(
     onSave: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernPreferenceEntryCard(entry = entry, onSave = onSave, onDelete = onDelete)
-    else OriginalPreferenceEntryCard(entry = entry, onSave = onSave, onDelete = onDelete)
+    OriginalPreferenceEntryCard(entry = entry, onSave = onSave, onDelete = onDelete)
 }
 
 @Composable
@@ -2058,470 +2023,6 @@ private fun OriginalPreferenceEntryCard(
                             tint = tokens.colors.accent,
                         )
                     }
-                }
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernInternalSourceRowCard(
-    source: CloudStreamInternalSource,
-    onToggle: (Boolean) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = tokens.colors.surfaceCard,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (source.enabled) tokens.colors.borderSubtle else tokens.colors.borderSubtle.copy(alpha = 0.45f),
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (source.canToggle) Modifier.clickable { onToggle(!source.enabled) } else Modifier,
-            ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = source.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (source.enabled) tokens.colors.textPrimary else tokens.colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = tokens.colors.accent.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(4.dp),
-                            )
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                    ) {
-                        Text(
-                            text = source.kind.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.colors.accent,
-                        )
-                    }
-                    if (!source.id.contains("::")) {
-                        Text(
-                            text = source.id,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tokens.colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-            if (source.canToggle) {
-                Switch(
-                    checked = source.enabled,
-                    onCheckedChange = onToggle,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = tokens.colors.onAccent,
-                        checkedTrackColor = tokens.colors.accent,
-                        uncheckedThumbColor = tokens.colors.textSecondary,
-                        uncheckedTrackColor = tokens.colors.surfaceElevated,
-                    ),
-                )
-            } else {
-                Text(
-                    text = "ACTIVE",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tokens.colors.accent,
-                )
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernSubProviderConfigCard(
-    sub: CloudStreamSubProviderConfig,
-    onSave: (enabled: Boolean, overrideUrl: String) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    var urlDraft by remember(sub.apiClassName, sub.overrideMainUrl) {
-        mutableStateOf(sub.overrideMainUrl)
-    }
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = tokens.colors.surfaceCard,
-        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = sub.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tokens.colors.textPrimary,
-                    )
-                    Text(
-                        text = "${sub.lang.uppercase()} • ${sub.defaultMainUrl}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Switch(
-                    checked = sub.enabled,
-                    onCheckedChange = { checked -> onSave(checked, urlDraft) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = tokens.colors.onAccent,
-                        checkedTrackColor = tokens.colors.accent,
-                        uncheckedThumbColor = tokens.colors.textSecondary,
-                        uncheckedTrackColor = tokens.colors.surfaceElevated,
-                    ),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    NuvioInputField(
-                        value = urlDraft,
-                        onValueChange = { urlDraft = it },
-                        placeholder = "Custom domain override (${sub.defaultMainUrl})",
-                    )
-                }
-                IconButton(
-                    onClick = { onSave(sub.enabled, urlDraft) },
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = "Save domain",
-                        tint = tokens.colors.accent,
-                    )
-                }
-                if (urlDraft.isNotBlank()) {
-                    IconButton(
-                        onClick = {
-                            urlDraft = ""
-                            onSave(sub.enabled, "")
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Reset domain",
-                            tint = tokens.colors.textSecondary,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernPreferenceEntryCard(
-    entry: CloudStreamPreferenceEntry,
-    onSave: (String) -> Unit,
-    onDelete: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    var draft by remember(entry.prefFile, entry.key, entry.value) { mutableStateOf(entry.value) }
-    val friendlyTitle = when (entry.key) {
-        "token" -> "FebBox / SuperStream UI Token (token)"
-        "wyzie_key" -> "Wyzie Subtitles API Key (wyzie_key)"
-        "provider_concurrency" -> "Scraper Concurrency (provider_concurrency)"
-        "tmdb_language_code" -> "TMDB Metadata Language (tmdb_language_code)"
-        "streamplay_stremio_saved_links" -> "Stremio Addon Links"
-        else -> entry.key
-    }
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = tokens.colors.surfaceCard,
-        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = friendlyTitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tokens.colors.textPrimary,
-                    )
-                    Text(
-                        text = if (entry.isDiscoveredHint) "Available key (${entry.valueType}) — not set" else "${entry.prefFile} (${entry.valueType})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.colors.textMuted,
-                    )
-                }
-                if (entry.valueType == "boolean") {
-                    Switch(
-                        checked = draft.equals("true", ignoreCase = true),
-                        onCheckedChange = { checked ->
-                            val next = checked.toString()
-                            draft = next
-                            onSave(next)
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = tokens.colors.onAccent,
-                            checkedTrackColor = tokens.colors.accent,
-                            uncheckedThumbColor = tokens.colors.textSecondary,
-                            uncheckedTrackColor = tokens.colors.surfaceElevated,
-                        ),
-                    )
-                }
-                if (!entry.isDiscoveredHint) {
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            imageVector = Icons.Rounded.Delete,
-                            contentDescription = "Delete ${entry.key}",
-                            tint = tokens.colors.danger,
-                        )
-                    }
-                }
-            }
-            if (entry.valueType != "boolean") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        NuvioInputField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            placeholder = "Enter ${entry.key}...",
-                        )
-                    }
-                    IconButton(onClick = { onSave(draft) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = "Save ${entry.key}",
-                            tint = tokens.colors.accent,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernCloudStreamFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    com.nuvio.app.core.ui.ModernTag(label, selected, onClick)
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernCloudStreamPluginCard(
-    plugin: CloudStreamPluginItem,
-    securityWarningAccepted: Boolean,
-    pinnedSourceIds: Set<String>,
-    copy: CloudStreamSettingsCopy,
-    useNuvioSettingsUi: Boolean = false,
-    onMessage: (String) -> Unit,
-    onOpenConfig: () -> Unit = {},
-) {
-    val scope = rememberCoroutineScope()
-    val configurable = rememberExtensionConfigurationAvailable(plugin)
-    val sourceId = remember(plugin.metadata.id.value) { cloudStreamAddonId(plugin.metadata.id.value) }
-    val isPinnedSource = sourceId in pinnedSourceIds
-    com.nuvio.app.core.ui.ModernPanel {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                model = plugin.metadata.iconUrl,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)),
-                contentScale = ContentScale.Crop,
-            )
-            Spacer(Modifier.width(18.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(plugin.metadata.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    plugin.metadata.authors.joinToString().ifBlank { copy.unknownAuthor },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NuvioIconActionButton(
-                    icon = Icons.Rounded.PushPin,
-                    contentDescription = if (isPinnedSource) copy.unpinSource else copy.pinSource,
-                    tint = if (isPinnedSource) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    onClick = {
-                        if (isPinnedSource) {
-                            StreamSourcePreferencesRepository.unpinSource(sourceId)
-                        } else {
-                            StreamSourcePreferencesRepository.pinSource(sourceId, plugin.metadata.name)
-                        }
-                    },
-                )
-                if (plugin.isInstalled && configurable) {
-                    IconButton(
-                        enabled = plugin.enabled && plugin.verified && plugin.compatibility.isRunnable,
-                        onClick = {
-                            if (CloudStreamExtensionConfigBridge.isSupported && useNuvioSettingsUi) {
-                                onOpenConfig()
-                            } else {
-                                scope.launch {
-                                    CloudStreamRepository.openPluginSettings(plugin.metadata.id.value)
-                                        .onFailure { error ->
-                                            if (CloudStreamExtensionConfigBridge.isSupported) {
-                                                NuvioToastController.show(
-                                                    "Native CloudStream UI unavailable — opening Nuvio extension settings",
-                                                )
-                                                onOpenConfig()
-                                            } else {
-                                                val errText = error.message
-                                                    ?: "This extension does not provide configurable settings"
-                                                onMessage(errText)
-                                                NuvioToastController.show(errText)
-                                            }
-                                        }
-                                }
-                            }
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Configure ${plugin.metadata.name}",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Switch(
-                    checked = plugin.enabled,
-                    enabled = plugin.canChangeEnabledState,
-                    onCheckedChange = { CloudStreamRepository.setPluginEnabled(plugin.metadata.id.value, it) },
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            plugin.metadata.description ?: copy.noDescription,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            NuvioInfoBadge(text = copy.currentVersion(plugin.metadata.version))
-            plugin.installedVersion?.let { NuvioInfoBadge(text = copy.installedVersion(it)) }
-            plugin.metadata.language?.let { NuvioInfoBadge(text = it.uppercase()) }
-            plugin.metadata.rawTvTypes.forEach { NuvioInfoBadge(text = it) }
-            NuvioInfoBadge(
-                text = when {
-                    plugin.metadata.fileHash != null && plugin.verified -> copy.sha256Verified
-                    plugin.metadata.fileHash != null -> copy.hashUnverified
-                    plugin.verified -> copy.packageChecked
-                    else -> copy.packageUnchecked
-                },
-            )
-            NuvioInfoBadge(
-                text = when (plugin.compatibility.platformSupport) {
-                    CloudStreamPlatformSupport.AndroidAndIos -> copy.androidAndIosCompatible
-                    CloudStreamPlatformSupport.AndroidOnly -> copy.androidCompatible
-                    CloudStreamPlatformSupport.Unsupported -> copy.runtimeIncompatible
-                },
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = copy.compatibilityReason(plugin.compatibility.platformSupport),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (plugin.compatibility.isRunnable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-        )
-        plugin.errorMessage?.let {
-            Spacer(Modifier.height(6.dp))
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            OutlinedButton(
-                modifier = Modifier.weight(1f),
-                enabled = securityWarningAccepted && !plugin.isInstalling,
-                onClick = {
-                    scope.launch {
-                        val result = if (plugin.hasUpdate) {
-                            CloudStreamRepository.updatePlugin(plugin.metadata.id.value)
-                        } else {
-                            CloudStreamRepository.installPlugin(plugin.metadata.id.value)
-                        }
-                        onMessage(
-                            when (result) {
-                                is CloudStreamInstallResult.Success -> copy.pluginInstalled(result.plugin.metadata.name)
-                                is CloudStreamInstallResult.Error -> result.message.localizedCloudStreamFailure(copy)
-                            },
-                        )
-                    }
-                },
-            ) {
-                Text(
-                    when {
-                        plugin.isInstalling -> copy.downloading
-                        plugin.hasUpdate -> copy.update
-                        plugin.isInstalled -> copy.reinstall
-                        else -> copy.install
-                    },
-                )
-            }
-            if (plugin.isInstalled) {
-                OutlinedButton(
-                    modifier = Modifier.weight(1f),
-                    onClick = { CloudStreamRepository.removePlugin(plugin.metadata.id.value) },
-                ) {
-                    Text(copy.remove)
                 }
             }
         }

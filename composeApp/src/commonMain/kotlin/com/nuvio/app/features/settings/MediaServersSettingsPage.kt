@@ -134,4 +134,3 @@ private fun ServerProvider.addDescription(): String = when (id) {
     SiloProvider.ID -> stringResource(Res.string.silo_add_description)
     else -> stringResource(Res.string.servers_add_description, displayName)
 }
-

@@ -58,6 +58,10 @@ private fun PlayerScreenRuntime.persistComputedVideoHash(enriched: SubtitleReque
 }
 
 internal fun PlayerScreenRuntime.setSubtitleDelay(delayMs: Int) {
+    if (playerController?.playbackEngine == AndroidPlaybackEngine.AndroidNative && delayMs != 0) {
+        com.nuvio.app.core.ui.NuvioToastController.show("Android Native does not support subtitle delay. No delay setting was changed.")
+        return
+    }
     manualSubtitleDelayRevision++ // Pending downloads may attach, but must not restart AutoSync.
     (playerController as? AutoSyncPlayerController)?.cancelForManualSubtitleDelay() // AutoSync hook
     val clamped = delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS)

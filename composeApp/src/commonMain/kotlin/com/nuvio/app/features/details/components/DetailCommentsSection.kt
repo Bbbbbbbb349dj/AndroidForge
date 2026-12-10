@@ -157,8 +157,7 @@ fun DetailCommentsSection(
 
 @Composable
 private fun CommentsHeader() {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCommentsHeader()
-    else OriginalCommentsHeader()
+    OriginalCommentsHeader()
 }
 
 @Composable
@@ -191,8 +190,7 @@ private fun CommentCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCommentCard(review = review, onClick = onClick, modifier = modifier)
-    else OriginalCommentCard(review = review, onClick = onClick, modifier = modifier)
+    OriginalCommentCard(review = review, onClick = onClick, modifier = modifier)
 }
 
 @Composable
@@ -342,8 +340,7 @@ private fun CommentChip(
 
 @Composable
 private fun LoadingCommentCard() {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLoadingCommentCard()
-    else OriginalLoadingCommentCard()
+    OriginalLoadingCommentCard()
 }
 
 @Composable
@@ -360,161 +357,6 @@ private fun OriginalLoadingCommentCard() {
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SkeletonBlock(width = 96.dp, height = 14.dp)
-                Spacer(modifier = Modifier.height(6.dp))
-                SkeletonBlock(modifier = Modifier.fillMaxWidth(), height = 12.dp)
-                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.94f), height = 12.dp)
-                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.68f), height = 12.dp)
-                Spacer(modifier = Modifier.weight(1f))
-                SkeletonBlock(width = 64.dp, height = 10.dp)
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernCommentsHeader() {
-    com.nuvio.app.core.ui.ModernSectionHeading("Reviews & Community Comments",
-        supporting = "Public reviews from TMDB & Trakt • No sign-in required")
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernCommentCard(
-    review: TraktCommentReview,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val uriHandler = LocalUriHandler.current
-    val colorScheme = MaterialTheme.colorScheme
-    val isAmoled = colorScheme.background == Color.Black && colorScheme.surface == Color(0xFF050505)
-    val bodyText = if (review.hasSpoilerContent) {
-        stringResource(Res.string.detail_comments_spoiler_card)
-    } else {
-        review.comment
-    }
-
-    BoxWithConstraints {
-        val isTablet = maxWidth >= 720.dp
-        val cardWidth = if (isTablet) 380.dp else 300.dp
-        val cardHeight = if (isTablet) 240.dp else 224.dp
-
-        Surface(
-            modifier = modifier
-                .width(cardWidth)
-                .height(cardHeight)
-                .clickable(onClick = onClick),
-            shape = RoundedCornerShape(24.dp),
-            color = colorScheme.surfaceContainer,
-            border = androidx.compose.foundation.BorderStroke(1.dp, colorScheme.outlineVariant),
-            tonalElevation = 1.dp,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = review.authorDisplayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.SemiBold,
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CommentChip(text = review.sourceName, highlight = true)
-                    if (review.review) {
-                        CommentChip(text = stringResource(Res.string.detail_comments_badge_review))
-                    } else {
-                        CommentChip(text = "Comment")
-                    }
-                }
-
-                Text(
-                    text = bodyText,
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                    color = if (review.hasSpoilerContent) {
-                        MaterialTheme.nuvio.colors.warning
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 5,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        review.rating?.let { rating ->
-                            Text(
-                                text = stringResource(Res.string.detail_comments_badge_rating, rating),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                maxLines = 1,
-                            )
-                        }
-                        if (review.sourceName == "Trakt" || review.likes > 0) {
-                            Text(
-                                text = stringResource(Res.string.detail_comments_likes, review.likes),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    review.sourceUrl?.let { url ->
-                        Text(
-                            text = "Source ↗",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { runCatching { uriHandler.openUri(url) } }
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLoadingCommentCard() {
-    BoxWithConstraints {
-        val isTablet = maxWidth >= 720.dp
-        val cardWidth = if (isTablet) 340.dp else 300.dp
-        val cardHeight = if (isTablet) 210.dp else 224.dp
-
-        Surface(
-            modifier = Modifier.width(cardWidth).height(cardHeight),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SkeletonBlock(width = 96.dp, height = 14.dp)

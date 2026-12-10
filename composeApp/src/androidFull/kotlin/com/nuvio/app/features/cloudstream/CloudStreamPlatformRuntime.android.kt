@@ -107,8 +107,9 @@ internal actual object CloudStreamPlatformRuntime {
             var loadedNow = false
             val loadedPlugin = loadMutex.withLock {
                 synchronized(loadedLock) {
-                    loaded[plugin.metadata.id.value]
-                        ?: loadPlugin(plugin).also {
+                    loaded[plugin.metadata.id.value]?.takeUnless { it.settingsOnly }.also { existing ->
+                        if (existing == null) loaded.remove(plugin.metadata.id.value)?.unload()
+                    } ?: loadPlugin(plugin).also {
                             loaded[plugin.metadata.id.value] = it
                             loadedNow = true
                         }
@@ -137,37 +138,29 @@ internal actual object CloudStreamPlatformRuntime {
             ?: CommonActivity.activity?.takeUnless { it.isFinishing || it.isDestroyed }
             ?: error("The app activity is not available. Reopen Nuvio and try again.")
         CommonActivity.setActivityInstance(activity)
-        provider(plugin)
-        var loadedPlugin = synchronized(loadedLock) { loaded[plugin.metadata.id.value] }
-            ?: error("CloudStream extension could not be loaded")
-        // Many CloudStream plugins (e.g. StreamPlay) capture `context as AppCompatActivity`
-        // inside `load(context)` and later call `activity.supportFragmentManager` inside
-        // `openSettings`. If the plugin loaded before the current Activity existed or after
-        // an Activity recreation, reload it once bound to the live Activity.
-        if (loadedPlugin.boundActivity?.get() !== activity) {
-            loadedPlugin = withContext(Dispatchers.IO) {
-                loadMutex.withLock {
-                    synchronized(loadedLock) {
-                        loaded.remove(plugin.metadata.id.value)?.unload()
-                        loadPlugin(plugin).also { loaded[plugin.metadata.id.value] = it }
-                    }
-                }
-            }
-        }
+        val loadedPlugin = settingsPlugin(plugin, activity)
         val configurablePlugin = loadedPlugin.instance as? Plugin
             ?: error("This extension does not expose a settings screen")
         val openSettings = configurablePlugin.openSettings
             ?: error("This extension does not provide configurable settings")
         withContext(Dispatchers.Main.immediate) {
             CommonActivity.setActivityInstance(activity)
-            openSettings.invoke(activity)
+            check(!activity.isFinishing && !activity.isDestroyed) { "The settings Activity was closed; reopen settings." }
+            val thread = Thread.currentThread()
+            val previousLoader = thread.contextClassLoader
+            try {
+                thread.contextClassLoader = configurablePlugin.javaClass.classLoader
+                openSettings.invoke(activity)
+            } finally {
+                thread.contextClassLoader = previousLoader
+            }
         }
         RuntimeDiagnostics.recordLog("CloudStream plugin-settings-opened id=${plugin.metadata.id.value}")
     }.onFailure { error ->
         RuntimeDiagnostics.recordLog(
             "CloudStream plugin-settings-failure id=${plugin.metadata.id.value} error=${error.message?.take(180)}",
         )
-        log.w(error) { "Could not open CloudStream settings for ${plugin.metadata.internalName}" }
+        log.w(error) { "Could not open CloudStream native settings for ${plugin.metadata.internalName}; cause=${error.javaClass.name}" }
     }
 
     actual suspend fun registerNativeRepository(url: String, name: String, iconUrl: String?) {
@@ -283,6 +276,28 @@ internal actual object CloudStreamPlatformRuntime {
         )
     }
 
+    /** Settings use the extension's own instance/resources/preferences, even while disabled.
+     * Disabled providers are removed from global registries and never exposed to source lookup. */
+    private suspend fun settingsPlugin(item: CloudStreamPluginItem, activity: Activity): LoadedPlugin =
+        withContext(Dispatchers.Main.immediate) {
+            loadMutex.withLock {
+                val existing = synchronized(loadedLock) { loaded[item.metadata.id.value] }
+                if (existing != null && existing.boundActivity?.get() === activity) return@withLock existing
+                existing?.unload()
+                val next = loadPlugin(item, settingsOnly = !item.enabled)
+                synchronized(loadedLock) { loaded[item.metadata.id.value] = next }
+                next
+            }
+        }
+
+    internal suspend fun hasNativeSettings(item: CloudStreamPluginItem): Boolean {
+        if (!item.isInstalled || !item.verified || !item.compatibility.isRunnable) return false
+        val activity = activityReference?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+            ?: CommonActivity.activity?.takeUnless { it.isFinishing || it.isDestroyed } ?: return false
+        return runCatching { (settingsPlugin(item, activity).instance as? Plugin)?.openSettings != null }
+            .onFailure { log.w(it) { "Native settings capability unavailable for ${item.metadata.internalName}" } }.getOrDefault(false)
+    }
+
     actual fun clear() {
         val plugins = synchronized(loadedLock) {
             loaded.values.toList().also {
@@ -295,7 +310,7 @@ internal actual object CloudStreamPlatformRuntime {
         PluginManager.clear()
     }
 
-    private fun loadPlugin(item: CloudStreamPluginItem): LoadedPlugin {
+    private fun loadPlugin(item: CloudStreamPluginItem, settingsOnly: Boolean = false): LoadedPlugin {
         val context = requireNotNull(getContext()) { "CloudStream Android runtime is not initialized" }
         prepareHostContext(context)
         val filePath = requireNotNull(CloudStreamPlatformStorage.packagePath(item.metadata.id.storageKey)) {
@@ -349,7 +364,7 @@ internal actual object CloudStreamPlatformRuntime {
         applyHostCompatibilityDefaults(pluginClassName)
         if (manifest.requiresResources || hasBundledResources) {
             runCatching { instance.attachResources(pluginHostContext, file) }
-                .onFailure { err -> log.w(err) { "Failed attaching plugin resources for ${item.metadata.internalName}" } }
+                .getOrElse { err -> throw IllegalStateException("Native extension resources could not be loaded: ${item.metadata.internalName}", err) }
         }
 
         val providersBefore = APIHolder.allProviders.toSet()
@@ -368,17 +383,7 @@ internal actual object CloudStreamPlatformRuntime {
             log.i { "[CS-DYN] plugin-load-start id=" + item.metadata.id.value }
             RuntimeDiagnostics.recordLog("CloudStream plugin-load-start id=" + item.metadata.id.value)
             if (instance is Plugin) {
-                try {
-                    instance.load(pluginHostContext)
-                } catch (castOrUiError: Throwable) {
-                    if (pluginHostContext !== identityContext) {
-                        APIHolder.allProviders.removeAll { it !in providersBefore }
-                        extractorApis.removeAll { it !in extractorsBefore }
-                        instance.load(identityContext)
-                    } else {
-                        throw castOrUiError
-                    }
-                }
+                instance.load(pluginHostContext)
             } else {
                 instance.load()
             }
@@ -403,7 +408,12 @@ internal actual object CloudStreamPlatformRuntime {
                 "Loaded ${item.metadata.internalName}: ${providers.size} provider(s), " +
                     "${registeredExtractors.size} extractor(s)"
             }
+            if (settingsOnly) {
+                APIHolder.allProviders.removeAll(providers.toSet())
+                extractorApis.removeAll(registeredExtractors.toSet())
+            }
             return LoadedPlugin(
+                settingsOnly = settingsOnly,
                 id = item.metadata.id.value,
                 path = file.absolutePath,
                 context = pluginHostContext,
@@ -593,6 +603,7 @@ internal actual object CloudStreamPlatformRuntime {
     private const val CINESTREAM_SIMKL_PROVIDER_KEY = "ProviderSimkl"
 
     private data class LoadedPlugin(
+        val settingsOnly: Boolean = false,
         val id: String,
         val path: String,
         @Suppress("unused") val context: Context,

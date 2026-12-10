@@ -58,4 +58,3 @@ suspend fun httpGetBytesWithHeaders(
     followRedirects = true,
     maxResponseBodyBytes = maxResponseBodyBytes,
 ).bodyBytes
-

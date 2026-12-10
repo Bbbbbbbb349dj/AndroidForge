@@ -88,16 +88,16 @@ internal object SkipIntroApi {
                 headers = headers,
                 body = "{}"
             )
-            
+
             // 400 means Auth passed but payload was empty/invalid -> Key is Valid
             if (response.status == 400) return true
-            
+
             // 200/201 would also mean valid (though unexpected with empty body)
             if (response.status == 200 || response.status == 201) return true
-            
+
             // Explicitly handle auth failures
             if (response.status == 401 || response.status == 403) return false
-            
+
             false
         } catch (error: CancellationException) {
             throw error

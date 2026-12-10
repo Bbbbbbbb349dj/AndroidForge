@@ -98,4 +98,3 @@ private fun sha256(input: ByteArray): ByteArray {
 }
 
 private fun Int.rotateRight(bits: Int): Int = (this ushr bits) or (this shl (32 - bits))
-

@@ -87,8 +87,6 @@ import com.nuvio.app.core.ui.labelRes
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch
-import nuvio.composeapp.generated.resources.library_badges_setting_title
-import nuvio.composeapp.generated.resources.library_badges_setting_description
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cd_selected
 import nuvio.composeapp.generated.resources.collections_header
@@ -165,7 +163,6 @@ internal fun LazyListScope.appearanceSettingsContent(
     onContinueWatchingClick: () -> Unit,
     onPosterCustomizationClick: () -> Unit,
 ) {
-    item { InterfaceStyleSettings(isTablet = isTablet) }
     item { PlayerControlThemeSettings(isTablet = isTablet) }
     item {
         val customFirst by remember { ThemeSettingsRepository.customThemeFirstColor }.collectAsState()
@@ -309,18 +306,6 @@ internal fun LazyListScope.appearanceSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                val badgeSettings by remember {
-                    LibraryDisplaySettingsRepository.ensureLoaded()
-                    LibraryDisplaySettingsRepository.uiState
-                }.collectAsStateWithLifecycle()
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.library_badges_setting_title),
-                    description = stringResource(Res.string.library_badges_setting_description),
-                    checked = badgeSettings.showLibraryBadges,
-                    isTablet = isTablet,
-                    onCheckedChange = LibraryDisplaySettingsRepository::setShowLibraryBadges,
-                )
-                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_appearance_amoled_black),
                     description = stringResource(Res.string.settings_appearance_amoled_description),

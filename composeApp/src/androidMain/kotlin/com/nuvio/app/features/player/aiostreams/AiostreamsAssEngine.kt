@@ -349,9 +349,12 @@ internal class AiostreamsAssEngine(
     private fun measureStage(view: PlayerView) {
         val frame = view.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
         if (view.width <= 0 || view.height <= 0 || frame.width <= 0 || frame.height <= 0) return
-        val visible = androidSubtitleVisibleRect(view, subtitleRenderedChildBounds(frame, view))
+        val visible = androidSubtitleVisibleRect(view)
         val margin = style.appearance.bottomMarginDp * view.resources.displayMetrics.density + visible.height() * (.0533f + style.bottomOffset / 1000f)
         visible.bottom = minOf(visible.bottom - margin, view.height - bottomClearancePx.toFloat()).coerceAtLeast(visible.top + 1)
+        val side = style.appearance.horizontalMarginDp * view.resources.displayMetrics.density
+        visible.left = (visible.left + side).coerceAtMost(visible.right - 1)
+        visible.right = (visible.right - side).coerceAtLeast(visible.left + 1)
         val video = Rect(visible.left.roundToInt(), visible.top.roundToInt(), visible.right.roundToInt(), visible.bottom.roundToInt())
         if (layout.stageWidth == view.width && layout.stageHeight == view.height && layout.video == video) return
         layout = layout.copy(stageWidth = view.width, stageHeight = view.height, video = video)

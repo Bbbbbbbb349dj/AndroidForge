@@ -2,8 +2,6 @@
 
 package com.nuvio.app.features.details.components
 
-import com.nuvio.app.core.ui.LibraryMembershipBadges
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -259,8 +257,7 @@ fun TabletDetailHero(
     onHeightChanged: (Int) -> Unit,
     actions: (@Composable () -> Unit)?,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernTabletDetailHero(meta = meta, showOverview = showOverview, showOverallRatings = showOverallRatings, isMdbListActive = isMdbListActive, horizontalPadding = horizontalPadding, viewportHeight = viewportHeight, heroTrailerSourceUrl = heroTrailerSourceUrl, heroTrailerReady = heroTrailerReady, heroTrailerMuted = heroTrailerMuted, onHeroTrailerMuteToggle = onHeroTrailerMuteToggle, onHeightChanged = onHeightChanged, actions = actions)
-    else OriginalTabletDetailHero(meta = meta, showOverview = showOverview, showOverallRatings = showOverallRatings, isMdbListActive = isMdbListActive, horizontalPadding = horizontalPadding, viewportHeight = viewportHeight, heroTrailerSourceUrl = heroTrailerSourceUrl, heroTrailerReady = heroTrailerReady, heroTrailerMuted = heroTrailerMuted, onHeroTrailerMuteToggle = onHeroTrailerMuteToggle, onHeightChanged = onHeightChanged, actions = actions)
+    OriginalTabletDetailHero(meta = meta, showOverview = showOverview, showOverallRatings = showOverallRatings, isMdbListActive = isMdbListActive, horizontalPadding = horizontalPadding, viewportHeight = viewportHeight, heroTrailerSourceUrl = heroTrailerSourceUrl, heroTrailerReady = heroTrailerReady, heroTrailerMuted = heroTrailerMuted, onHeroTrailerMuteToggle = onHeroTrailerMuteToggle, onHeightChanged = onHeightChanged, actions = actions)
 }
 
 @Composable
@@ -296,9 +293,6 @@ fun OriginalTabletDetailHero(
             .heightIn(min = heroMinHeight)
             .onSizeChanged { onHeightChanged(it.height) },
     ) {
-        LibraryMembershipBadges(
-            com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type),
-            Modifier.padding(top = 72.dp, start = 24.dp))
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -469,165 +463,3 @@ private fun TabletHeroMetaRow(meta: MetaDetails, showImdbRating: Boolean) {
 private val TabletHeroHeight = 660.dp
 private val TabletHeroTopInset = 96.dp
 private const val BackdropVerticalBias = -0.6f
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernTabletDetailHero(
-    meta: MetaDetails,
-    showOverview: Boolean,
-    showOverallRatings: Boolean,
-    isMdbListActive: Boolean,
-    horizontalPadding: Dp,
-    viewportHeight: Dp,
-    heroTrailerSourceUrl: String?,
-    heroTrailerReady: Boolean,
-    heroTrailerMuted: Boolean,
-    onHeroTrailerMuteToggle: () -> Unit,
-    onHeightChanged: (Int) -> Unit,
-    actions: (@Composable () -> Unit)?,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val space = NuvioTokens.Space
-    val trailerAlpha by animateFloatAsState(
-        targetValue = if (heroTrailerReady) 1f else 0f,
-        animationSpec = tween(durationMillis = NuvioTokens.Motion.sheetEnterMillis),
-        label = "tablet_detail_hero_controls_alpha",
-    )
-    var logoLoadError by remember(meta.id, meta.logo) { mutableStateOf(false) }
-    val logoUrl = meta.logo?.takeIf { it.isNotBlank() }
-    val heroMinHeight = if (viewportHeight > 0.dp) (viewportHeight * .82f).coerceAtLeast(420.dp) else TabletHeroHeight
-    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = heroMinHeight)
-            .onSizeChanged { onHeightChanged(it.height) },
-    ) {
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(LocalVerticalBarPadding.current)
-                .fillMaxWidth()
-                .padding(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
-                    top = TabletHeroTopInset,
-                    bottom = bottomInset + space.s24,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            if (!meta.poster.isNullOrBlank()) Box(Modifier.size(156.dp, 234.dp)) {
-                AsyncImage(meta.poster, meta.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                LibraryMembershipBadges(com.nuvio.app.features.library.LibraryContentIdentity(meta.id, meta.type))
-            }
-            Column(Modifier.weight(1f)) {
-
-            if (logoUrl != null && !logoLoadError) {
-                AsyncImage(
-                    model = logoUrl,
-                    contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
-                    modifier = Modifier
-                        .widthIn(max = 560.dp)
-                        .height(120.dp),
-                    alignment = Alignment.CenterStart,
-                    contentScale = ContentScale.Fit,
-                    onError = { logoLoadError = true },
-                )
-            } else {
-                Text(
-                    text = meta.name,
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = NuvioTokens.Type.displayMd,
-                        lineHeight = NuvioTokens.LineHeight.displayMd,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = NuvioTokens.LetterSpacing.none,
-                    ),
-                    color = colorScheme.onBackground,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (showOverview) {
-                Spacer(modifier = Modifier.height(space.s20))
-                TabletHeroMetaRow(meta = meta, showImdbRating = showOverallRatings && !isMdbListActive)
-                AnimatedVisibility(
-                    visible = isMdbListActive && meta.externalRatings.isNotEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    Column {
-                        Spacer(modifier = Modifier.height(space.s12))
-                        Box(modifier = Modifier.widthIn(max = 520.dp)) {
-                            DetailRatingsRow(
-                                ratings = meta.externalRatings,
-                                horizontalScrollPadding = 0.dp,
-                                onClick = null,
-                            )
-                        }
-                    }
-                }
-            }
-            if (meta.genres.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(space.s12))
-                Text(
-                    text = meta.genres.take(4).joinToString(" • "),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = NuvioTokens.Type.bodyMd,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = NuvioTokens.LetterSpacing.none,
-                    ),
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            meta.description?.takeIf { showOverview && it.isNotBlank() }?.let { synopsis ->
-                Spacer(modifier = Modifier.height(space.s16))
-                ExpandableDescription(
-                    text = synopsis,
-                    collapsedMaxLines = 4,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = NuvioTokens.Type.bodyLg,
-                        lineHeight = NuvioTokens.LineHeight.bodyLg,
-                        letterSpacing = NuvioTokens.LetterSpacing.none,
-                    ),
-                )
-            }
-            if (actions != null) {
-                Spacer(modifier = Modifier.height(space.s24))
-                actions()
-            }
-            }
-        }
-
-        if (heroTrailerSourceUrl != null) {
-            Surface(
-                onClick = onHeroTrailerMuteToggle,
-                enabled = heroTrailerReady,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(LocalVerticalBarPadding.current)
-                    .padding(
-                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + space.s8,
-                        end = horizontalPadding,
-                    )
-                    .size(40.dp)
-                    .graphicsLayer { alpha = trailerAlpha },
-                shape = CircleShape,
-                color = colorScheme.surfaceVariant.copy(alpha = 0.82f),
-                contentColor = colorScheme.onSurface,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (heroTrailerMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-    }
-}

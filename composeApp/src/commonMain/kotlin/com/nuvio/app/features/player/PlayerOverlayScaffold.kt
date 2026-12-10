@@ -32,8 +32,7 @@ internal fun PlayerOverlayScaffold(
     contentPadding: PaddingValues = PaddingValues(),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernPlayerOverlayScaffold(visible = visible, onDismiss = onDismiss, modifier = modifier, overlayTint = overlayTint, contentPadding = contentPadding, content = content)
-    else OriginalPlayerOverlayScaffold(visible = visible, onDismiss = onDismiss, modifier = modifier, overlayTint = overlayTint, contentPadding = contentPadding, content = content)
+    OriginalPlayerOverlayScaffold(visible = visible, onDismiss = onDismiss, modifier = modifier, overlayTint = overlayTint, contentPadding = contentPadding, content = content)
 }
 
 @Composable
@@ -72,32 +71,6 @@ internal fun OriginalPlayerOverlayScaffold(
                     .padding(contentPadding),
                 content = content,
             )
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernPlayerOverlayScaffold(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-    overlayTint: Color = Color.Black.copy(alpha = 0.34f),
-    contentPadding: PaddingValues = PaddingValues(),
-    content: @Composable BoxScope.() -> Unit,
-) {
-    PlatformBackHandler(enabled = visible, onBack = onDismiss)
-    AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(140)), modifier = modifier) {
-        ModernPlayerChrome {
-            val outside = remember { MutableInteractionSource() }
-            Box(Modifier.fillMaxSize().background(overlayTint)
-                .clickable(interactionSource = outside, indication = null, onClick = onDismiss)) {
-                Box(Modifier.fillMaxSize().padding(12.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                    .background(com.nuvio.app.core.ui.modernCanvasBrush()).padding(contentPadding), content = content)
-            }
         }
     }
 }

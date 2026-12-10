@@ -100,10 +100,7 @@ private fun SettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) {
-        com.nuvio.app.core.ui.ModernPanel(modifier, content)
-        return
-    }
+
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.card),
@@ -192,8 +189,7 @@ internal fun SettingsSidebarItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernSettingsSidebarItem(label = label, icon = icon, selected = selected, onClick = onClick)
-    else OriginalSettingsSidebarItem(label = label, icon = icon, selected = selected, onClick = onClick)
+    OriginalSettingsSidebarItem(label = label, icon = icon, selected = selected, onClick = onClick)
 }
 
 @Composable
@@ -286,14 +282,7 @@ internal fun SettingsClickableRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    if (com.nuvio.app.core.ui.isModernInterface) {
-        androidx.compose.material3.TextButton(onClick = onClick, enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        }
-        return
-    }
+
     val verticalPadding = if (isTablet) 16.dp else 14.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 
@@ -327,10 +316,7 @@ internal fun SettingsNavigationRow(
     highlighted: Boolean = false,
     onClick: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) {
-        ModernSettingsNavigationRow(title, description, icon, iconPainter, enabled, trailingContent, highlighted, onClick)
-        return
-    }
+
     val tokens = MaterialTheme.nuvio
     val iconSize = if (isTablet) 42.dp else 36.dp
     val verticalPadding = if (isTablet) 16.dp else 14.dp
@@ -415,8 +401,7 @@ internal fun SettingsSwitchRow(
     highlighted: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernSettingsSwitchRow(title = title, description = description, checked = checked, enabled = enabled, isTablet = isTablet, horizontalPadding = horizontalPadding, highlighted = highlighted, onCheckedChange = onCheckedChange)
-    else OriginalSettingsSwitchRow(title = title, description = description, checked = checked, enabled = enabled, isTablet = isTablet, horizontalPadding = horizontalPadding, highlighted = highlighted, onCheckedChange = onCheckedChange)
+    OriginalSettingsSwitchRow(title = title, description = description, checked = checked, enabled = enabled, isTablet = isTablet, horizontalPadding = horizontalPadding, highlighted = highlighted, onCheckedChange = onCheckedChange)
 }
 
 @Composable
@@ -527,8 +512,7 @@ internal fun SettingsChipRow(
     footer: String? = null,
     chips: @Composable FlowRowScope.() -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernSettingsChipRow(title = title, description = description, isTablet = isTablet, footer = footer, chips = chips)
-    else OriginalSettingsChipRow(title = title, description = description, isTablet = isTablet, footer = footer, chips = chips)
+    OriginalSettingsChipRow(title = title, description = description, isTablet = isTablet, footer = footer, chips = chips)
 }
 
 @Composable
@@ -589,8 +573,7 @@ internal fun HomescreenCatalogRow(
     dragHandleScope: ReorderableCollectionItemScope,
     onPinnedDragAttempt: () -> Unit = {},
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernHomescreenCatalogRow(item = item, isTablet = isTablet, expanded = expanded, onExpandedChange = onExpandedChange, onTitleChange = onTitleChange, onEnabledChange = onEnabledChange, onRowPlacementChange = onRowPlacementChange, dragHandleScope = dragHandleScope, onPinnedDragAttempt = onPinnedDragAttempt)
-    else OriginalHomescreenCatalogRow(item = item, isTablet = isTablet, expanded = expanded, onExpandedChange = onExpandedChange, onTitleChange = onTitleChange, onEnabledChange = onEnabledChange, onRowPlacementChange = onRowPlacementChange, dragHandleScope = dragHandleScope, onPinnedDragAttempt = onPinnedDragAttempt)
+    OriginalHomescreenCatalogRow(item = item, isTablet = isTablet, expanded = expanded, onExpandedChange = onExpandedChange, onTitleChange = onTitleChange, onEnabledChange = onEnabledChange, onRowPlacementChange = onRowPlacementChange, dragHandleScope = dragHandleScope, onPinnedDragAttempt = onPinnedDragAttempt)
 }
 
 @Composable
@@ -632,269 +615,6 @@ internal fun OriginalHomescreenCatalogRow(
                 Text(
                     text = item.displayTitle,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = tokens.colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = if (item.isCollection) {
-                        stringResource(Res.string.settings_homescreen_collection_with_addon, item.addonName)
-                    } else {
-                        item.addonName
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.textMuted,
-                )
-                Text(
-                    text = buildString {
-                        append(
-                            if (item.enabled) {
-                                stringResource(Res.string.settings_homescreen_visible)
-                            } else {
-                                stringResource(Res.string.settings_homescreen_hidden)
-                            },
-                        )
-                        when {
-                            item.isPinnedToTop || item.rowPlacement == HomeCatalogRowPlacement.PINNED_TOP -> {
-                                append(" • ")
-                                append(stringResource(Res.string.settings_homescreen_pinned_to_top))
-                            }
-                            item.rowPlacement == HomeCatalogRowPlacement.PINNED_BOTTOM -> {
-                                append(" • ")
-                                append(stringResource(Res.string.settings_homescreen_pinned_to_bottom))
-                            }
-                        }
-                        if (!item.isCollection) {
-                            append(" • ")
-                            append(
-                                if (item.heroSourceEnabled) {
-                                    stringResource(Res.string.settings_homescreen_hero_source)
-                                } else {
-                                    stringResource(Res.string.settings_homescreen_not_in_hero)
-                                },
-                            )
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textMuted,
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Switch(
-                    checked = item.enabled,
-                    onCheckedChange = onEnabledChange,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = tokens.colors.onAccent,
-                        checkedTrackColor = tokens.colors.accent,
-                        uncheckedThumbColor = tokens.colors.textMuted,
-                        uncheckedTrackColor = tokens.colors.borderDefault,
-                    ),
-                )
-                if (item.isPinnedToTop) {
-                    IconButton(
-                        onClick = onPinnedDragAttempt,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = stringResource(Res.string.settings_homescreen_pinned),
-                            tint = tokens.colors.textMuted.copy(alpha = tokens.opacity.medium),
-                        )
-                    }
-                } else {
-                    IconButton(
-                        modifier = with(dragHandleScope) {
-                            Modifier.draggableHandle(
-                                onDragStarted = {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                },
-                                onDragStopped = {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                            )
-                        },
-                        onClick = {},
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Menu,
-                            contentDescription = stringResource(Res.string.settings_homescreen_reorder),
-                            tint = tokens.colors.textMuted,
-                        )
-                    }
-                }
-            }
-        }
-
-        AnimatedVisibility(visible = expanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!item.isCollection) {
-                    OutlinedTextField(
-                        value = item.customTitle, onValueChange = onTitleChange,
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(stringResource(Res.string.settings_homescreen_display_name)) },
-                        placeholder = { Text(item.defaultTitle) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = tokens.colors.borderFocus.copy(alpha = tokens.opacity.strong),
-                            unfocusedBorderColor = tokens.colors.borderDefault.copy(alpha = tokens.opacity.medium),
-                            focusedContainerColor = tokens.colors.surface, unfocusedContainerColor = tokens.colors.surface,
-                            disabledContainerColor = tokens.colors.surface,
-                        ),
-                    )
-                }
-                Text(
-                    stringResource(Res.string.settings_homescreen_home_placement),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = tokens.colors.textMuted,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = { onRowPlacementChange(HomeCatalogRowPlacement.NORMAL) },
-                        enabled = item.rowPlacement != HomeCatalogRowPlacement.NORMAL,
-                    ) {
-                        Text(stringResource(Res.string.settings_homescreen_placement_default))
-                    }
-                    TextButton(
-                        onClick = { onRowPlacementChange(HomeCatalogRowPlacement.PINNED_TOP) },
-                        enabled = item.rowPlacement != HomeCatalogRowPlacement.PINNED_TOP && !item.isPinnedToTop,
-                    ) {
-                        Text(stringResource(Res.string.settings_homescreen_pin_top))
-                    }
-                    TextButton(
-                        onClick = { onRowPlacementChange(HomeCatalogRowPlacement.PINNED_BOTTOM) },
-                        enabled = item.rowPlacement != HomeCatalogRowPlacement.PINNED_BOTTOM && !item.isPinnedToTop,
-                    ) {
-                        Text(stringResource(Res.string.settings_homescreen_pin_bottom))
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-
-@Composable
-private fun ModernSettingsNavigationRow(title: String, description: String?, icon: ImageVector?,
-    iconPainter: Painter?, enabled: Boolean, trailingContent: (@Composable RowScope.() -> Unit)?,
-    highlighted: Boolean, onClick: () -> Unit) {
-    val tokens = MaterialTheme.nuvio
-    val cinematic = com.nuvio.app.core.ui.isCinematicInterface
-    Surface(onClick = onClick, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(if (cinematic) 6.dp else 12.dp),
-        color = if (highlighted) tokens.colors.accent.copy(alpha = .1f) else tokens.colors.surface,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-        Column(Modifier.padding(if (cinematic) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!cinematic && icon != null) Icon(icon, null, tint = tokens.colors.accent, modifier = Modifier.size(22.dp))
-                else if (!cinematic && iconPainter != null) Icon(iconPainter, null, tint = tokens.colors.accent, modifier = Modifier.size(22.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f))
-                trailingContent?.invoke(this)
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = tokens.colors.textMuted, modifier = Modifier.size(20.dp))
-            }
-            if (!description.isNullOrBlank()) Text(description, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted)
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernSettingsSwitchRow(
-    title: String,
-    description: String? = null,
-    checked: Boolean,
-    enabled: Boolean = true,
-    isTablet: Boolean,
-    horizontalPadding: Dp = if (isTablet) 20.dp else 16.dp,
-    highlighted: Boolean = false,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    com.nuvio.app.core.ui.ModernChoiceRow(title, description, selected = highlighted,
-        enabled = enabled, onClick = { onCheckedChange(!checked) },
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp), trailing = {
-            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-        })
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernSettingsChipRow(
-    title: String,
-    description: String,
-    isTablet: Boolean,
-    footer: String? = null,
-    chips: @Composable FlowRowScope.() -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        com.nuvio.app.core.ui.ModernSectionHeading(title, supporting = description)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = chips)
-        if (!footer.isNullOrBlank()) Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.textMuted)
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernSettingsSidebarItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    com.nuvio.app.core.ui.ModernChoiceRow(label, selected = selected, onClick = onClick,
-        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), leading = {
-            Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-        })
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernHomescreenCatalogRow(
-    item: HomeCatalogSettingsItem,
-    isTablet: Boolean,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onTitleChange: (String) -> Unit,
-    onEnabledChange: (Boolean) -> Unit,
-    onRowPlacementChange: (HomeCatalogRowPlacement) -> Unit,
-    dragHandleScope: ReorderableCollectionItemScope,
-    onPinnedDragAttempt: () -> Unit = {},
-) {
-    val tokens = MaterialTheme.nuvio
-    val horizontalPadding = if (isTablet) 20.dp else 16.dp
-    val verticalPadding = if (isTablet) 18.dp else 16.dp
-    val hapticFeedback = LocalHapticFeedback.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable { onExpandedChange(!expanded) }
-            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp)
-                    .then(if (isTablet) Modifier.widthIn(max = 560.dp) else Modifier),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = item.displayTitle,
-                    style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,

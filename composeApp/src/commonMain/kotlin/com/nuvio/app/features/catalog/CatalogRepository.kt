@@ -261,7 +261,6 @@ private suspend fun fetchCollectionSourcePage(
     target: CatalogTarget.CollectionSource,
     page: Int,
 ): CatalogPage {
-    val membershipProfile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
     CollectionRepository.initialize()
     val source = CollectionRepository.getCollection(target.collectionId)
         ?.folders
@@ -274,8 +273,6 @@ private suspend fun fetchCollectionSourcePage(
         source.isTmdb -> TmdbCollectionSourceResolver.resolve(source = source, page = page)
         source.isTrakt -> TraktPublicListSourceResolver.resolve(source = source, page = page)
         else -> error(getString(Res.string.catalog_load_failed))
-    }.also { result ->
-        LibraryRepository.recordFolderMemberships(membershipProfile, target.collectionId, target.folderId, source, result.items, reset = page == 1)
     }
 }
 

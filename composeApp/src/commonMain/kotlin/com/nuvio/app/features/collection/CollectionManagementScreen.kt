@@ -279,8 +279,7 @@ private fun CollectionListItem(
     onDelete: () -> Unit,
     dragHandleScope: ReorderableCollectionItemScope,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCollectionListItem(collection = collection, onEdit = onEdit, onDelete = onDelete, dragHandleScope = dragHandleScope)
-    else OriginalCollectionListItem(collection = collection, onEdit = onEdit, onDelete = onDelete, dragHandleScope = dragHandleScope)
+    OriginalCollectionListItem(collection = collection, onEdit = onEdit, onDelete = onDelete, dragHandleScope = dragHandleScope)
 }
 
 @Composable
@@ -429,100 +428,6 @@ private fun ImportDialog(
                 enabled = importText.isNotBlank(),
                 style = DialogButtonStyle.Primary,
             )
-        }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernCollectionListItem(
-    collection: Collection,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    dragHandleScope: ReorderableCollectionItemScope,
-) {
-    val hapticFeedback = LocalHapticFeedback.current
-
-    com.nuvio.app.core.ui.ModernPanel {
-        com.nuvio.app.core.ui.ModernSectionHeading(collection.title)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                val summary = buildString {
-                    append(stringResource(Res.string.collections_folder_count, collection.folders.size))
-                    if (collection.pinToTop) {
-                        append(" · ")
-                        append(stringResource(Res.string.collections_pinned))
-                    }
-                }
-                Text(
-                    text = collection.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                modifier = with(dragHandleScope) {
-                    Modifier.draggableHandle(
-                        onDragStarted = {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                        },
-                        onDragStopped = {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        },
-                    ).size(36.dp)
-                },
-                onClick = {},
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Menu,
-                    contentDescription = stringResource(Res.string.action_reorder),
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            IconButton(
-                onClick = onEdit,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = stringResource(Res.string.action_edit),
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Delete,
-                    contentDescription = stringResource(Res.string.action_delete),
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
         }
     }
 }

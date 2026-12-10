@@ -22,3 +22,10 @@ internal fun videoRenderSize(
     } * zoom
     return VideoRenderSize(videoWidth * scale, videoHeight * scale)
 }
+
+/** Source raster -> intended display pixels. Quarter-turn rotation swaps the SAR-corrected axes. */
+internal fun effectiveVideoSize(width: Float, height: Float, pixelAspect: Float = 1f, rotation: Int = 0): VideoRenderSize {
+    val sar = pixelAspect.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val w = width * sar
+    return if (((rotation % 360) + 360) % 180 == 90) VideoRenderSize(height, w) else VideoRenderSize(w, height)
+}

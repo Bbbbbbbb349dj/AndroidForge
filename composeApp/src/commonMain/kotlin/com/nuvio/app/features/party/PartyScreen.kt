@@ -236,8 +236,7 @@ internal fun PartyPage(
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernPartyPage(onBack = onBack, content = content)
-    else OriginalPartyPage(onBack = onBack, content = content)
+    OriginalPartyPage(onBack = onBack, content = content)
 }
 
 @Composable
@@ -663,37 +662,5 @@ private fun PartyContent(
                 buttonModifier = Modifier.height(52.dp),
             )
         }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernPartyPage(
-    onBack: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(tokens.colors.background).background(com.nuvio.app.core.ui.modernCanvasBrush())
-            .padding(top = tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding)
-            .padding(horizontal = tokens.spacing.screenHorizontal),
-    ) {
-        NuvioScreenHeader(
-            title = stringResource(Res.string.party_title),
-            onBack = onBack,
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .widthIn(max = 720.dp)
-                .fillMaxWidth()
-                .align(Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            content = { com.nuvio.app.core.ui.ModernPanel(content = content) },
-        )
     }
 }

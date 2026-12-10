@@ -58,8 +58,7 @@ internal fun PartyCompanionScreen(onBack: () -> Unit) {
 
 @Composable
 private fun LinkedChat(link: PartyCompanionLink) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernLinkedChat(link = link)
-    else OriginalLinkedChat(link = link)
+    OriginalLinkedChat(link = link)
 }
 
 @Composable
@@ -111,8 +110,7 @@ private fun CompanionError(
     error: PartyCompanionError,
     onBack: () -> Unit,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernCompanionError(error = error, onBack = onBack)
-    else OriginalCompanionError(error = error, onBack = onBack)
+    OriginalCompanionError(error = error, onBack = onBack)
 }
 
 @Composable
@@ -145,93 +143,6 @@ private fun OriginalCompanionError(
             style = MaterialTheme.typography.bodyLarge,
             color = tokens.colors.textPrimary,
             textAlign = TextAlign.Center,
-        )
-        DialogButton(
-            text = stringResource(Res.string.action_back),
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernLinkedChat(link: PartyCompanionLink) {
-    val tokens = MaterialTheme.nuvio
-    val seat = link.seat
-    Column(modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (seat != null) PartyAvatar(member = seat, size = 48.dp)
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.party_companion_chatting_as, seat?.displayName.orEmpty()),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tokens.colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = if (link.reconnecting) stringResource(Res.string.party_reconnecting) else link.media.displayTitle(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (link.reconnecting) tokens.colors.accent else tokens.colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        PartyChatContent(
-            members = link.members,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
-        )
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernCompanionError(
-    error: PartyCompanionError,
-    onBack: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(24.dp),
-        horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.LinkOff,
-            contentDescription = null,
-            tint = tokens.colors.textMuted,
-            modifier = Modifier.size(36.dp),
-        )
-        Text(
-            text = stringResource(
-                when (error) {
-                    PartyCompanionError.SeatLeft -> Res.string.party_companion_seat_left
-                    PartyCompanionError.Ended -> Res.string.party_error_ended
-                },
-            ),
-            modifier = Modifier.widthIn(max = 360.dp),
-            style = MaterialTheme.typography.headlineSmall,
-            color = tokens.colors.textPrimary,
-            textAlign = TextAlign.Start,
         )
         DialogButton(
             text = stringResource(Res.string.action_back),

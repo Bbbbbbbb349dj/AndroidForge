@@ -761,7 +761,6 @@ internal fun PlayerScreenRuntime.switchToLocalPlaylistEpisode(
 }
 
 internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
-    if (automatic && com.nuvio.app.features.discovery.DiscoveryRepository.stored.value.let { it.queueAutoAdvance && it.watchNext.isNotEmpty() }) return
     val nextInfo = nextEpisodeInfo?.takeIf { it.hasAired }
     val localNext = if (nextInfo != null) {
         LocalEpisodePlaylistRegistry.findEpisode(

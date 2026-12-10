@@ -1,59 +1,56 @@
 package com.nuvio.app.features.player
 
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import java.util.WeakHashMap
+import kotlin.math.roundToInt
 
-private data class VideoGeometryState(var mode: PlayerResizeMode = PlayerResizeMode.Fit, var zoom: Float = 1f)
-// UI-thread only. Weak keys do not retain released PlayerViews or playback sessions.
+private data class VideoGeometryState(var mode: PlayerResizeMode = PlayerResizeMode.Fit, var zoom: Float = 1f, var installed: Boolean = false)
 private val videoGeometryStates = WeakHashMap<PlayerView, VideoGeometryState>()
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun PlayerView.applyVideoManualZoom(scale: Float) {
-    videoGeometryStates.getOrPut(this) { VideoGeometryState() }.zoom = scale.coerceIn(.8f, 4f)
-    applyVideoGeometryTransform()
+    videoGeometryStates.getOrPut(this) { VideoGeometryState() }.zoom = scale.takeIf { it.isFinite() }?.coerceIn(.8f, 4f) ?: 1f
+    applyVideoGeometryLayout()
 }
 
+/** One geometry owner. PlayerView still handles decoder/TextureView rotation; its aspect-ratio
+ * frame is in FILL mode so it cannot fit an already calculated rectangle for a second time. */
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun PlayerView.applyVideoGeometryTransform() {
+private fun PlayerView.applyVideoGeometryLayout() {
     val state = videoGeometryStates[this] ?: return
-    val target = findViewById<View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
+    if (width <= 0 || height <= 0) return
+    val frame = findViewById<View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
     val size = player?.videoSize
-    val nativeWidth = (size?.width ?: 0) * (size?.pixelWidthHeightRatio ?: 1f)
-    val nativeHeight = (size?.height ?: 0).toFloat()
-    val originalScale = if (state.mode == PlayerResizeMode.Original && nativeWidth > 0 && nativeHeight > 0 && width > 0 && height > 0) {
-        1f / minOf(width / nativeWidth, height / nativeHeight)
-    } else 1f
-    target.scaleX = originalScale * state.zoom
-    target.scaleY = originalScale * state.zoom
+    val display = effectiveVideoSize((size?.width ?: 0).toFloat(), (size?.height ?: 0).toFloat(),
+        size?.pixelWidthHeightRatio ?: 1f, size?.unappliedRotationDegrees ?: 0)
+    val output = videoRenderSize(display.width, display.height, width.toFloat(), height.toFloat(), state.mode, state.zoom)
+    val w = if (output.width > 0) output.width.roundToInt().coerceAtLeast(1) else width
+    val h = if (output.height > 0) output.height.roundToInt().coerceAtLeast(1) else height
+    frame.scaleX = 1f; frame.scaleY = 1f; frame.translationX = 0f; frame.translationY = 0f
+    val params = frame.layoutParams as? FrameLayout.LayoutParams ?: return
+    if (params.width != w || params.height != h || params.gravity != Gravity.CENTER) {
+        params.width = w; params.height = h; params.gravity = Gravity.CENTER
+        frame.layoutParams = params
+        RenderingDiagnostics.video("Media3", state.mode, width, height, size?.width, size?.height,
+            size?.pixelWidthHeightRatio, size?.unappliedRotationDegrees, w.toFloat(), h.toFloat())
+    }
 }
 
-/** Updates the existing native container, never the player/source/audio/track selection. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun PlayerView.applyVideoResizeMode(mode: PlayerResizeMode, force: Boolean = false) {
     val state = videoGeometryStates.getOrPut(this) { VideoGeometryState() }
-    val changed = state.mode != mode
     state.mode = mode
-    val nativeMode = when (mode) {
-        PlayerResizeMode.Fit, PlayerResizeMode.Original -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-        PlayerResizeMode.Fill -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-        PlayerResizeMode.Zoom -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    if (!state.installed) {
+        state.installed = true
+        // WeakHashMap values hold no View. Listener lives only with its owning view.
+        viewTreeObserver.addOnPreDrawListener { applyVideoGeometryLayout(); true }
     }
-    if (!force && !changed && resizeMode == nativeMode) { applyVideoGeometryTransform(); return }
-    resizeMode = nativeMode
+    if (resizeMode != AspectRatioFrameLayout.RESIZE_MODE_FILL) resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
     clipChildren = true
-    requestLayout()
-    postOnAnimation {
-        if (!isAttachedToWindow || width <= 0 || height <= 0) return@postOnAnimation
-        findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)?.forceLayout()
-        videoSurfaceView?.forceLayout()
-        forceLayout()
-        measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-        layout(left, top, right, bottom)
-        applyVideoGeometryTransform()
-        invalidate()
-    }
+    applyVideoGeometryLayout()
 }

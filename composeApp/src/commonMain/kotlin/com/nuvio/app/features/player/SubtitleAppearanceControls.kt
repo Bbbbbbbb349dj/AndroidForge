@@ -50,6 +50,7 @@ internal fun SubtitleAppearanceControls(
 ) {
     var showFonts by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+        if (LocalPlayerSubtitleVerticalPositionSupported.current) {
         if (supportsAssStyleCustomization) {
             SubtitleToggleControl(
                 stringResource(Res.string.subtitle_customize_ass),
@@ -132,11 +133,24 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(shadowSize = it)))
             }
         }
+        } else Text("VLC uses its native subtitle fonts and authored styles. Live font/style overrides are not exposed by libVLC 3.6.5. Margin controls below affect the native subtitle window.", color = Color.White, style = MaterialTheme.typography.bodySmall)
         SubtitleValueControl("Subtitle bottom margin (dp)", style.appearance.bottomMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
         }
+        SubtitleValueControl("Horizontal margin (dp)", style.appearance.horizontalMarginDp, 0..96, 2) {
+            onStyleChanged(style.copy(appearance = style.appearance.copy(horizontalMarginDp = it)))
+        }
         if (LocalPlayerSubtitleVerticalPositionSupported.current) {
-        SubtitleToggleControl("Override vertical position", style.appearance.verticalPosition >= 0) {
+            SubtitleValueControl("Line spacing (dp, supported text renderers)", style.appearance.lineSpacingDp, 0..24, 1) {
+                onStyleChanged(style.copy(appearance = style.appearance.copy(lineSpacingDp = it)))
+            }
+            SubtitleValueControl("Text alignment", style.appearance.textAlignment, -1..2, 1,
+                display = listOf("Authored", "Left", "Centre", "Right")[style.appearance.textAlignment + 1]) {
+                onStyleChanged(style.copy(appearance = style.appearance.copy(textAlignment = it)))
+            }
+        }
+        if (LocalPlayerSubtitleVerticalPositionSupported.current) {
+            SubtitleToggleControl("Override vertical position", style.appearance.verticalPosition >= 0) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = if (it) 100 else -1)))
         }
         if (style.appearance.verticalPosition >= 0) {

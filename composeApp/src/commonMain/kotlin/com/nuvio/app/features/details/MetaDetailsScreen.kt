@@ -2700,7 +2700,7 @@ private fun ConfiguredMetaSections(
                     }
                     DetailPosterRailSection(
                         title = stringResource(Res.string.details_more_like_this),
-                        items = com.nuvio.app.features.discovery.rememberVisibleRecommendations(meta.moreLikeThis),
+                        items = meta.moreLikeThis,
                         watchedKeys = watchedKeys,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                         showHeader = showHeader,

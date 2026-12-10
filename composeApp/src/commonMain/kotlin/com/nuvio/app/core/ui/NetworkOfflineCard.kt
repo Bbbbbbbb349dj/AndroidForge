@@ -21,8 +21,7 @@ fun NuvioNetworkOfflineCard(
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernNuvioNetworkOfflineCard(condition = condition, modifier = modifier, onRetry = onRetry)
-    else OriginalNuvioNetworkOfflineCard(condition = condition, modifier = modifier, onRetry = onRetry)
+    OriginalNuvioNetworkOfflineCard(condition = condition, modifier = modifier, onRetry = onRetry)
 }
 
 @Composable
@@ -52,17 +51,4 @@ fun OriginalNuvioNetworkOfflineCard(
             )
         }
     }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernNuvioNetworkOfflineCard(
-    condition: NetworkCondition,
-    modifier: Modifier = Modifier,
-    onRetry: (() -> Unit)? = null,
-) {
-    ModernEmptyState(condition.titleForEmptyState(), condition.messageForEmptyState(), modifier,
-        actionLabel = if (onRetry != null) stringResource(Res.string.action_retry) else null,
-        onAction = onRetry)
 }

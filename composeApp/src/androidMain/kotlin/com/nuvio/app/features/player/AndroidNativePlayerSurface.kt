@@ -125,27 +125,31 @@ internal fun AndroidNativePlayerSurface(
             val width = player.videoWidth
             val height = player.videoHeight
             if (width <= 0 || height <= 0 || view.width <= 0 || view.height <= 0) return
-            val rendered = videoRenderSize(width.toFloat(), height.toFloat(), view.width.toFloat(), view.height.toFloat(), selectedResize, manualZoom)
+            val format = player.trackInfo.firstOrNull { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO }?.format
+            fun metadata(key: String): Int? = runCatching { if (format?.containsKey(key) == true) format.getInteger(key) else null }.getOrNull()
+            val sarW = metadata("sar-width")
+            val sarH = metadata("sar-height")
+            val sar = if (sarW != null && sarH != null && sarH > 0) sarW.toFloat() / sarH else 1f
+            val rotation = metadata("rotation-degrees") ?: 0
+            val display = effectiveVideoSize(width.toFloat(), height.toFloat(), sar, rotation)
+            val rendered = videoRenderSize(display.width, display.height, view.width.toFloat(), view.height.toFloat(), selectedResize, manualZoom)
             val matrix = Matrix()
             matrix.setScale(rendered.width / view.width, rendered.height / view.height, view.width / 2f, view.height / 2f)
             view.setTransform(matrix)
+            RenderingDiagnostics.video("Android Native", selectedResize, view.width, view.height, width, height, sar, rotation, rendered.width, rendered.height)
         }
         DisposableEffect(player) {
             player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
             player.setOnPreparedListener {
                 if (!disposed.get()) {
                     prepared = true
+                    player.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT)
                     progress.tracks()
                     nominalVideoRate = player.trackInfo.firstOrNull { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO }?.let {
                         val format = it.format
                         runCatching { format?.getFloat(android.media.MediaFormat.KEY_FRAME_RATE) }.getOrNull()
                             ?: runCatching { format?.getInteger(android.media.MediaFormat.KEY_FRAME_RATE)?.toFloat() }.getOrNull()
                     } ?: 0f
-                    val complexText = player.trackInfo.any { track ->
-                        val mime = runCatching { track.format?.getString(android.media.MediaFormat.KEY_MIME) }.getOrNull().orEmpty()
-                        mime.contains("ssa", true) || mime.contains("ass", true) || mime.contains("pgs", true) || mime.contains("vobsub", true)
-                    }
-                    if (complexText) { fallback(resumeMs, null); return@setOnPreparedListener }
                     if (resumeMs > 0) {
                         if (Build.VERSION.SDK_INT >= 26) player.seekTo(resumeMs, MediaPlayer.SEEK_CLOSEST_SYNC) else player.seekTo(resumeMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                     }
@@ -298,7 +302,10 @@ internal fun AndroidNativePlayerSurface(
                 override fun applySubtitlePreferences(preferredLanguage: String, secondaryPreferredLanguage: String?, useForcedSubtitles: Boolean,
                     autoSelectionApplied: Boolean, hasActiveSubtitle: Boolean, useCustomSubtitles: Boolean) {
                     retainedSubtitlePreferences = NativeSubtitlePreferences(preferredLanguage, secondaryPreferredLanguage, useForcedSubtitles, useCustomSubtitles)
-                    if (!secondaryPreferredLanguage.isNullOrBlank() || useCustomSubtitles) { fallback(position(), null); return }
+                    if (!secondaryPreferredLanguage.isNullOrBlank() || useCustomSubtitles) {
+                        com.nuvio.app.core.ui.NuvioToastController.show("Android Native does not support secondary or addon subtitle composition. Choose a compatible engine manually.")
+                        return
+                    }
                     if (autoSelectionApplied || hasActiveSubtitle || !prepared) return
                     if (preferredLanguage.lowercase() in setOf("none", "off", "disabled")) { clearExternalSubtitle(); return }
                     val forcedOnly = useForcedSubtitles || preferredLanguage.equals(SubtitleLanguageOption.FORCED, true)
@@ -316,12 +323,12 @@ internal fun AndroidNativePlayerSurface(
                     // MediaPlayer does not expose WebVTT/TTML subtitle layouts through OnTimedText.
                     // Keep those on the existing primary renderer, never silently select an invisible track.
                     if (player.trackInfo.getOrNull(index)?.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE) {
-                        fallback(position(), null)
+                        com.nuvio.app.core.ui.NuvioToastController.show("Android Native does not expose this subtitle format. Select Media3 manually to use it.")
                     } else player.selectTrack(index)
                 }
                 override fun setSubtitleUri(url: String) {
                     // Rich sidecars keep the primary renderer's formatting/delay/appearance support.
-                    fallback(position(), url)
+                    com.nuvio.app.core.ui.NuvioToastController.show("External subtitles require a compatible subtitle renderer. Select Media3, VLC or libmpv manually.")
                 }
                 override fun clearExternalSubtitle() {
                     selectedText = -1
@@ -334,7 +341,7 @@ internal fun AndroidNativePlayerSurface(
                 override fun clearExternalSubtitleAndSelect(trackIndex: Int) { clearExternalSubtitle(); selectSubtitleTrack(trackIndex) }
                 override fun setSubtitleDelayMs(delayMs: Int) {
                     subtitleDelay = delayMs
-                    if (delayMs != 0) fallback(position(), null) // Preserve delayed embedded/sidecar rendering via primary engine.
+                    if (delayMs != 0) com.nuvio.app.core.ui.NuvioToastController.show("Android Native timed-text delay is not supported by MediaPlayer; use a compatible engine for delayed subtitles.")
                 }
                 override fun applySubtitleStyle(style: SubtitleStyleState) {
                     retainedSubtitleStyle = style

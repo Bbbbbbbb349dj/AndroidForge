@@ -190,9 +190,6 @@ object ProfileRepository {
     }
 
     fun selectProfile(profileIndex: Int) {
-        com.nuvio.app.features.collection.LocalFolderRepository.pause()
-        com.nuvio.app.features.discovery.DiscoveryRepository.pauseForProfileChange()
-        com.nuvio.app.features.queue.WatchNextController.close()
         activeProfileIndex = profileIndex
         CustomPosterUrlRepository.onProfileChanged()
         com.nuvio.app.core.ui.background.AppBackgroundRepository.reload()
@@ -206,9 +203,6 @@ object ProfileRepository {
         TrackingSettingsRepository.onProfileChanged()
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.onProfileChanged()
-        CollectionRepository.onProfileChanged()
-        com.nuvio.app.features.collection.FolderDetailRepository.clear()
-        com.nuvio.app.features.collection.CollectionEditorRepository.clear()
         LibraryRepository.onProfileChanged(profileIndex)
         LibraryDisplaySettingsRepository.onProfileChanged()
         WatchProgressRepository.onProfileChanged(profileIndex, forceReload = true)
@@ -237,16 +231,13 @@ object ProfileRepository {
         MdbListSettingsRepository.onProfileChanged()
         SearchHistoryRepository.onProfileChanged()
         SearchRepository.reset()
+        CollectionRepository.onProfileChanged()
         CollectionMobileSettingsRepository.onProfileChanged()
         DownloadsRepository.onProfileChanged()
         SmartDownloadsManager.clearLocalState()
         BatchDownloadCoordinator.clearLocalState()
         ServerRepository.onProfileChanged()
         ProfileSettingsSync.onProfileChanged()
-        com.nuvio.app.features.details.FavoritePeopleRepository.onProfileChanged(profileIndex)
-        com.nuvio.app.features.discovery.DiscoveryRepository.onProfileChanged()
-        com.nuvio.app.features.insights.ViewingRepository.onProfileChanged()
-        com.nuvio.app.features.collection.LocalFolderRepository.start()
     }
 
     suspend fun pushProfiles(profiles: List<ProfilePushPayload>) {

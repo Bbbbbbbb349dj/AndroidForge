@@ -30,25 +30,14 @@ class ThemeSettingsStorageTest {
     }
 
     @Test
-    fun interfaceStyleSurvivesReloadAndRestoreDoesNotChangeOtherPreferences() {
+    fun retiredPresentationMigrationPreservesOtherPreferences() {
+        val context = RuntimeEnvironment.getApplication<android.app.Application>()
+        val store = context.getSharedPreferences("nuvio_theme_settings", android.content.Context.MODE_PRIVATE)
+        store.edit().putString("device_interface_style_v1", "cinematic").apply()
         ThemeSettingsStorage.saveNavBarGlowEnabled(false)
-        ThemeSettingsStorage.saveInterfaceStyle("modern")
-        ThemeSettingsStorage.initialize(RuntimeEnvironment.getApplication())
-        assertEquals("modern", ThemeSettingsStorage.loadInterfaceStyle())
-        InterfaceStyleRepository.select(InterfaceStyle.Modern)
-        InterfaceStyleRepository.restoreOriginal()
-        assertEquals(InterfaceStyle.Original, InterfaceStyleRepository.style.value)
-        assertEquals("classic", ThemeSettingsStorage.loadInterfaceStyle())
+        ThemeSettingsStorage.removeRetiredPresentationPreference()
+        assertTrue(!store.contains("device_interface_style_v1"))
         assertEquals(false, ThemeSettingsStorage.loadNavBarGlowEnabled())
-    }
-
-    @Test
-    fun interfaceStyleIsNotChangedByCloudThemePayload() {
-        ThemeSettingsStorage.saveInterfaceStyle("original")
-        val payload = ThemeSettingsStorage.exportToSyncPayload()
-        assertTrue(!payload.toString().contains("device_interface_style"))
-        ThemeSettingsStorage.replaceFromSyncPayload(buildJsonObject {})
-        assertEquals("original", ThemeSettingsStorage.loadInterfaceStyle())
     }
 
     @Test

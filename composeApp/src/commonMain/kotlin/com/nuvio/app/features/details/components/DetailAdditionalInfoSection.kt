@@ -84,8 +84,7 @@ private fun DetailInfoRow(
     value: String,
     showDivider: Boolean,
 ) {
-    if (com.nuvio.app.core.ui.isModernInterface) ModernDetailInfoRow(label = label, value = value, showDivider = showDivider)
-    else OriginalDetailInfoRow(label = label, value = value, showDivider = showDivider)
+    OriginalDetailInfoRow(label = label, value = value, showDivider = showDivider)
 }
 
 @Composable
@@ -133,22 +132,5 @@ private fun OriginalDetailInfoRow(
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
             )
         }
-    }
-}
-
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ModernDetailInfoRow(
-    label: String,
-    value: String,
-    showDivider: Boolean,
-) {
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-        if (showDivider) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f),
-            modifier = Modifier.padding(top = 8.dp))
     }
 }
