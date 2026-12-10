@@ -51,6 +51,14 @@ internal fun PlaybackPlayerSettings(
                 BottomControlRowSettings(isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
+                    title = "Title at top",
+                    description = if (settings.playerTitleAtTop) "Title and episode details: top" else "Title and episode details: bottom",
+                    checked = settings.playerTitleAtTop,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setPlayerTitleAtTop,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
                     title = "Back arrow on the right",
                     description = if (enhanced.playerBackButtonOnRight) "Player back arrow: top-right" else "Player back arrow: top-left",
                     checked = enhanced.playerBackButtonOnRight,
