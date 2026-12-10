@@ -22,9 +22,11 @@ internal class PlaybackPerformanceWindow(private val engine: String) {
         val elapsed = now - startedAt
         if (elapsed < 5_000L) return
         val delta = LongArray(3) { counters[it] - previous[it] }
-        InAppLogger.info("PlaybackPerf", "engine=$engine decoder=${decoder ?: "unknown"} " +
+        val message = "engine=$engine decoder=${decoder ?: "unknown"} " +
             "intervalMs=$elapsed inputDelta=${delta[0]} renderedDelta=${delta[1]} droppedDelta=${delta[2]} " +
-            "submittedFps=${delta[1] * 1000.0 / elapsed} sourceFormatFps=$sourceFps")
+            "submittedFps=${delta[1] * 1000.0 / elapsed} sourceFormatFps=$sourceFps"
+        InAppLogger.info("PlaybackPerf", message)
+        android.util.Log.i("PlaybackPerf", message)
         startedAt = now
         previous = counters
     }
