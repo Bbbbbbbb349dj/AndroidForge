@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -209,6 +210,8 @@ internal fun PlayerControlsShell(
     bottomActions: @Composable () -> Unit = {},
     manualVideoZoom: Float = 1f,
     titleAtTop: Boolean = false,
+    titleVideoGeometry: PlayerVideoOutputGeometry? = null,
+    titleVideoEngine: AndroidPlaybackEngine? = null,
 ) {
     val density = LocalDensity.current
     var timelineHeight by remember { mutableStateOf(0.dp) }
@@ -379,17 +382,34 @@ internal fun PlayerControlsShell(
                 }
             }
 
-            // This is an independent metadata placement option, not the legacy layout.
+            // Transparent text-only overlay, anchored to the visible picture, never to a card.
             if (showPlaybackControls && !useLegacyLayout && titleAtTop && !hideDetails && !showParentalGuide) {
-                Box(
-                    Modifier.align(Alignment.TopStart)
-                        .windowInsetsPadding(playerToolbarTopInsets(metrics))
-                        .padding(horizontal = playerControlsHorizontalPadding(metrics))
-                        .padding(top = 46.dp)
-                        .widthIn(max = (viewportWidth * .76f).coerceAtLeast(140.dp))
-                        .background(Color.Black.copy(alpha = .64f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                ) {
+                val bounds = with(density) {
+                    titleOverlayVideoBounds(
+                        viewportWidth.toPx(), viewportHeight.toPx(),
+                        playbackSnapshot.videoWidth.toFloat(), playbackSnapshot.videoHeight.toFloat(),
+                        resizeMode, manualVideoZoom, titleVideoEngine, titleVideoGeometry,
+                    )
+                }
+                val pictureLeft = with(density) { bounds.left.toDp() }
+                val pictureRight = with(density) { bounds.right.toDp() }
+                val pictureTop = with(density) { bounds.top.toDp() }
+                val pictureBottom = with(density) { bounds.bottom.toDp() }
+                val safeTop = with(density) { WindowInsets.safeContent.getTop(this).toDp() }
+                val left = maxOf(pictureLeft, horizontalSafePadding) + 12.dp
+                val right = minOf(pictureRight, viewportWidth - horizontalSafePadding) - 12.dp
+                val statusClearance = if (enhancedSettings.playerStatusOverlayEnabled ||
+                    enhancedSettings.playerClockEndTimeEnabled) 30.dp else 8.dp
+                val arrowClearance = if (!enhancedSettings.playerBackButtonOnRight &&
+                    pictureLeft < horizontalSafePadding + 44.dp) 48.dp else 8.dp
+                val top = maxOf(pictureTop, safeTop) + maxOf(statusClearance, arrowClearance)
+                val availableWidth = right - left
+                if (availableWidth > 32.dp && pictureBottom - top > 32.dp) {
+                    Box(
+                        Modifier.align(Alignment.TopStart)
+                            .absolutePadding(left = left, top = top)
+                            .widthIn(max = availableWidth),
+                    ) {
                         PlayerTimelineDetails(
                             title = title,
                             titleLogo = titleLogo,
@@ -402,7 +422,9 @@ internal fun PlayerControlsShell(
                             badges = badges,
                             qualityLabel = qualityLabel,
                             onHeightChanged = {},
+                            transparentTopTitle = true,
                         )
+                    }
                 }
             }
 
