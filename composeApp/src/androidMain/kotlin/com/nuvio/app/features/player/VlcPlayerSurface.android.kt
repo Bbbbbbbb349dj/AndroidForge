@@ -338,14 +338,48 @@ private class VlcPlaybackSession(
         onResult(readback)
     }
 
-    override fun setResizeMode(mode: PlayerResizeMode) { if (!closed && mode != lastResize) { lastResize = mode; player.setVideoScale(when (mode) {
-        PlayerResizeMode.Fit -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
-        PlayerResizeMode.Fill -> MediaPlayer.ScaleType.SURFACE_FILL
-        PlayerResizeMode.Zoom -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
-        PlayerResizeMode.Original -> MediaPlayer.ScaleType.values().firstOrNull { it.name == "SURFACE_ORIGINAL" }
-            ?: MediaPlayer.ScaleType.SURFACE_BEST_FIT
-    }) } }
-    override fun setVideoZoom(scale: Float) { if (!closed) player.setScale(if (scale <= 1f) 0f else scale.coerceAtMost(4f)) }
+    private var appliedManualZoom = 1f
+
+    private fun applyNativeResize(mode: PlayerResizeMode) {
+        player.setVideoScale(when (mode) {
+            PlayerResizeMode.Fit -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
+            PlayerResizeMode.Fill -> MediaPlayer.ScaleType.SURFACE_FILL
+            PlayerResizeMode.Zoom -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
+            PlayerResizeMode.Original -> MediaPlayer.ScaleType.values().firstOrNull { it.name == "SURFACE_ORIGINAL" }
+                ?: MediaPlayer.ScaleType.SURFACE_BEST_FIT
+        })
+    }
+
+    override fun setResizeMode(mode: PlayerResizeMode) {
+        if (closed || lastResize == mode) return
+        lastResize = mode
+        appliedManualZoom = 1f
+        applyNativeResize(mode)
+    }
+
+    override fun setVideoZoom(scale: Float) {
+        if (closed) return
+        val next = scale.takeIf { it.isFinite() }?.coerceIn(.8f, 4f) ?: 1f
+        if (next == appliedManualZoom) return
+        appliedManualZoom = next
+        val mode = lastResize ?: PlayerResizeMode.Fit
+        if (next == 1f) {
+            player.setScale(0f)
+            applyNativeResize(mode)
+            return
+        }
+        // LibVLC expects absolute decoded-pixel scaling, not a relative pinch factor.
+        val layout = view ?: return
+        val track = player.currentVideoTrack ?: return
+        val sar = if (track.sarDen > 0) track.sarNum.toFloat() / track.sarDen else 1f
+        val rotated = track.orientation == IMedia.VideoTrack.Orientation.LeftBottom ||
+            track.orientation == IMedia.VideoTrack.Orientation.RightTop
+        val display = effectiveVideoSize(track.width.toFloat(), track.height.toFloat(), sar, if (rotated) 90 else 0)
+        if (display.width <= 0f || display.height <= 0f || layout.width <= 0 || layout.height <= 0) return
+        val output = videoRenderSize(display.width, display.height, layout.width.toFloat(), layout.height.toFloat(),
+            if (mode == PlayerResizeMode.Fill) PlayerResizeMode.Zoom else mode, next)
+        player.setScale(output.width / display.width)
+    }
     override fun getAudioTracks(): List<AudioTrack> {
         if (closed) return emptyList()
         val all = tracks()
