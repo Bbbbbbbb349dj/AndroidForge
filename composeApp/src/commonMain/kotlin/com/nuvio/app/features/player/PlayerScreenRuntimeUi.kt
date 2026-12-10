@@ -573,9 +573,30 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
         // Live TV channel artwork is not a title logo; retain the program title text instead.
         val playerTitleLogo = if (isLiveTvPlayback) null else logo
         val showPlayerTitleLogo = playerSettingsUiState.showPlayerTitleLogo && !isLiveTvPlayback
+        // Read-only measurement on controls/resize changes; never change the native video surface.
+        val nativeGeometry by produceState<PlayerVideoOutputGeometry?>(
+            initialValue = null,
+            playerController, resizeMode, videoZoom, portraitPlayback,
+            playbackSnapshot.videoWidth, playbackSnapshot.videoHeight,
+            playerSettingsUiState.playerTitleAtTop, controlsVisible,
+        ) {
+            value = null
+            val controller = playerController
+            if (controller != null && controlsVisible && playerSettingsUiState.playerTitleAtTop) {
+                // Let the layout settle after rotation or resize before accepting readback.
+                repeat(3) {
+                    delay(if (it == 0) 32L else 160L)
+                    controller.readVideoOutputGeometry { measurement ->
+                        launch { if (measurement != null) value = measurement }
+                    }
+                }
+            }
+        }
         PlayerControlsShell(
             manualVideoZoom = videoZoom,
             titleAtTop = playerSettingsUiState.playerTitleAtTop,
+            titleVideoGeometry = nativeGeometry,
+            titleVideoEngine = playerController?.playbackEngine,
             bottomActions = {
         PlayerFeatureActions(
             nightModeVisible = false, // Routed through the shared customizable toolbar, including fold mode.
