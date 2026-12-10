@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
@@ -1382,7 +1383,8 @@ private fun PlayerDeviceStatusOverlay(
     val remainingLabel = playerFinishRemainingLabel(playbackSnapshot)
     val finishClockLabel = playerFinishClockLabel(status.timeLabel, playbackSnapshot)
     Surface(
-        modifier = modifier,
+        // Keep the reserved header slot, but do not paint its forced minimum width.
+        modifier = modifier.wrapContentWidth(Alignment.End),
         shape = RoundedCornerShape(999.dp),
         color = Color.Black.copy(alpha = 0.42f),
         border = BorderStroke(1.dp, playerControlForeground.copy(alpha = 0.14f)),
@@ -1391,8 +1393,9 @@ private fun PlayerDeviceStatusOverlay(
     ) {
         FlowRow(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             PlayerDeviceStatusItem(
                 icon = when (status.networkType) {
