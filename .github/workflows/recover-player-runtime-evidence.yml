@@ -1,0 +1,27 @@
+name: Recover existing player runtime evidence
+on:
+  workflow_call:
+    inputs:
+      source_run:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+  checks: write
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read existing bounded runtime counters (no build or emulator)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVIDENCE_RUN: ${{ inputs.source_run }}
+        run: python3 qa/recover_player_runtime_evidence.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recovered-player-runtime-evidence
+          path: runtime-evidence-recovered.txt
+          retention-days: 14

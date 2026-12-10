@@ -132,6 +132,12 @@ permissions:
   checks: write
 
 jobs:
+  recover-player-runtime-evidence:
+    if: ${{ inputs.qa_round != '' && fromJSON(inputs.qa_round || '{}').kind == 'player-runtime-evidence' }}
+    uses: ./.github/workflows/recover-player-runtime-evidence.yml
+    with:
+      source_run: ${{ fromJSON(inputs.qa_round).run }}
+
   download-engine-validation:
     if: ${{ inputs.download_engine_validation == true }}
     uses: ./.github/workflows/download-engine-validation.yml
@@ -182,6 +188,7 @@ jobs:
         with:
           script: |
             const r=JSON.parse(process.env.QA_ROUND);
+            if (r.kind === 'player-runtime-evidence') return; // bounded read-only recovery job above
             if (r.kind === 'player330-public-backup-recipient') {
               // Retrieve only a PUBLIC X509 backup recipient from our prior signed build.
               // Never publish signing secrets or the rest of the build log.
