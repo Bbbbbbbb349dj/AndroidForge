@@ -134,11 +134,11 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(shadowSize = it)))
             }
         }
-        } else Text("VLC uses its native subtitle fonts and authored styles. Live font/style overrides are not exposed by libVLC 3.6.5. Margin controls below affect the native subtitle window.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+        } else Text("VLC uses native subtitle styles. Bottom margin applies when playback is reopened; other text formatting is available on supported engines.", color = Color.White, style = MaterialTheme.typography.bodySmall)
         SubtitleValueControl("Subtitle bottom margin (dp)", style.subtitleBottomMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
         }
-        SubtitleValueControl("Horizontal margin (dp)", style.appearance.horizontalMarginDp, 0..96, 2) {
+        if (LocalPlayerSubtitleVerticalPositionSupported.current) SubtitleValueControl("Horizontal margin (dp)", style.appearance.horizontalMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(horizontalMarginDp = it)))
         }
         if (LocalPlayerSubtitleVerticalPositionSupported.current && LocalPlayerSubtitleTextLayoutSupported.current) {
@@ -159,7 +159,7 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = it)))
             }
         }
-        } else Text("VLC retains authored vertical alignment. Safe bottom margin and bottom offset remain adjustable.", style = MaterialTheme.typography.bodySmall)
+        } else Text("VLC retains authored vertical alignment. Reopen the video after adjusting the bottom margin.", color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
 
     }
     if (showFonts) {
