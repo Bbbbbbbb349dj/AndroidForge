@@ -718,7 +718,7 @@ kotlin {
                 )
             }
             named("androidHostTest") {
-                kotlin.include("**/SubtitleCuePresenterTest.kt", "**/ThemeSettingsStorageTest.kt")
+                kotlin.include("**/SubtitleCuePresenterTest.kt", "**/ThemeSettingsStorageTest.kt", "**/VlcPlaybackUriTest.kt")
             }
         }
         commonTest.dependencies {
