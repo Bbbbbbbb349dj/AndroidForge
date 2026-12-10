@@ -2348,11 +2348,7 @@ private fun ExoPlayerSurface(
             update = { playerView ->
                 // SRT/embedded Media3 cues use SubtitleView, not StyledSubtitleOverlay.
                 // Reserve transient controls clearance without changing saved styling or video geometry.
-                playerView.subtitleView?.apply {
-                    if (paddingBottom != controlsSubtitleClearancePx) {
-                        setPadding(paddingLeft, paddingTop, paddingRight, controlsSubtitleClearancePx)
-                    }
-                }
+                playerView.applySafeSubtitlePadding(currentSubtitleStyle, controlsSubtitleClearancePx)
                 playerView.player = exoPlayer
                 playerView.useController = useNativeController
                 playerView.applyVideoResizeMode(resizeMode)
@@ -3723,7 +3719,9 @@ private class NuvioLibmpvView(
                     mpv.setPropertyInt("sub-border-size", style.toMpvSubtitleOutlineSize())
                     // Use mpv/libass's native Gaussian border blur, matching Umbra's sub-blur path.
                     mpv.setPropertyString("sub-blur", style.mpvNativeOutlineBlurLevel.toString())
-                    mpv.setPropertyInt("sub-pos", (100 - style.bottomOffset / 10).coerceIn(0, 100))
+                    mpv.setPropertyBoolean("sub-use-margins", true)
+                    mpv.setPropertyInt("sub-margin-y", style.subtitleBottomMarginDp.coerceAtLeast(24))
+                    mpv.setPropertyInt("sub-pos", style.appearance.verticalPosition.takeIf { it >= 0 } ?: 96)
                     mpv.setPropertyBoolean("sub-filter-sdh", style.stripSdh)
                     mpv.setPropertyBoolean("sub-filter-sdh-harder", style.stripSdh)
                     updateStyledSubtitle()
@@ -4661,7 +4659,9 @@ private fun PlayerView.syncLibassOverlayGeometry() {
 
     val overlayWidth = overlay?.width ?: 0
     val overlayHeight = overlay?.height ?: 0
-    val videoBounds = transformedChildBoundsInParent(contentFrame) ?: return
+    val rendered = transformedChildBoundsInParent(contentFrame) ?: return
+    // Clamp only subtitle layout to the visible viewport, never the video frame.
+    val videoBounds = androidSubtitleVisibleRect(this, rendered)
     val margins = libassOverlayMargins(overlayWidth, overlayHeight, videoBounds) ?: return
 
     assHandler.setMargins(margins.top, margins.bottom, margins.left, margins.right)
@@ -4683,11 +4683,27 @@ private fun android.widget.FrameLayout.findAssOverlayChild(): AssSubtitleSurface
  * [pipVideoHeightPx] is null outside PiP. In PiP it is the video height outside PiP (0 if unknown),
  * so subtitles shrink and grow with the video exactly as it is shown full screen.
  */
+private fun PlayerView.applySafeSubtitlePadding(style: SubtitleStyleState, controlsBottomPx: Int) {
+    if (width <= 0 || height <= 0) return
+    val safe = androidSubtitleVisibleRect(this)
+    val density = resources.displayMetrics.density
+    val horizontal = (style.appearance.horizontalMarginDp.coerceAtLeast(12) * density).roundToInt()
+    val margin = (style.subtitleBottomMarginDp.coerceAtLeast(24) * density).roundToInt()
+    val left = (safe.left.roundToInt() + horizontal).coerceIn(0, width / 3)
+    val right = ((width - safe.right).roundToInt() + horizontal).coerceIn(0, width / 3)
+    val top = safe.top.roundToInt().coerceIn(0, height / 4)
+    val bottom = maxOf(controlsBottomPx, (height - safe.bottom).roundToInt() + margin)
+        .coerceIn(0, (height - top) / 2)
+    subtitleView?.apply {
+        if (paddingLeft != left || paddingTop != top || paddingRight != right || paddingBottom != bottom) {
+            setPadding(left, top, right, bottom)
+        }
+    }
+}
+
 private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHeightPx: Float? = null) {
     subtitleView?.apply {
-        val baseBottomPaddingFraction = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
-        val offsetFraction = (style.bottomOffset / 1000f).coerceIn(0f, 0.2f)
-        val bottomPaddingFraction = (baseBottomPaddingFraction + offsetFraction).coerceIn(0f, 0.4f)
+        val bottomPaddingFraction = if (pipVideoHeightPx == null) 0f else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
 
         setApplyEmbeddedStyles(false)
         setApplyEmbeddedFontSizes(false)
