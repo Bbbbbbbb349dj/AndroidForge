@@ -359,15 +359,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     )
                 }
                 val resolvedAutoEngine = resolvedAutoEngineState.value
-                // Failover and manual switches are scoped to one source: a new source re-arms
-                // the failover and clears the previous engine choice. Keyed on the source, not
-                // on the full playbackKey, which includes the engine override — an effect keyed
-                // on it would undo the very switch that changed the key.
-                LaunchedEffect(playbackKey.copy(playbackEngine = null)) {
-                    engineFailoverTriggered = false
-                    engineFailoverDisarmed = false
-                    playbackEngineOverride = null
-                }
+                // Source-scoped reset is owned by resetIdentityStateIfNeeded(), outside
+                // key(playbackKey). Resetting it here on engine reattachment would erase
+                // a deliberate engine switch and re-arm failover on the same source.
                 PlatformPlayerSurface(
                     sourceUrl = playerSurfaceSourceUrl,
                     sourceAudioUrl = activeSourceAudioUrl,

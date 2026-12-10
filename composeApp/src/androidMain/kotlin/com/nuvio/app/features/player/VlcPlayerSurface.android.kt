@@ -252,6 +252,8 @@ private class VlcPlaybackSession(
         }
     }
 
+    private val performance = PlaybackPerformanceWindow("VLC")
+
     fun snapshot(): PlayerPlaybackSnapshot {
         if (closed) return PlayerPlaybackSnapshot(isLoading = false)
         val at = player.time.coerceAtLeast(0L)
@@ -267,6 +269,13 @@ private class VlcPlaybackSession(
         val now = SystemClock.elapsedRealtime()
         val pictures = stats?.displayedPictures ?: 0
         val lost = stats?.lostPictures ?: 0
+        performance.observe(
+            active = !opening && !buffering && player.isPlaying && now >= seekingUntil,
+            input = (stats?.decodedVideo ?: 0).toLong(),
+            rendered = pictures.toLong(), dropped = lost.toLong(),
+            decoder = if (softwareRetry) "LibVLC software recovery" else "LibVLC compatible hardware policy",
+            sourceFps = video?.let { if (it.frameRateDen > 0) it.frameRateNum.toFloat() / it.frameRateDen else null },
+        )
         if (opening || buffering || !player.isPlaying || now < seekingUntil || !progress.snapshot().playbackEstablished) {
             lagWindowAt = now; lagWindowPictures = pictures; lagWindowLost = lost; lagWindowPosition = at
         } else if (now - lagWindowAt >= 8000L) {

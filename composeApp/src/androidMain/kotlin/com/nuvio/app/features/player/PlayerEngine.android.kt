@@ -2242,7 +2242,20 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(exoPlayer) {
+        val performance = PlaybackPerformanceWindow("Media3")
         while (isActive) {
+            exoPlayer.videoDecoderCounters?.let { counters ->
+                counters.ensureUpdated()
+                performance.observe(
+                    active = exoPlayer.isPlaying && !exoPlayer.isLoading &&
+                        exoPlayer.playbackState == Player.STATE_READY,
+                    input = counters.queuedInputBufferCount.toLong(),
+                    rendered = counters.renderedOutputBufferCount.toLong(),
+                    dropped = counters.droppedBufferCount.toLong(),
+                    decoder = initializedVideoDecoderName,
+                    sourceFps = exoPlayer.videoFormat?.frameRate?.takeIf { it > 0f },
+                )
+            }
             dispatchExoPlayerSnapshot()
             delay(250L)
         }
