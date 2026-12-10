@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -65,6 +66,7 @@ private const val STEPPER_HOLD_START_MS = 500L
 private const val STEPPER_HOLD_REPEAT_MS = 100L
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun SubtitleStylePanel(
     style: SubtitleStyleState,
     subtitleDelayMs: Int,
@@ -121,9 +123,10 @@ fun SubtitleStylePanel(
                 },
             )
             // Fine / coarse nudge chips with a one-tap reset.
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(-500, -100, -50, 50, 100, 500).forEach { deltaMs ->
                     SubtitleDelayChip(
