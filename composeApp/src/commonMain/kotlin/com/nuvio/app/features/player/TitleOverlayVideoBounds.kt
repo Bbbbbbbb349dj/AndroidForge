@@ -28,9 +28,10 @@ internal fun titleOverlayVideoBounds(
     }?.takeIf {
         // Some native surfaces occupy the window but letterbox internally.
         // Reject that full-window measurement for an aspect-preserving mode.
-        val sourceAspect = if (videoWidth > 0 && videoHeight > 0) videoWidth / videoHeight else 0f
-        mode == PlayerResizeMode.Fill || sourceAspect <= 0f ||
-            abs(it.width / it.height / sourceAspect - 1f) < .12f
+        val fullWindowSurface = abs(it.width / w - 1f) < .02f && abs(it.height / h - 1f) < .02f
+        val expectedLetterbox = expected.width > 0f && expected.height > 0f &&
+            (expected.width < w * .98f || expected.height < h * .98f)
+        mode == PlayerResizeMode.Fill || !fullWindowSurface || !expectedLetterbox
     }
     val size = measurement ?: expected
     val visibleWidth = if (size.width > 0f) size.width.coerceAtMost(w) else w
