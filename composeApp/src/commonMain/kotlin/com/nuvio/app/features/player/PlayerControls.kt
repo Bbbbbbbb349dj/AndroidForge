@@ -208,6 +208,7 @@ internal fun PlayerControlsShell(
     showTitleLogo: Boolean = false,
     bottomActions: @Composable () -> Unit = {},
     manualVideoZoom: Float = 1f,
+    titleAtTop: Boolean = false,
 ) {
     val density = LocalDensity.current
     var timelineHeight by remember { mutableStateOf(0.dp) }
@@ -228,7 +229,7 @@ internal fun PlayerControlsShell(
                 (if (badges.isNotEmpty()) 25.dp else 0.dp) +
                 (if (!releaseInfo.isNullOrBlank()) metrics.metadataSize.toDp() * 1.25f else 0.dp)
         }
-        val effectiveTimelineHeight = if (titleDetailsHeight > 0.dp) {
+        val effectiveTimelineHeight = if (titleDetailsHeight > 0.dp && !titleAtTop) {
             timelineHeight - titleDetailsHeight + originalTitleDetailsHeight
         } else {
             timelineHeight
@@ -378,6 +379,33 @@ internal fun PlayerControlsShell(
                 }
             }
 
+            // This is an independent metadata placement option, not the legacy layout.
+            if (showPlaybackControls && !useLegacyLayout && titleAtTop && !hideDetails && !showParentalGuide) {
+                Box(
+                    Modifier.align(Alignment.TopStart)
+                        .windowInsetsPadding(playerToolbarTopInsets(metrics))
+                        .padding(horizontal = playerControlsHorizontalPadding(metrics))
+                        .padding(top = 46.dp)
+                        .widthIn(max = (viewportWidth * .76f).coerceAtLeast(140.dp))
+                        .background(Color.Black.copy(alpha = .64f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                        PlayerTimelineDetails(
+                            title = title,
+                            titleLogo = titleLogo,
+                            showTitleLogo = showTitleLogo,
+                            seasonNumber = seasonNumber,
+                            episodeNumber = episodeNumber,
+                            episodeTitle = episodeTitle,
+                            releaseInfo = releaseInfo,
+                            metrics = metrics,
+                            badges = badges,
+                            qualityLabel = qualityLabel,
+                            onHeightChanged = {},
+                        )
+                }
+            }
+
             if (showPlaybackControls && useLegacyLayout) {
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -449,7 +477,7 @@ internal fun PlayerControlsShell(
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
                         .padding(horizontal = playerControlsHorizontalPadding(metrics)),
                 ) {
-                    if (!hideDetails) {
+                    if (!hideDetails && !titleAtTop) {
                         PlayerTimelineDetails(
                             title = title,
                             titleLogo = titleLogo,
