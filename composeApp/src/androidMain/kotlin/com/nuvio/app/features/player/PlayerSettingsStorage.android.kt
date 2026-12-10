@@ -29,6 +29,7 @@ actual object PlayerSettingsStorage {
     private const val useLegacyPlayerLayoutKey = "use_legacy_player_layout"
     private const val toolbarLayoutKey = "toolbar_layout"
     private const val showPlayerTitleLogoKey = "show_player_title_logo"
+    private const val playerTitleAtTopKey = "player_title_at_top"
     private const val showLoadingOverlayKey = "show_loading_overlay"
     private const val showPlayerLoadingStatusKey = "show_player_loading_status"
     private const val pauseOverlayEnabledKey = "pause_overlay_enabled"
@@ -260,6 +261,23 @@ actual object PlayerSettingsStorage {
 
     actual fun savePlaybackBrightness(level: Float) {
         preferences?.edit()?.putFloat(ProfileScopedKey.of(playbackBrightnessKey), level)?.apply()
+    }
+
+    actual fun loadPlayerTitleAtTop(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(playerTitleAtTopKey)
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getBoolean(key, false)
+            } else {
+                null
+            }
+        }
+
+    actual fun savePlayerTitleAtTop(enabled: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(playerTitleAtTopKey), enabled)
+            ?.apply()
     }
 
     actual fun loadShowPlayerTitleLogo(): Boolean? =
