@@ -48,7 +48,7 @@ def adb(*args, binary=False, timeout=30):
     return p.stdout if binary else p.stdout.decode(errors='replace')
 
 
-def snapshot(folder, immediate_image=False):
+def snapshot(folder, immediate_image=False, image_only=False):
     from PIL import Image
     errors = []
     folder.mkdir(parents=True, exist_ok=True)
@@ -59,11 +59,12 @@ def snapshot(folder, immediate_image=False):
         except Exception as exc:
             errors.append('Immediate screenshot: '+str(exc))
     xml = '<hierarchy/>'
-    try:
-        adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml', timeout=20)
-        xml = adb('exec-out', 'cat', '/sdcard/window.xml', timeout=5)
-    except Exception as exc:
-        errors.append('Hierarchy: '+str(exc))
+    if not image_only:
+        try:
+            adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml', timeout=20)
+            xml = adb('exec-out', 'cat', '/sdcard/window.xml', timeout=5)
+        except Exception as exc:
+            errors.append('Hierarchy: '+str(exc))
     (folder / 'hierarchy.xml').write_text(xml)
     encoded_image = ''
     try:
@@ -294,7 +295,8 @@ def serve(minutes):
                     except Exception as exc:
                         output, error = '', str(exc)
                     time.sleep(min(3, float(action.get('settle', .7))))
-                    evidence = snapshot(folder, immediate_image=bool(action.get('immediate_image',False)))
+                    evidence = snapshot(folder, immediate_image=bool(action.get('immediate_image',False)),
+                        image_only=bool(action.get('image_only',False)) or action['op'] == 'performance_sample')
                     record = dict(command=ident, step=number, action=action,
                         elapsed_seconds=round(time.monotonic()-started,3), output=str(output)[-24000:], error=error, **evidence)
                     (folder / 'observation.json').write_text(json.dumps({k:v for k,v in record.items() if k!='image_base64'},indent=2))
