@@ -44,3 +44,28 @@ To discover by actual operation/source inventory after launching: overflow actio
 
 ## Release gate
 All three named defects require independent before/after runtime evidence and visual review. No release is approved by this ledger. Fresh runtime, feature inventory completion, reference comparison, repairs and final-build regression coverage are PENDING.
+
+## Runtime journal — current source067726d8, session48502287276
+- Real API36 emulator, 1080x2400 portrait /2400x1080 landscape, density420, synthetic guest data. QA application ID com.nuviodebug.com; this is matching app source, not the signed arm64 release package. No user data accessed/cleared.
+- Launch → Who's watching → Add Profile → name VUX QA → save → Home. Viewed actual image for each observed stage under `.cache/vux-session/48502287276/`. Cold profile chooser initially had no profile tiles, then loaded Add Profile normally. Creation and Home succeeded.
+- Home: primary intent resume an episode. Continue Watching cards and navigation visible; top carousel indicators were at system-bar height with its artwork above the viewport (e07bcf99-00, viewed). Whether approved layout/restored-scroll behavior versus defect remains unknown. Do not redesign Home during player repairs.
+- Resume Orbit Station → dismissed Android's standard first-use immersive prompt → Playback error, “VLC decoder failed after hardware/software recovery.” Viewed bc0ba30c-00. Harbor Lights resume repeats the error (3d66de5e-01, viewed). Core local watching impossible on these seeded entries; not a geometry pass. See VUX-004.
+- Downloads tab opened normally, showing seeded paused engine-batch entries, Open Video/Add Folder/settings/resume actions and bottom navigation (353cb798-01, viewed). No download removed or resumed. Full queue functionality untested.
+- Search → dismiss keyboard → Quiet Ridge details. Catalog/cards and title/detail/artwork/play/download/external/library actions visible (5911ef8e-01 and0d3c63e3-01, viewed); next intent play a non-downloaded fixture to isolate network versus local playback.
+- Reference48503748775 reached emulator launch step; image not yet available. No actual reference comparison achieved yet.
+
+## VUX-004 — local VLC playback fails on file:/ URI (P1)
+- Intent: watch an existing downloaded episode by tapping Continue Watching.
+- Actual: local playback fails after hardware/software recovery attempts; misleading decoder error. Image bc0ba30c-00 and logs identify VLC rejecting `file:/data/user/0/com.nuviodebug.com/files/downloads/qa-1.mp4` as an invalid MRL. Harbor Lights repeats it.
+- Impact: cannot watch these local downloads in the current selected backend. Source/decoder error categories need distinguishing; do not silently change backend.
+- Investigation: local URI producer/consumer normalization and fixture parity; file existence and matching reference still to verify. The logs establish URI parsing failure, not a broken codec or the screenshot's geometry cause.
+- Origin: UNKNOWN pending comparison with346 and previous changes.
+- Acceptance: same local item plays using VLC, tracks/progress/download entry retained; encoded paths/content URIs/network streams remain supported. Rebuild/install/operate after a repair.
+- Status: FAIL (runtime); not repaired.
+
+### VUX-004 pre-edit preservation inventory / bounded repair
+- Existing local URI contract accepts raw absolute paths, Java `File.toURI()` (`file:/...`), Android `Uri.fromFile()` (`file:///...`), and content-provider URIs. Network URLs/headers and selected engine must remain unchanged. VLC's same helper feeds video/audio media and subtitle slave URLs; preserve descriptor lifecycle, retries, source selection, callbacks and progress.
+- Source inspection after the failed user journey: VLC helper passes any URI with a scheme through unchanged. This leaves Java file:/ paths in the form VLC rejected. Conservative repair: canonicalize only authority-free absolute file URIs with Android Uri.fromFile; do not alter content/http(s) or authority-bearing URIs. Add encoded-path/no-double-encoding regression tests. No decoder/queue/schema/control/preference changes.
+- Build346 matched synthetic network fixture observed after dismissing first-use immersive help (3cff19f5-00, viewed): centered full-height Fit pattern with equal left/right bars; readable glass control bar. Target stream also initially centers Fit (ac787b92-00, viewed), so this network fixture does NOT reproduce VUX-001. It is640x360 despite the fixture stream's “1080p” label. No resolution inferred from that label.
+- Target streamed task later failed “Video renderer stopped producing frames while the playback clock advanced” (07e3b9c4-00, viewed). Native hierarchy shows Media3 then, unlike the VLC local failures. Screenshot capture/diagnostic commands also timed out on both emulators. Decoder stall versus emulator GPU/capture overload is not yet distinguished; do not label fixed or physical-device behavior.
+- Target settings navigation operated: Profile → scroll → Playback → Player interface; observed Player/Stream selection/Up next/Skip segments/interface/Audio/Subtitles/Video/Buffer/P2P routes. Interface includes Legacy layout, title artwork, glass backgrounds, cutout avoidance, skip buttons/end time, button customization/loading overlay. No settings removed. Runtime warning/status/custom toolbar/engine menus still pending; source inventory confirms all retained by the proposed URI-only change.

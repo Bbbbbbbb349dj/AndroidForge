@@ -188,7 +188,7 @@ private class VlcPlaybackSession(
         if (!started) { started = true; open() }
     }
 
-    private fun uri(value: String): Uri = Uri.parse(value).let { if (it.scheme == null) Uri.fromFile(java.io.File(value)) else it }
+    private fun uri(value: String): Uri = vlcPlaybackUri(value)
     private fun mediaFor(value: String): Media {
         val parsed = uri(value)
         return if (parsed.scheme.equals("content", true)) {

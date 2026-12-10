@@ -1,0 +1,36 @@
+package com.nuvio.app.features.player
+
+import android.app.Application
+import java.io.File
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class VlcPlaybackUriTest {
+    @Test fun javaAndAndroidFileUrisAndRawPathsHaveTheSameMrl() {
+        val path = "/storage/emulated/0/Download/episode 1.mp4"
+        val expected = "file:///storage/emulated/0/Download/episode%201.mp4"
+        for (input in listOf(path, File(path).toURI().toString(), expected)) {
+            assertEquals(expected, vlcPlaybackUri(input).toString())
+            assertEquals(path, vlcPlaybackUri(input).path)
+        }
+    }
+
+    @Test fun encodedDelimitersAndUnicodeAreNotDoubleEncodedOrTruncated() {
+        val path = "/storage/emulated/0/Download/épisode #1%2F?.srt"
+        val result = vlcPlaybackUri(File(path).toURI().toASCIIString())
+        assertEquals(path, result.path)
+        assertEquals(result, vlcPlaybackUri(result.toString()))
+    }
+
+    @Test fun providerAndNetworkUrisRemainByteForByteIntact() {
+        for (input in listOf("content://media/external/video/12", "https://fixture.invalid/a%20b.mp4?x=a%2Fb#t=3",
+            "file://server/share/episode.mp4", "fd://42", "file:relative.mp4")) {
+            assertEquals(input, vlcPlaybackUri(input).toString())
+        }
+    }
+}
