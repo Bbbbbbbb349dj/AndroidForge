@@ -208,17 +208,75 @@ internal fun PlayerControlsShell(
     showTitleLogo: Boolean = false,
     bottomActions: @Composable () -> Unit = {},
 ) {
+    val density = LocalDensity.current
+    var timelineHeight by remember { mutableStateOf(0.dp) }
+    var titleDetailsHeight by remember { mutableStateOf(0.dp) }
+    var sourceLineHeight by remember { mutableStateOf(0.dp) }
     val glassActive = isAmbientLiquidGlassActive()
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
+        // The screenshot-style title block (6f4f779) made the bottom column
+        // taller, and this lift formula grows with that height, so it pushed
+        // the center controls up from their original position. Count the
+        // title block at its original height instead, so the center controls
+        // stay where they were before, whatever the new title size is.
+        val originalTitleDetailsHeight = with(density) {
+            metrics.titleSize.toDp() * 1.16f +
+                (if (seasonNumber != null && episodeNumber != null) metrics.episodeInfoSize.toDp() * 1.3f else 0.dp) +
+                (if (badges.isNotEmpty()) 25.dp else 0.dp) +
+                (if (!releaseInfo.isNullOrBlank()) metrics.metadataSize.toDp() * 1.25f else 0.dp)
+        }
+        val effectiveTimelineHeight = if (titleDetailsHeight > 0.dp) {
+            timelineHeight - titleDetailsHeight + originalTitleDetailsHeight
+        } else {
+            timelineHeight
+        }
+        val centerBottomPadding = if (useLegacyLayout) metrics.centerLift else maxOf(
+            metrics.centerLift,
+            (effectiveTimelineHeight - sourceLineHeight) * 2 + centerControlHeight + 16.dp - maxHeight,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = if (glassActive) 0.35f else 0.7f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
 
-        // No screen-sized scrim: player controls must not darken the video.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (useLegacyLayout) 220.dp else 260.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(
+                                alpha = when {
+                                    useLegacyLayout && glassActive -> 0.35f
+                                    useLegacyLayout -> 0.7f
+                                    glassActive -> 0.55f
+                                    else -> 0.8f
+                                },
+                            ),
+                        ),
+                    ),
+                ),
+        )
 
         Box(
             modifier = Modifier.fillMaxSize(),
         ) {
             if (useLegacyLayout) {
                 PlayerHeader(
-                    headerSnapshot = playbackSnapshot,
                     title = title,
                     titleLogo = titleLogo,
                     showTitleLogo = showTitleLogo,
@@ -259,56 +317,55 @@ internal fun PlayerControlsShell(
                 )
             } else {
                 if (showPlaybackControls) {
-                    Column(
-                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    PlayerToolbar(
+                        isLocked = isLocked,
+                        onLockToggle = onLockToggle,
+                        onBack = onBack,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
                             .windowInsetsPadding(playerToolbarTopInsets(metrics))
                             .padding(horizontal = playerControlsHorizontalPadding(metrics)),
-                    ) {
-                        PlayerToolbar(isLocked = isLocked, onLockToggle = onLockToggle, onBack = onBack,
-                            modifier = Modifier.fillMaxWidth())
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            Column(Modifier.weight(1f)) {
-                                if (!hideDetails) PlayerTimelineDetails(title = title, titleLogo = titleLogo, showTitleLogo = showTitleLogo,
-                                    seasonNumber = seasonNumber, episodeNumber = episodeNumber, episodeTitle = episodeTitle,
-                                    releaseInfo = releaseInfo, metrics = metrics, badges = badges, qualityLabel = qualityLabel)
-                                ParentalGuideOverlay(warnings = parentalWarnings, isVisible = showParentalGuide,
-                                    onAnimationComplete = onParentalGuideAnimationComplete, contentPadding = PaddingValues(0.dp))
-                            }
-                        }
-                    }
-                } else {
-                    ParentalGuideOverlay(warnings = parentalWarnings, isVisible = showParentalGuide,
-                        onAnimationComplete = onParentalGuideAnimationComplete,
-                        contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
-                        modifier = Modifier.align(Alignment.TopStart))
+                    )
                 }
+                ParentalGuideOverlay(
+                    warnings = parentalWarnings,
+                    isVisible = showParentalGuide,
+                    onAnimationComplete = onParentalGuideAnimationComplete,
+                    contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
             }
 
-            // Restore the reference player's independent, viewport-centered status overlay.
-            // The title and header actions must not participate in its horizontal alignment.
-            val statusSettings by NuvioEnhancedSettingsRepository.uiState.collectAsStateWithLifecycle()
-            if (showPlaybackControls && (statusSettings.playerStatusOverlayEnabled || statusSettings.playerClockEndTimeEnabled)) {
-                BoxWithConstraints(
-                    modifier = Modifier.align(Alignment.TopCenter)
-                        .windowInsetsPadding(playerToolbarTopInsets(metrics))
-                        .padding(horizontal = playerControlsHorizontalPadding(metrics)),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    val capsuleWidth = (maxWidth - (metrics.headerIconSize + 24.dp) * 2).coerceAtLeast(1.dp)
-                    if (statusSettings.playerStatusOverlayEnabled) {
-                        PlayerDeviceStatusOverlay(
-                            status = rememberPlayerDeviceStatus(),
-                            playbackSnapshot = playbackSnapshot,
-                            metrics = metrics,
-                            modifier = Modifier.widthIn(max = capsuleWidth),
-                        )
-                    } else {
-                        PlayerClockEndTimeOverlay(
-                            playbackSnapshot = playbackSnapshot,
-                            modifier = Modifier.widthIn(max = capsuleWidth),
-                        )
-                    }
-                }
+            val enhancedSettings by remember {
+                NuvioEnhancedSettingsRepository.ensureLoaded()
+                NuvioEnhancedSettingsRepository.uiState
+            }.collectAsStateWithLifecycle()
+
+            if (enhancedSettings.playerStatusOverlayEnabled) {
+                val deviceStatus = rememberPlayerDeviceStatus()
+                PlayerDeviceStatusOverlay(
+                    status = deviceStatus,
+                    playbackSnapshot = playbackSnapshot,
+                    metrics = metrics,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
+                        .padding(top = metrics.verticalPadding / 4),
+                )
+            }
+
+            if (enhancedSettings.playerClockEndTimeEnabled && !enhancedSettings.playerStatusOverlayEnabled) {
+                PlayerClockEndTimeOverlay(
+                    playbackSnapshot = playbackSnapshot,
+                    modifier = Modifier
+                        .align(if (useLegacyLayout) Alignment.TopEnd else Alignment.TopStart)
+                        .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
+                        .padding(
+                            start = if (useLegacyLayout) 0.dp else metrics.horizontalPadding,
+                            end = if (useLegacyLayout) metrics.horizontalPadding else 0.dp,
+                            top = metrics.verticalPadding / 4,
+                        ),
+                )
             }
 
             if (showPlaybackControls) {
@@ -334,7 +391,8 @@ internal fun PlayerControlsShell(
                             onTogglePlayback()
                         },
                         modifier = Modifier
-                            .align(Alignment.Center),
+                            .align(Alignment.Center)
+                            .padding(bottom = centerBottomPadding),
                     )
                 }
             }
@@ -404,15 +462,52 @@ internal fun PlayerControlsShell(
             if (showPlaybackControls && !useLegacyLayout) {
                 Column(
                     modifier = Modifier
+                        .onSizeChanged { size -> timelineHeight = with(density) { size.height.toDp() } }
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
-                        .padding(horizontal = playerControlsHorizontalPadding(metrics))
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = playerControlsHorizontalPadding(metrics)),
                 ) {
-                    PlayerChapterLabel(chapters = playbackSnapshot.chapters, positionMs = displayedPositionMs,
-                        metrics = metrics, onClick = onChaptersClick)
-                    PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, metrics)
+                    if (!hideDetails) {
+                        PlayerTimelineDetails(
+                            title = title,
+                            titleLogo = titleLogo,
+                            showTitleLogo = showTitleLogo,
+                            seasonNumber = seasonNumber,
+                            episodeNumber = episodeNumber,
+                            episodeTitle = episodeTitle,
+                            releaseInfo = releaseInfo,
+                            metrics = metrics,
+                            badges = badges,
+                            qualityLabel = qualityLabel,
+                            onHeightChanged = { titleDetailsHeight = it },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            PlayerChapterLabel(
+                                chapters = playbackSnapshot.chapters,
+                                positionMs = displayedPositionMs,
+                                metrics = metrics,
+                                onClick = onChaptersClick?.let { openChapters ->
+                                    {
+                                        onInteraction()
+                                        openChapters()
+                                    }
+                                },
+                            )
+                        }
+                        PlayerEndTimeLabel(
+                            positionMs = displayedPositionMs,
+                            durationMs = playbackSnapshot.durationMs,
+                            playbackSpeed = playbackSnapshot.playbackSpeed,
+                            isPlaying = playbackSnapshot.isPlaying,
+                            metrics = metrics,
+                        )
+                    }
                     PlayerTimeline(
                         snapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
@@ -424,11 +519,11 @@ internal fun PlayerControlsShell(
                         },
                         onTouchChange = onTimelineTouchChange,
                     )
-                    // The seekbar already reserves its own touch area; avoid a second large gap.
-                    Spacer(Modifier.height(4.dp))
                     PlayerControlActions(
-                        showRuntime = false,
                         extraActions = bottomActions,
+                        additionalOverflowActions = listOfNotNull(onLiveChannelsClick?.let {
+                            PlayerControlAction(stringResource(Res.string.compose_player_channels), it, icon = Icons.Rounded.Tv)
+                        }),
                         playbackSnapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
                         showRemainingTime = showRemainingTime,
