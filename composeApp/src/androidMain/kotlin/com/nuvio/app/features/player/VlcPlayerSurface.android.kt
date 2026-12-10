@@ -169,7 +169,13 @@ private class VlcPlaybackSession(
     fun attach(layout: VlcSubtitleVideoLayout) {
         if (closed) return
         view = layout
-        layout.viewTreeObserver.addOnPreDrawListener { applyVideoGeometry(); true }
+        // Geometry is driven by actual viewport changes and native video layout callbacks,
+        // not by every compositor pre-draw. Subtitle/style/resize setters also call this.
+        layout.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                applyVideoGeometry()
+            }
+        }
         val vout = player.vlcVout
         vout.setVideoView(layout.video)
         vout.setSubtitlesView(layout.subtitles)
