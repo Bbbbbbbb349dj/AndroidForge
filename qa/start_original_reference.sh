@@ -7,7 +7,7 @@ exec > >(tee original-reference-session.log) 2>&1
 APK=original-reference/androidApp-full-x86_64-release.apk
 AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
 "$AAPT" dump badging "$APK" | tee original-reference/apk-badging.txt
-"$AAPT" dump badging "$APK" | grep -q "package: name='com.nuvio.app'"
+grep -q "package: name='com.nuvio.app'" original-reference/apk-badging.txt
 # Fresh separate emulator, install only; no uninstall, data clearing, signature changes or QA preference seeding.
 adb install "$APK"
 adb shell wm size 1080x2400

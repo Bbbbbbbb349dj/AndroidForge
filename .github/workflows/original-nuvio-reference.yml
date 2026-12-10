@@ -58,3 +58,12 @@ jobs:
             emulator-evidence/
             original-reference-session.log
           retention-days: 14
+      - name: Expose reference startup diagnostics without artifact-download dependency
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const files=['original-reference-session.log','original-reference/apk-badging.txt','original-reference/sha256.txt','original-reference/release-tag.json'];
+            const text=files.filter(p=>fs.existsSync(p)).map(p=>p+'\n'+fs.readFileSync(p,'utf8').split('\n').slice(-100).join('\n')).join('\n');
+            await github.rest.checks.create({...context.repo,head_sha:context.sha,name:'original-reference-startup',status:'completed',conclusion:'neutral',output:{title:'Original release identity and environment diagnostics; not an acceptance verdict',summary:'```text\n'+text.slice(-50000)+'\n```'}});
