@@ -193,69 +193,45 @@ fun SubtitleModal(
         onDismiss = onDismiss,
         modifier = modifier,
         overlayTint = Color(0xFF101216),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val railMaxHeight = (maxHeight - 180.dp).coerceAtLeast(48.dp)
-            val subtitleRailWidth = (maxWidth - 120.dp).coerceIn(150.dp, 300.dp)
-
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
+            val viewportWidth = maxWidth
+            val languageWidth = (viewportWidth * .28f).coerceIn(96.dp, 180.dp)
+            val subtitleRailWidth = (viewportWidth - languageWidth - 12.dp).coerceAtLeast(120.dp)
+            var tab by remember(visible) { mutableStateOf(0) }
             Column(
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.Top,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.compose_player_subtitles), color = Color.White,
                         style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
                 }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    internetStatus?.let { Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall) }
-                    suggestions.forEach { candidate ->
-                        TextButton(onClick = { scope.launch {
-                            try { val sub = downloadInternetEnglish(candidate); SubtitleRepository.registerSubtitle(sub); onAddonSubtitleSelected(sub) }
-                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                            catch (_: Exception) { com.nuvio.app.core.ui.NuvioToastController.show("Subtitle provider unavailable") }
-                        } }) { Text("Manual suggestion · ${candidate.name}") }
-                    }
-                    InternetSubtitleSearchButton(initialTitle = searchTitle, onSubtitleSelected = onAddonSubtitleSelected)
-                    TextButton(onClick = onFetchAddonSubtitles, enabled = !isLoadingAddonSubtitles) {
-                        Text(stringResource(if (isLoadingAddonSubtitles) Res.string.v121_subtitles_fetching else Res.string.v121_subtitles_fetch))
-                    }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SubtitleTrackKind.entries.forEach { kind ->
-                        FilterChip(
-                            selected = kind == trackKind,
-                            onClick = { trackKind = kind },
-                            label = { Text(stringResource(kind.labelResource)) },
-                        )
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Tracks", "Appearance & sync", "Search & fetch").forEachIndexed { index, label ->
+                        FilterChip(selected = tab == index, onClick = { tab = index },
+                            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.weight(if (index == 0) .8f else 1.25f))
                     }
                 }
-                Text(
-                    stringResource(Res.string.v121_subtitles_offline_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                subtitleError?.let { message ->
-                    Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
-                }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
+                when (tab) {
+                    0 -> {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SubtitleTrackKind.entries.forEach { kind ->
+                                FilterChip(selected = kind == trackKind, onClick = { trackKind = kind },
+                                    label = { Text(stringResource(kind.labelResource)) })
+                            }
+                        }
+                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SubtitleRail(
                         title = stringResource(Res.string.compose_player_languages),
-                        width = 100.dp,
+                        width = languageWidth,
                     ) {
                         LazyColumn(
                             state = languageListState,
-                            modifier = Modifier.heightIn(max = railMaxHeight),
+                            modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(vertical = 8.dp),
                         ) {
@@ -317,7 +293,7 @@ fun SubtitleModal(
                             else -> {
                                 LazyColumn(
                                     state = optionsListState,
-                                    modifier = Modifier.heightIn(max = railMaxHeight),
+                                    modifier = Modifier.fillMaxSize(),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                     contentPadding = PaddingValues(vertical = 8.dp),
                                 ) {
@@ -345,26 +321,20 @@ fun SubtitleModal(
                         }
                     }
 
-                    AnimatedVisibility(
-                        visible = styleVisible,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
-                        SubtitleRail(
-                            title = stringResource(Res.string.compose_player_style),
-                            width = 280.dp,
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .heightIn(max = railMaxHeight)
-                                    .verticalScroll(rememberScrollState()),
-                            ) {
+
+                        }
+                    }
+                    1 -> {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (!styleVisible) Text("Select a subtitle track to preview its appearance.", color = Color.White.copy(alpha = .75f),
+                                style = MaterialTheme.typography.bodySmall)
                                 SubtitleStylePanel(
                                     style = subtitleStyle,
                                     subtitleDelayMs = subtitleDelayMs,
                                     selectedAddonSubtitle = effectiveSelectedAddonSubtitle,
                                     subtitleAutoSyncState = subtitleAutoSyncState,
-                                    isCompact = railMaxHeight < 420.dp,
+                                    isCompact = true,
                                     showHeader = false,
                                     supportsAssStyleCustomization = supportsAssStyleCustomization,
                                     onStyleChanged = onStyleChanged,
@@ -375,7 +345,34 @@ fun SubtitleModal(
                                     onAutoSyncCueSelected = onAutoSyncCueSelected,
                                     onAutoSyncReload = onAutoSyncReload,
                                 )
-                            }
+                        }
+                    }
+                    else -> {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    internetStatus?.let { Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall) }
+                    suggestions.forEach { candidate ->
+                        TextButton(onClick = { scope.launch {
+                            try { val sub = downloadInternetEnglish(candidate); SubtitleRepository.registerSubtitle(sub); onAddonSubtitleSelected(sub) }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (_: Exception) { com.nuvio.app.core.ui.NuvioToastController.show("Subtitle provider unavailable") }
+                        } }) { Text("Manual suggestion · ${candidate.name}") }
+                    }
+                    InternetSubtitleSearchButton(initialTitle = searchTitle, onSubtitleSelected = onAddonSubtitleSelected)
+                    TextButton(onClick = onFetchAddonSubtitles, enabled = !isLoadingAddonSubtitles) {
+                        Text(stringResource(if (isLoadingAddonSubtitles) Res.string.v121_subtitles_fetching else Res.string.v121_subtitles_fetch))
+                    }
+
+
+                Text(
+                    stringResource(Res.string.v121_subtitles_offline_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                subtitleError?.let { message ->
+                    Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
+                }
                         }
                     }
                 }
@@ -384,8 +381,7 @@ fun SubtitleModal(
             AutoSyncStatusIndicator(
                 subtitleUrl = effectiveSelectedAddonSubtitle?.url,
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .offset(y = 40.dp),
+                    .align(Alignment.BottomEnd),
             )
         }
     }
