@@ -500,14 +500,8 @@ internal fun PlayerControlsShell(
                                 },
                             )
                         }
-                        PlayerEndTimeLabel(
-                            positionMs = displayedPositionMs,
-                            durationMs = playbackSnapshot.durationMs,
-                            playbackSpeed = playbackSnapshot.playbackSpeed,
-                            isPlaying = playbackSnapshot.isPlaying,
-                            metrics = metrics,
-                        )
                     }
+                    PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, metrics)
                     PlayerTimeline(
                         snapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
