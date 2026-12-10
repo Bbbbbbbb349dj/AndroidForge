@@ -49,36 +49,26 @@ concurrency:
 jobs:
   apk:
     if: ${{ inputs.recover_run == '' }}
-    name: Signed full ARM64 Player330 build350 — UNVALIDATED test candidate
+    name: Signed full ARM64 Player330 build351 — UNVALIDATED test candidate
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
       GH_TOKEN: ${{ github.token }}
-      APK_NAME: Nuvio-Player330-v1.48-full-arm64-v8a-release.apk
+      APK_NAME: Nuvio-Player330-v1.49-full-arm64-v8a-release.apk
     steps:
       - uses: actions/checkout@v4
       - name: Require explicit build-only authorization
         env:
           BUILD_ONLY: ${{ inputs.build_only }}
         run: |
-          [[ "$BUILD_ONLY" == true ]] || { echo '::error::This workflow is only for the explicitly requested unvalidated build350 test candidate.'; exit 1; }
+          [[ "$BUILD_ONLY" == true ]] || { echo '::error::This workflow is only for the explicitly requested unvalidated build351 test candidate.'; exit 1; }
           echo '::warning::Unvalidated build requested by user. No native runtime, all-screen or full-suite certification is claimed.'
-      - name: Require successful stabilization evidence and unchanged tested app logic
-        env:
-          TESTED_SOURCE: f9601ae55e074ca9afd608f066b75c84d264f4cc
+      - name: Check current preservation contracts (not runtime acceptance)
         run: |
           set -euo pipefail
-          for RUN in 48488274688 48488270402; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > "$RUNNER_TEMP/gate-$RUN.json"
-            python3 - "$RUNNER_TEMP/gate-$RUN.json" "$TESTED_SOURCE" <<'PY_GATE'
-          import json, sys
-          record = json.load(open(sys.argv[1]))
-          assert record['head_sha'] == sys.argv[2]
-          assert record['status'] == 'completed' and record['conclusion'] == 'success'
-          PY_GATE
-          done
-          git fetch --no-tags --depth=1 origin "$TESTED_SOURCE"
-          git diff --exit-code "$TESTED_SOURCE" HEAD -- composeApp androidApp gradle/libs.versions.toml native scripts
+          python3 -m unittest discover -s tests -p test_original_ui_preservation.py -v
+          python3 -m unittest discover -s tests -p test_player_stability_regressions.py -v
+          git diff --check
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
@@ -174,8 +164,8 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 350
-          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.48
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 351
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.49
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<'PROPS'
           org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
@@ -231,7 +221,7 @@ jobs:
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           package = metadata.splitlines()[0]
           assert "name='com.nuvio.enhanced.player330'" in package
-          assert "versionCode='350'" in package and "versionName='1.48'" in package
+          assert "versionCode='351'" in package and "versionName='1.49'" in package
           assert 'application-debuggable' not in metadata
           assert "native-code: 'arm64-v8a'" in metadata
           with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
@@ -240,30 +230,30 @@ jobs:
               assert any(p.endswith('/libvlc.so') for p in native), 'Embedded VLC native engine missing'
               assert any(p.endswith('/libvlcjni.so') for p in native), 'Embedded VLC JNI missing'
           PY
-          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.48-source.zip
-          printf 'Source: %s\nVersion: 1.48 (350)\nPackage: com.nuvio.enhanced.player330\nIn-place update from earlier Player330 builds including build346; same pinned signing identity\nValidation: USER-REQUESTED UNVALIDATED TEST CANDIDATE. Signature/package/ABI verified. Focused host and API36 resize checks passed; physical-device/all-screen/extension-specific verification incomplete.\n' "$GITHUB_SHA" > output/BUILD.txt
+          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.49-source.zip
+          printf 'Source: %s\nVersion: 1.49 (351)\nPackage: com.nuvio.enhanced.player330\nIn-place update from earlier Player330 builds including build346; same pinned signing identity\nValidation: USER-REQUESTED UNVALIDATED TEST CANDIDATE. Signature/package/ABI verified. Only narrow URI host tests and QA compilation have passed. Player visual/lifecycle/playback coverage remains incomplete; see incident ledger.\n' "$GITHUB_SHA" > output/BUILD.txt
           python3 - <<'PY_STATUS'
           import json, os
           from pathlib import Path
           Path('output/TEST_CANDIDATE_STATUS.json').write_text(json.dumps({
-              'source': os.environ['GITHUB_SHA'], 'version_code': 350, 'version_name': '1.48',
-              'status': 'FOCUSED_HOST_AND_EMULATOR_CHECKED_DEVICE_UNVERIFIED',
+              'source': os.environ['GITHUB_SHA'], 'version_code': 351, 'version_name': '1.49',
+              'status': 'UNVALIDATED_INCIDENT_REPAIR_CANDIDATE',
               'runtime_certified': False, 'all_screens_verified': False,
-              'current_source_tests': '50 focused host tests passed; four API36 engine resize matrices passed at f9601ae55e074ca9afd608f066b75c84d264f4cc. This signing job does not repeat them; not full-app acceptance.',
-              'focused_host_run': 48488274688, 'native_resize_run': 48488270402,
+              'current_source_tests': 'Five source preservation guards run in this job. No final ARM64 runtime acceptance. Prior focused URI tests:53 passed at0265b2c; QA compile48511716185 atd80acc6.',
+              'supporting_uri_host_run': 48508564620, 'supporting_qa_compile_run': 48511716185,
               'historical_host_evidence': {'run':48395517212, 'tests':2712, 'failed':122, 'scope':'superseded implementation; not current-source results'},
-              'remaining_implementation_and_validation': 'docs/releases/BUILD350_CHANGELOG.md',
+              'remaining_implementation_and_validation': 'docs/releases/BUILD351_CHANGELOG.md',
               'existing_download_engine_and_user_files': 'unchanged',
-              'authorization': 'User requested app stabilization without new issues. Narrow corrections were checked before packaging; full-app and physical-device certification is not claimed.'
+              'authorization': 'User requested an APK within15minutes. This is an explicitly unvalidated candidate, not a stable-production certification.'
           }, indent=2)+'\n')
           PY_STATUS
-          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.48-source.zip > SHA256SUMS.txt)
+          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.49-source.zip > SHA256SUMS.txt)
       - name: Package official VideoLAN source and license materials
         run: python3 scripts/package_libvlc_source_materials.py
       - name: Upload verified deliverables (encrypted backup is separate)
         uses: actions/upload-artifact@v4
         with:
-          name: Nuvio-Player330-v1.48-full-arm64-v8a-release
+          name: Nuvio-Player330-v1.49-full-arm64-v8a-release
           path: |
             output/*.apk
             output/*source.zip
@@ -281,14 +271,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp docs/releases/BUILD350_CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
+          cp docs/releases/BUILD351_CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
           printf '\nSource commit: https://github.com/%s/commit/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
           test -s output/TEST_CANDIDATE_STATUS.json
           # Explicit allowlist: NO keystore/password/private recipient key/backup ZIP is public.
-          gh release create nuvio-player330-build350-apk --target "$GITHUB_SHA" --prerelease \
-            --title 'Nuvio Player330 1.48 build350 — Rendering / Original UI / Native settings — RUNTIME UNVERIFIED' \
+          gh release create nuvio-player330-build351-apk --target "$GITHUB_SHA" --prerelease \
+            --title 'Nuvio Player330 1.49 build351 — incident repair TEST CANDIDATE — NOT STABLE' \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
-            "output/$APK_NAME" output/Nuvio-Player330-v1.48-source.zip output/SHA256SUMS.txt \
+            "output/$APK_NAME" output/Nuvio-Player330-v1.49-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/TEST_CANDIDATE_STATUS.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt \
             output/VideoLAN-LibVLC-3.6.5-source-materials.zip
@@ -304,7 +294,7 @@ jobs:
             const lines = fs.readFileSync(path, 'utf8').split('\n');
             const errors = lines.filter(l => /^e:|^FAILURE:|^Execution failed|^\* What|^> |^Build file|^Settings file/.test(l));
             await github.rest.checks.create({...context.repo, head_sha: context.sha,
-              name: 'Player330 build350 candidate diagnostics', status: 'completed', conclusion: 'neutral',
+              name: 'Player330 build351 candidate diagnostics', status: 'completed', conclusion: 'neutral',
               output: {title: 'Compilation/package failure, not test results', summary: 'Release assembly/package verification failed; no formal tests were run.',
                 text: '```text\n' + (errors.join('\n') + '\n' + lines.slice(-65).join('\n')).slice(-60000) + '\n```'}});
       - name: Preserve build log
@@ -318,7 +308,7 @@ jobs:
 
   recover-publication:
     if: ${{ inputs.recover_run != '' }}
-    name: Publish verified build350 revision artifact without rebuilding
+    name: Publish verified build351 revision artifact without rebuilding
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -327,7 +317,7 @@ jobs:
       checks: write
     env:
       GH_TOKEN: ${{ github.token }}
-      APK_NAME: Nuvio-Player330-v1.48-full-arm64-v8a-release.apk
+      APK_NAME: Nuvio-Player330-v1.49-full-arm64-v8a-release.apk
     steps:
       - uses: actions/github-script@v7
         id: original
@@ -349,7 +339,7 @@ jobs:
           ref: ${{ steps.original.outputs.sha }}
       - uses: actions/download-artifact@v4
         with:
-          name: Nuvio-Player330-v1.48-full-arm64-v8a-release
+          name: Nuvio-Player330-v1.49-full-arm64-v8a-release
           path: output
           github-token: ${{ github.token }}
           run-id: ${{ inputs.recover_run }}
@@ -372,7 +362,7 @@ jobs:
           assert certificate_fingerprints(Path('output/SIGNATURE.txt').read_text()) == {record['sha256']}
           metadata = Path('output/INSTALL_METADATA.txt').read_text()
           assert "name='com.nuvio.enhanced.player330'" in metadata
-          assert "versionCode='350'" in metadata and "versionName='1.48'" in metadata
+          assert "versionCode='351'" in metadata and "versionName='1.49'" in metadata
           status = json.loads(Path('output/TEST_CANDIDATE_STATUS.json').read_text())
           assert status['source'] == os.environ['SOURCE_SHA'] and status['runtime_certified'] is False
           PY_VERIFY
@@ -384,16 +374,16 @@ jobs:
           BUILD_RUN: ${{ inputs.recover_run }}
         run: |
           set -euo pipefail
-          cp docs/releases/BUILD350_CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
+          cp docs/releases/BUILD351_CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
           printf '\nRevision 2: source %s, recovered from build run %s after release-name collision. Assembly/signature/package checks passed; NO runtime tests.\n' "$SOURCE_SHA" "$BUILD_RUN" >> "$RUNNER_TEMP/release-notes.md"
           # Arena's authenticated gh client may precreate the exact-source tag: GITHUB_TOKEN
           # cannot create a new tag targeting a different workflow revision in this repository.
           # Never overwrite an uploaded APK or accept a mismatched precreated release.
-          TARGET=$(gh release view nuvio-player330-build350-apk --json targetCommitish --jq .targetCommitish)
+          TARGET=$(gh release view nuvio-player330-build351-apk --json targetCommitish --jq .targetCommitish)
           test "$TARGET" = "$SOURCE_SHA"
-          gh release edit nuvio-player330-build350-apk --notes-file "$RUNNER_TEMP/release-notes.md"
-          gh release upload nuvio-player330-build350-apk \
-            "output/$APK_NAME" output/Nuvio-Player330-v1.48-source.zip output/SHA256SUMS.txt \
+          gh release edit nuvio-player330-build351-apk --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release upload nuvio-player330-build351-apk \
+            "output/$APK_NAME" output/Nuvio-Player330-v1.49-source.zip output/SHA256SUMS.txt \
             output/PLAYER330_SIGNING.json output/TEST_CANDIDATE_STATUS.json output/BUILD.txt output/SIGNATURE.txt \
             output/INSTALL_METADATA.txt output/ZIP_ALIGNMENT.txt output/NATIVE_ALIGNMENT.txt \
             output/VideoLAN-LibVLC-3.6.5-source-materials.zip 2>&1 | tee "$RUNNER_TEMP/publication.log"
