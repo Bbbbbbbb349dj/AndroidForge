@@ -227,9 +227,14 @@ def perform(action):
             if not path.is_file():
                 raise ValueError('QA APK absent')
             # -r preserves this isolated QA profile; never use uninstall/pm clear.
+            source = (Path(temp)/'source-sha.txt').read_text().strip()
+            if not re.fullmatch(r'[a-f0-9]{40}', source):
+                raise ValueError('QA artifact source identity is absent/invalid')
+            if action.get('expected_source') and action['expected_source'] != source:
+                raise ValueError('QA artifact does not match the expected application source')
             result=adb('install','-r',str(path),timeout=120)
             perform({'op':'relaunch'})
-            return result + '\nQA data retained; source: ' + info['head_sha']
+            return result + '\nQA data retained; application source: ' + source + '; workflow source: ' + info['head_sha']
     if op == 'record':
         seconds = min(30, max(1, int(action.get('seconds', 8))))
         remote = '/sdcard/nuvio-qa-recording.mp4'

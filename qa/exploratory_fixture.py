@@ -151,12 +151,13 @@ def seed():
     collections=[dict(id='qa-collection-a',title='QA Cinema Shelf',viewMode='TABBED_GRID',folders=folders[:3]),
                  dict(id='qa-collection-b',title='QA Evening Picks',viewMode='ROWS',folders=folders[3:])]
     pref('nuvio_collections',{'collections_payload_1':collections})
-    pref('nuvio_enhanced_settings',{'enhanced_settings_payload_1':dict(bottomRowStyle='Frosted Glass',bottomRowOpacity=.65,playerBackButtonOnRight=False)})
+    pref('nuvio_enhanced_settings',{'enhanced_settings_payload_1':dict(bottomRowStyle='Frosted Glass',bottomRowOpacity=.65,playerBackButtonOnRight=False,playerStatusOverlayEnabled=True)})
     pref('nuvio_player_settings',{'toolbar_layout_1':'sources:v,resize:v,subtitles:v,audio:v,quality:v,episodes:v,speed:v,chapters:v,download:o;v2;align=center',
-        'player_show_end_time_1':True,'android_exo_chapters_enabled_1':True})
+        'player_show_end_time_1':True,'android_exo_chapters_enabled_1':True,'use_legacy_player_layout_1':True})
     (DATA/'seed-manifest.json').write_text(json.dumps(dict(package=PACKAGE,profile='disposable guest profile1',
         library=library,collections=collections,downloads=len(downloads),continue_watching=len(progress),
         limitations=['No personal accounts. No OpenSubtitles key/account configured. No real CloudStream extension configured.',
+        'Incident profile explicitly enables existing Legacy layout and status capsule for visual QA; these are not app defaults.',
         'Synthetic skip metadata is a QA fixture, not provider-validated metadata. Collection JSON seeded through existing import schema.']),indent=2))
     print('Seeded isolated emulator QA data; no personal account accessed')
 
