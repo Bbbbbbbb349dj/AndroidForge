@@ -1,0 +1,20 @@
+# Player stability follow-up after Build349 r2
+
+This follow-up is deliberately limited to regressions in the recent rendering/settings changes. No new interface, feature, downloader, package identity or data-clearing migration is introduced.
+
+## Source corrections
+
+1. **CS3 capability lookup:** `hasNativeSettings` reads the actual already-loaded Plugin callback before considering an Activity-bound load. Merely displaying the gear must not unload/reload an enabled provider after Activity recreation. Explicitly opening settings retains the existing Activity compatibility path. The source contract is checked; individual third-party dialogs are not device-certified.
+2. **Subtitle collisions:** apply optional vertical/horizontal overrides before grouping plain-text blocks. Blocks that now share an anchor are measured as one multiline block instead of each being placed at the same bottom coordinate. Span ranges survive joining. Authored anchors remain separate without overrides. This concerns the Compose text renderer, not native ASS/bitmap composition.
+3. **Authored ASS:** mpv no longer unconditionally enables `sub-ass-force-margins`; forcing those margins now requires explicit ASS customization.
+4. **mpv ultrawide Zoom:** actual API36 emulator output for 840x360 in a 1080x2400 viewport was **5610x2400**, rather than **5600x2400**. Upstream `video/out/aspect.c` rounds the native FIT rectangle before expanding it with panscan. Zoom now scales native intended display pixels once using the calculated cover ratio and `video-unscaled=yes`; other modes reset those scale properties. Native mpv retains SAR/rotation/clipping ownership. Decoder-output changes and surface changes recalculate the mapping. No decoder/source reload or ad hoc aspect-ratio multiplier is used.
+
+## Evidence and current limits
+
+- Local original-body/palette-preservation/source-contract checks: 5 passing tests. Resize harness source guards: 4 passing tests. These are static checks, not visual/runtime acceptance.
+- Focused Kotlin/Robolectric run [48484613335](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48484613335), source `9bbcd4866f875c04c5139cc966e157115a889eee`: **49 tests, 0 failures, 0 errors, 0 skipped**. Covers subtitle grouping/spans, appearance/preferences, cue renderer ownership, geometry and unrelated-theme preference preservation. A test compilation typo discovered in the first attempt was corrected before this successful run.
+- Initial API36 x86_64 resize run [48483218259](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48483218259), pre-follow-up source `78f5a32bf67793f842498a7d65df012a034409f0`: Media3 and Android Native passed; VLC source-ready timed out and mpv ultrawide Zoom geometry timed out.
+- Diagnostic rerun [48485651772](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48485651772), source `526607b52109ecbf3f4771cb46112a87e27fff44`: Media3, VLC and Android Native passed; mpv failed with the actual 5610x2400 output described above. No production VLC fix was inferred from its earlier single timeout. Failed readbacks now retain actual native geometry and snapshot state instead of recording only passing cases.
+- Post-mpv-fix checks at source `f9601ae55e074ca9afd608f066b75c84d264f4cc`: host run [48488274688](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48488274688) and native run [48488270402](https://github.com/Bbbbbbbb349dj/AndroidForge/actions/runs/48488270402) **both succeeded**: 50 host tests with 0 failures/errors/skips, and all four native engine resize methods passed. The mpv 840x360 Zoom readback is now exactly 5600x2400 in portrait and 2520x1080 in landscape. These results apply to the focused scope described below, not every app behavior.
+
+The native matrix checks real decoder playback, native geometry readback, portrait/landscape, source changes, resize transitions, retained controller/session/track selection, progress and explicit manual crop. It is not pixel capture, physical ARM64-device certification, authored subtitle visual validation, every extension dialog, PiP or full-app acceptance. No new release is authorized by test compilation alone.
