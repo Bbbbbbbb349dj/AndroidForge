@@ -24,8 +24,11 @@ concurrency:
   group: repository-qa-${{ github.ref }}-${{ inputs.recover_run || inputs.recover_playback_run || (inputs.interface_controls_only && 'interface-controls') || 'tests' }}
   cancel-in-progress: true
 jobs:
+  focused-player-stability:
+    if: ${{ inputs.interface_controls_only == true && inputs.recover_run == '' && inputs.recover_playback_run == '' }}
+    uses: ./.github/workflows/player-stability-checks.yml
   host-and-lint:
-    if: ${{ inputs.recover_run == '' && inputs.recover_playback_run == '' }}
+    if: ${{ inputs.interface_controls_only != true && inputs.recover_run == '' && inputs.recover_playback_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
