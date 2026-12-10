@@ -1,0 +1,183 @@
+name: Player330 build356 pre-resize rollback
+on:
+  push:
+    branches: [arena/3ce57ebf-androidforge]
+    paths: [.github/workflows/build-player330-356-pre-resize-rollback.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: player330-chatgpt-build356
+  cancel-in-progress: false
+jobs:
+  apk:
+    name: Build356 signed ARM64 candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      APK_NAME: Nuvio-Player330-v1.54-full-arm64-v8a-release.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6ae077366194cd25d89417f8ab15188ddfa596dc
+      - name: Verify exact repair source
+        run: test "$(git rev-parse HEAD)" = 6ae077366194cd25d89417f8ab15188ddfa596dc
+      - name: Run source preservation checks
+        run: |
+          python3 -m unittest discover -s tests -p test_original_ui_preservation.py -v
+          python3 -m unittest discover -s tests -p test_player_stability_regressions.py -v
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Restore existing Player330 signing cache (read only)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.nuvio-player330-signing
+          key: nuvio-player330-release-keystore-v1
+      - name: Require existing pinned release signer
+        env:
+          KEYSTORE_B64: ${{ secrets.NUVIO_PLAYER330_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.NUVIO_PLAYER330_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          DIR="$HOME/.nuvio-player330-signing"
+          mkdir -p "$DIR" output
+          if [[ -n "$KEYSTORE_B64" && -n "$STORE_PASSWORD" ]]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$DIR/player330.p12"
+            printf '%s' "$STORE_PASSWORD" > "$DIR/player330.pass"
+          fi
+          if [[ ! -s "$DIR/player330.p12" || ! -s "$DIR/player330.pass" ]]; then
+            echo '::error::Existing pinned signer unavailable on this branch. No replacement key will be generated.'
+            exit 1
+          fi
+          PASS=$(cat "$DIR/player330.pass")
+          echo "::add-mask::$PASS"
+          keytool -exportcert -keystore "$DIR/player330.p12" -storepass "$PASS" -alias player330 -file "$RUNNER_TEMP/player330-signing.der"
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          record = json.loads(Path('docs/releases/player330-signer.json').read_text())
+          actual = hashlib.sha256(Path(os.environ['RUNNER_TEMP'], 'player330-signing.der').read_bytes()).hexdigest()
+          assert actual == record['sha256'], 'Pinned signing identity mismatch'
+          assert record['package'] == 'com.nuvio.enhanced.player330'
+          Path('output/PLAYER330_SIGNING.json').write_text(json.dumps(record, indent=2)+'\n')
+          PY
+          printf 'NUVIO_RELEASE_STORE_FILE=%s\nNUVIO_RELEASE_STORE_PASSWORD=%s\nNUVIO_RELEASE_KEY_ALIAS=player330\nNUVIO_RELEASE_KEY_PASSWORD=%s\n' "$DIR/player330.p12" "$PASS" "$PASS" >> "$GITHUB_ENV"
+      - name: Cache Gradle and Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+            nuvio-enhanced-${{ runner.os }}-
+      - name: Configure build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 356
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.54
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          if [[ ! -d "$ANDROID_HOME/cmake/3.22.1" ]]; then
+            "$SDKM" 'cmake;3.22.1'
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android
+          mkdir -p "$HOME/.cargo/bin"
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            curl -fsSL 'https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz' \
+              | tar -xz -C "$HOME/.cargo/bin" cargo-ndk \
+              || cargo install cargo-ndk --locked
+          fi
+      - name: Assemble signed full ARM64 release only
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+            -Pnuvio.player330Apk=true -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease \
+            --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player330-build.log"
+      - name: Verify actual APK package, version, signature and native packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find androidApp/build/outputs/apk/full/release -name '*arm64-v8a*.apk' -print -quit)
+          test -n "$APK"
+          cp "$APK" "output/$APK_NAME"
+          TOOLS=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1 | xargs dirname)
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" > output/SIGNATURE.txt
+          "$TOOLS/aapt" dump badging "$APK" > output/INSTALL_METADATA.txt
+          "$TOOLS/zipalign" -c -P 16 -v 4 "$APK" > output/ZIP_ALIGNMENT.txt
+          python3 scripts/verify_vlc_native.py "$APK" | tee output/NATIVE_ALIGNMENT.txt
+          python3 - <<'PY'
+          import json, re, sys, zipfile, os
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from verify_apk_signer import certificate_fingerprints
+          signature = Path('output/SIGNATURE.txt').read_text()
+          fingerprints = certificate_fingerprints(signature)
+          record = json.loads(Path('output/PLAYER330_SIGNING.json').read_text())
+          assert fingerprints == {record['sha256']}
+          assert 'Number of signers: 1' in signature
+          assert 'Verified using v2 scheme (APK Signature Scheme v2): true' in signature
+          assert 'Verified using v3 scheme (APK Signature Scheme v3): true' in signature
+          metadata = Path('output/INSTALL_METADATA.txt').read_text()
+          package = metadata.splitlines()[0]
+          assert "name='com.nuvio.enhanced.player330'" in package
+          assert "versionCode='356'" in package and "versionName='1.54'" in package
+          assert 'application-debuggable' not in metadata
+          assert "native-code: 'arm64-v8a'" in metadata
+          with zipfile.ZipFile('output/' + os.environ['APK_NAME']) as apk:
+              native = [p for p in apk.namelist() if p.startswith('lib/') and p.endswith('.so')]
+              assert native and all(p.startswith('lib/arm64-v8a/') for p in native)
+              assert any(p.endswith('/libvlc.so') for p in native), 'Embedded VLC native engine missing'
+              assert any(p.endswith('/libvlcjni.so') for p in native), 'Embedded VLC JNI missing'
+          PY
+          git archive --format=zip HEAD -o output/Nuvio-Player330-v1.54-source.zip
+          printf 'Source: %s\nVersion: 1.54 (356)\nCandidate: package, signature and ABI checks only; device playback and UI acceptance not verified.\n' "$(git rev-parse HEAD)" > output/BUILD.txt
+          (cd output && sha256sum "$APK_NAME" Nuvio-Player330-v1.54-source.zip > SHA256SUMS.txt)
+      - name: Package official VideoLAN source and license materials
+        run: python3 scripts/package_libvlc_source_materials.py
+      - name: Upload signed candidate and verification records
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-Player330-v1.54-build356-ARM64
+          path: |
+            output/*.apk
+            output/*source.zip
+            output/VideoLAN-LibVLC-3.6.5-source-materials.zip
+            output/SHA256SUMS.txt
+            output/BUILD.txt
+            output/PLAYER330_SIGNING.json
+            output/SIGNATURE.txt
+            output/INSTALL_METADATA.txt
+            output/ZIP_ALIGNMENT.txt
+            output/NATIVE_ALIGNMENT.txt
+          if-no-files-found: error
+          compression-level: 0
+      - name: Preserve build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build356-log
+          path: ${{ runner.temp }}/player330-build.log
+          if-no-files-found: ignore
