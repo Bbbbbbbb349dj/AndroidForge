@@ -25,4 +25,4 @@ if [[ "$baseline_status" != 0 ]]; then
   echo 'Candidate installed fresh, but baseline failed; upgrade verification BLOCKED.' >&2
   exit 1
 fi
-printf 'Actual signed350 installed and signed351 installed over it without uninstall or data clearing. Playback and user-device data retention NOT tested.\n' > install-diagnostics/upgrade-result.txt
+printf 'Actual signed baseline installed and exact candidate installed over it without uninstall or data clearing. Playback and user-device data retention NOT tested.\n' > install-diagnostics/upgrade-result.txt

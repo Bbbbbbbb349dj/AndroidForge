@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   install-published-apk:
-    name: Install exact Player330 build350 then upgrade to351 on API36
+    name: Install exact Player330 build351 then upgrade to353 on API36
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -29,14 +29,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p install-diagnostics/candidate install-diagnostics/baseline
+          gh release download nuvio-player330-build353-apk --repo "$GITHUB_REPOSITORY" \
+            --pattern 'Nuvio-Player330-v1.51-full-arm64-v8a-release.apk' --dir install-diagnostics/candidate
           gh release download nuvio-player330-build351-apk --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Nuvio-Player330-v1.49-full-arm64-v8a-release.apk' --dir install-diagnostics/candidate
-          gh release download nuvio-player330-build350-apk --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Nuvio-Player330-v1.48-full-arm64-v8a-release.apk' --dir install-diagnostics/baseline
-          APK="$GITHUB_WORKSPACE/install-diagnostics/candidate/Nuvio-Player330-v1.49-full-arm64-v8a-release.apk"
-          OLD="$GITHUB_WORKSPACE/install-diagnostics/baseline/Nuvio-Player330-v1.48-full-arm64-v8a-release.apk"
-          echo "96031b1f4d2b12eec30a625fcf18838b71f8f2bcb98ca7fc8c2168a68084187f  $APK" | sha256sum -c -
-          echo "c18b56543619fa80e96db3d4c220bb4eac0257bb499708ef42edd80a14c711e9  $OLD" | sha256sum -c -
+            --pattern 'Nuvio-Player330-v1.49-full-arm64-v8a-release.apk' --dir install-diagnostics/baseline
+          APK="$GITHUB_WORKSPACE/install-diagnostics/candidate/Nuvio-Player330-v1.51-full-arm64-v8a-release.apk"
+          OLD="$GITHUB_WORKSPACE/install-diagnostics/baseline/Nuvio-Player330-v1.49-full-arm64-v8a-release.apk"
+          echo "620dce811e8bfe54bf17ecd0bcb3b1a8cabdef596f222baf0b3d344ab12b11be  $APK" | sha256sum -c -
+          echo "96031b1f4d2b12eec30a625fcf18838b71f8f2bcb98ca7fc8c2168a68084187f  $OLD" | sha256sum -c -
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
           echo "BASELINE_APK_PATH=$OLD" >> "$GITHUB_ENV"
           BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
@@ -52,7 +52,7 @@ jobs:
           sys.path.insert(0, 'scripts')
           from verify_apk_signer import certificate_fingerprints
           expected = json.loads(Path('docs/releases/player330-signer.json').read_text())['sha256']
-          for label, version in [('candidate',351), ('baseline',350)]:
+          for label, version in [('candidate',353), ('baseline',351)]:
               root = Path('install-diagnostics') / label
               assert certificate_fingerprints((root/'signature.txt').read_text()) == {expected}
               metadata = (root/'badging.txt').read_text()
@@ -71,7 +71,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           PACKAGE_ID: com.nuvio.enhanced.player330
-          EXPECTED_VERSION_CODE: '351'
+          EXPECTED_VERSION_CODE: '353'
         with:
           api-level: 36
           target: google_apis
@@ -102,9 +102,9 @@ jobs:
                           for key in ['packagemanager','packageparser','failed','invalid','parse','install_']))
                   sections.append(name + '\n' + text[-16000:])
           text = '\n\n'.join(sections) or 'Installation did not run; inspect workflow startup.'
-          payload = {'name':'player330-build351-exact-install','head_sha':os.environ['HEAD_SHA'],
+          payload = {'name':'player330-build353-exact-install','head_sha':os.environ['HEAD_SHA'],
               'status':'completed','conclusion':'success' if os.environ['INSTALL_JOB_STATUS']=='success' else 'failure',
-              'output':{'title':'Exact published350→351 package-manager installation',
+              'output':{'title':'Exact published351→353 package-manager installation',
                   'summary':'Actual package-manager checks, not playback acceptance. x86_64 emulator ARM translation limitations may block ARM64 installation; never forced ABI.',
                   'text':text[-59000:]}}
           subprocess.run(['gh','api','--method','POST','repos/'+os.environ['GITHUB_REPOSITORY']+'/check-runs','--input','-'],
@@ -114,7 +114,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: player330-build351-install-diagnostics
+          name: player330-build353-install-diagnostics
           path: |
             install-diagnostics/*.txt
             install-diagnostics/candidate/*.txt
