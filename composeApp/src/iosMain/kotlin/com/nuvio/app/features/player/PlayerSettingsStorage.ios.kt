@@ -27,6 +27,7 @@ actual object PlayerSettingsStorage {
     private const val useLegacyPlayerLayoutKey = "use_legacy_player_layout"
     private const val toolbarLayoutKey = "toolbar_layout"
     private const val showPlayerTitleLogoKey = "show_player_title_logo"
+    private const val playerTitleAtTopKey = "player_title_at_top"
     private const val showLoadingOverlayKey = "show_loading_overlay"
     private const val showPlayerLoadingStatusKey = "show_player_loading_status"
     private const val pauseOverlayEnabledKey = "pause_overlay_enabled"
@@ -259,6 +260,16 @@ actual object PlayerSettingsStorage {
 
     private fun saveInt(keyBase: String, value: Int) {
         NSUserDefaults.standardUserDefaults.setInteger(value.toLong(), forKey = ProfileScopedKey.of(keyBase))
+    }
+
+    actual fun loadPlayerTitleAtTop(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(playerTitleAtTopKey)
+        return if (defaults.objectForKey(key) != null) defaults.boolForKey(key) else null
+    }
+
+    actual fun savePlayerTitleAtTop(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(playerTitleAtTopKey))
     }
 
     actual fun loadShowPlayerTitleLogo(): Boolean? {
