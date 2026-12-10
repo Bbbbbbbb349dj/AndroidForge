@@ -36,6 +36,7 @@ fun snapToAllowedTimeout(value: Int): Int {
 data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
     val showPlayerTitleLogo: Boolean = false,
+    val playerTitleAtTop: Boolean = false,
     val toolbarLayout: PlayerToolbarLayout = PlayerToolbarLayout.Default,
     val showLoadingOverlay: Boolean = true,
     val showPlayerLoadingStatus: Boolean = true,
@@ -179,6 +180,7 @@ object PlayerSettingsRepository {
     private var legacyBottomButtons = LegacyPlayerButtonLayouts.DefaultBottom
     private var legacyTopButtons = LegacyPlayerButtonLayouts.DefaultTop
     private var showPlayerTitleLogo = false
+    private var playerTitleAtTop = false
     private var showLoadingOverlay = true
     private var showPlayerLoadingStatus = true
     private var pauseOverlayEnabled = true
@@ -308,6 +310,7 @@ object PlayerSettingsRepository {
         legacyBottomButtons = LegacyPlayerButtonLayouts.DefaultBottom
         legacyTopButtons = LegacyPlayerButtonLayouts.DefaultTop
         showPlayerTitleLogo = false
+        playerTitleAtTop = false
         showLoadingOverlay = true
         showPlayerLoadingStatus = true
         pauseOverlayEnabled = true
@@ -430,6 +433,7 @@ object PlayerSettingsRepository {
         legacyBottomButtons = LegacyPlayerButtonLayouts.decodeBottom(PlayerSettingsStorage.loadLegacyBottomButtons())
         legacyTopButtons = LegacyPlayerButtonLayouts.decodeTop(PlayerSettingsStorage.loadLegacyTopButtons())
         showPlayerTitleLogo = PlayerSettingsStorage.loadShowPlayerTitleLogo() ?: false
+        playerTitleAtTop = PlayerSettingsStorage.loadPlayerTitleAtTop() ?: false
         showLoadingOverlay = PlayerSettingsStorage.loadShowLoadingOverlay() ?: true
         showPlayerLoadingStatus = PlayerSettingsStorage.loadShowPlayerLoadingStatus() ?: true
         pauseOverlayEnabled = PlayerSettingsStorage.loadPauseOverlayEnabled() ?: true
@@ -644,6 +648,14 @@ object PlayerSettingsRepository {
         useLegacyPlayerLayout = enabled
         publish()
         PlayerSettingsStorage.saveUseLegacyPlayerLayout(enabled)
+    }
+
+    fun setPlayerTitleAtTop(enabled: Boolean) {
+        ensureLoaded()
+        if (playerTitleAtTop == enabled) return
+        playerTitleAtTop = enabled
+        publish()
+        PlayerSettingsStorage.savePlayerTitleAtTop(enabled)
     }
 
     fun setShowPlayerTitleLogo(enabled: Boolean) {
@@ -1669,6 +1681,7 @@ object PlayerSettingsRepository {
         _uiState.value = PlayerSettingsUiState(
             useLegacyPlayerLayout = useLegacyPlayerLayout,
             showPlayerTitleLogo = showPlayerTitleLogo,
+            playerTitleAtTop = playerTitleAtTop,
             toolbarLayout = toolbarLayout,
             legacyBottomButtons = legacyBottomButtons,
             legacyTopButtons = legacyTopButtons,
