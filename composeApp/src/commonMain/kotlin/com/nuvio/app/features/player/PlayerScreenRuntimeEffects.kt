@@ -708,17 +708,29 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         activeEpisodeNumber,
         parentMetaId,
         parentMetaType,
-        playerSettingsUiState.showParentalGuide,
-        networkCondition,
     ) {
+        // Reset only when the actual title/episode identity changes. Network changes,
+        // focus transitions and settings refreshes must not re-arm an already shown warning.
         parentalWarnings = emptyList()
         showParentalGuide = false
         parentalGuideHasShown = false
         playbackStartedForParentalGuide = false
+    }
 
-        // The guide is only shown when the setting is enabled, and it needs the network.
-        if (!playerSettingsUiState.showParentalGuide) return@LaunchedEffect
-        if (networkCondition != NetworkCondition.Online) return@LaunchedEffect
+    LaunchedEffect(
+        activeVideoId,
+        activeSeasonNumber,
+        activeEpisodeNumber,
+        parentMetaId,
+        parentMetaType,
+        playerSettingsUiState.showParentalGuide,
+        networkCondition,
+    ) {
+        if (!playerSettingsUiState.showParentalGuide) {
+            showParentalGuide = false
+            return@LaunchedEffect
+        }
+        if (networkCondition != NetworkCondition.Online || parentalGuideHasShown) return@LaunchedEffect
 
         val imdbId = resolveParentalGuideImdbId() ?: return@LaunchedEffect
         val guide = ParentalGuideRepository.getParentalGuide(imdbId) ?: return@LaunchedEffect
