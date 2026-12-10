@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
@@ -88,9 +89,11 @@ internal fun PlayerTimelineDetails(
     onHeightChanged: (Dp) -> Unit = {},
     titleLogo: String? = null,
     showTitleLogo: Boolean = false,
+    transparentTopTitle: Boolean = false,
 ) {
     val typeScale = MaterialTheme.nuvioTypeScale
     val density = LocalDensity.current
+    val titleShadow = if (transparentTopTitle) Shadow(Color.Black, Offset(0f, 1.5f), 3f) else null
     // Screenshot-style title block, default player only (legacy uses
     // ProgressControls and does not call this). Order matches the
     // screenshot: large title, badge pills, then the meta line, with
@@ -100,7 +103,7 @@ internal fun PlayerTimelineDetails(
     )
     Column(
         Modifier
-            .padding(horizontal = PlayerTimelineContentInset)
+            .padding(horizontal = if (transparentTopTitle) 0.dp else PlayerTimelineContentInset)
             .padding(bottom = 4.dp)
             .onSizeChanged { size -> onHeightChanged(with(density) { size.height.toDp() }) },
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -113,6 +116,7 @@ internal fun PlayerTimelineDetails(
                 fontSize = metrics.titleSize,
                 lineHeight = metrics.titleSize * 1.16f,
                 fontWeight = FontWeight.ExtraBold,
+                shadow = titleShadow,
             ),
             textColor = playerControlForeground,
             maxLines = 1,
@@ -135,13 +139,13 @@ internal fun PlayerTimelineDetails(
                                 color = playerControlForeground.copy(alpha = 0.45f),
                                 shape = RoundedCornerShape(999.dp),
                             )
-                            .playerLiquidGlass(RoundedCornerShape(999.dp))
+                            .then(if (transparentTopTitle) Modifier else Modifier.playerLiquidGlass(RoundedCornerShape(999.dp)))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = pill,
-                            style = typeScale.labelSm.copy(fontWeight = FontWeight.Bold),
+                            style = typeScale.labelSm.copy(fontWeight = FontWeight.Bold, shadow = titleShadow),
                             color = playerControlForeground,
                             maxLines = 1,
                         )
@@ -157,7 +161,7 @@ internal fun PlayerTimelineDetails(
             val displayEpisodeTitle = localizedEpisodeTitle(episodeTitle, episodeNumber)
             Text(
                 text = if (displayEpisodeTitle.isNullOrBlank()) episodeCode else "$episodeCode • $displayEpisodeTitle",
-                style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize),
+                style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize, shadow = titleShadow),
                 color = playerControlForeground.copy(alpha = 0.9f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -166,7 +170,7 @@ internal fun PlayerTimelineDetails(
         if (!releaseInfo.isNullOrBlank()) {
             Text(
                 text = releaseInfo,
-                style = typeScale.bodyMd.copy(fontSize = metrics.metadataSize),
+                style = typeScale.bodyMd.copy(fontSize = metrics.metadataSize, shadow = titleShadow),
                 color = playerControlForeground.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
