@@ -300,6 +300,14 @@ private fun PlaybackSettingsSection(
                 )
                 if (!autoPlayPlayerSettings.useLegacyPlayerLayout) {
                     SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Title at top",
+                        description = "Move title, artwork and episode details above the playback controls without changing the player layout.",
+                        checked = autoPlayPlayerSettings.playerTitleAtTop,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setPlayerTitleAtTop,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_playback_toolbar_layout),
                         description = stringResource(Res.string.settings_playback_toolbar_layout_description),
