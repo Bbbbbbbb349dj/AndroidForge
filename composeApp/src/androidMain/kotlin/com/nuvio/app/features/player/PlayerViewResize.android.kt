@@ -25,6 +25,28 @@ private fun PlayerView.applyVideoGeometryLayout() {
     val state = videoGeometryStates[this] ?: return
     if (width <= 0 || height <= 0) return
     val frame = findViewById<View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
+    // Raja Ji's player delegates normal aspect handling to Media3. Do not
+    // manually resize the native video frame for standard fit/fill/zoom.
+    if (state.mode != PlayerResizeMode.Original && state.zoom == 1f) {
+        val nativeMode = when (state.mode) {
+            PlayerResizeMode.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            PlayerResizeMode.Fill -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            PlayerResizeMode.Zoom -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            PlayerResizeMode.Original -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+        val params = frame.layoutParams as? FrameLayout.LayoutParams ?: return
+        if (params.width != FrameLayout.LayoutParams.MATCH_PARENT ||
+            params.height != FrameLayout.LayoutParams.MATCH_PARENT || params.gravity != Gravity.CENTER) {
+            params.width = FrameLayout.LayoutParams.MATCH_PARENT
+            params.height = FrameLayout.LayoutParams.MATCH_PARENT
+            params.gravity = Gravity.CENTER
+            frame.layoutParams = params
+        }
+        if (resizeMode != nativeMode) resizeMode = nativeMode
+        return
+    }
+    // Retain the added original-pixel and pinch zoom modes as explicit opt-ins.
+    if (resizeMode != AspectRatioFrameLayout.RESIZE_MODE_FILL) resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
     val size = player?.videoSize
     val display = effectiveVideoSize((size?.width ?: 0).toFloat(), (size?.height ?: 0).toFloat(),
         size?.pixelWidthHeightRatio ?: 1f, size?.unappliedRotationDegrees ?: 0)
@@ -50,7 +72,6 @@ internal fun PlayerView.applyVideoResizeMode(mode: PlayerResizeMode, force: Bool
         // WeakHashMap values hold no View. Listener lives only with its owning view.
         viewTreeObserver.addOnPreDrawListener { applyVideoGeometryLayout(); true }
     }
-    if (resizeMode != AspectRatioFrameLayout.RESIZE_MODE_FILL) resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
     clipChildren = true
     applyVideoGeometryLayout()
 }
