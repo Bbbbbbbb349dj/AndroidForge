@@ -401,7 +401,7 @@ private enum class ResolvedAndroidPlaybackEngine {
 
 private fun AndroidPlaybackEngine.initialAndroidEngine(source: String): ResolvedAndroidPlaybackEngine =
     when (this) {
-        AndroidPlaybackEngine.Auto -> if (isLocalPlaybackUri(source)) ResolvedAndroidPlaybackEngine.VLC else ResolvedAndroidPlaybackEngine.ExoPlayer
+        AndroidPlaybackEngine.Auto -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.VLC -> ResolvedAndroidPlaybackEngine.VLC
         AndroidPlaybackEngine.ExoPlayer -> ResolvedAndroidPlaybackEngine.ExoPlayer
         AndroidPlaybackEngine.Libmpv -> ResolvedAndroidPlaybackEngine.Libmpv
