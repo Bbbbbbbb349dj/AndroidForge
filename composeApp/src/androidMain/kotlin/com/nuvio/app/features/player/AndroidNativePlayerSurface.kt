@@ -340,7 +340,7 @@ internal fun AndroidNativePlayerSurface(
                 }
                 override fun clearExternalSubtitleAndSelect(trackIndex: Int) { clearExternalSubtitle(); selectSubtitleTrack(trackIndex) }
                 override fun setSubtitleDelayMs(delayMs: Int) {
-                    subtitleDelay = delayMs
+                    if (delayMs == 0) subtitleDelay = 0
                     if (delayMs != 0) com.nuvio.app.core.ui.NuvioToastController.show("Android Native timed-text delay is not supported by MediaPlayer; use a compatible engine for delayed subtitles.")
                 }
                 override fun applySubtitleStyle(style: SubtitleStyleState) {
