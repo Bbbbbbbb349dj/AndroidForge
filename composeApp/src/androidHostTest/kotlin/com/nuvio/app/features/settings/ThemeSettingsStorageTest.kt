@@ -31,7 +31,7 @@ class ThemeSettingsStorageTest {
 
     @Test
     fun retiredPresentationMigrationPreservesOtherPreferences() {
-        val context = RuntimeEnvironment.getApplication<android.app.Application>()
+        val context = RuntimeEnvironment.getApplication()
         val store = context.getSharedPreferences("nuvio_theme_settings", android.content.Context.MODE_PRIVATE)
         store.edit().putString("device_interface_style_v1", "cinematic").apply()
         ThemeSettingsStorage.saveNavBarGlowEnabled(false)
