@@ -274,13 +274,6 @@ internal fun PlayerControlsShell(
                                 ParentalGuideOverlay(warnings = parentalWarnings, isVisible = showParentalGuide,
                                     onAnimationComplete = onParentalGuideAnimationComplete, contentPadding = PaddingValues(0.dp))
                             }
-                            val statusSettings by NuvioEnhancedSettingsRepository.uiState.collectAsStateWithLifecycle()
-                            if (statusSettings.playerStatusOverlayEnabled) {
-                                PlayerDeviceStatusOverlay(status = rememberPlayerDeviceStatus(), playbackSnapshot = playbackSnapshot,
-                                    metrics = metrics, modifier = Modifier.weight(.65f).padding(start = 8.dp))
-                            } else if (statusSettings.playerClockEndTimeEnabled) {
-                                PlayerClockEndTimeOverlay(playbackSnapshot = playbackSnapshot, modifier = Modifier.weight(.65f).padding(start = 8.dp))
-                            }
                         }
                     }
                 } else {
@@ -288,6 +281,33 @@ internal fun PlayerControlsShell(
                         onAnimationComplete = onParentalGuideAnimationComplete,
                         contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
                         modifier = Modifier.align(Alignment.TopStart))
+                }
+            }
+
+            // Restore the reference player's independent, viewport-centered status overlay.
+            // The title and header actions must not participate in its horizontal alignment.
+            val statusSettings by NuvioEnhancedSettingsRepository.uiState.collectAsStateWithLifecycle()
+            if (showPlaybackControls && (statusSettings.playerStatusOverlayEnabled || statusSettings.playerClockEndTimeEnabled)) {
+                BoxWithConstraints(
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .windowInsetsPadding(playerToolbarTopInsets(metrics))
+                        .padding(horizontal = playerControlsHorizontalPadding(metrics)),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    val capsuleWidth = (maxWidth - (metrics.headerIconSize + 24.dp) * 2).coerceAtLeast(1.dp)
+                    if (statusSettings.playerStatusOverlayEnabled) {
+                        PlayerDeviceStatusOverlay(
+                            status = rememberPlayerDeviceStatus(),
+                            playbackSnapshot = playbackSnapshot,
+                            metrics = metrics,
+                            modifier = Modifier.widthIn(max = capsuleWidth),
+                        )
+                    } else {
+                        PlayerClockEndTimeOverlay(
+                            playbackSnapshot = playbackSnapshot,
+                            modifier = Modifier.widthIn(max = capsuleWidth),
+                        )
+                    }
                 }
             }
 
@@ -623,12 +643,6 @@ private fun OriginalPlayerHeader(
                 )
             }
 
-            if (enhancedSettings.playerStatusOverlayEnabled) {
-                PlayerDeviceStatusOverlay(status = rememberPlayerDeviceStatus(), playbackSnapshot = headerSnapshot,
-                    metrics = metrics, modifier = Modifier.weight(.75f).padding(horizontal = 8.dp))
-            } else if (enhancedSettings.playerClockEndTimeEnabled) {
-                PlayerClockEndTimeOverlay(playbackSnapshot = headerSnapshot, modifier = Modifier.weight(.75f).padding(horizontal = 8.dp))
-            }
             if (showActions) {
                 FlowRow(
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
@@ -1383,8 +1397,8 @@ private fun PlayerDeviceStatusOverlay(
     val remainingLabel = playerFinishRemainingLabel(playbackSnapshot)
     val finishClockLabel = playerFinishClockLabel(status.timeLabel, playbackSnapshot)
     Surface(
-        // Keep the reserved header slot, but do not paint its forced minimum width.
-        modifier = modifier.wrapContentWidth(Alignment.End),
+        // The shell owns absolute centering; the capsule only measures its content.
+        modifier = modifier.wrapContentWidth(Alignment.CenterHorizontally),
         shape = RoundedCornerShape(999.dp),
         color = Color.Black.copy(alpha = 0.42f),
         border = BorderStroke(1.dp, playerControlForeground.copy(alpha = 0.14f)),
