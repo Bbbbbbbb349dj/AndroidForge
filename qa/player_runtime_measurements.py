@@ -4,6 +4,7 @@ are not decoded video FPS. Keep native decoder, media metrics and compositor
 readbacks separate; an unavailable counter is a limitation, not zero FPS.
 """
 import json
+import hashlib
 from pathlib import Path
 import subprocess
 import time
@@ -46,10 +47,20 @@ def sample(adb, folder, package, seconds):
     selected_logs = '\n'.join(line for line in logs.splitlines() if any(tag in line for tag in
         ('PlaybackPerf', 'RenderGeometry', 'ParentalGuide', 'Surface attached', 'Surface detached',
          'droppedFrames', 'severe playback lag', 'video_output_stalled', 'firstFrame', 'c2.goldfish', 'libvlc')))
+    # Retain all identifying/counter lines, not a tail full of audio/histogram bins.
+    # Full raw files above remain the authoritative evidence.
+    sf_counters = '\n'.join(line for line in sf.splitlines() if any(token in line for token in
+        ('statsStart', 'statsEnd', 'Time', 'Duration', 'layerName', 'packageName', 'uid =',
+         'totalFrames', 'droppedFrames', 'lateAcquireFrames', 'totalTimelineFrames', 'jankyFrames',
+         'JankyFrames', 'displayRefreshRate', 'renderRate')))
+    media_counters = '\n'.join(line for line in media.splitlines() if any(token in line.lower() for token in
+        ('codec', 'video', 'framerate', 'dropped', 'framesrendered', 'framesdecoded')))
+    fixture = Path('qa-fixture-data/media/qa-pattern-180.mp4')
+    fixture_sha256 = hashlib.sha256(fixture.read_bytes()).hexdigest() if fixture.exists() else None
     # Store exact, bounded excerpts, never manufacture frame counts from UI clocks.
     report = dict(package=package, requested_seconds=seconds, sampling_elapsed_seconds=elapsed,
-        screenshot_or_uiautomator_during_interval=False, errors=errors,
-        compositor=sf[-6500:], decoder=codec[-4000:], media_metrics=media[-4500:],
+        screenshot_or_uiautomator_during_interval=False, errors=errors, fixture_sha256=fixture_sha256,
+        compositor=sf_counters[:8500], decoder=codec[-4000:], media_metrics=media_counters[-6500:],
         ui_framestats=gfx[:1800], playback_logs=selected_logs[-6500:],
         limitation='SF/UI counters are not decoder output FPS; full raw counters saved separately. Emulator is not physical Moto.')
     (folder/'report.json').write_text(json.dumps(report, indent=2))
