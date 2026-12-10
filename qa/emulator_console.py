@@ -111,6 +111,21 @@ def perform(action):
     op = action['op']
     if ORIGINAL_REFERENCE and op in ('engine_checkpoint', 'engine_report', 'install_from_run', 'storage'):
         raise ValueError('QA-only data/install operation is not allowed on the original release reference')
+    if op == 'performance_sample':
+        from player_runtime_measurements import sample, VLC_PACKAGE
+        target = VLC_PACKAGE if action.get('target') == 'vlc' else PACKAGE
+        return sample(adb, ROOT / ('continuous-' + str(time.time_ns())), target, action.get('seconds', 30))
+    if op == 'reference_vlc':
+        from player_runtime_measurements import VLC_PACKAGE, FIXTURE_URL
+        if action.get('play_fixture', False):
+            return adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', FIXTURE_URL,
+                       '-t', 'video/mp4', '-p', VLC_PACKAGE)
+        return adb('shell', 'monkey', '-p', VLC_PACKAGE, '-c', 'android.intent.category.LAUNCHER', '1')
+    if op == 'recording_frames':
+        from player_runtime_measurements import recording_frames
+        return recording_frames(adb, ROOT / ('review-' + str(time.time_ns())), ROOT,
+            os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_SHA'], os.environ['GITHUB_RUN_ID'],
+            publish, action.get('timestamps', [1, 3, 5, 8, 12]))
     if op == 'engine_checkpoint':
         import download_engine_fixture
         return download_engine_fixture.preservation_checkpoint()

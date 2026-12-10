@@ -10,6 +10,7 @@ AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
 grep -q "package: name='com.nuvio.app'" original-reference/apk-badging.txt
 # Fresh separate emulator, install only; no uninstall, data clearing, signature changes or QA preference seeding.
 adb install "$APK"
+adb install -r vlc-reference/VLC-Android-3.6.5-x86_64.apk
 adb shell wm size 1080x2400
 adb shell wm density 420
 python3 qa/exploratory_fixture.py serve > original-reference/fixture-server.txt 2>&1 &

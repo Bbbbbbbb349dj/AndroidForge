@@ -30,6 +30,7 @@ jobs:
           gh api repos/NuvioMedia/NuvioMobile/git/ref/tags/1.0.1 > original-reference/release-tag.json
           python3 -m pip install Pillow==11.3.0
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          bash qa/prepare_vlc_reference.sh
           python3 qa/exploratory_fixture.py prepare
       - name: Enable KVM
         run: |
