@@ -28,4 +28,18 @@ class VideoResizeGeometryTest {
     @Test fun unknownGeometryDoesNotEmitNanTransforms() {
         assertEquals(VideoRenderSize(0f,0f), videoRenderSize(0f,0f,1920f,1080f,PlayerResizeMode.Zoom))
     }
+    @Test fun requested1080pAnd4kExamplesUseActualViewport() {
+        listOf(1920f to 1080f, 3840f to 2160f).forEach { (w, h) ->
+            assertEquals(VideoRenderSize(1920f, 1080f), videoRenderSize(w, h, 2400f, 1080f, PlayerResizeMode.Fit))
+            assertEquals(VideoRenderSize(2400f, 1350f), videoRenderSize(w, h, 2400f, 1080f, PlayerResizeMode.Zoom))
+            assertEquals(VideoRenderSize(2400f, 1080f), videoRenderSize(w, h, 2400f, 1080f, PlayerResizeMode.Fill))
+            assertEquals(VideoRenderSize(w, h), videoRenderSize(w, h, 2400f, 1080f, PlayerResizeMode.Original))
+        }
+    }
+    @Test fun sarIsAppliedBeforeQuarterTurnRotation() {
+        assertEquals(VideoRenderSize(1920f, 1080f), effectiveVideoSize(1440f, 1080f, 4f / 3f))
+        listOf(90, -90, 270, 450).forEach { rotation ->
+            assertEquals(VideoRenderSize(1080f, 1920f), effectiveVideoSize(1440f, 1080f, 4f / 3f, rotation))
+        }
+    }
 }

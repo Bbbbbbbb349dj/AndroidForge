@@ -83,6 +83,7 @@ internal fun StyledSubtitleOverlay(
 ) {
     val fontFamily = rememberSubtitleFontFamily(style.appearance.fontId)
     if (cues.isEmpty) return
+    val layoutCues = remember(cues, style.appearance) { cues.withLayoutOverrides(style.appearance) }
     val density = LocalDensity.current
     val subtitleEngine = LocalPlayerSubtitleEngine.current
     val controlsClearance = LocalPlayerSubtitleBottomClearance.current
@@ -108,7 +109,7 @@ internal fun StyledSubtitleOverlay(
         val bottom = minOf(visible.bottom - preferred, height - controlBottom).coerceAtLeast(visible.top + 1)
         val side = with(density) { style.appearance.horizontalMarginDp.dp.toPx() }.coerceAtMost(visible.width * .1f)
         Layout(modifier = Modifier.fillMaxSize(), content = {
-            cues.blocks.forEach { block ->
+            layoutCues.blocks.forEach { block ->
                 var measuredHeight by remember(block.text, style) { mutableStateOf(0) }
                 val safeHeight = with(density) { (bottom - visible.top).coerceAtLeast(1f).toDp() }
                 Column(Modifier.heightIn(max = safeHeight).verticalScroll(rememberScrollState())) {
@@ -121,12 +122,7 @@ internal fun StyledSubtitleOverlay(
                         reportSubtitleMeasurement(subtitleEngine, visible.width, bottom - visible.top, it.height.toFloat(), preferred)
                     },
                         scale = 1f, videoWidthPx = visible.width, videoHeightPx = visible.height,
-                        fontFamily = fontFamily, horizontal = when (style.appearance.textAlignment) {
-                            0 -> SubtitleHorizontalPosition.START
-                            1 -> SubtitleHorizontalPosition.CENTER
-                            2 -> SubtitleHorizontalPosition.END
-                            else -> block.horizontal
-                        })
+                        fontFamily = fontFamily, horizontal = block.horizontal)
                 }
             }
         }) { measurables, parent ->
@@ -135,7 +131,7 @@ internal fun StyledSubtitleOverlay(
             val children = measurables.map { it.measure(Constraints(minWidth = textWidth, maxWidth = textWidth)) }
             layout(parent.maxWidth, parent.maxHeight) {
                 children.forEachIndexed { index, child ->
-                    val block = cues.blocks[index]
+                    val block = layoutCues.blocks[index]
                     val position = if (style.appearance.verticalPosition >= 0) style.appearance.verticalPosition / 100f else when (block.vertical) {
                         SubtitleVerticalPosition.TOP -> 0f
                         SubtitleVerticalPosition.MIDDLE -> .5f

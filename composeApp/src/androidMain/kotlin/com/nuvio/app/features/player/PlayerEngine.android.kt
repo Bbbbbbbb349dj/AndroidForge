@@ -2881,7 +2881,8 @@ private class NuvioLibmpvView(
         executeMpv {
             // OSD subtitles belong to the visible window, not the zoomed/cropped video rectangle.
             mpv.setPropertyBoolean("sub-use-margins", true)
-            mpv.setPropertyBoolean("sub-ass-force-margins", true)
+            // Do not force authored ASS into the ordinary text subtitle margins.
+            mpv.setPropertyBoolean("sub-ass-force-margins", style.appearance.customizeAss)
             mpv.setPropertyBoolean("sub-scale-with-window", true)
             mpv.setPropertyInt("sub-margin-x", ((maxOf(safe.left, viewportWidth - safe.right) + style.appearance.horizontalMarginDp * density) * 1280 / viewportWidth).toInt())
             mpv.setPropertyInt("sub-margin-y", (maxOf(safe.top, bottom.toFloat()) * 720 / viewportHeight).toInt())

@@ -125,3 +125,19 @@ private fun assBgrColor(hex: String): Color {
     val bgr = hex.takeLast(6).padStart(6, '0').toInt(16)
     return Color(red = bgr and 0xFF, green = (bgr shr 8) and 0xFF, blue = (bgr shr 16) and 0xFF)
 }
+
+/** Apply layout overrides before grouping. Otherwise formerly distinct authored blocks can
+ * be positioned at the same anchor and drawn on top of each other by the overlay. */
+internal fun StyledSubtitleCues.withLayoutOverrides(appearance: SubtitleAppearance): StyledSubtitleCues =
+    styledSubtitleCues(blocks.map { block ->
+        block.copy(
+            // The continuous override is applied during placement; use one group here.
+            vertical = if (appearance.verticalPosition >= 0) SubtitleVerticalPosition.BOTTOM else block.vertical,
+            horizontal = when (appearance.textAlignment) {
+                0 -> SubtitleHorizontalPosition.START
+                1 -> SubtitleHorizontalPosition.CENTER
+                2 -> SubtitleHorizontalPosition.END
+                else -> block.horizontal
+            },
+        )
+    })

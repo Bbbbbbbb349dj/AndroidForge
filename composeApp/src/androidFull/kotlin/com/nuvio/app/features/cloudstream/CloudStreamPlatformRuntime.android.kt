@@ -318,6 +318,11 @@ internal actual object CloudStreamPlatformRuntime {
 
     internal suspend fun hasNativeSettings(item: CloudStreamPluginItem): Boolean {
         if (!item.isInstalled || !item.verified || !item.compatibility.isRunnable) return false
+        // Capability discovery must not unload/rebind a live provider merely because the
+        // Activity changed. Only an explicit openSettings action may need that rebinding.
+        synchronized(loadedLock) { loaded[item.metadata.id.value] }?.let { existing ->
+            return (existing.instance as? Plugin)?.openSettings != null
+        }
         val activity = activityReference?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
             ?: CommonActivity.activity?.takeUnless { it.isFinishing || it.isDestroyed } ?: return false
         return runCatching { (settingsPlugin(item, activity).instance as? Plugin)?.openSettings != null }

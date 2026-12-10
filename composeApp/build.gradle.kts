@@ -708,6 +708,19 @@ kotlin {
             named("commonTest") { kotlin.include("**/MatroskaStartupIndexPolicyTest.kt", "**/BatchDownloadFiltersTest.kt", "**/BatchEpisodeSourceScanTest.kt", "**/BatchSourcePreferenceTest.kt", "**/BatchTargetsV125Test.kt", "**/BatchPlanProgressTest.kt", "**/DownloadQueuePolicyTest.kt", "**/DownloadRecovery335Test.kt", "**/DownloadExecution336Test.kt") }
             named("androidHostTest") { kotlin.include("**/DownloadTransfer335Test.kt", "**/DownloadStall336Test.kt", "**/DownloadNetwork337Test.kt", "**/BatchWorkspace336Test.kt") }
         }
+        // Narrow stabilization gate. Opt-in only; default/full test discovery is unchanged.
+        if (providers.gradleProperty("nuvio.testSuite").orNull == "playerStability") {
+            named("commonTest") {
+                kotlin.include(
+                    "**/VideoResizeGeometryTest.kt", "**/SubtitleLayoutRegressionTest.kt",
+                    "**/SubtitleAppearanceTest.kt", "**/SubtitleDevicePreferencesTest.kt",
+                    "**/StyledSubtitleCuesTest.kt", "**/StyledSubtitleTestSupport.kt",
+                )
+            }
+            named("androidHostTest") {
+                kotlin.include("**/SubtitleCuePresenterTest.kt", "**/ThemeSettingsStorageTest.kt")
+            }
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")

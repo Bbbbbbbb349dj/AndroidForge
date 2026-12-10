@@ -37,13 +37,21 @@ class OriginalUiPreservationTest(unittest.TestCase):
                 with self.subTest(component=name):
                     self.assertEqual(expected, hashlib.sha256(body(new, 'Original' + name).encode()).hexdigest())
 
-    def test_presentation_switch_does_not_key_or_recreate_app_tree(self):
+    def test_original_theme_has_no_retired_style_switch(self):
         theme = (ROOT / UI / 'Theme.kt').read_text()
-        self.assertIn('LocalInterfaceStyle provides interfaceStyle', theme)
-        self.assertNotRegex(theme, r'key\(\s*interfaceStyle')
-        repository = (ROOT / 'composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/InterfaceStyleRepository.kt').read_text()
-        for forbidden in ['DownloadsRepository', 'WatchProgressRepository', 'AddonRepository', '.clear(', 'PlayerSettingsRepository']:
-            self.assertNotIn(forbidden, repository)
+        for forbidden in ['LocalInterfaceStyle', 'InterfaceStyleRepository', 'resolveInterfaceColorScheme',
+                          'resolveInterfaceThemeTokens', 'resolveInterfaceTypography']:
+            self.assertNotIn(forbidden, theme)
+        self.assertIn('typography = NuvioTypography', theme)
+        self.assertIn('LocalNuvioThemeTokens provides tokens', theme)
+        repository = ROOT / 'composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/InterfaceStyleRepository.kt'
+        self.assertFalse(repository.exists())
+        for platform, suffix in [('androidMain', 'android'), ('iosMain', 'ios')]:
+            storage = (ROOT / f'composeApp/src/{platform}/kotlin/com/nuvio/app/features/settings/ThemeSettingsStorage.{suffix}.kt').read_text()
+            self.assertIn('device_interface_style_v1', storage)
+            migration = storage.split('actual fun removeRetiredPresentationPreference()', 1)[1].split('\n    }', 1)[0]
+            self.assertNotIn('.clear(', migration)
+            self.assertNotIn('removePersistentDomain', migration)
 
     def test_glass_background_source_unchanged(self):
         # Independent Glass Background implementation is intentionally outside this redesign.

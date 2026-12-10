@@ -1,0 +1,80 @@
+name: Focused player stability checks (no publication)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: player-stability-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: player-stability-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}-v1
+          restore-keys: |
+            repository-qa-${{ runner.os }}-
+            nuvio-enhanced-${{ runner.os }}-
+      - name: Configure bounded compilation
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+      - name: Check original UI and narrow regression source contracts
+        run: |
+          python3 -m unittest discover -s tests -p test_original_ui_preservation.py -v
+          python3 -m unittest discover -s tests -p test_player_stability_regressions.py -v
+      - name: Run focused Kotlin and Android host regressions
+        id: host
+        run: |
+          set -o pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+            -Pnuvio.testSuite=playerStability :composeApp:testAndroidHostTest \
+            --no-daemon --stacktrace --max-workers=2 2>&1 | tee host-tests.log
+      - name: Publish actual results and failures
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          HOST_OUTCOME: ${{ steps.host.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const walk = p => fs.existsSync(p) ? fs.readdirSync(p,{withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(p+'/'+e.name) : [p+'/'+e.name]) : [];
+            const files = walk('composeApp/build/test-results').filter(p => p.endsWith('.xml'));
+            let tests=0, failures=0, errors=0, skipped=0, detail='';
+            for (const p of files) {
+              const xml=fs.readFileSync(p,'utf8');
+              const attrs=(xml.match(/<testsuite\b[^>]*>/)||[''])[0];
+              const n = k => Number((attrs.match(new RegExp(k+'="(\\d+)"'))||[])[1]||0);
+              tests+=n('tests'); failures+=n('failures'); errors+=n('errors'); skipped+=n('skipped');
+              detail += p+'\n'+attrs+'\n';
+              for (const m of xml.matchAll(/<testcase\b[^>]*>[\s\S]*?<\/testcase>/g)) if (/<failure\b|<error\b/.test(m[0])) detail+=m[0]+'\n';
+            }
+            const log=fs.existsSync('host-tests.log')?fs.readFileSync('host-tests.log','utf8'):'';
+            const compile=log.split('\n').filter(l=>/^e:|^FAILURE:|^Execution failed|^> Task.*FAILED/.test(l)).join('\n');
+            const ok=process.env.HOST_OUTCOME==='success' && tests>0 && failures===0 && errors===0;
+            await github.rest.checks.create({...context.repo,head_sha:context.sha,name:'player-stability-evidence',status:'completed',conclusion:ok?'success':'failure',output:{title:'Focused checks only — not full-suite or native playback acceptance',summary:JSON.stringify({source:context.sha,outcome:process.env.HOST_OUTCOME,tests,failures,errors,skipped})+'\n```text\n'+(compile+'\n'+detail+'\n'+log.slice(-7000)).slice(0,58000)+'\n```'}});
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: player-stability-test-evidence
+          path: |
+            host-tests.log
+            composeApp/build/test-results
+          retention-days: 14
