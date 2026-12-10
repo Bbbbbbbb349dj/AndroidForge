@@ -803,6 +803,8 @@ private fun ExoPlayerSurface(
             else -> null
         }
         Log.i(TAG, "Audio downmix: ${audioDownmix?.channels?.settingValue ?: "off"} (bluetooth=$bluetoothOutput)")
+        val decoderToAvoid = avoidVideoDecoder
+        val decoderAttempt = decoderRetryCount
         val renderersFactory = SubtitleOffsetRenderersFactory(
             context = context,
             subtitleDelayUsProvider = { latestSubtitleDelayMs.value.toLong() * 1_000L },
@@ -839,9 +841,9 @@ private fun ExoPlayerSurface(
                 else {
                     // Media3 retries an alternate hardware decoder before CPU decoding.
                     // Never exclude the only usable decoder or change audio decoder order.
-                    val avoid = avoidVideoDecoder
+                    val avoid = decoderToAvoid
                     val candidates = codecs.filterNot { it.name == avoid }
-                    if (decoderRetryCount == 2) codecs.sortedBy { if (it.softwareOnly) 0 else 1 }
+                    if (decoderAttempt == 2) codecs.sortedBy { if (it.softwareOnly) 0 else 1 }
                     else if (avoid != null && candidates.any { it.hardwareAccelerated }) {
                         candidates.sortedBy { if (it.hardwareAccelerated) 0 else 1 } + codecs.filter { it.name == avoid }
                     } else codecs.sortedBy { if (it.hardwareAccelerated) 0 else 1 }
@@ -1155,7 +1157,7 @@ private fun ExoPlayerSurface(
             val video = exoPlayer.videoFormat
             val surface = playerViewRef
             val eligible = exoPlayer.isPlaying && !exoPlayer.isLoading && !exoPlayer.isPlayingAd &&
-                !playerSettings.tunnelingEnabled && video != null && video.frameRate >= 5f &&
+                !effectiveTunneling && video != null && video.frameRate >= 5f &&
                 surface?.isAttachedToWindow == true && surface.visibility == View.VISIBLE &&
                 position > previousPosition && position - previousPosition < 5_000 && startupProgress.snapshot().playbackEstablished
             if (!eligible) stableSince = now
@@ -1163,8 +1165,11 @@ private fun ExoPlayerSurface(
             // This observes decoder frame-processing callbacks, not guessed bandwidth or UI readiness.
             if (eligible && lastFrames > 0 && now - maxOf(stableSince, lastFrames) > 12_000) {
                 PlaybackTransferStats.event("video_output_stalled", durationMs = now - lastFrames)
-                if (rendererRecoveryCount < 1) {
+                if (rendererRecoveryCount < 1 && !slowVideoRecovery) {
                     rendererRecoveryCount++
+                    slowVideoRecovery = true
+                    performanceDirectOutput = true
+                    avoidVideoDecoder = initializedVideoDecoderName
                     fallbackStartPositionMs = position.coerceAtLeast(0)
                     pendingAudioTrackSelection.clear()
                     exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let { pendingAudioTrackSelection.add(it) }
