@@ -54,14 +54,21 @@ class VideoResizeRenderingTest {
             fun geometry(predicate: (PlayerVideoOutputGeometry) -> Boolean): PlayerVideoOutputGeometry {
                 val result = AtomicReference<PlayerVideoOutputGeometry?>()
                 val pending = AtomicBoolean()
-                compose.waitUntil(10_000) {
-                    compose.runOnIdle {
-                        healthy()
-                        if (pending.compareAndSet(false, true)) controller?.readVideoOutputGeometry {
-                            result.set(it); pending.set(false)
-                        } ?: pending.set(false)
+                try {
+                    compose.waitUntil(10_000) {
+                        compose.runOnIdle {
+                            healthy()
+                            if (pending.compareAndSet(false, true)) controller?.readVideoOutputGeometry {
+                                result.set(it); pending.set(false)
+                            } ?: pending.set(false)
+                        }
+                        result.get()?.let(predicate) == true
                     }
-                    result.get()?.let(predicate) == true
+                } catch (failure: Throwable) {
+                    evidence.appendText(JSONObject().put("engine", engine.name).put("status", "failed-readback")
+                        .put("source", source.value).put("mode", mode.value.name)
+                        .put("lastGeometry", result.get()?.toString()).put("snapshot", snapshot.toString()).toString() + "\n")
+                    throw failure
                 }
                 return requireNotNull(result.get())
             }
@@ -72,13 +79,20 @@ class VideoResizeRenderingTest {
                     mode.value = PlayerResizeMode.Fit
                     source.value = "$base/media/resize-$name.mp4"
                 }
-                compose.waitUntil(30_000) {
-                    var ready = false
-                    compose.runOnIdle {
-                        healthy()
-                        ready = controller != null && snapshot.isPlaying && snapshot.positionMs >= 250 && snapshot.videoWidth == pixels.first
+                try {
+                    compose.waitUntil(30_000) {
+                        var ready = false
+                        compose.runOnIdle {
+                            healthy()
+                            ready = controller != null && snapshot.isPlaying && snapshot.positionMs >= 250 && snapshot.videoWidth == pixels.first
+                        }
+                        ready
                     }
-                    ready
+                } catch (failure: Throwable) {
+                    evidence.appendText(JSONObject().put("engine", engine.name).put("status", "failed-source-ready")
+                        .put("source", source.value).put("expectedWidth", pixels.first)
+                        .put("snapshot", snapshot.toString()).toString() + "\n")
+                    throw failure
                 }
                 val active = requireNotNull(controller)
                 assertEquals("Requested engine must actually decode the fixture", engine, active.playbackEngine)

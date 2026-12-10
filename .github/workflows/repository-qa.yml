@@ -308,6 +308,13 @@ jobs:
               name: 'recovered-playback-runner-log', status: 'completed', conclusion: 'neutral',
               output: {title: 'Recovered actual runner failure; not playback proof', summary: 'Run ' + run.id + '\n```text\n' + tail.slice(-55000) + '\n```'}});
             function walk(p) { return fs.existsSync(p) ? fs.readdirSync(p, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(p+'/'+e.name) : [p+'/'+e.name]) : []; }
+            for (const file of walk('recovered/artifact').filter(p => /logcat.*\.txt$/.test(p))) {
+              const lines = fs.readFileSync(file, 'utf8').split('\n').filter(l => /RenderGeometry|videoWidth|videoHeight|libvlc.*(error|failed|size)|FATAL EXCEPTION|Fatal signal/i.test(l));
+              if (!lines.length) continue;
+              await github.rest.checks.create({...context.repo, head_sha:run.head_sha,
+                name:'recovered-geometry-'+file.split('/').pop(),status:'completed',conclusion:'neutral',
+                output:{title:'Actual geometry/error log excerpts',summary:'```text\n'+lines.join('\n').slice(-55000)+'\n```'}});
+            }
             for (const file of walk('recovered/artifact').filter(p => /screen-.*\.txt$|crash-.*\.xml$|pull-errors\.txt$/.test(p))) {
               await github.rest.checks.create({...context.repo, head_sha: run.head_sha,
                 name: 'recovered-playback-' + file.split('/').pop(), status: 'completed', conclusion: 'neutral',
