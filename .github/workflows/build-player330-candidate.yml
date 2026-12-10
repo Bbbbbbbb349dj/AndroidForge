@@ -225,7 +225,7 @@ jobs:
               assert any(p.endswith('/libvlcjni.so') for p in native), 'Embedded VLC JNI missing'
           PY
           git archive --format=zip HEAD -o output/Nuvio-Player330-v1.47-source.zip
-          printf 'Source: %s\nVersion: 1.47 (349)\nPackage: com.nuvio.enhanced.player330\nIn-place update from Player330 build347; same pinned signing identity\nValidation: USER-REQUESTED UNVALIDATED TEST CANDIDATE. Signature/package/ABI verified. Native resize and all-screen runtime verification incomplete; full-suite failures unresolved.\n' "$GITHUB_SHA" > output/BUILD.txt
+          printf 'Source: %s\nVersion: 1.47 (349)\nPackage: com.nuvio.enhanced.player330\nIn-place update from earlier Player330 builds including build346; same pinned signing identity\nValidation: USER-REQUESTED UNVALIDATED TEST CANDIDATE. Signature/package/ABI verified. Native resize and all-screen runtime verification incomplete; current formal tests not run.\n' "$GITHUB_SHA" > output/BUILD.txt
           python3 - <<'PY_STATUS'
           import json, os
           from pathlib import Path
@@ -233,8 +233,8 @@ jobs:
               'source': os.environ['GITHUB_SHA'], 'version_code': 349, 'version_name': '1.47',
               'status': 'USER_REQUESTED_UNVALIDATED_TEST_CANDIDATE',
               'runtime_certified': False, 'all_screens_verified': False,
-              'current_source_tests': 'NOT RUN: handoff prohibits formal tests and emulator sessions; browser design references inspected',
-              'full_host_evidence': {'run':48395517212, 'tests':2712, 'failed':122, 'scope':'earlier implementation; unresolved, not waived'},
+              'current_source_tests': 'NOT RUN: this job assembles and verifies packaging only; no local Android device, adb or emulator was available',
+              'historical_host_evidence': {'run':48395517212, 'tests':2712, 'failed':122, 'scope':'superseded implementation; not current-source results'},
               'remaining_implementation_and_validation': 'docs/releases/BUILD349_CHANGELOG.md',
               'existing_download_engine_and_user_files': 'unchanged',
               'authorization': 'User requested Build346 rendering/style-removal/native-extension correction and signed APK. This rendering correction is runtime-unverified; engine limitations are disclosed, not certified resolved.'
