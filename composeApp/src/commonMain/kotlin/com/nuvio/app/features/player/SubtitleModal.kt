@@ -329,6 +329,7 @@ fun SubtitleModal(
                             verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (!styleVisible) Text("Select a subtitle track to preview its appearance.", color = Color.White.copy(alpha = .75f),
                                 style = MaterialTheme.typography.bodySmall)
+                            AutoSyncStatusIndicator(subtitleUrl = effectiveSelectedAddonSubtitle?.url)
                                 SubtitleStylePanel(
                                     style = subtitleStyle,
                                     subtitleDelayMs = subtitleDelayMs,
@@ -378,11 +379,7 @@ fun SubtitleModal(
                 }
             }
 
-            AutoSyncStatusIndicator(
-                subtitleUrl = effectiveSelectedAddonSubtitle?.url,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd),
-            )
+
         }
     }
 }
