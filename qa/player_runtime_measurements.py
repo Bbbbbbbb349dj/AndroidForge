@@ -28,6 +28,8 @@ def sample(adb, folder, package, seconds):
         (folder / (name + '.txt')).write_text(text)
         return text
 
+    boot_before = read('boot-before', 'shell', 'cat', '/proc/sys/kernel/random/boot_id')
+    pid_before = read('pid-before', 'shell', 'pidof', package)
     read('properties', 'shell', 'getprop')
     read('codec-before', 'shell', 'dumpsys', 'media.codec')
     read('layers-before', 'shell', 'dumpsys', 'SurfaceFlinger', '--list')
@@ -44,6 +46,9 @@ def sample(adb, folder, package, seconds):
     gfx = read('gfx-framestats', 'shell', 'dumpsys', 'gfxinfo', package, 'framestats')
     logs = read('logcat', 'logcat', '-d', '-t', '4000', '-v', 'threadtime')
     read('foreground-after', 'shell', 'dumpsys', 'activity', 'activities')
+    boot_after = read('boot-after', 'shell', 'cat', '/proc/sys/kernel/random/boot_id')
+    pid_after = read('pid-after', 'shell', 'pidof', package)
+    crashes = read('crash-buffer', 'logcat', '-b', 'crash', '-d', '-t', '180', '-v', 'threadtime')
     selected_logs = '\n'.join(line for line in logs.splitlines() if any(tag in line for tag in
         ('PlaybackPerf', 'RenderGeometry', 'ParentalGuide', 'Surface attached', 'Surface detached',
          'droppedFrames', 'severe playback lag', 'video_output_stalled', 'firstFrame', 'c2.goldfish', 'libvlc')))
@@ -60,6 +65,8 @@ def sample(adb, folder, package, seconds):
     # Store exact, bounded excerpts, never manufacture frame counts from UI clocks.
     report = dict(package=package, requested_seconds=seconds, sampling_elapsed_seconds=elapsed,
         screenshot_or_uiautomator_during_interval=False, errors=errors, fixture_sha256=fixture_sha256,
+        boot_before=boot_before.strip(), boot_after=boot_after.strip(),
+        pid_before=pid_before.strip(), pid_after=pid_after.strip(), crash_buffer=crashes[-5000:],
         compositor=sf_counters[:8500], decoder=codec[-4000:], media_metrics=media_counters[-6500:],
         ui_framestats=gfx[:1800], playback_logs=selected_logs[-6500:],
         limitation='SF/UI counters are not decoder output FPS; full raw counters saved separately. Emulator is not physical Moto.')
