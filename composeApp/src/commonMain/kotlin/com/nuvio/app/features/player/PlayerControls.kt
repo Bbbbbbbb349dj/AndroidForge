@@ -207,12 +207,12 @@ internal fun PlayerControlsShell(
     titleLogo: String? = null,
     showTitleLogo: Boolean = false,
     bottomActions: @Composable () -> Unit = {},
+    manualVideoZoom: Float = 1f,
 ) {
     val density = LocalDensity.current
     var timelineHeight by remember { mutableStateOf(0.dp) }
     var titleDetailsHeight by remember { mutableStateOf(0.dp) }
     var sourceLineHeight by remember { mutableStateOf(0.dp) }
-    val glassActive = isAmbientLiquidGlassActive()
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
         // The screenshot-style title block (6f4f779) made the bottom column
@@ -235,43 +235,7 @@ internal fun PlayerControlsShell(
             metrics.centerLift,
             (effectiveTimelineHeight - sourceLineHeight) * 2 + centerControlHeight + 16.dp - maxHeight,
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(160.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = if (glassActive) 0.35f else 0.7f),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (useLegacyLayout) 220.dp else 260.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(
-                                alpha = when {
-                                    useLegacyLayout && glassActive -> 0.35f
-                                    useLegacyLayout -> 0.7f
-                                    glassActive -> 0.55f
-                                    else -> 0.8f
-                                },
-                            ),
-                        ),
-                    ),
-                ),
-        )
-
+        // Keep the picture unmodified; only the individual controls have a background.
         Box(
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -289,8 +253,8 @@ internal fun PlayerControlsShell(
                     isLocked = isLocked,
                     showActions = showPlaybackControls,
                     onSubmitIntroClick = onSubmitIntroClick,
-                    parentalWarnings = parentalWarnings,
-                    showParentalGuide = showParentalGuide,
+                    parentalWarnings = emptyList(),
+                    showParentalGuide = false,
                     onParentalGuideAnimationComplete = onParentalGuideAnimationComplete,
                     onLockToggle = onLockToggle,
                     onVideoSettingsClick = onVideoSettingsClick,
@@ -327,14 +291,29 @@ internal fun PlayerControlsShell(
                             .padding(horizontal = playerControlsHorizontalPadding(metrics)),
                     )
                 }
-                ParentalGuideOverlay(
-                    warnings = parentalWarnings,
-                    isVisible = showParentalGuide,
-                    onAnimationComplete = onParentalGuideAnimationComplete,
-                    contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
-                    modifier = Modifier.align(Alignment.TopStart),
-                )
             }
+
+            // Warning is positioned from a read-only estimate of the visible picture.
+            // Never feed its bounds back into a native renderer or change video geometry.
+            val picture = with(density) {
+                videoRenderSize(playbackSnapshot.videoWidth.toFloat(), playbackSnapshot.videoHeight.toFloat(),
+                    maxWidth.toPx(), maxHeight.toPx(), resizeMode, manualVideoZoom)
+            }
+            val pictureInsetX = if (picture.width > 0f) with(density) {
+                ((maxWidth.toPx() - picture.width) / 2f).coerceAtLeast(0f).toDp()
+            } else 0.dp
+            val pictureInsetY = if (picture.height > 0f) with(density) {
+                ((maxHeight.toPx() - picture.height) / 2f).coerceAtLeast(0f).toDp()
+            } else 0.dp
+            ParentalGuideOverlay(
+                warnings = parentalWarnings,
+                isVisible = showParentalGuide,
+                onAnimationComplete = onParentalGuideAnimationComplete,
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
+                modifier = Modifier.align(Alignment.TopStart)
+                    .padding(start = maxOf(pictureInsetX, horizontalSafePadding), top = pictureInsetY)
+                    .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top)),
+            )
 
             val enhancedSettings by remember {
                 NuvioEnhancedSettingsRepository.ensureLoaded()
