@@ -175,8 +175,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val gestureCallbacks = rememberSurfaceGestureCallbacks()
     val onPinchZoom = rememberUpdatedState<(Float) -> Unit> { factor -> pinchVideoZoom(factor) }
     LaunchedEffect(playerController, resizeMode, videoZoom) {
-        playerController?.setVideoZoom(videoZoom)
         playerController?.setResizeMode(resizeMode)
+        playerController?.setVideoZoom(videoZoom)
     }
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
 
@@ -286,6 +286,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     CompositionLocalProvider(
         LocalPlaybackWarningIdentity provides parentalGuidePlaybackIdentity,
         LocalPlayerSubtitleTextLayoutSupported provides !isAssSubtitleStyleActive,
+        LocalApplyPlaybackSubtitleStyle provides { style -> playerController?.commitSubtitleStyle(style); Unit },
         LocalPlayerSubtitleEngine provides (playerController?.playbackEngine?.name ?: "primary"),
         LocalPlayerSubtitleVerticalPositionSupported provides (playerController?.playbackEngine != AndroidPlaybackEngine.VLC),
         LocalPlayerSubtitleBottomClearance provides subtitleClearance,
