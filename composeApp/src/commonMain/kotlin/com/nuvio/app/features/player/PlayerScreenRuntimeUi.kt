@@ -71,6 +71,16 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     dockPartyPanel: Boolean,
 ) {
     val runtime = this
+    val viewingPreferences by remember(profileId) {
+        com.nuvio.app.features.home.RecommendationPreferencesStore.observe(profileId)
+    }.collectAsStateWithLifecycle()
+    val viewingRecorder = remember(profileId, parentMetaType, parentMetaId, activeVideoId, viewingPreferences.enabled) {
+        if (viewingPreferences.enabled && !isLiveTvPlayback && parentMetaId.isNotBlank())
+            RecommendationViewingRecorder(profileId, parentMetaType, parentMetaId) else null
+    }
+    DisposableEffect(viewingRecorder) {
+        onDispose { viewingRecorder?.flush() }
+    }
     val isInPip = rememberIsInPictureInPicture()
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
     val currentGestureFeedback = liveGestureFeedback ?: gestureFeedback
@@ -394,6 +404,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onSnapshot = { snapshot ->
                         if (!active.value || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
+                        viewingRecorder?.sample(snapshot, isScrubbingTimeline || scrubbingPositionMs != null)
                         checkAutoSubtitleRewindWatermark(snapshot.positionMs)
                         refreshAudioTracksIfChanged()
                         if (!snapshot.isLoading && !snapshot.isOpening && (snapshot.isPlaying || snapshot.positionMs > 0L)) initialLoadCompleted = true
