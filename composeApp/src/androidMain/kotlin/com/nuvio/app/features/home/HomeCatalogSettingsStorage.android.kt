@@ -23,4 +23,10 @@ actual object HomeCatalogSettingsStorage {
             ?.putString(ProfileScopedKey.of(payloadKey), payload)
             ?.apply()
     }
+    actual fun loadRecommendationPreferences(profileId: Int): String? =
+        preferences?.getString(ProfileScopedKey.of("recommendation_preferences_v1", profileId), null)
+
+    actual fun saveRecommendationPreferences(profileId: Int, payload: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of("recommendation_preferences_v1", profileId), payload)?.apply()
+    }
 }
