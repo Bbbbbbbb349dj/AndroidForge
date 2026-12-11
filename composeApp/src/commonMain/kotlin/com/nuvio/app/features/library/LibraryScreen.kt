@@ -66,6 +66,14 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -594,7 +602,7 @@ fun LibraryScreen(
                                 savedSearchVisible = !savedSearchVisible
                             },
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .semantics { contentDescription = "Search Library" },
                         ) {
                             Icon(
@@ -604,11 +612,24 @@ fun LibraryScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        if (uiState.sections.isNotEmpty()) {
+                            val activeFilterCount = listOf(effectiveSortOption != LibrarySortOption.DEFAULT,
+                                selectedLibraryType != null, libraryGenre != null, libraryYear != null,
+                                libraryWatchedFilter != LibraryWatchedFilter.ALL).count { it }
+                            IconButton(onClick = { showSortFilterSheet = true }) {
+                                Box {
+                                    Icon(Icons.Rounded.FilterList, "Sort and filter Library",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (activeFilterCount > 0) Box(Modifier.align(Alignment.TopEnd)
+                                        .size(7.dp).background(MaterialTheme.nuvio.colors.accent, CircleShape))
+                                }
+                            }
+                        }
                         val openCalendarLabel = stringResource(Res.string.library_calendar_open)
                         IconButton(
                             onClick = { showReleaseCalendar = true },
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .semantics { contentDescription = openCalendarLabel },
                         ) {
                             Icon(
@@ -627,7 +648,7 @@ fun LibraryScreen(
                                 cloudSearchVisible = !cloudSearchVisible
                             },
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .semantics { contentDescription = cloudSearchLabel },
                         ) {
                             Icon(
@@ -664,7 +685,7 @@ fun LibraryScreen(
                         value = savedSearchQuery,
                         onValueChange = { savedSearchQuery = it },
                         singleLine = true,
-                        placeholder = { Text("Search saved titles, genres, or release year...") },
+                        placeholder = { Text("Search your library") },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
@@ -837,6 +858,17 @@ fun LibraryScreen(
                         // On-screen LibrarySavedControls replaced by the Library-only Sort & Filter FAB.
                         when (effectiveLayoutForSaved) {
                             LibraryLayoutMode.HORIZONTAL -> {
+                                if (uiState.sourceMode == LibrarySourceMode.LOCAL &&
+                                    selectedLocalCategoryKey == LOCAL_LIBRARY_ALL_TAB_KEY && savedSearchQuery.isBlank()) {
+                                    val collections = sortedSections.filter { LocalLibraryCategory.fromKey(it.type) != null && it.items.isNotEmpty() }
+                                    if (collections.isNotEmpty()) item(key = "library_collection_overview") {
+                                        LibraryCollectionOverview(collections) { section ->
+                                            selectedLocalCategoryKey = section.type
+                                            selectedLibraryType = null
+                                            coroutineScope.launch { listState.scrollToItem(0) }
+                                        }
+                                    }
+                                }
                                 libraryEnhancedSections(
                                     content = enhancedLibraryContent,
                                     onPosterClick = onPosterClick,
@@ -918,9 +950,9 @@ fun LibraryScreen(
                                         uiState.sourceMode == LibrarySourceMode.LOCAL &&
                                         displaySettings.categoryNavPosition == LibraryCategoryNavPosition.BOTTOM
                                     ) {
-                                        124.dp
+                                        68.dp
                                     } else {
-                                        76.dp
+                                        16.dp
                                     },
                                 ),
                             )
@@ -959,25 +991,7 @@ fun LibraryScreen(
                 }
             }
 
-            if (sourceMode == LibraryViewMode.Saved && uiState.sections.isNotEmpty()) {
-                val activeFilterCount = listOf(
-                    effectiveSortOption != LibrarySortOption.DEFAULT,
-                    selectedLibraryType != null,
-                    libraryGenre != null,
-                    libraryYear != null,
-                    libraryWatchedFilter != LibraryWatchedFilter.ALL,
-                ).count { it }
-                LibrarySortFilterFab(
-                    activeFilterCount = activeFilterCount,
-                    onClick = { showSortFilterSheet = true },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(
-                            end = 18.dp,
-                            bottom = bottomNavOverlayPadding + (if (showBottomCategoryNav) 62.dp else 16.dp),
-                        ),
-                )
-            }
+
         }
     }
 
@@ -1311,34 +1325,37 @@ private fun LibrarySourceSwitch(
     modifier: Modifier = Modifier,
     trailingActions: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LibraryChip(
-            label = stringResource(Res.string.library_source_saved),
-            selected = selectedMode == LibraryViewMode.Saved,
-            onClick = { onModeSelected(LibraryViewMode.Saved) },
-        )
-        LibraryChip(
-            label = stringResource(Res.string.library_source_cloud),
-            selected = selectedMode == LibraryViewMode.Cloud,
-            onClick = { onModeSelected(LibraryViewMode.Cloud) },
-        )
-        if (showServers) {
-            LibraryChip(
-                label = stringResource(Res.string.library_source_servers),
-                selected = selectedMode == LibraryViewMode.Servers,
-                onClick = { onModeSelected(LibraryViewMode.Servers) },
-            )
+    val tokens = MaterialTheme.nuvio
+    Column(modifier.fillMaxWidth()) {
+        val sources = listOf(
+            LibraryViewMode.Saved to stringResource(Res.string.library_source_saved),
+            LibraryViewMode.Cloud to stringResource(Res.string.library_source_cloud),
+        ) + if (showServers) listOf(LibraryViewMode.Servers to stringResource(Res.string.library_source_servers)) else emptyList()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            sources.forEach { (mode, label) ->
+                val selected = mode == selectedMode
+                Column(Modifier.weight(1f).selectable(selected = selected, role = Role.Tab,
+                    onClick = { onModeSelected(mode) }), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted)
+                    }
+                    Box(Modifier.fillMaxWidth().height(2.dp)
+                        .background(if (selected) tokens.colors.accent else Color.Transparent))
+                }
+            }
         }
-        Spacer(modifier = Modifier.weight(1f))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = trailingActions,
-        )
+        HorizontalDivider(color = tokens.colors.borderSubtle)
+        if (selectedMode != LibraryViewMode.Servers) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End) {
+                Text(if (selectedMode == LibraryViewMode.Saved) "Your titles" else "Cloud files",
+                    modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                    color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
+                    content = trailingActions)
+            }
+        }
     }
 }
 
@@ -3759,4 +3776,33 @@ internal fun libraryGridColumnCount(isLandscape: Boolean, isTablet: Boolean): In
     isTablet -> 5
     isLandscape -> 6
     else -> 3
+}
+
+@Composable
+private fun LibraryCollectionOverview(sections: List<LibrarySection>, onOpen: (LibrarySection) -> Unit) {
+    val colors = MaterialTheme.nuvio.colors
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Collections", modifier = Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(sections, key = { it.type }) { section ->
+                Column(Modifier.width(144.dp).clip(RoundedCornerShape(10.dp)).clickable { onOpen(section) },
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceElevated),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val artwork = section.items.mapNotNull { it.poster?.takeIf(String::isNotBlank) }.distinct().take(3)
+                        if (artwork.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.GridView, null, tint = colors.textMuted)
+                        } else artwork.forEach { poster ->
+                            AsyncImage(model = poster, contentDescription = null,
+                                modifier = Modifier.weight(1f).fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                    }
+                    Text(localizedLibrarySectionTitle(section.type, section.displayTitle), style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${section.items.size} titles", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                }
+            }
+        }
+    }
 }
