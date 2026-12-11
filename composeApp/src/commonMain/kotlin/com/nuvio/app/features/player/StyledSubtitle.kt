@@ -62,6 +62,7 @@ import kotlin.math.sqrt
 
 // Transient control avoidance, not a persisted change to the user's subtitle position.
 internal val LocalPlayerSubtitleTextLayoutSupported = staticCompositionLocalOf { true }
+internal val LocalApplyPlaybackSubtitleStyle = staticCompositionLocalOf<(SubtitleStyleState) -> Unit> { {} }
 internal val LocalPlayerSubtitleEngine = staticCompositionLocalOf { "Compose" }
 internal val LocalPlayerSubtitleVerticalPositionSupported = staticCompositionLocalOf { true }
 internal val LocalPlayerSubtitleBottomClearance = staticCompositionLocalOf { 0.dp }
