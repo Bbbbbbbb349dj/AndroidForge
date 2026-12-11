@@ -62,7 +62,7 @@ internal fun SubtitleAppearanceControls(
     val vlc = LocalPlayerSubtitleEngine.current.equals("VLC", ignoreCase = true)
     val layoutSupported = LocalPlayerSubtitleVerticalPositionSupported.current
     Column(verticalArrangement = Arrangement.spacedBy(spacing.coerceAtMost(12.dp))) {
-        if (vlc) Text("VLC · Text styles apply after closing and reopening the video. ASS and image subtitles retain authored styles.",
+        if (vlc) Text("VLC · Tap Apply to playback to reload the current video with the new style. ASS and image subtitles may keep authored styles.",
             color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
         else Text("Styles apply to text subtitles. Authored ASS and image subtitles may retain their original appearance.",
             color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
