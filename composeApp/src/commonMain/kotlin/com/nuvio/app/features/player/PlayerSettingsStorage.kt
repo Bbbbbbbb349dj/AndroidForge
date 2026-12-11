@@ -13,6 +13,8 @@ internal expect object PlayerSettingsStorage {
     fun saveUseLegacyPlayerLayout(enabled: Boolean)
     fun loadToolbarLayout(): String?
     fun saveToolbarLayout(layout: String)
+    fun loadSubtitleSplitView(): Boolean?
+    fun saveSubtitleSplitView(enabled: Boolean)
     fun loadPlayerTitleAtTop(): Boolean?
     fun savePlayerTitleAtTop(enabled: Boolean)
     fun loadShowPlayerTitleLogo(): Boolean?
