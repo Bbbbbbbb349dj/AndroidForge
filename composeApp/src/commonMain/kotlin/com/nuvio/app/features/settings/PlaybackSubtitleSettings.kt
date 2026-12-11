@@ -47,6 +47,14 @@ internal fun PlaybackSubtitleSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Split-view subtitle menu",
+                    description = "Show languages and tracks side by side on wide screens. Off uses the standard menu.",
+                    checked = settings.subtitleSplitView,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setSubtitleSplitView,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 AutomaticSubtitleSettings(isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
