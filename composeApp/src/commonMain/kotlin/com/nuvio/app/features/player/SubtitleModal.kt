@@ -45,6 +45,12 @@ import com.nuvio.app.features.autosync.AutoSyncedChip
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.layout.fillMaxHeight
 import nuvio.composeapp.generated.resources.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -197,7 +203,7 @@ fun SubtitleModal(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
             val viewportWidth = maxWidth
-            val languageWidth = (viewportWidth * .28f).coerceIn(96.dp, 180.dp)
+            val languageWidth = (viewportWidth * .31f).coerceIn(112.dp, 220.dp)
             val subtitleRailWidth = (viewportWidth - languageWidth - 12.dp).coerceAtLeast(120.dp)
             var tab by remember(visible) { mutableStateOf(0) }
             Column(
@@ -207,13 +213,17 @@ fun SubtitleModal(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.compose_player_subtitles), color = Color.White,
                         style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close subtitles", tint = Color.White)
+                    }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Tracks", "Appearance & sync", "Search & fetch").forEachIndexed { index, label ->
-                        FilterChip(selected = tab == index, onClick = { tab = index },
-                            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.weight(if (index == 0) .8f else 1.25f))
+                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp,
+                    containerColor = Color.Transparent, contentColor = MaterialTheme.nuvio.colors.accent) {
+                    listOf("Tracks", "Appearance", "Sync", "Search").forEachIndexed { index, label ->
+                        Tab(selected = tab == index, onClick = { tab = index },
+                            text = { Text(label, maxLines = 1) },
+                            selectedContentColor = MaterialTheme.nuvio.colors.accent,
+                            unselectedContentColor = MaterialTheme.nuvio.colors.textMuted)
                     }
                 }
                 when (tab) {
@@ -324,12 +334,14 @@ fun SubtitleModal(
 
                         }
                     }
-                    1 -> {
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (!styleVisible) Text("Select a subtitle track to preview its appearance.", color = Color.White.copy(alpha = .75f),
-                                style = MaterialTheme.typography.bodySmall)
-                            AutoSyncStatusIndicator(subtitleUrl = effectiveSelectedAddonSubtitle?.url)
+                    1, 2 -> {
+                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                            if (tab == 1 && viewportWidth >= 560.dp) {
+                                SubtitleAppearancePreview(subtitleStyle, Modifier.weight(.40f).padding(top = 8.dp))
+                            }
+                            Column(Modifier.weight(.60f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (tab == 2) AutoSyncStatusIndicator(subtitleUrl = effectiveSelectedAddonSubtitle?.url)
                                 SubtitleStylePanel(
                                     style = subtitleStyle,
                                     subtitleDelayMs = subtitleDelayMs,
@@ -337,6 +349,9 @@ fun SubtitleModal(
                                     subtitleAutoSyncState = subtitleAutoSyncState,
                                     isCompact = true,
                                     showHeader = false,
+                                    showAppearance = tab == 1,
+                                    showSync = tab == 2,
+                                    showPreview = viewportWidth < 560.dp,
                                     supportsAssStyleCustomization = supportsAssStyleCustomization,
                                     onStyleChanged = onStyleChanged,
                                     onSubtitleDelayChanged = onSubtitleDelayChanged,
@@ -346,6 +361,7 @@ fun SubtitleModal(
                                     onAutoSyncCueSelected = onAutoSyncCueSelected,
                                     onAutoSyncReload = onAutoSyncReload,
                                 )
+                            }
                         }
                     }
                     else -> {
@@ -433,7 +449,7 @@ private fun OriginalSubtitleLanguageRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) tokens.colors.accent else Color.Transparent)
+            .background(if (selected) tokens.colors.accent.copy(alpha = .14f) else Color.Transparent)
             .clickableIncludingFlingStop(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -442,9 +458,9 @@ private fun OriginalSubtitleLanguageRow(
         Text(
             text = label,
             modifier = Modifier.weight(1f, fill = false),
-            color = if (selected) tokens.colors.onAccent else Color.White,
+            color = if (selected) tokens.colors.accent else Color.White,
             style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (item.count > 0) {
@@ -544,7 +560,7 @@ private fun OriginalSubtitleOptionRow(
                 Text(
                     text = title,
                     modifier = Modifier.weight(1f, fill = false),
-                    color = if (selected) tokens.colors.onAccent else Color.White,
+                    color = if (selected) tokens.colors.accent else Color.White,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -556,7 +572,7 @@ private fun OriginalSubtitleOptionRow(
             metadata?.let {
                 Text(
                     text = it,
-                    color = if (selected) tokens.colors.onAccent.copy(alpha = 0.72f) else tokens.colors.textMuted,
+                    color = tokens.colors.textMuted,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -567,7 +583,7 @@ private fun OriginalSubtitleOptionRow(
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = null,
-                tint = tokens.colors.onAccent,
+                tint = tokens.colors.accent,
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .size(20.dp),
