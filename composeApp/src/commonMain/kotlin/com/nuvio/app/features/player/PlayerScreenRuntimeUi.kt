@@ -74,8 +74,14 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val viewingPreferences by remember(profileId) {
         com.nuvio.app.features.home.RecommendationPreferencesStore.observe(profileId)
     }.collectAsStateWithLifecycle()
-    val viewingRecorder = remember(profileId, parentMetaType, parentMetaId, activeVideoId, viewingPreferences.enabled) {
-        if (viewingPreferences.enabled && !isLiveTvPlayback && parentMetaId.isNotBlank())
+    val recommendationHomeSettings by remember {
+        NuvioEnhancedSettingsRepository.ensureLoaded()
+        NuvioEnhancedSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val recordViewing = viewingPreferences.enabled && recommendationHomeSettings.enhancedHomeFeaturesEnabled &&
+        recommendationHomeSettings.smartShelvesEnabled
+    val viewingRecorder = remember(profileId, parentMetaType, parentMetaId, activeVideoId, recordViewing) {
+        if (recordViewing && !isLiveTvPlayback && parentMetaId.isNotBlank())
             RecommendationViewingRecorder(profileId, parentMetaType, parentMetaId) else null
     }
     DisposableEffect(viewingRecorder) {
