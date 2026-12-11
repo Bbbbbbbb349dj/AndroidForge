@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -82,6 +83,9 @@ fun SubtitleStylePanel(
     onAutoSyncCueSelected: (SubtitleSyncCue) -> Unit,
     onAutoSyncReload: () -> Unit,
     supportsAssStyleCustomization: Boolean = false,
+    showAppearance: Boolean = true,
+    showSync: Boolean = true,
+    showPreview: Boolean = true,
 ) {
     val sectionGap = if (isCompact) 12.dp else 16.dp
 
@@ -97,7 +101,7 @@ fun SubtitleStylePanel(
             )
         }
 
-        SubtitleStyleSection(title = stringResource(Res.string.compose_player_subtitle_delay)) {
+        if (showSync) SubtitleStyleSection(title = stringResource(Res.string.compose_player_subtitle_delay)) {
             SubtitleStyleStepper(
                 value = formatSubtitleDelay(subtitleDelayMs),
                 onDecrease = {
@@ -159,14 +163,15 @@ fun SubtitleStylePanel(
             )
         }
 
-        SubtitleAppearanceControls(
+        if (showAppearance && showPreview) SubtitleAppearancePreview(style)
+        if (showAppearance) SubtitleAppearanceControls(
             style = style,
             spacing = sectionGap,
             supportsAssStyleCustomization = supportsAssStyleCustomization,
             onStyleChanged = onStyleChanged,
         )
 
-        SubtitleAutoSyncSection(
+        if (showSync) SubtitleAutoSyncSection(
             selectedAddonSubtitle = selectedAddonSubtitle,
             state = subtitleAutoSyncState,
             onCapture = onAutoSyncCapture,
@@ -174,7 +179,7 @@ fun SubtitleStylePanel(
             onReload = onAutoSyncReload,
         )
 
-        Text(
+        if (showAppearance) Text(
             text = stringResource(Res.string.subtitle_reset_appearance),
             modifier = Modifier.clip(RoundedCornerShape(12.dp))
                 .clickable { onStyleChanged(style.resetAppearance()) }
@@ -182,6 +187,21 @@ fun SubtitleStylePanel(
             color = Color.White,
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+@Composable
+internal fun SubtitleAppearancePreview(style: SubtitleStyleState, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF353A40)), contentAlignment = Alignment.BottomCenter) {
+            StyledSubtitleText("A moment changes everything.", style,
+                modifier = Modifier.padding(bottom = (style.subtitleBottomMarginDp / 4).coerceIn(4, 20).dp),
+                scale = .72f)
+        }
+        Text(if (LocalPlayerSubtitleEngine.current.equals("VLC", true)) "Style preview · VLC applies supported options on reopen"
+            else "Subtitle preview", color = MaterialTheme.nuvio.colors.textMuted,
+            style = MaterialTheme.typography.labelSmall)
     }
 }
 
