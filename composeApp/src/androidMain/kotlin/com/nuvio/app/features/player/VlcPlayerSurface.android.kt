@@ -202,13 +202,13 @@ private class VlcPlaybackSession(
         if (closed) return
         view = layout
         player.attachViews(layout, null, true, false) // SurfaceView + native subtitle surface; no frame copies.
-        layout.viewTreeObserver.addOnPreDrawListener(subtitleViewportGuard)
+        layout.viewTreeObserver.addOnGlobalLayoutListener(subtitleViewportGuard)
         if (!started) { started = true; open() }
     }
 
     // VideoHelper shares video layout params with SPU. Correct only the separate subtitle surface
     // after native layout; never scale/replace the hardware video surface.
-    private val subtitleViewportGuard = android.view.ViewTreeObserver.OnPreDrawListener {
+    private val subtitleViewportGuard = android.view.ViewTreeObserver.OnGlobalLayoutListener {
         val layout = view
         if (!closed && layout != null && layout.width > 0 && layout.height > 0) {
             val surfaces = mutableListOf<android.view.SurfaceView>()
@@ -235,7 +235,6 @@ private class VlcPlaybackSession(
                 }
             }
         }
-        true
     }
 
     override fun applySubtitleStyle(style: SubtitleStyleState) {
@@ -426,7 +425,7 @@ private class VlcPlaybackSession(
         closed = true
         player.setEventListener(null)
         view?.keepScreenOn = false
-        view?.viewTreeObserver?.let { if (it.isAlive) it.removeOnPreDrawListener(subtitleViewportGuard) }
+        view?.viewTreeObserver?.let { if (it.isAlive) it.removeOnGlobalLayoutListener(subtitleViewportGuard) }
         player.stop(); player.detachViews(); player.release()
         media?.release(); media = null
         descriptors.forEach { runCatching { it.close() } }; descriptors.clear()
