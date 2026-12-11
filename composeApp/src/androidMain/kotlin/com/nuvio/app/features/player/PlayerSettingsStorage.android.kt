@@ -30,6 +30,7 @@ actual object PlayerSettingsStorage {
     private const val toolbarLayoutKey = "toolbar_layout"
     private const val showPlayerTitleLogoKey = "show_player_title_logo"
     private const val playerTitleAtTopKey = "player_title_at_top"
+    private const val subtitleSplitViewKey = "subtitle_split_view"
     private const val showLoadingOverlayKey = "show_loading_overlay"
     private const val showPlayerLoadingStatusKey = "show_player_loading_status"
     private const val pauseOverlayEnabledKey = "pause_overlay_enabled"
@@ -261,6 +262,23 @@ actual object PlayerSettingsStorage {
 
     actual fun savePlaybackBrightness(level: Float) {
         preferences?.edit()?.putFloat(ProfileScopedKey.of(playbackBrightnessKey), level)?.apply()
+    }
+
+    actual fun loadSubtitleSplitView(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(subtitleSplitViewKey)
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getBoolean(key, false)
+            } else {
+                null
+            }
+        }
+
+    actual fun saveSubtitleSplitView(enabled: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(subtitleSplitViewKey), enabled)
+            ?.apply()
     }
 
     actual fun loadPlayerTitleAtTop(): Boolean? =
