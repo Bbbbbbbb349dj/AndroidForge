@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.foundation.layout.heightIn
@@ -71,7 +73,26 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(customizeAss = enabled)))
             }
         }
-        if (!vlc) {
+        if (vlc) {
+            Box {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { showFonts = true },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Font family", modifier = Modifier.weight(1f), color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text(subtitleFontLabel(style.appearance.fontId.takeIf { it in setOf("default", "sans", "serif", "mono") } ?: "default"),
+                        color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodyMedium)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.nuvio.colors.textMuted)
+                }
+                DropdownMenu(expanded = showFonts, onDismissRequest = { showFonts = false }) {
+                    listOf("default", "sans", "serif", "mono").forEach { font ->
+                        DropdownMenuItem(text = { Text(subtitleFontLabel(font)) }, onClick = {
+                            showFonts = false
+                            onStyleChanged(style.copy(appearance = style.appearance.copy(fontId = font)))
+                        })
+                    }
+                }
+            }
+        } else {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { showFonts = true },
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.subtitle_font), modifier = Modifier.weight(1f),
@@ -168,7 +189,7 @@ internal fun SubtitleAppearanceControls(
         }
 
     }
-    if (showFonts) {
+    if (showFonts && !vlc) {
         SubtitleFontPicker(
             selectedId = style.appearance.fontId,
             onSelect = { onStyleChanged(style.copy(appearance = style.appearance.copy(fontId = it))) },
@@ -189,12 +210,13 @@ private fun SubtitleValueControl(
 ) {
     val tokens = MaterialTheme.nuvio
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        var draft by remember(value, range) { mutableStateOf(value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat())) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, modifier = Modifier.weight(1f), color = Color.White,
                 style = MaterialTheme.typography.bodyMedium)
-            Text(display, color = tokens.colors.textMuted, style = MaterialTheme.typography.labelLarge)
+            Text(if (draft.roundToInt() == value) display else draft.roundToInt().toString(),
+                color = tokens.colors.textMuted, style = MaterialTheme.typography.labelLarge)
         }
-        var draft by remember(value, range) { mutableStateOf(value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat())) }
         Slider(value = draft, onValueChange = { draft = it }, enabled = enabled,
             valueRange = range.first.toFloat()..range.last.toFloat(),
             onValueChangeFinished = {
