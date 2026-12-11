@@ -23,9 +23,14 @@ internal data class RecommendationReaction(
 )
 
 @Serializable
+internal data class RecommendationViewing(val watchedMs: Long = 0, val sessions: Int = 0,
+    val lastWatchedAt: Long = 0, val completions: Int = 0)
+
+@Serializable
 internal data class RecommendationPreferences(
     val enabled: Boolean = true,
     val reactions: Map<String, RecommendationReaction> = emptyMap(),
+    val viewing: Map<String, RecommendationViewing> = emptyMap(),
 ) {
     fun update(item: MetaPreview, details: MetaDetails?, feedback: RecommendationFeedback): RecommendationPreferences =
         copy(reactions = reactions + (recommendationKey(item.type, item.id) to
@@ -47,6 +52,21 @@ internal object RecommendationPreferencesStore {
             json.encodeToString(RecommendationPreferences.serializer(), preferences))
         states.getOrPut(profileId) { MutableStateFlow(preferences) }.value = preferences
     }
+    fun recordViewing(profileId: Int, key: String, elapsedMs: Long, sessions: Int, completions: Int, now: Long) {
+        if (elapsedMs <= 0 && sessions == 0 && completions == 0) return
+        val current = observe(profileId).value
+        val previous = current.viewing[key] ?: RecommendationViewing()
+        val updated = previous.copy(
+            watchedMs = previous.watchedMs + elapsedMs.coerceAtLeast(0),
+            sessions = previous.sessions + sessions,
+            completions = previous.completions + completions,
+            lastWatchedAt = now,
+        )
+        val viewing = (current.viewing + (key to updated)).entries
+            .sortedByDescending { it.value.lastWatchedAt }.take(1500).associate { it.key to it.value }
+        save(profileId, current.copy(viewing = viewing))
+    }
+
 }
 
 internal fun recommendationKey(type: String, id: String): String {
@@ -93,7 +113,7 @@ internal fun rankPersonalRecommendations(
     library.distinctBy { recommendationKey(it.type, it.id) }.forEach {
         learn(recommendationKey(it.type, it.id), .8 * decay(it.savedAtEpochMs))
     }
-    // One signal per title, not per episode. Progress is a proxy, not measured wall-clock watch time.
+    // Existing progress is a historical signal. New sessions provide actual elapsed viewing below.
     progress.groupBy { recommendationKey(it.parentMetaType, it.parentMetaId) }.forEach { (key, rows) ->
         val best = rows.maxByOrNull { it.progressFraction } ?: return@forEach
         if (best.isEffectivelyCompleted || (best.lastPositionMs >= 600_000L && best.progressFraction >= .15f)) {
@@ -102,6 +122,12 @@ internal fun rankPersonalRecommendations(
     }
     watched.groupBy { recommendationKey(it.type, it.id) }.forEach { (key, rows) ->
         learn(key, 2.5 * decay(rows.maxOf { it.markedAtEpochMs }))
+    }
+    preferences.viewing.forEach { (key, viewed) ->
+        if (viewed.watchedMs >= 300_000L) {
+            val hours = viewed.watchedMs / 3_600_000.0
+            learn(key, (ln(1.0 + hours) * 2 + viewed.completions.coerceAtMost(3) * 0.8) * decay(viewed.lastWatchedAt))
+        }
     }
     preferences.reactions.forEach { (key, reaction) ->
         val weight = when (reaction.feedback) {
@@ -116,6 +142,7 @@ internal fun rankPersonalRecommendations(
     // Already-watching series belong in Continue Watching, not discovery.
     excluded += progress.filter { it.lastPositionMs >= 600_000L && it.progressFraction >= .15f }
         .map { recommendationKey(it.parentMetaType, it.parentMetaId) }
+    excluded += preferences.viewing.filterValues { it.completions > 0 || it.watchedMs >= 600_000L }.keys
     excluded += preferences.reactions.filterValues {
         it.feedback == RecommendationFeedback.Hidden || it.feedback == RecommendationFeedback.Watched
     }.keys
