@@ -82,6 +82,9 @@ import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.downloads.DownloadsExternalFolderPlatform
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.RecommendationPreferencesStore
+import com.nuvio.app.features.home.RecommendationFeedback
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isIos
@@ -327,8 +330,8 @@ private fun NuvioEnhancedSettingsPageContent(
         ) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
-                    title = stringResource(Res.string.nuvio_enhanced_smart_shelf_title),
-                    description = stringResource(Res.string.nuvio_enhanced_smart_shelf_desc),
+                    title = "Personalized recommendations",
+                    description = "Learn from this profile's viewing history and feedback. Show personalized poster rows on Home.",
                     checked = settings.smartShelvesEnabled,
                     enabled = settings.enhancedHomeFeaturesEnabled && !settings.quietHomeModeEnabled,
                     isTablet = isTablet,
@@ -338,6 +341,8 @@ private fun NuvioEnhancedSettingsPageContent(
                         NuvioEnhancedSettingsRepository.setSmartShelvesEnabled(it)
                     },
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                RecommendationPreferenceRows(isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.nuvio_enhanced_release_digest_title),
@@ -1563,5 +1568,49 @@ private fun ImportBackupDialog(
                 Text(stringResource(Res.string.nuvio_enhanced_cancel))
             }
         },
+    )
+}
+
+@Composable
+private fun RecommendationPreferenceRows(isTablet: Boolean) {
+    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
+    val profileId = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
+    val preferences by remember(profileId) { RecommendationPreferencesStore.observe(profileId) }.collectAsStateWithLifecycle()
+    var open by remember(profileId) { mutableStateOf(false) }
+    val excluded = preferences.reactions.filterValues {
+        it.feedback == RecommendationFeedback.Hidden || it.feedback == RecommendationFeedback.Watched
+    }
+    SettingsNavigationRow(
+        title = "Manage recommendation feedback",
+        description = "${excluded.size} manually excluded · ${preferences.reactions.size} feedback entries",
+        isTablet = isTablet, onClick = { open = true },
+    )
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("Recommendation feedback") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (preferences.reactions.isEmpty()) Text("Long-press a recommended poster to give feedback.")
+                preferences.reactions.entries.sortedBy { it.value.name.lowercase() }.forEach { (key, reaction) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(reaction.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(when (reaction.feedback) {
+                                RecommendationFeedback.More -> "More like this"
+                                RecommendationFeedback.Less -> "Less like this"
+                                RecommendationFeedback.Hidden -> "Not interested"
+                                RecommendationFeedback.Watched -> "Already watched"
+                            }, style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = {
+                            RecommendationPreferencesStore.save(profileId,
+                                preferences.copy(reactions = preferences.reactions - key))
+                        }) { Text("Undo") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Done") } },
     )
 }
