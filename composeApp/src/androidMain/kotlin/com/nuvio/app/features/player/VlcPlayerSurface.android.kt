@@ -108,6 +108,11 @@ private class VlcPlaybackSession(
         fun rgb(color: androidx.compose.ui.graphics.Color) = color.toArgb() and 0xffffff
         fun opacity(color: androidx.compose.ui.graphics.Color) = (color.alpha * 255).toInt().coerceIn(0, 255)
         val options = ArrayList(baseVlcOptions)
+        when (style.appearance.fontId) {
+            "sans" -> options.add("--freetype-font=sans-serif")
+            "serif" -> options.add("--freetype-font=serif")
+            "mono" -> options.add("--freetype-font=monospace")
+        }
         options.add("--freetype-rel-fontsize=$scale")
         if (style.bold) options.add("--freetype-bold")
         options.add("--freetype-color=${rgb(style.textColor)}")
