@@ -21,6 +21,12 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,10 +55,15 @@ internal fun SubtitleAppearanceControls(
     onStyleChanged: (SubtitleStyleState) -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-        Text("Font, line spacing and text alignment apply to text subtitles only. Bitmap and burned-in subtitles cannot use text formatting; authored ASS layout is retained unless customization is enabled.", color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
-        if (LocalPlayerSubtitleVerticalPositionSupported.current) {
-        if (supportsAssStyleCustomization) {
+    val vlc = LocalPlayerSubtitleEngine.current.equals("VLC", ignoreCase = true)
+    val layoutSupported = LocalPlayerSubtitleVerticalPositionSupported.current
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.coerceAtMost(12.dp))) {
+        if (vlc) Text("VLC · Text styles apply after closing and reopening the video. ASS and image subtitles retain authored styles.",
+            color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
+        else Text("Styles apply to text subtitles. Authored ASS and image subtitles may retain their original appearance.",
+            color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
+        if (layoutSupported || vlc) {
+        if (supportsAssStyleCustomization && !vlc) {
             SubtitleToggleControl(
                 stringResource(Res.string.subtitle_customize_ass),
                 style.appearance.customizeAss,
@@ -60,19 +71,14 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(customizeAss = enabled)))
             }
         }
-        SubtitleStyleSection(stringResource(Res.string.subtitle_font)) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .clickable { showFonts = true }.padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    subtitleFontLabel(style.appearance.fontId),
-                    modifier = Modifier.weight(1f), color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.7f))
+        if (!vlc) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { showFonts = true },
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.subtitle_font), modifier = Modifier.weight(1f),
+                    color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                Text(subtitleFontLabel(style.appearance.fontId), color = MaterialTheme.nuvio.colors.textMuted,
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.nuvio.colors.textMuted)
             }
         }
         SubtitleValueControl(
@@ -96,11 +102,11 @@ internal fun SubtitleAppearanceControls(
         SubtitleValueControl(stringResource(Res.string.subtitle_background_opacity), backgroundOpacity, 0..100, 5, "$backgroundOpacity%") {
             onStyleChanged(style.copy(backgroundColor = style.backgroundColor.copy(alpha = it / 100f)))
         }
-        SubtitleValueControl(
+        if (!vlc) SubtitleValueControl(
             stringResource(Res.string.subtitle_background_roundness), style.appearance.backgroundRadius, 0..24, 2,
             enabled = backgroundOpacity > 0,
         ) { onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundRadius = it))) }
-        if (backgroundOpacity > 0) {
+        if (backgroundOpacity > 0 && !vlc) {
             SubtitleToggleControl(stringResource(Res.string.subtitle_background_per_line), style.appearance.backgroundPerLine) {
                 onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundPerLine = it)))
             }
@@ -115,7 +121,7 @@ internal fun SubtitleAppearanceControls(
             SubtitleValueControl(
                 stringResource(Res.string.subtitle_outline_width), style.outlineWidth, subtitleOutlineWidthRange, 1,
             ) { onStyleChanged(style.copy(outlineWidth = it)) }
-            SubtitleValueControl(
+            if (!vlc) SubtitleValueControl(
                 stringResource(Res.string.subtitle_outline_blur),
                 style.appearance.outlineBlur,
                 SUBTITLE_OUTLINE_BLUR_MIN..SUBTITLE_OUTLINE_BLUR_MAX,
@@ -130,11 +136,11 @@ internal fun SubtitleAppearanceControls(
                 stringResource(Res.string.subtitle_shadow_opacity), style.appearance.shadowOpacity, 0..100, 5,
                 display = "${style.appearance.shadowOpacity}%",
             ) { onStyleChanged(style.copy(appearance = style.appearance.copy(shadowOpacity = it))) }
-            SubtitleValueControl(stringResource(Res.string.subtitle_shadow_size), style.appearance.shadowSize, 1..8, 1) {
+            if (!vlc) SubtitleValueControl(stringResource(Res.string.subtitle_shadow_size), style.appearance.shadowSize, 1..8, 1) {
                 onStyleChanged(style.copy(appearance = style.appearance.copy(shadowSize = it)))
             }
         }
-        } else Text("VLC uses native subtitle styles. Bottom margin applies when playback is reopened; other text formatting is available on supported engines.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+        }
         SubtitleValueControl("Subtitle bottom margin (dp)", style.subtitleBottomMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
         }
@@ -159,7 +165,7 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = it)))
             }
         }
-        } else Text("VLC retains authored vertical alignment. Reopen the video after adjusting the bottom margin.", color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.bodySmall)
+        }
 
     }
     if (showFonts) {
@@ -181,32 +187,37 @@ private fun SubtitleValueControl(
     enabled: Boolean = true,
     onValueChanged: (Int) -> Unit,
 ) {
-    SubtitleStyleSection(title) {
-        SubtitleStyleStepper(
-            value = display, enabled = enabled,
-            onDecrease = { onValueChanged((value - step).coerceIn(range)) },
-            onIncrease = { onValueChanged((value + step).coerceIn(range)) },
-        )
+    val tokens = MaterialTheme.nuvio
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, modifier = Modifier.weight(1f), color = Color.White,
+                style = MaterialTheme.typography.bodyMedium)
+            Text(display, color = tokens.colors.textMuted, style = MaterialTheme.typography.labelLarge)
+        }
+        var draft by remember(value, range) { mutableStateOf(value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat())) }
+        Slider(value = draft, onValueChange = { draft = it }, enabled = enabled,
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            onValueChangeFinished = {
+                val snapped = (range.first + ((draft - range.first) / step).roundToInt() * step).coerceIn(range)
+                draft = snapped.toFloat()
+                onValueChanged(snapped)
+            },
+            colors = SliderDefaults.colors(thumbColor = tokens.colors.accent,
+                activeTrackColor = tokens.colors.accent, inactiveTrackColor = Color.White.copy(alpha = .18f)))
     }
 }
 
 @Composable
 private fun SubtitleToggleControl(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val tokens = MaterialTheme.nuvio
-    SubtitleStyleSection(title) {
-        Box(
-            Modifier.clip(RoundedCornerShape(12.dp))
-                .background(if (checked) tokens.colors.accent else Color.White.copy(alpha = 0.08f))
-                .semantics { contentDescription = title }
-                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Text(
-                stringResource(if (checked) Res.string.compose_action_on else Res.string.compose_action_off),
-                color = if (checked) tokens.colors.onAccent else Color.White,
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, modifier = Modifier.weight(1f).padding(end = 12.dp),
+            color = Color.White, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedTrackColor = tokens.colors.accent,
+                checkedThumbColor = tokens.colors.onAccent))
     }
 }
 
