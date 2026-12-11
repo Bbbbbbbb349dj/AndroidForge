@@ -6,6 +6,8 @@ import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 import kotlin.math.exp
 import kotlin.math.ln
@@ -32,7 +34,10 @@ internal data class RecommendationPreferences(
 
 internal object RecommendationPreferencesStore {
     private val json = Json { ignoreUnknownKeys = true }
-    fun load(profileId: Int): RecommendationPreferences =
+    private val states = mutableMapOf<Int, MutableStateFlow<RecommendationPreferences>>()
+    fun observe(profileId: Int): StateFlow<RecommendationPreferences> =
+        states.getOrPut(profileId) { MutableStateFlow(load(profileId)) }
+    private fun load(profileId: Int): RecommendationPreferences =
         runCatching {
             HomeCatalogSettingsStorage.loadRecommendationPreferences(profileId)
                 ?.let { json.decodeFromString(RecommendationPreferences.serializer(), it) }
@@ -40,6 +45,7 @@ internal object RecommendationPreferencesStore {
     fun save(profileId: Int, preferences: RecommendationPreferences) {
         HomeCatalogSettingsStorage.saveRecommendationPreferences(profileId,
             json.encodeToString(RecommendationPreferences.serializer(), preferences))
+        states.getOrPut(profileId) { MutableStateFlow(preferences) }.value = preferences
     }
 }
 
@@ -69,7 +75,7 @@ internal fun rankPersonalRecommendations(
     preferences: RecommendationPreferences, details: Map<String, MetaDetails>, now: Long,
 ): RecommendationResult {
     if (!preferences.enabled) return RecommendationResult(emptyList(), emptyMap(), emptyList())
-    val catalog = sections.flatMap { it.items }
+    val catalog = (sections.flatMap { it.items } + details.values.flatMap { it.moreLikeThis.take(16) })
         .filter { recommendationKey(it.type, it.id).substringBefore(':') in setOf("movie", "series") }
         .distinctBy { recommendationKey(it.type, it.id) }
     val previews = (catalog + library.map { it.toMetaPreview() } + details.values.map {
