@@ -3720,7 +3720,7 @@ private class NuvioLibmpvView(
                     // Use mpv/libass's native Gaussian border blur, matching Umbra's sub-blur path.
                     mpv.setPropertyString("sub-blur", style.mpvNativeOutlineBlurLevel.toString())
                     mpv.setPropertyBoolean("sub-use-margins", true)
-                    mpv.setPropertyInt("sub-margin-y", style.subtitleBottomMarginDp.coerceAtLeast(24))
+                    mpv.setPropertyInt("sub-margin-y", style.subtitleBottomMarginDp.coerceIn(0, 96))
                     mpv.setPropertyInt("sub-pos", style.appearance.verticalPosition.takeIf { it >= 0 } ?: 96)
                     mpv.setPropertyBoolean("sub-filter-sdh", style.stripSdh)
                     mpv.setPropertyBoolean("sub-filter-sdh-harder", style.stripSdh)
@@ -4687,7 +4687,7 @@ private fun PlayerView.applySafeSubtitlePadding(style: SubtitleStyleState, contr
     if (width <= 0 || height <= 0) return
     val safe = androidSubtitleVisibleRect(this)
     val density = resources.displayMetrics.density
-    val horizontal = (style.appearance.horizontalMarginDp.coerceAtLeast(12) * density).roundToInt()
+    val horizontal = (style.appearance.horizontalMarginDp.coerceIn(0, 96) * density).roundToInt()
     val margin = (style.subtitleBottomMarginDp.coerceAtLeast(24) * density).roundToInt()
     val left = (safe.left.roundToInt() + horizontal).coerceIn(0, width / 3)
     val right = ((width - safe.right).roundToInt() + horizontal).coerceIn(0, width / 3)
@@ -4715,7 +4715,12 @@ private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHei
                 android.graphics.Color.TRANSPARENT,
                 if (style.outlineEnabled) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_NONE,
                 style.outlineColor.toArgb(),
-                if (style.bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT,
+                android.graphics.Typeface.create(when (style.appearance.fontId) {
+                    "sans" -> "sans-serif"
+                    "serif" -> "serif"
+                    "mono" -> "monospace"
+                    else -> "sans-serif"
+                }, if (style.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL),
             )
         )
         val fontSizeSp = style.fontSizeSp.toFloat()
