@@ -92,22 +92,20 @@ private class VlcPlaybackSession(
     private val requestKey: String?, private val initialHandled: (String, Boolean) -> Unit,
     private val error: (String?) -> Unit,
 ) : PlayerEngineController {
-    // LibVLC 3.x supports a native SPU margin option at construction, not a
-    // reliable live Java setter. Do not resize or reattach its video surface.
-    private val nativeSubtitleStyle = run {
+    private var nativeSubtitleStyle = run {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState.value.subtitleStyle
     }
-    private val nativeSubtitleMargin = (nativeSubtitleStyle.subtitleBottomMarginDp.coerceAtLeast(24) *
-        context.resources.displayMetrics.density).toInt().coerceIn(24, 240)
-    private val baseVlcOptions = arrayListOf("--no-video-title-show", "--no-osd", "--stats", "--sub-margin=$nativeSubtitleMargin")
-    // VLC 3.x FreeType options are instance-scoped. No live engine/surface restart on slider changes.
-    private val lib = run {
-        val style = nativeSubtitleStyle
-        val scale = (16.0 * 24.0 / style.fontSizeSp.coerceAtLeast(1)).toInt().coerceIn(6, 32)
+    private fun baseOptions(style: SubtitleStyleState): ArrayList<String> {
+        val margin = (style.subtitleBottomMarginDp.coerceIn(0, 96) * context.resources.displayMetrics.density).toInt()
+        return arrayListOf("--no-video-title-show", "--no-osd", "--stats", "--sub-margin=$margin")
+    }
+    // LibVLC 3 text renderer options are instance scoped. Prepare a new instance only on explicit Apply.
+    private fun makeLib(style: SubtitleStyleState): LibVLC {
+        val scale = (16.0 * 24.0 / style.fontSizeSp.coerceAtLeast(1)).toInt().coerceIn(4, 64)
         fun rgb(color: androidx.compose.ui.graphics.Color) = color.toArgb() and 0xffffff
         fun opacity(color: androidx.compose.ui.graphics.Color) = (color.alpha * 255).toInt().coerceIn(0, 255)
-        val options = ArrayList(baseVlcOptions)
+        val options = baseOptions(style)
         when (style.appearance.fontId) {
             "sans" -> options.add("--freetype-font=sans-serif")
             "serif" -> options.add("--freetype-font=serif")
@@ -123,14 +121,13 @@ private class VlcPlaybackSession(
         options.add("--freetype-outline-opacity=${if (style.outlineEnabled) opacity(style.outlineColor) else 0}")
         options.add("--freetype-outline-thickness=${style.outlineWidth.coerceIn(0, 50)}")
         options.add("--freetype-shadow-opacity=${if (style.appearance.shadowEnabled) style.appearance.shadowOpacity * 255 / 100 else 0}")
-        try {
-            LibVLC(context.applicationContext, options)
-        } catch (failure: RuntimeException) {
-            InAppLogger.info("Player/VLC", "Native subtitle options unavailable; using safe defaults")
-            LibVLC(context.applicationContext, baseVlcOptions)
-        }
+        return LibVLC(context.applicationContext, options)
     }
-    private val player = MediaPlayer(lib)
+    private var lib = try { makeLib(nativeSubtitleStyle) } catch (failure: RuntimeException) {
+        InAppLogger.info("Player/VLC", "Native subtitle options unavailable; using safe defaults")
+        LibVLC(context.applicationContext, baseOptions(nativeSubtitleStyle))
+    }
+    private var player = MediaPlayer(lib)
     private val progress = PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime)
     private var media: Media? = null
     private val descriptors = mutableListOf<AssetFileDescriptor>()
@@ -169,13 +166,24 @@ private class VlcPlaybackSession(
 
     init {
         // PCM output allows VLC/Android to negotiate multichannel downmix rather than require an AVR.
+        bindPlayerEvents()
+    }
+
+    private fun bindPlayerEvents() {
         player.setAudioDigitalOutputEnabled(false)
         player.setEventListener { event ->
             if (!closed) when (event.type) {
                 MediaPlayer.Event.Opening -> { opening = true; progress.stage(PlaybackStartupStage.READING_MEDIA_HEADER) }
                 MediaPlayer.Event.Buffering -> { buffering = event.buffering < 100f; if (buffering) progress.stage(PlaybackStartupStage.BUFFERING) }
                 MediaPlayer.Event.Playing -> {
+                    val wasOpening = opening
                     opening = false; buffering = false
+                    if (wasOpening) {
+                        val zoom = requestedZoom
+                        appliedManualZoom = 1f
+                        applyNativeResize(lastResize ?: PlayerResizeMode.Fit)
+                        setVideoZoom(zoom)
+                    }
                     progress.tracks(); progress.stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME)
                     applySelections()
                     if (seekPending > 0L && player.isSeekable) { player.setTime(seekPending); seekPending = 0L }
@@ -194,7 +202,83 @@ private class VlcPlaybackSession(
         if (closed) return
         view = layout
         player.attachViews(layout, null, true, false) // SurfaceView + native subtitle surface; no frame copies.
+        layout.viewTreeObserver.addOnPreDrawListener(subtitleViewportGuard)
         if (!started) { started = true; open() }
+    }
+
+    // VideoHelper shares video layout params with SPU. Correct only the separate subtitle surface
+    // after native layout; never scale/replace the hardware video surface.
+    private val subtitleViewportGuard = android.view.ViewTreeObserver.OnPreDrawListener {
+        val layout = view
+        if (!closed && layout != null && layout.width > 0 && layout.height > 0) {
+            val surfaces = mutableListOf<android.view.SurfaceView>()
+            fun collect(node: android.view.View) {
+                if (node is android.view.SurfaceView) surfaces += node
+                if (node is android.view.ViewGroup) for (i in 0 until node.childCount) collect(node.getChildAt(i))
+            }
+            collect(layout)
+            val subtitle = surfaces.firstOrNull { surface ->
+                runCatching { surface.resources.getResourceEntryName(surface.id).contains("subtitle", true) }.getOrDefault(false)
+            } ?: surfaces.getOrNull(1)
+            if (subtitle != null) {
+                val old = subtitle.layoutParams as? android.widget.FrameLayout.LayoutParams
+                val safe = androidSubtitleVisibleRect(layout)
+                if (old != null && (old.width > safe.width().toInt() || old.height > safe.height().toInt())) {
+                    val parent = subtitle.parent as? android.view.View
+                    val w = minOf(safe.width().toInt(), parent?.width ?: layout.width).coerceAtLeast(1)
+                    val h = minOf(safe.height().toInt(), parent?.height ?: layout.height).coerceAtLeast(1)
+                    val params = android.widget.FrameLayout.LayoutParams(old)
+                    params.width = if (old.width > 0) minOf(old.width, w) else w
+                    params.height = if (old.height > 0) minOf(old.height, h) else h
+                    params.gravity = android.view.Gravity.CENTER
+                    subtitle.layoutParams = params
+                }
+            }
+        }
+        true
+    }
+
+    override fun applySubtitleStyle(style: SubtitleStyleState) {
+        // Other engines apply live; VLC commits on demand to avoid decoder restarts for sliders.
+    }
+
+    override fun commitSubtitleStyle(style: SubtitleStyleState) {
+        if (closed || style == nativeSubtitleStyle) return
+        val layout = view ?: return
+        if (!started || opening || buffering || !player.isSeekable) {
+            com.nuvio.app.core.ui.NuvioToastController.show("Apply when seekable playback is ready")
+            return
+        }
+        val replacementLib = runCatching { makeLib(style) }.getOrElse {
+            com.nuvio.app.core.ui.NuvioToastController.show("VLC could not apply these subtitle settings")
+            return
+        }
+        val replacementPlayer = runCatching { MediaPlayer(replacementLib) }.getOrElse {
+            replacementLib.release()
+            com.nuvio.app.core.ui.NuvioToastController.show("VLC could not reload playback")
+            return
+        }
+        val position = player.time.coerceAtLeast(0L)
+        audioId = player.audioTrack.takeIf { it >= 0 } ?: audioId
+        if (subtitleUri == null) subtitleId = player.spuTrack
+        seekPending = position
+        seekingUntil = SystemClock.elapsedRealtime() + 5000L
+        player.setEventListener(null)
+        player.stop()
+        player.detachViews()
+        player.media = null
+        media?.release()
+        media = null
+        player.release()
+        descriptors.forEach { runCatching { it.close() } }
+        descriptors.clear()
+        lib.release()
+        lib = replacementLib
+        player = replacementPlayer
+        nativeSubtitleStyle = style
+        bindPlayerEvents()
+        player.attachViews(layout, null, true, false)
+        open()
     }
 
     private fun uri(value: String): Uri = vlcPlaybackUri(value)
@@ -342,6 +426,7 @@ private class VlcPlaybackSession(
         closed = true
         player.setEventListener(null)
         view?.keepScreenOn = false
+        view?.viewTreeObserver?.let { if (it.isAlive) it.removeOnPreDrawListener(subtitleViewportGuard) }
         player.stop(); player.detachViews(); player.release()
         media?.release(); media = null
         descriptors.forEach { runCatching { it.close() } }; descriptors.clear()
@@ -377,6 +462,7 @@ private class VlcPlaybackSession(
     }
 
     private var appliedManualZoom = 1f
+    private var requestedZoom = 1f
 
     private fun applyNativeResize(mode: PlayerResizeMode) {
         player.setVideoScale(when (mode) {
@@ -398,10 +484,11 @@ private class VlcPlaybackSession(
     override fun setVideoZoom(scale: Float) {
         if (closed) return
         val next = scale.takeIf { it.isFinite() }?.coerceIn(.8f, 4f) ?: 1f
+        requestedZoom = next
         if (next == appliedManualZoom) return
-        appliedManualZoom = next
         val mode = lastResize ?: PlayerResizeMode.Fit
         if (next == 1f) {
+            appliedManualZoom = next
             player.setScale(0f)
             applyNativeResize(mode)
             return
@@ -416,6 +503,7 @@ private class VlcPlaybackSession(
         if (display.width <= 0f || display.height <= 0f || layout.width <= 0 || layout.height <= 0) return
         val output = videoRenderSize(display.width, display.height, layout.width.toFloat(), layout.height.toFloat(),
             if (mode == PlayerResizeMode.Fill) PlayerResizeMode.Zoom else mode, next)
+        appliedManualZoom = next
         player.setScale(output.width / display.width)
     }
     override fun getAudioTracks(): List<AudioTrack> {
