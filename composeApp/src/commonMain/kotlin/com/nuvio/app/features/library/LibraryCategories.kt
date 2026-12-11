@@ -5,6 +5,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -349,62 +353,23 @@ internal fun LibraryCategoryNavBar(
         items(items = tabs, key = { it.first }) { (key, labelAndCount) ->
             val (label, count) = labelAndCount
             val isSelected = selectedTabKey == key
-            val bgColor by animateColorAsState(
-                targetValue = if (isSelected) {
-                    tokens.colors.accent.copy(alpha = 0.20f)
-                } else {
-                    tokens.colors.surfaceCard.copy(alpha = 0.85f)
-                },
-                animationSpec = tween(durationMillis = 150),
-                label = "libCatBg",
-            )
-            val borderColor by animateColorAsState(
-                targetValue = if (isSelected) tokens.colors.accent else tokens.colors.borderSubtle,
-                animationSpec = tween(durationMillis = 150),
-                label = "libCatBorder",
-            )
-            Surface(
-                shape = RoundedCornerShape(NuvioTokens.Radius.full),
-                color = bgColor,
-                border = BorderStroke(1.dp, borderColor),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(NuvioTokens.Radius.full))
-                    .clickable { onTabSelected(key) },
+            Column(
+                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onTabSelected(key) })
+                    .heightIn(min = 44.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) tokens.colors.accent else tokens.colors.textPrimary,
-                        maxLines = 1,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = if (isSelected) {
-                                    tokens.colors.accent.copy(alpha = 0.25f)
-                                } else {
-                                    tokens.colors.surfaceElevated
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                            )
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = count.toString(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isSelected) tokens.colors.accent else tokens.colors.textMuted,
-                            maxLines = 1,
-                        )
-                    }
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) tokens.colors.textPrimary else tokens.colors.textMuted,
+                        maxLines = 1)
+                    if (count > 0 || isSelected) Text(count.toString(), style = MaterialTheme.typography.labelSmall,
+                        color = tokens.colors.textMuted)
                 }
+                Box(Modifier.width(24.dp).height(2.dp).background(if (isSelected) tokens.colors.accent else androidx.compose.ui.graphics.Color.Transparent,
+                    RoundedCornerShape(2.dp)))
             }
         }
     }
