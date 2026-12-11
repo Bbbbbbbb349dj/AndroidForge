@@ -1436,10 +1436,17 @@ private const val MOVIE_RECOMMENDATION_LIMIT = 10
 internal val PlayerScreenRuntime.movieRecommendationCandidates: List<MetaPreview>
     get() {
         val watchedKeys = watchedUiState.watchedKeys
+        val preferences = com.nuvio.app.features.home.RecommendationPreferencesStore.observe(profileId).value
+        val hidden = preferences.reactions.filterValues {
+            it.feedback == com.nuvio.app.features.home.RecommendationFeedback.Hidden ||
+                it.feedback == com.nuvio.app.features.home.RecommendationFeedback.Watched
+        }.keys
         return (playerMoreLikeThis ?: playerMeta?.moreLikeThis).orEmpty()
             .asSequence()
             .filterNot { it.id == parentMetaId }
             .filterNot { WatchingState.isPosterWatched(watchedKeys = watchedKeys, item = it) }
+            .filterNot { com.nuvio.app.features.home.recommendationKey(it.type, it.id) in hidden }
+            .distinctBy { com.nuvio.app.features.home.recommendationKey(it.type, it.id) }
             .take(MOVIE_RECOMMENDATION_LIMIT)
             .toList()
     }
