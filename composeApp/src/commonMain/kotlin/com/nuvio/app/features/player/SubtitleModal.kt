@@ -265,8 +265,10 @@ fun SubtitleModal(
                         OutlinedTextField(value = languageQuery, onValueChange = { languageQuery = it },
                             singleLine = true, placeholder = { Text("Find a language") },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                        val filteredLanguages = languageItems.filter {
-                            subtitleMenuLanguageLabel(it.key).contains(languageQuery.trim(), ignoreCase = true)
+                        val filteredLanguages = buildList {
+                            for (item in languageItems) {
+                                if (subtitleMenuLanguageLabel(item.key).contains(languageQuery.trim(), ignoreCase = true)) add(item)
+                            }
                         }
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = languageListState) {
                             if (filteredLanguages.isEmpty()) item {
@@ -305,7 +307,7 @@ fun SubtitleModal(
                                     TextButton(onClick = { trackKind = SubtitleTrackKind.All }) { Text("Show all tracks") }
                                 } else when (subtitleOptionsRailEmptyContent(activeLanguageKey, languageItems.size > 1, isLoadingAddonSubtitles)) {
                                     SubtitleOptionsRailEmptyContent.NONE -> SubtitleRailEmptyState(stringResource(Res.string.compose_player_none))
-                                    SubtitleOptionsRailEmptyContent.LOADING -> PlayerModalLoading(Modifier.padding(vertical = 24.dp))
+                                    SubtitleOptionsRailEmptyContent.LOADING -> PlayerModalLoading(modifier = Modifier.padding(vertical = 24.dp))
                                     SubtitleOptionsRailEmptyContent.FETCH -> SubtitleRailEmptyState(
                                         stringResource(Res.string.compose_player_fetch_subtitles), onClick = onFetchAddonSubtitles)
                                 }
