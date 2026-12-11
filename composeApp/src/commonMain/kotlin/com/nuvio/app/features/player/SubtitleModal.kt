@@ -171,27 +171,29 @@ fun SubtitleModal(
     val selectedOptionId = pendingOptionId ?: playbackOptionId
     val languageListState = rememberLazyListState()
     val optionsListState = rememberLazyListState()
-    val styleVisible = activeLanguageKey != SubtitleOffLanguageKey &&
-        selectedOptionId != null && options.any { it.id == selectedOptionId }
-
+    
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     LaunchedEffect(Unit) { PlayerSettingsRepository.ensureLoaded() }
     var page by remember(visible) { mutableStateOf("main") }
     var languageQuery by remember(visible) { mutableStateOf("") }
     var layoutMenu by remember(visible) { mutableStateOf(false) }
+    var trackOpenedFromSplit by remember(visible) { mutableStateOf(false) }
     fun goBack() {
         page = when (page) {
-            "tracks" -> if (playerSettings.subtitleSplitView) "main" else "languages"
+            "tracks" -> if (trackOpenedFromSplit) "main" else "languages"
             else -> "main"
         }
         if (page == "main") languageQuery = ""
     }
     fun selectLanguage(item: SubtitleLanguageItem, split: Boolean) {
         activeLanguageKey = item.key
+        trackKind = SubtitleTrackKind.All
+        trackOpenedFromSplit = split
         pendingOptionId = playbackOptionId?.takeIf { id ->
             buildSubtitleSelectionOptions(item.key, availableTracks, availableAddons).any { it.id == id }
         }
         if (item.key == SubtitleOffLanguageKey) {
+            pendingOptionId = null
             onBuiltInTrackSelected(-1)
             if (!split) page = "main"
         } else if (!split) page = "tracks"
@@ -210,7 +212,7 @@ fun SubtitleModal(
         visible = visible,
         onDismiss = { if (page == "main") onDismiss() else goBack() },
         modifier = modifier,
-        overlayTint = MaterialTheme.nuvio.colors.surface,
+        overlayTint = MaterialTheme.nuvio.colors.surface.copy(alpha = 1f),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
@@ -245,7 +247,8 @@ fun SubtitleModal(
                                 DropdownMenuItem(text = { Text(label) }, onClick = {
                                     PlayerSettingsRepository.setSubtitleSplitView(enabled)
                                     layoutMenu = false
-                                    page = if (enabled && splitWidthAvailable) "tracks" else "main"
+                                    trackOpenedFromSplit = enabled && splitWidthAvailable
+                                    page = if (trackOpenedFromSplit) "tracks" else "main"
                                 }, trailingIcon = {
                                     if (playerSettings.subtitleSplitView == enabled) Icon(Icons.Rounded.Check, "Selected")
                                 })
@@ -262,13 +265,16 @@ fun SubtitleModal(
                         OutlinedTextField(value = languageQuery, onValueChange = { languageQuery = it },
                             singleLine = true, placeholder = { Text("Find a language") },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                        val filteredLanguages = languageItems.filter {
+                            subtitleMenuLanguageLabel(it.key).contains(languageQuery.trim(), ignoreCase = true)
+                        }
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = languageListState) {
-                            items(languageItems, key = { it.key }) { item ->
-                                val label = subtitleMenuLanguageLabel(item.key)
-                                if (label.contains(languageQuery.trim(), ignoreCase = true)) {
-                                    SubtitleLanguageRow(item, if (wideTracks) item.key == activeLanguageKey else item.key == playbackLanguageKey) {
-                                        selectLanguage(item, wideTracks)
-                                    }
+                            if (filteredLanguages.isEmpty()) item {
+                                Text("No matching languages", color = tokens.colors.textMuted, modifier = Modifier.padding(12.dp))
+                            }
+                            items(filteredLanguages, key = { it.key }) { item ->
+                                SubtitleLanguageRow(item, if (wideTracks) item.key == activeLanguageKey else item.key == playbackLanguageKey) {
+                                    selectLanguage(item, wideTracks)
                                 }
                             }
                         }
@@ -294,7 +300,10 @@ fun SubtitleModal(
                         LaunchedEffect(activeLanguageKey, trackKind) { optionsListState.scrollToItem(0) }
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = optionsListState) {
                             if (options.isEmpty()) item {
-                                when (subtitleOptionsRailEmptyContent(activeLanguageKey, languageItems.size > 1, isLoadingAddonSubtitles)) {
+                                if (trackKind != SubtitleTrackKind.All && activeLanguageKey != SubtitleOffLanguageKey) {
+                                    Text("No tracks match this filter", color = tokens.colors.textMuted, modifier = Modifier.padding(12.dp))
+                                    TextButton(onClick = { trackKind = SubtitleTrackKind.All }) { Text("Show all tracks") }
+                                } else when (subtitleOptionsRailEmptyContent(activeLanguageKey, languageItems.size > 1, isLoadingAddonSubtitles)) {
                                     SubtitleOptionsRailEmptyContent.NONE -> SubtitleRailEmptyState(stringResource(Res.string.compose_player_none))
                                     SubtitleOptionsRailEmptyContent.LOADING -> PlayerModalLoading(Modifier.padding(vertical = 24.dp))
                                     SubtitleOptionsRailEmptyContent.FETCH -> SubtitleRailEmptyState(
@@ -328,10 +337,10 @@ fun SubtitleModal(
                             val activeTrackLabel = effectiveSelectedAddonSubtitle?.let { it.title ?: it.addonName }
                                 ?: selectedTrack?.let { localizedTrackDisplayName(it.label, it.language, it.index) }
                             SubtitleMenuNavigationRow(subtitleMenuLanguageLabel(playbackLanguageKey), activeTrackLabel ?: "Subtitles off") {
-                                page = if (split) "tracks" else "languages"
+                                trackOpenedFromSplit = split; page = if (split) "tracks" else "languages"
                             }
                             HorizontalDivider(color = tokens.colors.borderSubtle)
-                            SubtitleMenuNavigationRow("Change subtitle", "Language and track") { page = if (split) "tracks" else "languages" }
+                            SubtitleMenuNavigationRow("Change subtitle", "Language and track") { trackOpenedFromSplit = split; page = if (split) "tracks" else "languages" }
                             SubtitleMenuNavigationRow("Appearance", "Font, size, colors and position") { page = "appearance" }
                             SubtitleMenuNavigationRow("Synchronization", if (subtitleDelayMs == 0) "No delay" else "${subtitleDelayMs} ms") { page = "sync" }
                             SubtitleMenuNavigationRow("Find subtitles", "Search and fetch") { page = "search" }
