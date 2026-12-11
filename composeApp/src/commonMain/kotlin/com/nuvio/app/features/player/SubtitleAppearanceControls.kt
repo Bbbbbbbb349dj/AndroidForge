@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Slider
@@ -65,6 +67,7 @@ internal fun SubtitleAppearanceControls(
         else Text("Styles apply to text subtitles. Authored ASS and image subtitles may retain their original appearance.",
             color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
         if (layoutSupported || vlc) {
+        AppearanceGroupLabel("Text")
         if (supportsAssStyleCustomization && !vlc) {
             SubtitleToggleControl(
                 stringResource(Res.string.subtitle_customize_ass),
@@ -77,7 +80,7 @@ internal fun SubtitleAppearanceControls(
             Box {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { showFonts = true },
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Font family", modifier = Modifier.weight(1f), color = Color.White,
+                    Text("Font family", modifier = Modifier.weight(1f), color = MaterialTheme.nuvio.colors.textPrimary,
                         style = MaterialTheme.typography.bodyMedium)
                     Text(subtitleFontLabel(style.appearance.fontId.takeIf { it in setOf("default", "sans", "serif", "mono") } ?: "default"),
                         color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodyMedium)
@@ -96,7 +99,7 @@ internal fun SubtitleAppearanceControls(
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { showFonts = true },
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.subtitle_font), modifier = Modifier.weight(1f),
-                    color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    color = MaterialTheme.nuvio.colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                 Text(subtitleFontLabel(style.appearance.fontId), color = MaterialTheme.nuvio.colors.textMuted,
                     style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.nuvio.colors.textMuted)
@@ -116,6 +119,7 @@ internal fun SubtitleAppearanceControls(
         SubtitleValueControl(stringResource(Res.string.compose_player_text_opacity), textOpacity, 0..100, 5, "$textOpacity%") {
             onStyleChanged(style.copy(textColor = style.textColor.copy(alpha = it / 100f)))
         }
+        AppearanceGroupLabel("Background", divider = true)
         SubtitleColorControl(stringResource(Res.string.settings_playback_subtitle_background_color), style.backgroundColor) {
             onStyleChanged(style.copy(backgroundColor = it.copy(alpha = style.backgroundColor.alpha)))
         }
@@ -132,6 +136,7 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundPerLine = it)))
             }
         }
+        AppearanceGroupLabel("Outline and shadow", divider = true)
         SubtitleToggleControl(stringResource(Res.string.compose_player_outline), style.outlineEnabled) {
             onStyleChanged(style.copy(outlineEnabled = it))
         }
@@ -162,7 +167,8 @@ internal fun SubtitleAppearanceControls(
             }
         }
         }
-        SubtitleValueControl("Subtitle bottom margin (dp)", style.subtitleBottomMarginDp, 0..96, 2) {
+        AppearanceGroupLabel("Position", divider = true)
+        SubtitleValueControl("Bottom margin (dp)", style.subtitleBottomMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
         }
         if (LocalPlayerSubtitleVerticalPositionSupported.current) SubtitleValueControl("Horizontal margin (dp)", style.appearance.horizontalMarginDp, 0..96, 2) {
@@ -172,9 +178,24 @@ internal fun SubtitleAppearanceControls(
             SubtitleValueControl("Line spacing (dp, supported text renderers)", style.appearance.lineSpacingDp, 0..24, 1) {
                 onStyleChanged(style.copy(appearance = style.appearance.copy(lineSpacingDp = it)))
             }
-            SubtitleValueControl("Text alignment", style.appearance.textAlignment, -1..2, 1,
-                display = listOf("Authored", "Left", "Centre", "Right")[style.appearance.textAlignment + 1]) {
-                onStyleChanged(style.copy(appearance = style.appearance.copy(textAlignment = it)))
+            var alignmentMenu by remember { mutableStateOf(false) }
+            val choices = listOf(-1 to "Authored", 0 to "Left", 1 to "Centre", 2 to "Right")
+            Box {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { alignmentMenu = true },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Text alignment", Modifier.weight(1f), color = MaterialTheme.nuvio.colors.textPrimary)
+                    Text(choices.firstOrNull { it.first == style.appearance.textAlignment }?.second ?: "Authored",
+                        color = MaterialTheme.nuvio.colors.textMuted)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.nuvio.colors.textMuted)
+                }
+                DropdownMenu(expanded = alignmentMenu, onDismissRequest = { alignmentMenu = false }) {
+                    choices.forEach { (value, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            alignmentMenu = false
+                            onStyleChanged(style.copy(appearance = style.appearance.copy(textAlignment = value)))
+                        }, trailingIcon = { if (value == style.appearance.textAlignment) Icon(Icons.Rounded.Check, "Selected") })
+                    }
+                }
             }
         }
         if (LocalPlayerSubtitleVerticalPositionSupported.current) {
@@ -212,9 +233,9 @@ private fun SubtitleValueControl(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         var draft by remember(value, range) { mutableStateOf(value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat())) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, modifier = Modifier.weight(1f), color = Color.White,
+            Text(title, modifier = Modifier.weight(1f), color = MaterialTheme.nuvio.colors.textPrimary,
                 style = MaterialTheme.typography.bodyMedium)
-            Text(if (draft.roundToInt() == value) display else draft.roundToInt().toString(),
+            Text(if (draft.roundToInt() == value) display else if (display.endsWith("%")) "${draft.roundToInt()}%" else draft.roundToInt().toString(),
                 color = tokens.colors.textMuted, style = MaterialTheme.typography.labelLarge)
         }
         Slider(value = draft, onValueChange = { draft = it }, enabled = enabled,
@@ -225,7 +246,7 @@ private fun SubtitleValueControl(
                 onValueChanged(snapped)
             },
             colors = SliderDefaults.colors(thumbColor = tokens.colors.accent,
-                activeTrackColor = tokens.colors.accent, inactiveTrackColor = Color.White.copy(alpha = .18f)))
+                activeTrackColor = tokens.colors.accent, inactiveTrackColor = tokens.colors.borderDefault))
     }
 }
 
@@ -236,7 +257,7 @@ private fun SubtitleToggleControl(title: String, checked: Boolean, onCheckedChan
         .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         verticalAlignment = Alignment.CenterVertically) {
         Text(title, modifier = Modifier.weight(1f).padding(end = 12.dp),
-            color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            color = MaterialTheme.nuvio.colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = null,
             colors = SwitchDefaults.colors(checkedTrackColor = tokens.colors.accent,
                 checkedThumbColor = tokens.colors.onAccent))
@@ -253,12 +274,22 @@ private fun SubtitleColorControl(title: String, color: Color, onColorSelected: (
             SubtitleColorSwatches.forEach { swatch ->
                 val selected = swatch.copy(alpha = 1f) == color.copy(alpha = 1f)
                 Box(
-                    Modifier.size(32.dp).clip(CircleShape).background(swatch)
-                        .border(2.dp, Color.White.copy(alpha = if (selected) 1f else 0.22f), CircleShape)
+                    Modifier.size(48.dp)
                         .semantics { contentDescription = "$title ${swatch.toStorageHexString()}" }
                         .selectable(selected, role = Role.RadioButton, onClick = { onColorSelected(swatch) }),
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(30.dp).clip(CircleShape).background(swatch)
+                        .border(if (selected) 3.dp else 1.dp, MaterialTheme.nuvio.colors.textPrimary.copy(alpha = if (selected) 1f else .35f), CircleShape))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun AppearanceGroupLabel(title: String, divider: Boolean = false) {
+    if (divider) HorizontalDivider(color = MaterialTheme.nuvio.colors.borderSubtle)
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.nuvio.colors.textPrimary,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
 }
