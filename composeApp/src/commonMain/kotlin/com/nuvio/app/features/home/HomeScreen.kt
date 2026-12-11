@@ -677,9 +677,9 @@ fun HomeScreen(
         }
     }
 
-    var recommendationPreferences by remember(activeProfileId) {
-        mutableStateOf(RecommendationPreferencesStore.load(activeProfileId))
-    }
+    val recommendationPreferences by remember(activeProfileId) {
+        RecommendationPreferencesStore.observe(activeProfileId)
+    }.collectAsStateWithLifecycle()
     var recommendationFeedbackItem by remember(activeProfileId) { mutableStateOf<MetaPreview?>(null) }
     val recommendationEnabled = enhancedSettings.enhancedHomeFeaturesEnabled &&
         enhancedSettings.smartShelvesEnabled && !enhancedSettings.quietHomeModeEnabled &&
@@ -724,9 +724,9 @@ fun HomeScreen(
             reason = personalized.reasons[recommendationKey(item.type, item.id)].orEmpty(),
             onDismiss = { recommendationFeedbackItem = null },
             onFeedback = { feedback ->
-                recommendationPreferences = recommendationPreferences.update(item,
+                val updated = recommendationPreferences.update(item,
                     MetaDetailsRepository.peek(item.type, item.id), feedback)
-                RecommendationPreferencesStore.save(activeProfileId, recommendationPreferences)
+                RecommendationPreferencesStore.save(activeProfileId, updated)
                 recommendationFeedbackItem = null
             },
             onDetails = { recommendationFeedbackItem = null; onPosterLongClick?.invoke(item) },
