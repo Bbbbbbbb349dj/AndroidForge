@@ -1580,6 +1580,13 @@ private fun RecommendationPreferenceRows(isTablet: Boolean) {
     val excluded = preferences.reactions.filterValues {
         it.feedback == RecommendationFeedback.Hidden || it.feedback == RecommendationFeedback.Watched
     }
+    SettingsSwitchRow(
+        title = "Personalize this profile",
+        description = "Learn from this profile's activity when recommendations are enabled.",
+        checked = preferences.enabled, isTablet = isTablet,
+        onCheckedChange = { RecommendationPreferencesStore.save(profileId, preferences.copy(enabled = it)) },
+    )
+    SettingsGroupDivider(isTablet = isTablet)
     SettingsNavigationRow(
         title = "Manage recommendation feedback",
         description = "${excluded.size} manually excluded · ${preferences.reactions.size} feedback entries",
@@ -1591,7 +1598,13 @@ private fun RecommendationPreferenceRows(isTablet: Boolean) {
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val minutes = preferences.viewing.values.sumOf { it.watchedMs } / 60_000
+                Text("Recorded viewing: ${minutes / 60}h ${minutes % 60}m",
+                    style = MaterialTheme.typography.bodyMedium)
                 if (preferences.reactions.isEmpty()) Text("Long-press a recommended poster to give feedback.")
+                if (preferences.viewing.isNotEmpty()) TextButton(onClick = {
+                    RecommendationPreferencesStore.save(profileId, preferences.copy(viewing = emptyMap()))
+                }) { Text("Clear recorded viewing activity") }
                 preferences.reactions.entries.sortedBy { it.value.name.lowercase() }.forEach { (key, reaction) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
