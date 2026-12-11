@@ -37,6 +37,7 @@ data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
     val showPlayerTitleLogo: Boolean = false,
     val playerTitleAtTop: Boolean = false,
+    val subtitleSplitView: Boolean = false,
     val toolbarLayout: PlayerToolbarLayout = PlayerToolbarLayout.Default,
     val showLoadingOverlay: Boolean = true,
     val showPlayerLoadingStatus: Boolean = true,
@@ -181,6 +182,7 @@ object PlayerSettingsRepository {
     private var legacyTopButtons = LegacyPlayerButtonLayouts.DefaultTop
     private var showPlayerTitleLogo = false
     private var playerTitleAtTop = false
+    private var subtitleSplitView = false
     private var showLoadingOverlay = true
     private var showPlayerLoadingStatus = true
     private var pauseOverlayEnabled = true
@@ -311,6 +313,7 @@ object PlayerSettingsRepository {
         legacyTopButtons = LegacyPlayerButtonLayouts.DefaultTop
         showPlayerTitleLogo = false
         playerTitleAtTop = false
+        subtitleSplitView = false
         showLoadingOverlay = true
         showPlayerLoadingStatus = true
         pauseOverlayEnabled = true
@@ -434,6 +437,7 @@ object PlayerSettingsRepository {
         legacyTopButtons = LegacyPlayerButtonLayouts.decodeTop(PlayerSettingsStorage.loadLegacyTopButtons())
         showPlayerTitleLogo = PlayerSettingsStorage.loadShowPlayerTitleLogo() ?: false
         playerTitleAtTop = PlayerSettingsStorage.loadPlayerTitleAtTop() ?: false
+        subtitleSplitView = PlayerSettingsStorage.loadSubtitleSplitView() ?: false
         showLoadingOverlay = PlayerSettingsStorage.loadShowLoadingOverlay() ?: true
         showPlayerLoadingStatus = PlayerSettingsStorage.loadShowPlayerLoadingStatus() ?: true
         pauseOverlayEnabled = PlayerSettingsStorage.loadPauseOverlayEnabled() ?: true
@@ -648,6 +652,14 @@ object PlayerSettingsRepository {
         useLegacyPlayerLayout = enabled
         publish()
         PlayerSettingsStorage.saveUseLegacyPlayerLayout(enabled)
+    }
+
+    fun setSubtitleSplitView(enabled: Boolean) {
+        ensureLoaded()
+        if (subtitleSplitView == enabled) return
+        subtitleSplitView = enabled
+        publish()
+        PlayerSettingsStorage.saveSubtitleSplitView(enabled)
     }
 
     fun setPlayerTitleAtTop(enabled: Boolean) {
@@ -1682,6 +1694,7 @@ object PlayerSettingsRepository {
             useLegacyPlayerLayout = useLegacyPlayerLayout,
             showPlayerTitleLogo = showPlayerTitleLogo,
             playerTitleAtTop = playerTitleAtTop,
+            subtitleSplitView = subtitleSplitView,
             toolbarLayout = toolbarLayout,
             legacyBottomButtons = legacyBottomButtons,
             legacyTopButtons = legacyTopButtons,
