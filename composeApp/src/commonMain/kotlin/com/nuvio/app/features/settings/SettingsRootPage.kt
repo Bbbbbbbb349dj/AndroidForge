@@ -237,6 +237,24 @@ internal fun LazyListScope.settingsRootContent(
             }
         }
     }
+    if (showAdvancedSection) {
+        item {
+            SettingsSection(
+                title = stringResource(Res.string.compose_settings_root_advanced_section),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.compose_settings_page_advanced),
+                        description = stringResource(Res.string.compose_settings_root_advanced_description),
+                        icon = Icons.Rounded.Tune,
+                        isTablet = isTablet,
+                        onClick = onAdvancedClick,
+                    )
+                }
+            }
+        }
+    }
     if (showAboutSection) {
         item {
             val uriHandler = LocalUriHandler.current
@@ -278,24 +296,6 @@ internal fun LazyListScope.settingsRootContent(
                         icon = Icons.Rounded.Info,
                         isTablet = isTablet,
                         onClick = onLicensesAttributionsClick,
-                    )
-                }
-            }
-        }
-    }
-    if (showAdvancedSection) {
-        item {
-            SettingsSection(
-                title = stringResource(Res.string.compose_settings_root_advanced_section),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_advanced),
-                        description = stringResource(Res.string.compose_settings_root_advanced_description),
-                        icon = Icons.Rounded.Tune,
-                        isTablet = isTablet,
-                        onClick = onAdvancedClick,
                     )
                 }
             }
@@ -346,7 +346,7 @@ private fun SettingsProfileCard(
     val tokens = MaterialTheme.nuvio
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val profile = profileState.activeProfile
-    val avatarSize = if (isTablet) 84.dp else 72.dp
+    val avatarSize = if (isTablet) 64.dp else 56.dp
     SettingsGroup(
         isTablet = isTablet,
         modifier = Modifier.padding(top = if (isTablet) 12.dp else 8.dp),
@@ -355,14 +355,14 @@ private fun SettingsProfileCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 16.dp),
+                .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(avatarSize)
-                    .border(2.5.dp, MaterialTheme.themePalette.accentBrush(), CircleShape)
-                    .padding(4.dp),
+                    .border(1.dp, tokens.colors.borderSubtle, CircleShape)
+                    .padding(2.dp),
             ) {
                 if (profile != null) {
                     AppLoadingProfileAvatar(profile = profile, modifier = Modifier.fillMaxSize())
