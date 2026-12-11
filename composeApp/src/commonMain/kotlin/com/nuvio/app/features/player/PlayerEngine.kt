@@ -66,6 +66,8 @@ interface PlayerEngineController {
     fun clearExternalSubtitle()
     fun clearExternalSubtitleAndSelect(trackIndex: Int)
     fun applySubtitleStyle(style: SubtitleStyleState) {}
+    /** Explicit commit for instance-scoped native subtitle renderers. */
+    fun commitSubtitleStyle(style: SubtitleStyleState) { applySubtitleStyle(style) }
     fun applySubtitlePreferences(
         preferredLanguage: String,
         secondaryPreferredLanguage: String? = null,
