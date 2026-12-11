@@ -97,8 +97,6 @@ import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeConciergeSection
 import com.nuvio.app.features.home.buildHomeConciergeState
 import com.nuvio.app.features.home.buildHomeReleaseRadarItems
-import com.nuvio.app.features.home.buildHomeSmartShelves
-import com.nuvio.app.features.home.components.HomeSmartShelfComposerSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.HomeHeroReservedSpace
 import com.nuvio.app.features.home.components.HomeHeroSection
@@ -679,23 +677,60 @@ fun HomeScreen(
         }
     }
 
-    val homeSmartShelves = remember(
-        continueWatchingItems,
-        libraryUiState.items,
-        homeUiState.sections,
-        enhancedSettings.enhancedHomeFeaturesEnabled,
-        enhancedSettings.smartShelvesEnabled,
-        enhancedSettings.quietHomeModeEnabled,
+    var recommendationPreferences by remember(activeProfileId) {
+        mutableStateOf(RecommendationPreferencesStore.load(activeProfileId))
+    }
+    var recommendationFeedbackItem by remember(activeProfileId) { mutableStateOf<MetaPreview?>(null) }
+    val recommendationEnabled = enhancedSettings.enhancedHomeFeaturesEnabled &&
+        enhancedSettings.smartShelvesEnabled && !enhancedSettings.quietHomeModeEnabled &&
+        recommendationPreferences.enabled
+    val historySeeds = remember(watchProgressUiState.entries, watchedUiState.items, libraryUiState.items) {
+        (watchProgressUiState.entries.sortedByDescending { it.lastUpdatedEpochMs }.take(20)
+            .map { it.parentMetaType to it.parentMetaId } +
+            watchedUiState.items.sortedByDescending { it.markedAtEpochMs }.take(20).map { it.type to it.id } +
+            libraryUiState.items.sortedByDescending { it.savedAtEpochMs }.take(8).map { it.type to it.id })
+            .distinctBy { recommendationKey(it.first, it.second) }.take(20)
+    }
+    val recommendationDetails by androidx.compose.runtime.produceState<Map<String, MetaDetails>>(
+        emptyMap(), activeProfileId, historySeeds, recommendationEnabled,
     ) {
-        if (!enhancedSettings.enhancedHomeFeaturesEnabled || !enhancedSettings.smartShelvesEnabled || enhancedSettings.quietHomeModeEnabled) {
-            emptyList()
-        } else {
-            buildHomeSmartShelves(
-                continueWatchingItems = continueWatchingItems,
-                libraryItems = libraryUiState.items,
-                catalogSections = homeUiState.sections,
-            )
+        value = emptyMap()
+        if (recommendationEnabled) {
+            val resolved = mutableMapOf<String, MetaDetails>()
+            for ((type, id) in historySeeds) {
+                val meta = MetaDetailsRepository.peek(type, id) ?: kotlinx.coroutines.withTimeoutOrNull(3500L) {
+                    try { MetaDetailsRepository.fetch(type, id) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                }
+                if (meta != null) {
+                    resolved[recommendationKey(type, id)] = meta
+                    value = resolved.toMap()
+                }
+            }
         }
+    }
+    val personalized = remember(activeProfileId, recommendationEnabled, recommendationPreferences,
+        recommendationDetails, homeUiState.sections, libraryUiState.items,
+        watchProgressUiState.entries, watchedUiState.items) {
+        if (!recommendationEnabled) RecommendationResult(emptyList(), emptyMap(), emptyList())
+        else rankPersonalRecommendations(homeUiState.sections, libraryUiState.items,
+            watchProgressUiState.entries, watchedUiState.items, recommendationPreferences,
+            recommendationDetails, WatchProgressClock.nowEpochMs())
+    }
+    recommendationFeedbackItem?.let { item ->
+        RecommendationFeedbackDialog(
+            item = item,
+            reason = personalized.reasons[recommendationKey(item.type, item.id)].orEmpty(),
+            onDismiss = { recommendationFeedbackItem = null },
+            onFeedback = { feedback ->
+                recommendationPreferences = recommendationPreferences.update(item,
+                    MetaDetailsRepository.peek(item.type, item.id), feedback)
+                RecommendationPreferencesStore.save(activeProfileId, recommendationPreferences)
+                recommendationFeedbackItem = null
+            },
+            onDetails = { recommendationFeedbackItem = null; onPosterLongClick?.invoke(item) },
+        )
     }
 
     val homeConciergeState = remember(
@@ -1431,13 +1466,18 @@ fun HomeScreen(
                             }
                         }
 
-                        if (homeSmartShelves.isNotEmpty()) {
-                            item(key = "home_smart_shelves_section", contentType = "smart_shelves") {
-                                HomeSmartShelfComposerSection(
-                                    shelves = homeSmartShelves,
-                                    sectionPadding = homeSectionPadding,
-                                    onPosterClick = onPosterClick,
-                                )
+                        // Render recommendations with the very same shelf/poster components as normal catalogs.
+                        homeUiState.sections.firstOrNull()?.let { template ->
+                            personalized.shelves.forEach { shelf ->
+                                item(key = "recommendation:${shelf.key}", contentType = HOME_CATALOG_ROW_CONTENT_TYPE) {
+                                    HomeCatalogRowSection(
+                                        section = template.copy(key = shelf.key, title = shelf.title, subtitle = "",
+                                            items = shelf.items, availableItemCount = shelf.items.size, hasMore = false),
+                                        sectionPadding = homeSectionPadding,
+                                        onPosterClick = onPosterClick,
+                                        onPosterLongClick = { recommendationFeedbackItem = it },
+                                    )
+                                }
                             }
                         }
 
