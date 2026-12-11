@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Rational
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -93,13 +94,37 @@ private class VlcPlaybackSession(
 ) : PlayerEngineController {
     // LibVLC 3.x supports a native SPU margin option at construction, not a
     // reliable live Java setter. Do not resize or reattach its video surface.
-    private val nativeSubtitleMargin = run {
+    private val nativeSubtitleStyle = run {
         PlayerSettingsRepository.ensureLoaded()
-        val margin = PlayerSettingsRepository.uiState.value.subtitleStyle.subtitleBottomMarginDp
-        (margin.coerceAtLeast(24) * context.resources.displayMetrics.density).toInt().coerceIn(24, 240)
+        PlayerSettingsRepository.uiState.value.subtitleStyle
     }
-    private val lib = LibVLC(context.applicationContext,
-        arrayListOf("--no-video-title-show", "--no-osd", "--stats", "--sub-margin=$nativeSubtitleMargin"))
+    private val nativeSubtitleMargin = (nativeSubtitleStyle.subtitleBottomMarginDp.coerceAtLeast(24) *
+        context.resources.displayMetrics.density).toInt().coerceIn(24, 240)
+    private val baseVlcOptions = arrayListOf("--no-video-title-show", "--no-osd", "--stats", "--sub-margin=$nativeSubtitleMargin")
+    // VLC 3.x FreeType options are instance-scoped. No live engine/surface restart on slider changes.
+    private val lib = run {
+        val style = nativeSubtitleStyle
+        val scale = (16.0 * 24.0 / style.fontSizeSp.coerceAtLeast(1)).toInt().coerceIn(6, 32)
+        fun rgb(color: androidx.compose.ui.graphics.Color) = color.toArgb() and 0xffffff
+        fun opacity(color: androidx.compose.ui.graphics.Color) = (color.alpha * 255).toInt().coerceIn(0, 255)
+        val options = ArrayList(baseVlcOptions)
+        options.add("--freetype-rel-fontsize=$scale")
+        if (style.bold) options.add("--freetype-bold")
+        options.add("--freetype-color=${rgb(style.textColor)}")
+        options.add("--freetype-opacity=${opacity(style.textColor)}")
+        options.add("--freetype-background-color=${rgb(style.backgroundColor)}")
+        options.add("--freetype-background-opacity=${opacity(style.backgroundColor)}")
+        options.add("--freetype-outline-color=${rgb(style.outlineColor)}")
+        options.add("--freetype-outline-opacity=${if (style.outlineEnabled) opacity(style.outlineColor) else 0}")
+        options.add("--freetype-outline-thickness=${style.outlineWidth.coerceIn(0, 50)}")
+        options.add("--freetype-shadow-opacity=${if (style.appearance.shadowEnabled) style.appearance.shadowOpacity * 255 / 100 else 0}")
+        try {
+            LibVLC(context.applicationContext, options)
+        } catch (failure: RuntimeException) {
+            InAppLogger.info("Player/VLC", "Native subtitle options unavailable; using safe defaults")
+            LibVLC(context.applicationContext, baseVlcOptions)
+        }
+    }
     private val player = MediaPlayer(lib)
     private val progress = PlaybackStartupProgress(playbackSessionIds.incrementAndGet(), SystemClock::elapsedRealtime)
     private var media: Media? = null
