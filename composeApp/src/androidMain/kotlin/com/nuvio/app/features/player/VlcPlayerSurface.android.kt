@@ -88,7 +88,7 @@ private tailrec fun Context.vlcActivity(): Activity? = when (this) {
 
 private class VlcPlaybackSession(
     private val context: Context, private val source: String, private val audioSource: String?,
-    private val headers: Map<String, String>, initialPosition: Long,
+    private val headers: Map<String, String>, private val initialPosition: Long,
     private val requestKey: String?, private val initialHandled: (String, Boolean) -> Unit,
     private val error: (String?) -> Unit,
 ) : PlayerEngineController {
