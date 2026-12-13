@@ -8,6 +8,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
+internal val LocalInternetSubtitleIdentity = staticCompositionLocalOf<InternetMediaIdentity?> { null }
 internal val LocalInternetSubtitleStatus = staticCompositionLocalOf<String?> { null }
 internal val LocalInternetSubtitleSuggestions = staticCompositionLocalOf<List<InternetSubtitleCandidate>> { emptyList() }
 

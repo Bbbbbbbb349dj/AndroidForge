@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +37,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,14 +71,15 @@ internal fun SubtitleAppearanceControls(
     val layoutSupported = LocalPlayerSubtitleVerticalPositionSupported.current
     var section by remember { mutableStateOf("Font") }
     val textSupported = layoutSupported || vlc
-    val sections = if (textSupported) listOf("Font", "Edge", "Background", "Layout") else listOf("Layout")
+    val advancedText = layoutSupported && LocalPlayerSubtitleTextLayoutSupported.current && !vlc
+    val sections = if (textSupported) listOf("Font", "Edge", "Background", "Layout", "Language") else listOf("Layout", "Language")
     fun visible(name: String) = !compactSections || section == name || (!textSupported && name == "Layout")
     Column(verticalArrangement = Arrangement.spacedBy(spacing.coerceAtMost(12.dp))) {
         if (compactSections) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             sections.forEach { name ->
                 Text(name, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { section = name }
                     .background(if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent.copy(alpha = .15f) else Color.Transparent)
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
                     color = if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent else MaterialTheme.nuvio.colors.textMuted,
                     style = MaterialTheme.typography.labelSmall)
             }
@@ -132,7 +136,15 @@ internal fun SubtitleAppearanceControls(
             onStyleChanged(style.copy(bold = it))
         }
         SubtitleColorControl(stringResource(Res.string.compose_player_color), style.textColor) {
-            onStyleChanged(style.copy(textColor = it.copy(alpha = style.textColor.alpha)))
+            onStyleChanged(style.copy(textColor = it))
+        }
+        if (advancedText) {
+            SubtitleToggleControl("Italic", style.appearance.italic) {
+                onStyleChanged(style.copy(appearance = style.appearance.copy(italic = it)))
+            }
+            SubtitleToggleControl("Uppercase", style.appearance.uppercase) {
+                onStyleChanged(style.copy(appearance = style.appearance.copy(uppercase = it)))
+            }
         }
         val textOpacity = (style.textColor.alpha * 100).roundToInt()
         SubtitleValueControl(stringResource(Res.string.compose_player_text_opacity), textOpacity, 0..100, 5, "$textOpacity%") {
@@ -142,7 +154,10 @@ internal fun SubtitleAppearanceControls(
         if (visible("Background")) {
         AppearanceGroupLabel("Background", divider = !compactSections)
         SubtitleColorControl(stringResource(Res.string.settings_playback_subtitle_background_color), style.backgroundColor) {
-            onStyleChanged(style.copy(backgroundColor = it.copy(alpha = style.backgroundColor.alpha)))
+            onStyleChanged(style.copy(backgroundColor = it))
+        }
+        if (advancedText) SubtitleColorControl("Window color", subtitleColorFromStorage(style.appearance.windowColorHex) ?: Color.Transparent) {
+            onStyleChanged(style.copy(appearance = style.appearance.copy(windowColorHex = it.toStorageHexString())))
         }
         val backgroundOpacity = (style.backgroundColor.alpha * 100).roundToInt()
         SubtitleValueControl(stringResource(Res.string.subtitle_background_opacity), backgroundOpacity, 0..100, 5, "$backgroundOpacity%") {
@@ -160,6 +175,24 @@ internal fun SubtitleAppearanceControls(
         }
         if (visible("Edge")) {
         AppearanceGroupLabel("Outline and shadow", divider = !compactSections)
+        val edgeModes = if (advancedText) listOf("None", "Outline", "Shadow", "Raised", "Depressed", "Outline + shadow")
+            else listOf("None", "Outline", "Shadow", "Outline + shadow")
+        val selectedEdge = when {
+            advancedText && style.appearance.relief == "raised" -> "Raised"
+            advancedText && style.appearance.relief == "depressed" -> "Depressed"
+            style.outlineEnabled && style.appearance.shadowEnabled -> "Outline + shadow"
+            style.outlineEnabled -> "Outline"
+            style.appearance.shadowEnabled -> "Shadow"
+            else -> "None"
+        }
+        SubtitleAppearanceChoice("Edge type", selectedEdge, edgeModes) { edge ->
+            onStyleChanged(style.copy(outlineEnabled = edge == "Outline" || edge == "Outline + shadow",
+                appearance = style.appearance.copy(shadowEnabled = edge == "Shadow" || edge == "Outline + shadow",
+                    relief = if (edge == "Raised" || edge == "Depressed") edge.lowercase() else "none")))
+        }
+        if (advancedText && style.appearance.relief != "none") SubtitleColorControl("Edge color", style.outlineColor) {
+            onStyleChanged(style.copy(outlineColor = it))
+        }
         SubtitleToggleControl(stringResource(Res.string.compose_player_outline), style.outlineEnabled) {
             onStyleChanged(style.copy(outlineEnabled = it))
         }
@@ -265,6 +298,27 @@ internal fun SubtitleAppearanceControls(
         }
 
         }
+        if (visible("Language")) {
+            AppearanceGroupLabel("Language and cleanup", divider = !compactSections)
+            val prefs by PlayerSettingsRepository.uiState.collectAsState()
+            val languages = linkedMapOf("none" to "None", "en" to "English", "hi" to "Hindi", "gu" to "Gujarati",
+                "ja" to "Japanese", "es" to "Spanish", "fr" to "French", "de" to "German", "ko" to "Korean", "zh" to "Chinese", "ar" to "Arabic")
+            val preferred = prefs.preferredSubtitleLanguage
+            SubtitleAppearanceChoice("Auto-select language", languages[preferred] ?: preferred, languages.values.toList()) { label ->
+                languages.entries.firstOrNull { it.value == label }?.let { PlayerSettingsRepository.setPreferredSubtitleLanguage(it.key) }
+            }
+            val downloadLanguages = linkedMapOf("all" to "All available") + languages.filterKeys { it != "none" }
+            SubtitleAppearanceChoice("Download language", downloadLanguages[style.appearance.downloadLanguage] ?: style.appearance.downloadLanguage, downloadLanguages.values.toList()) { label ->
+                downloadLanguages.entries.firstOrNull { it.value == label }?.let { choice ->
+                    onStyleChanged(style.copy(appearance = style.appearance.copy(downloadLanguage = choice.key)))
+                }
+            }
+            SubtitleToggleControl("Filter by preferred language", style.showOnlyPreferredLanguages) { onStyleChanged(style.copy(showOnlyPreferredLanguages = it)) }
+            if (!vlc) SubtitleToggleControl("Remove closed captions", style.stripSdh) { onStyleChanged(style.copy(stripSdh = it)) }
+            if (advancedText) SubtitleToggleControl("Remove subtitle ads", style.appearance.removeSubtitleAds) {
+                onStyleChanged(style.copy(appearance = style.appearance.copy(removeSubtitleAds = it)))
+            }
+        }
     }
     if (showFonts && !vlc) {
         SubtitleFontPicker(
@@ -335,7 +389,7 @@ private fun SubtitleColorControl(title: String, color: Color, onColorSelected: (
         onDismissRequest = { open = false },
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 26.dp).clip(RoundedCornerShape(6.dp)).background(draft))
                 Text("Colors", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -356,6 +410,11 @@ private fun SubtitleColorControl(title: String, color: Color, onColorSelected: (
                             .clickable { draft = swatch })
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Opacity", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text("${(draft.alpha * 100).roundToInt()}%")
+                }
+                Slider(value = draft.alpha, onValueChange = { draft = draft.copy(alpha = it) })
                 Text("Custom RGB", style = MaterialTheme.typography.labelMedium)
                 listOf("Red" to draft.red, "Green" to draft.green, "Blue" to draft.blue).forEachIndexed { i, (label, v) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -381,4 +440,23 @@ private fun AppearanceGroupLabel(title: String, divider: Boolean = false) {
     if (divider) HorizontalDivider(color = MaterialTheme.nuvio.colors.borderSubtle)
     Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.nuvio.colors.textPrimary,
         modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+}
+
+@Composable
+private fun SubtitleAppearanceChoice(title: String, value: String, choices: List<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { expanded = true },
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), color = MaterialTheme.nuvio.colors.textPrimary)
+            Text(value, color = MaterialTheme.nuvio.colors.textMuted, maxLines = 1)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { item ->
+                DropdownMenuItem(text = { Text(item) }, onClick = { expanded = false; onSelect(item) },
+                    trailingIcon = { if (value == item) Icon(Icons.Rounded.Check, "Selected") })
+            }
+        }
+    }
 }

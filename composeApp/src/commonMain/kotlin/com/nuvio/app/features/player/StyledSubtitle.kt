@@ -52,6 +52,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -196,6 +197,10 @@ internal fun StyledSubtitleText(
     fontFamily: FontFamily = rememberSubtitleFontFamily(style.appearance.fontId),
     horizontal: SubtitleHorizontalPosition = SubtitleHorizontalPosition.CENTER,
 ) {
+    val displayText = remember(text, style.appearance.uppercase, style.appearance.removeSubtitleAds) {
+        subtitleDisplayText(text, style.appearance.uppercase, style.appearance.removeSubtitleAds)
+    }
+    if (displayText.isEmpty()) return
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -221,13 +226,15 @@ internal fun StyledSubtitleText(
             0f
         }
         val shadowBleedPx = if (style.appearance.shadowEnabled) with(density) { (style.appearance.shadowSize.dp * scale).toPx() } * 3f else 0f
-        val edgePaddingPx = maxOf(if (outlineEnabled) outline + blurBleedPx else 0f, shadowBleedPx)
+        val reliefPx = if (style.appearance.relief != "none") with(density) { 2.dp.toPx() } else 0f
+        val edgePaddingPx = maxOf(if (outlineEnabled) outline + blurBleedPx else 0f, shadowBleedPx, reliefPx)
         val edgePadding = with(density) { edgePaddingPx.toDp() }
 
         val textStyle = TextStyle(
             fontFamily = fontFamily,
             fontSize = (style.fontSizeSp * scale).sp,
             fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
+            fontStyle = if (style.appearance.italic) FontStyle.Italic else FontStyle.Normal,
             lineHeight = if (style.appearance.lineSpacingDp > 0) with(density) {
                 ((style.fontSizeSp * scale).sp.toPx() * 1.2f + style.appearance.lineSpacingDp.dp.toPx()).toSp()
             } else androidx.compose.ui.unit.TextUnit.Unspecified,
@@ -242,12 +249,12 @@ internal fun StyledSubtitleText(
         val textConstraints = Constraints(maxWidth = availableTextWidth)
         val textAlpha = style.textColor.alpha
         val layout = measurer.measure(
-            text = text.mapColors { subtitleFileColor(it, textAlpha) },
+            text = displayText.mapColors { subtitleFileColor(it, textAlpha) },
             style = textStyle,
             constraints = textConstraints,
         )
-        val plainLayout = if (text.spanStyles.any { it.item.color.isSpecified }) {
-            measurer.measure(text = text.mapColors { Color.Unspecified }, style = textStyle, constraints = textConstraints)
+        val plainLayout = if (displayText.spanStyles.any { it.item.color.isSpecified }) {
+            measurer.measure(text = displayText.mapColors { Color.Unspecified }, style = textStyle, constraints = textConstraints)
         } else {
             layout
         }
@@ -275,9 +282,11 @@ internal fun StyledSubtitleText(
             Modifier.requiredWidth(boxWidth)
                 .requiredHeight(contentHeight + edgePadding * 2)
                 .offset(x = left)
-                .semantics { this.text = text },
+                .semantics { this.text = displayText },
         ) {
             Canvas(Modifier.fillMaxSize()) {
+                val window = subtitleColorFromStorage(style.appearance.windowColorHex) ?: Color.Transparent
+                if (window.alpha > 0f) drawRoundRect(color = window, cornerRadius = CornerRadius(radius))
                 if (style.appearance.backgroundPerLine) {
                     val lastLine = layout.lineCount - 1
                     for (line in 0..lastLine) {
@@ -333,6 +342,17 @@ internal fun StyledSubtitleText(
                 }
             }
 
+            if (style.appearance.relief != "none") {
+                val raised = style.appearance.relief == "raised"
+                Canvas(Modifier.fillMaxSize()) {
+                    val light = Color.White.copy(alpha = style.textColor.alpha * .85f)
+                    val dark = style.outlineColor.copy(alpha = style.outlineColor.alpha * style.textColor.alpha)
+                    drawText(plainLayout, color = if (raised) light else dark,
+                        topLeft = origin - Offset(reliefPx, reliefPx), drawStyle = Fill, shadow = Shadow.None)
+                    drawText(plainLayout, color = if (raised) dark else light,
+                        topLeft = origin + Offset(reliefPx, reliefPx), drawStyle = Fill, shadow = Shadow.None)
+                }
+            }
             if (outlineEnabled) {
                 val outlineBlurOpacity = subtitleOutlineBlurOpacity(outlineBlur)
                 val outlineColor = style.outlineColor.copy(
@@ -411,5 +431,36 @@ private fun AnnotatedString.mapColors(transform: (Color) -> Color): AnnotatedStr
             range.start,
             range.end,
         )
+    }
+}
+
+
+// Transform only the rendered text, never the downloaded subtitle or its timestamps.
+// Map old UTF-16 positions to new positions to retain authored span formatting.
+internal fun subtitleDisplayText(text: AnnotatedString, uppercase: Boolean, removeAds: Boolean): AnnotatedString {
+    if (!uppercase && !removeAds) return text
+    val promotional = Regex("""(?i)^\s*(?:subtitles?\s+(?:by|downloaded from|provided by)|sync(?:ed)?\s+(?:and corrected\s+)?by|www\.[^\s]+|https?://[^\s]+|visit\s+www\.[^\s]+).*$""")
+    val keep = BooleanArray(text.length) { true }
+    if (removeAds) {
+        var start = 0
+        text.text.split('\n').forEach { line ->
+            if (promotional.matches(line)) {
+                for (i in start until minOf(start + line.length + 1, text.length)) keep[i] = false
+            }
+            start += line.length + 1
+        }
+    }
+    val offsets = IntArray(text.length + 1)
+    return buildAnnotatedString {
+        text.text.forEachIndexed { i, ch ->
+            offsets[i] = length
+            if (keep[i]) append(if (uppercase) ch.uppercase() else ch.toString())
+        }
+        offsets[text.length] = length
+        text.spanStyles.forEach { span ->
+            val start = offsets[span.start]
+            val end = offsets[span.end]
+            if (start < end) addStyle(span.item, start, end)
+        }
     }
 }

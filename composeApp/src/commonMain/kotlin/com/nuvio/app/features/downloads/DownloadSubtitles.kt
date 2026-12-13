@@ -25,9 +25,10 @@ internal object DownloadSubtitles {
         val contentKey = item.videoId.takeIf { it.isNotBlank() } ?: item.fileName
         val manifest = readManifest(storage).takeIf { it.contentKey == null || it.contentKey == contentKey }
             ?: SubtitleManifest()
+        val languagePolicy = com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value.subtitleStyle.appearance.downloadLanguage
         val saved = manifest.tracks.filter { storage.localFileUri(it.fileName) != null }.toMutableList()
         // Revisit manifests sealed by the retired English-only policy without discarding saved tracks.
-        if (manifest.complete && manifest.languagePolicyVersion >= 2 && saved.size == manifest.tracks.size) return@withContext
+        if (manifest.complete && manifest.languagePolicyVersion >= 2 && manifest.downloadLanguage == languagePolicy && saved.size == manifest.tracks.size) return@withContext
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
         val requests = (item.subtitleRequests + listOfNotNull(com.nuvio.app.features.player.builtInEnglishSubtitleRequest(item.contentType, item.videoId))).distinctBy { it.url }
         val addonSubtitles = loadAddonSubtitles(requests).map {
@@ -45,6 +46,7 @@ internal object DownloadSubtitles {
         } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
         val pending = (item.sourceSubtitles + internet + addonSubtitles)
             .distinctBy { it.url }
+            .filter { languagePolicy == "all" || com.nuvio.app.features.player.SubtitleLanguageMatching.matchesLanguageCode(it.language, languagePolicy) }
             .filter { subtitle ->
                 (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true) || subtitle.url.startsWith("file:") || subtitle.url.startsWith("content:")) &&
                     saved.none { it.sourceUrl == subtitle.url || it.sourceUrl == com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()) }
@@ -100,6 +102,7 @@ internal object DownloadSubtitles {
                     SubtitleManifest(
                         complete = allFetched,
                         languagePolicyVersion = 2,
+                        downloadLanguage = languagePolicy,
                         contentKey = contentKey,
                         tracks = saved,
                     ),
@@ -155,6 +158,7 @@ internal object DownloadSubtitles {
 @Serializable
 private data class SubtitleManifest(
     val languagePolicyVersion: Int = 1,
+    val downloadLanguage: String = "all",
     val complete: Boolean = false,
     /** Logical content identity (videoId, falling back to the download file name). */
     val contentKey: String? = null,

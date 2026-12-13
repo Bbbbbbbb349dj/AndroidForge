@@ -232,6 +232,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         CompositionLocalProvider(
             // Never copy decoded video frames into Compose at 30 fps. Player chrome uses
             // inexpensive tinted translucency; video rendering retains its own surface.
+            LocalInternetSubtitleIdentity provides runtime.internetMediaIdentity(),
             LocalInternetSubtitleStatus provides runtime.internetSubtitleStatus,
             LocalInternetSubtitleSuggestions provides runtime.internetSubtitleSuggestions,
             LocalActiveDownloadAction provides runtime.activeDownloadAction(),

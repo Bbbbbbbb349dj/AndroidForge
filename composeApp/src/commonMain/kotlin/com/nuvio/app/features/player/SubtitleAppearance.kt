@@ -22,6 +22,12 @@ data class SubtitleAppearance(
     val textAlignment: Int = -1,
     /** -1 preserves authored top/middle/bottom placement; otherwise 0=top, 100=bottom. */
     val verticalPosition: Int = -1,
+    val italic: Boolean = false,
+    val uppercase: Boolean = false,
+    val windowColorHex: String = "#00000000",
+    val relief: String = "none",
+    val removeSubtitleAds: Boolean = false,
+    val downloadLanguage: String = "all",
 ) {
     // Keep the existing constructor used by Swift callers.
     constructor(
@@ -42,6 +48,9 @@ data class SubtitleAppearance(
         verticalPosition = verticalPosition.coerceIn(-1, 100),
         shadowOpacity = shadowOpacity.coerceIn(0, 100),
         shadowSize = shadowSize.coerceIn(1, 8),
+        windowColorHex = windowColorHex.takeIf { Regex("#[0-9a-fA-F]{8}").matches(it) } ?: "#00000000",
+        relief = relief.takeIf { it in setOf("none", "raised", "depressed") } ?: "none",
+        downloadLanguage = downloadLanguage.takeIf { it == "all" || it.matches(Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")) } ?: "all",
         outlineBlur = outlineBlur.coerceIn(SUBTITLE_OUTLINE_BLUR_MIN, SUBTITLE_OUTLINE_BLUR_MAX),
     )
 }
@@ -173,7 +182,9 @@ internal fun SubtitleStyleState.encodeAssStyle(): String = subtitleAppearanceJso
 )
 
 internal val SubtitleStyleState.requiresComposeStyledOverlay: Boolean
-    get() = appearance.textAlignment >= 0 || appearance.lineSpacingDp > 0 || appearance.verticalPosition >= 0 || appearance.fontId != "default" ||
+    get() = appearance.italic || appearance.uppercase || appearance.removeSubtitleAds || appearance.relief != "none" ||
+        (subtitleColorFromStorage(appearance.windowColorHex)?.alpha ?: 0f) > 0f ||
+        appearance.textAlignment >= 0 || appearance.lineSpacingDp > 0 || appearance.verticalPosition >= 0 || appearance.fontId != "default" ||
         backgroundColor.alpha > 0f ||
         appearance.shadowEnabled ||
         (outlineEnabled && outlineWidth != SUBTITLE_OUTLINE_WIDTH_DEFAULT)
@@ -222,6 +233,7 @@ internal fun SubtitleStyleState.resetAppearance(): SubtitleStyleState = Subtitle
     stripSdh = stripSdh,
     useForcedSubtitles = useForcedSubtitles,
     showOnlyPreferredLanguages = showOnlyPreferredLanguages,
+    appearance = SubtitleAppearance(downloadLanguage = appearance.downloadLanguage, removeSubtitleAds = appearance.removeSubtitleAds),
 )
 
 /** Missing margin in pre349 records reuses the old offset value; it is not added twice.

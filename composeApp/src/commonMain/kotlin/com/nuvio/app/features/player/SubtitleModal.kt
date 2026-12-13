@@ -119,6 +119,10 @@ fun SubtitleModal(
 ) {
     val internetStatus = LocalInternetSubtitleStatus.current
     val suggestions = LocalInternetSubtitleSuggestions.current
+    val currentIdentity = LocalInternetSubtitleIdentity.current
+    var currentSearchResults by remember(currentIdentity?.cacheIdentity, visible) { mutableStateOf<List<InternetSubtitleCandidate>>(emptyList()) }
+    var currentSearchMessage by remember(currentIdentity?.cacheIdentity, visible) { mutableStateOf<String?>(null) }
+    var currentSearching by remember(currentIdentity?.cacheIdentity, visible) { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val availableTracks = subtitleTracks
     val availableAddons = addonSubtitles
@@ -150,7 +154,7 @@ fun SubtitleModal(
             addonSubtitles = availableAddons,
             preferredLanguage = preferredSubtitleLanguage,
             secondaryPreferredLanguage = secondaryPreferredSubtitleLanguage,
-            showOnlyPreferredLanguages = false,
+            showOnlyPreferredLanguages = subtitleStyle.showOnlyPreferredLanguages,
             selectedLanguageKey = playbackLanguageKey,
         )
     }
@@ -390,12 +394,34 @@ fun SubtitleModal(
                     else -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     internetStatus?.let { Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall) }
+                    TextButton(enabled = currentIdentity != null && !currentSearching, onClick = {
+                        val identity = currentIdentity ?: return@TextButton
+                        currentSearching = true
+                        currentSearchMessage = null
+                        currentSearchResults = emptyList()
+                        scope.launch {
+                            try {
+                                currentSearchResults = discoverInternetEnglish(identity)
+                                currentSearchMessage = if (currentSearchResults.isEmpty()) "No matching subtitles found" else "Matches for the current title and episode"
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (_: Exception) { currentSearchMessage = "Subtitle provider unavailable" }
+                            finally { currentSearching = false }
+                        }
+                    }) { Text(if (currentSearching) "Searching current title…" else "Find subtitles for current title") }
+                    currentSearchMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White) }
+                    currentSearchResults.forEach { candidate ->
+                        TextButton(onClick = { scope.launch {
+                            try { val sub = downloadInternetEnglish(candidate); SubtitleRepository.registerSubtitle(sub); onAddonSubtitleSelected(sub) }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (_: Exception) { com.nuvio.app.core.ui.NuvioToastController.show("Subtitle provider unavailable") }
+                        } }) { Text(candidate.name + if (candidate.highConfidence) "" else " · release unconfirmed") }
+                    }
                     suggestions.forEach { candidate ->
                         TextButton(onClick = { scope.launch {
                             try { val sub = downloadInternetEnglish(candidate); SubtitleRepository.registerSubtitle(sub); onAddonSubtitleSelected(sub) }
                             catch (e: kotlinx.coroutines.CancellationException) { throw e }
                             catch (_: Exception) { com.nuvio.app.core.ui.NuvioToastController.show("Subtitle provider unavailable") }
-                        } }) { Text("Manual suggestion · ${candidate.name}") }
+                        } }) { Text(candidate.name + " · release unconfirmed") }
                     }
                     InternetSubtitleSearchButton(initialTitle = searchTitle, onSubtitleSelected = onAddonSubtitleSelected)
                     TextButton(onClick = onFetchAddonSubtitles, enabled = !isLoadingAddonSubtitles) {
