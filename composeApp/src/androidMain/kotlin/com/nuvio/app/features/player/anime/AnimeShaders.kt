@@ -29,7 +29,7 @@ internal object AnimeShaders {
     fun mpvShaderPaths(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): List<String> {
         val profile = performancePolicy(context)
         val names = if (profile.allowCnn) shaderNames(upscaleEnabled, lineSharpenEnabled)
-            else if (upscaleEnabled || lineSharpenEnabled) listOf(FINAL_SHARPEN_SHADER) else emptyList()
+            else if (lineSharpenEnabled) listOf(FINAL_SHARPEN_SHADER) else emptyList()
         if (names.isEmpty()) return emptyList()
         val directory = File(context.filesDir, ASSET_DIR)
         return names.mapNotNull { name ->
@@ -60,6 +60,7 @@ internal object AnimeShaders {
             val longSide = profile.longSide
             val shortSide = profile.shortSide
             val passes = orderedPasses(context, upscaleEnabled, lineSharpenEnabled, profile.allowCnn)
+            if (passes.ordered.isEmpty()) return emptyList()
             listOf<Effect>(
                 AnimeShaderEffect(
                     passes = passes.ordered,
@@ -84,11 +85,12 @@ internal object AnimeShaders {
         outputHeight: Int,
     ): AnimeEnhancementStatus? {
         val upscaleEnabled = shaderPaths.any { it.endsWith("/$UPSCALE_SHADER") }
-        val lineSharpenEnabled = shaderPaths.any { it.endsWith("/$RESTORE_SHADER") }
+        val lineSharpenEnabled = shaderPaths.any { it.endsWith("/$FINAL_SHARPEN_SHADER") }
+        val fullChain = shaderPaths.any { it.endsWith("/$RESTORE_SHADER") } || upscaleEnabled
         if (!upscaleEnabled && !lineSharpenEnabled) return null
         if (videoWidth <= 0 || videoHeight <= 0 || outputWidth <= 0 || outputHeight <= 0) return null
         return runCatching {
-            val passes = orderedPasses(context, upscaleEnabled, lineSharpenEnabled)
+            val passes = orderedPasses(context, upscaleEnabled, lineSharpenEnabled, fullChain)
             val input = MpvTextureSize(videoWidth, videoHeight)
             MpvUserShaderParser
                 .plan(passes.ordered, input, MpvTextureSize(outputWidth, outputHeight))
@@ -104,8 +106,8 @@ internal object AnimeShaders {
 
     private fun orderedPasses(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean, allowCnn: Boolean = true): OrderedPasses {
         if (!allowCnn) {
-            val fast = if (upscaleEnabled || lineSharpenEnabled) parsedShader(context, FINAL_SHARPEN_SHADER) else emptyList()
-            return OrderedPasses(fast, if (lineSharpenEnabled) fast else emptyList(), if (upscaleEnabled) fast else emptyList())
+            val fast = if (lineSharpenEnabled) parsedShader(context, FINAL_SHARPEN_SHADER) else emptyList()
+            return OrderedPasses(fast, fast, emptyList())
         }
         val restore = if (lineSharpenEnabled) {
             parsedShader(context, RESTORE_SHADER) + parsedShader(context, DARKEN_SHADER) + parsedShader(context, THIN_SHADER)
@@ -129,7 +131,7 @@ internal object AnimeShaders {
 
     private fun shaderSource(context: Context, name: String): String {
         val source = context.assets.open("$ASSET_DIR/$name").bufferedReader().use { it.readText() }
-        return if (name == FINAL_SHARPEN_SHADER) source.replace("//!BIND HOOKED", "//!BIND HOOKED\n//!WIDTH OUTPUT.w\n//!HEIGHT OUTPUT.h") else source
+        return source
     }
 
     // Keep upstream's output/input ratio condition. Never force CNN work for a 4K envelope.

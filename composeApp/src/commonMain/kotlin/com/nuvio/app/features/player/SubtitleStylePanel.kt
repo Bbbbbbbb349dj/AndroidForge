@@ -148,15 +148,11 @@ fun SubtitleStylePanel(
                     )
                 }
                 SubtitleDelayChip(
-                    label = "0ms",
+                    label = stringResource(Res.string.compose_player_reset),
                     highlighted = subtitleDelayMs == 0,
                     onClick = onSubtitleDelayReset,
                 )
             }
-            SubtitleTextAction(
-                label = stringResource(Res.string.compose_player_reset),
-                onClick = onSubtitleDelayReset,
-            )
             SubtitleSyncByEarAction(
                 label = stringResource(Res.string.compose_player_sync_by_ear),
                 onClick = onSyncByEarClick,
@@ -168,6 +164,7 @@ fun SubtitleStylePanel(
             style = style,
             spacing = sectionGap,
             supportsAssStyleCustomization = supportsAssStyleCustomization,
+            compactSections = isCompact && !showSync,
             onStyleChanged = onStyleChanged,
         )
 
@@ -191,13 +188,13 @@ fun SubtitleStylePanel(
 }
 
 @Composable
-internal fun SubtitleAppearancePreview(style: SubtitleStyleState, modifier: Modifier = Modifier) {
+internal fun SubtitleAppearancePreview(style: SubtitleStyleState, modifier: Modifier = Modifier, compact: Boolean = false) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(10.dp))
+        Box(Modifier.fillMaxWidth().height(if (compact) 58.dp else 104.dp).clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF353A40)), contentAlignment = Alignment.BottomCenter) {
             StyledSubtitleText("A moment changes everything.", style,
                 modifier = Modifier.padding(bottom = (style.subtitleBottomMarginDp / 4).coerceIn(4, 20).dp),
-                scale = .72f)
+                scale = if (compact) .58f else .72f)
         }
         Text(if (LocalPlayerSubtitleEngine.current.equals("VLC", true)) "Style preview · VLC applies supported options on reopen"
             else "Subtitle preview", color = MaterialTheme.nuvio.colors.textMuted,

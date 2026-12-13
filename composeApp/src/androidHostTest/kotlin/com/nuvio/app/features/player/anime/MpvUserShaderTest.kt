@@ -48,7 +48,7 @@ class MpvUserShaderTest {
         for (width in listOf(2560, 3840, 7680)) {
             val plan = AnimeShaderEffect.planFor(upscale, width, width * 9 / 16, 2400, 1080)
             assertTrue(plan.passes.isEmpty())
-            assertEquals(MpvTextureSize(1920, 1080), plan.outputSize)
+            assertEquals(MpvTextureSize(width, width * 9 / 16), plan.outputSize)
         }
     }
 
@@ -107,6 +107,16 @@ class MpvUserShaderTest {
         assertEquals(chain.size, plan.passes.size)
         assertEquals(finalSharpen.single(), plan.passes.last().pass)
         assertEquals(MpvTextureSize(1920, 1080), plan.outputSize)
+    }
+
+    @Test
+    fun lightweightSharpenNeverResizesOrPretendsToUpscale() {
+        val input = MpvTextureSize(1920, 1080)
+        val plan = AnimeShaderEffect.planFor(finalSharpen, input.width, input.height, 1280, 576)
+        assertEquals(input, plan.outputSize)
+        assertEquals(AnimeEnhancementStatus(true, false, 1920, 1080, 1920, 1080),
+            plan.toAnimeEnhancementStatus(input, finalSharpen, emptyList()))
+        assertEquals(input, AnimeShaderEffect.targetSize(input, 1280, 576))
     }
 
     @Test

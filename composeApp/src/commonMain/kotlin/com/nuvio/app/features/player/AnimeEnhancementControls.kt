@@ -114,6 +114,12 @@ internal fun AnimeEnhancementPanel(
                 fontSize = 13.sp,
             )
 
+            Text(
+                "Anime effects run on compatible Media3/libmpv sessions only. VLC uses native playback without these shaders. The 2× CNN is skipped when the device or display does not support it.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+            )
+
             Spacer(Modifier.height(16.dp))
 
             Column(

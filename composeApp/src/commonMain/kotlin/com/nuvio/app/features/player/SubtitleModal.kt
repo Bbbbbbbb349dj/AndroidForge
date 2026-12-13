@@ -211,13 +211,13 @@ fun SubtitleModal(
             val splitWidthAvailable = maxWidth >= 660.dp
             val split = playerSettings.subtitleSplitView && splitWidthAvailable
             val wideTracks = split && page == "tracks"
-            val contentWidth = if (wideTracks) 820.dp else 440.dp
+            val contentWidth = if (split) 820.dp else 560.dp
             val landscape = maxWidth > maxHeight
             val panelHeight = if (landscape) maxHeight else (maxHeight * .68f)
             val tokens = MaterialTheme.nuvio
             Column(
                 Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter)
-                    .widthIn(max = if (landscape) minOf(contentWidth, maxWidth * (if (wideTracks) .72f else .48f)) else contentWidth)
+                    .widthIn(max = if (landscape) minOf(contentWidth, maxWidth * (if (split) .70f else .60f)) else contentWidth)
                     .fillMaxWidth().height(panelHeight).clip(RoundedCornerShape(if (landscape) 12.dp else 16.dp))
                     .background(Color(0xFF17191E)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}.padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -249,8 +249,11 @@ fun SubtitleModal(
                     containerColor = Color.Transparent, contentColor = Color.White) {
                     listOf("tracks" to "Tracks", "appearance" to "Appearance", "sync" to "Sync", "search" to "Search").forEach { (key, label) ->
                         Tab(selected = page == key, onClick = { page = key },
-                            text = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium) },
-                            selectedContentColor = Color.White, unselectedContentColor = Color.White.copy(alpha = .65f))
+                            selectedContentColor = Color.White, unselectedContentColor = Color.White.copy(alpha = .65f)) {
+                            Box(Modifier.heightIn(min = 44.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
                 }
                 val languages: @Composable (Modifier) -> Unit = { listModifier ->
@@ -307,11 +310,18 @@ fun SubtitleModal(
                             }
                             items(keyedOptions, key = { it.lazyKey }) { keyed ->
                                 val option = keyed.value
-                                SubtitleOptionRow(option, option.id == selectedOptionId) {
-                                    pendingOptionId = option.id
-                                    when (option) {
-                                        is SubtitleSelectionOption.BuiltIn -> onBuiltInTrackSelected(option.track.index)
-                                        is SubtitleSelectionOption.Addon -> onAddonSubtitleSelected(option.subtitle)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    val ordinal = keyedOptions.indexOf(keyed) + 1
+                                    if (keyedOptions.size > 1) Text(ordinal.toString(), color = tokens.colors.textMuted,
+                                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 6.dp))
+                                    Box(Modifier.weight(1f)) {
+                                        SubtitleOptionRow(option, option.id == selectedOptionId) {
+                                            pendingOptionId = option.id
+                                            when (option) {
+                                                is SubtitleSelectionOption.BuiltIn -> onBuiltInTrackSelected(option.track.index)
+                                                is SubtitleSelectionOption.Addon -> onAddonSubtitleSelected(option.subtitle)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -346,11 +356,9 @@ fun SubtitleModal(
                         tracks(Modifier.weight(1f).fillMaxWidth())
                     }
                     "appearance", "sync" -> {
+                        if (page == "appearance") SubtitleAppearancePreview(subtitleStyle, compact = true)
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (page == "appearance" && LocalPlayerSubtitleEngine.current.equals("VLC", true)) {
-                                TextButton(onClick = { applyPlaybackStyle(subtitleStyle) }) { Text("Apply to playback") }
-                            }
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (page == "sync") AutoSyncStatusIndicator(subtitleUrl = effectiveSelectedAddonSubtitle?.url)
                                 SubtitleStylePanel(
                                     style = subtitleStyle,
@@ -371,6 +379,12 @@ fun SubtitleModal(
                                     onAutoSyncCueSelected = onAutoSyncCueSelected,
                                     onAutoSyncReload = onAutoSyncReload,
                                 )
+                        }
+                        if (page == "appearance" && LocalPlayerSubtitleEngine.current.equals("VLC", true)) {
+                            HorizontalDivider(color = tokens.colors.borderSubtle)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { applyPlaybackStyle(subtitleStyle) }) { Text("Apply to playback") }
+                            }
                         }
                     }
                     else -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),

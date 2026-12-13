@@ -1683,8 +1683,8 @@ private fun ExoPlayerSurface(
                 // slow decoding with few reported drops. Do not race it with failover here.
 
                 if (!performanceDirectOutput && !slowVideoRecovery && startupProgress.snapshot().playbackEstablished &&
-                    exoVideoEffects.pipelineConfigured && droppedFrames >= 12 && elapsedMs >= 1000 &&
-                    expected > 0f && droppedFrames / expected >= 0.15f) {
+                    exoVideoEffects.pipelineConfigured && ((exoVideoEffects.animeBuilt && animeTracker.bypassEffects) ||
+                    (droppedFrames >= 12 && elapsedMs >= 1000 && expected > 0f && droppedFrames / expected >= 0.15f))) {
                     pendingAudioTrackSelection.clear()
                     exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
                     val subtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()

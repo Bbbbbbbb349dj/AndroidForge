@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.MaterialTheme
@@ -51,22 +54,38 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SubtitleAppearanceControls(
     style: SubtitleStyleState,
     spacing: Dp,
     supportsAssStyleCustomization: Boolean = false,
+    compactSections: Boolean = false,
     onStyleChanged: (SubtitleStyleState) -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
     val vlc = LocalPlayerSubtitleEngine.current.equals("VLC", ignoreCase = true)
     val layoutSupported = LocalPlayerSubtitleVerticalPositionSupported.current
+    var section by remember { mutableStateOf("Font") }
+    val textSupported = layoutSupported || vlc
+    val sections = if (textSupported) listOf("Font", "Edge", "Background", "Layout") else listOf("Layout")
+    fun visible(name: String) = !compactSections || section == name || (!textSupported && name == "Layout")
     Column(verticalArrangement = Arrangement.spacedBy(spacing.coerceAtMost(12.dp))) {
-        if (vlc) Text("VLC · Tap Apply to playback to reload the current video with the new style. ASS and image subtitles may keep authored styles.",
+        if (compactSections) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            sections.forEach { name ->
+                Text(name, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { section = name }
+                    .background(if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent.copy(alpha = .15f) else Color.Transparent)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    color = if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent else MaterialTheme.nuvio.colors.textMuted,
+                    style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        if (!compactSections && vlc) Text("VLC · Tap Apply to playback to reload the current video with the new style. ASS and image subtitles may keep authored styles.",
             color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
-        else Text("Styles apply to text subtitles. Authored ASS and image subtitles may retain their original appearance.",
+        else if (!compactSections) Text("Styles apply to text subtitles. Authored ASS and image subtitles may retain their original appearance.",
             color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
         if (layoutSupported || vlc) {
+        if (visible("Font")) {
         AppearanceGroupLabel("Text")
         if (supportsAssStyleCustomization && !vlc) {
             SubtitleToggleControl(
@@ -119,7 +138,9 @@ internal fun SubtitleAppearanceControls(
         SubtitleValueControl(stringResource(Res.string.compose_player_text_opacity), textOpacity, 0..100, 5, "$textOpacity%") {
             onStyleChanged(style.copy(textColor = style.textColor.copy(alpha = it / 100f)))
         }
-        AppearanceGroupLabel("Background", divider = true)
+        }
+        if (visible("Background")) {
+        AppearanceGroupLabel("Background", divider = !compactSections)
         SubtitleColorControl(stringResource(Res.string.settings_playback_subtitle_background_color), style.backgroundColor) {
             onStyleChanged(style.copy(backgroundColor = it.copy(alpha = style.backgroundColor.alpha)))
         }
@@ -136,7 +157,9 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundPerLine = it)))
             }
         }
-        AppearanceGroupLabel("Outline and shadow", divider = true)
+        }
+        if (visible("Edge")) {
+        AppearanceGroupLabel("Outline and shadow", divider = !compactSections)
         SubtitleToggleControl(stringResource(Res.string.compose_player_outline), style.outlineEnabled) {
             onStyleChanged(style.copy(outlineEnabled = it))
         }
@@ -167,7 +190,9 @@ internal fun SubtitleAppearanceControls(
             }
         }
         }
-        AppearanceGroupLabel("Position", divider = true)
+        }
+        if (visible("Layout")) {
+        AppearanceGroupLabel("Position", divider = !compactSections)
         SubtitleValueControl("Bottom margin (dp)", style.subtitleBottomMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
         }
@@ -199,6 +224,36 @@ internal fun SubtitleAppearanceControls(
             }
         }
         if (LocalPlayerSubtitleVerticalPositionSupported.current) {
+            if (LocalPlayerSubtitleTextLayoutSupported.current) {
+                var positionMenu by remember { mutableStateOf(false) }
+                val currentV = style.appearance.verticalPosition
+                val currentH = style.appearance.textAlignment
+                val positionLabel = if (currentV == -1 || currentH == -1) "Authored / custom"
+                    else listOf("Top", "Middle", "Bottom")[if (currentV < 25) 0 else if (currentV < 75) 1 else 2] +
+                        " " + listOf("left", "centre", "right")[currentH.coerceIn(0, 2)]
+                Box {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { positionMenu = true },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("Subtitle position", Modifier.weight(1f), color = MaterialTheme.nuvio.colors.textPrimary)
+                        Text(positionLabel, color = MaterialTheme.nuvio.colors.textMuted)
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                    }
+                    DropdownMenu(expanded = positionMenu, onDismissRequest = { positionMenu = false }) {
+                        DropdownMenuItem(text = { Text("Auto / authored") }, onClick = {
+                            positionMenu = false
+                            onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = -1, textAlignment = -1)))
+                        })
+                        listOf(0 to "Top", 50 to "Middle", 100 to "Bottom").forEach { (v, label) ->
+                            listOf(0 to "left", 1 to "centre", 2 to "right").forEach { (h, side) ->
+                                DropdownMenuItem(text = { Text("$label $side") }, onClick = {
+                                    positionMenu = false
+                                    onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = v, textAlignment = h)))
+                                }, trailingIcon = { if (currentV == v && currentH == h) Icon(Icons.Rounded.Check, "Selected") })
+                            }
+                        }
+                    }
+                }
+            }
             SubtitleToggleControl("Override vertical position", style.appearance.verticalPosition >= 0) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(verticalPosition = if (it) 100 else -1)))
         }
@@ -209,6 +264,7 @@ internal fun SubtitleAppearanceControls(
         }
         }
 
+        }
     }
     if (showFonts && !vlc) {
         SubtitleFontPicker(
@@ -264,27 +320,60 @@ private fun SubtitleToggleControl(title: String, checked: Boolean, onCheckedChan
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SubtitleColorControl(title: String, color: Color, onColorSelected: (Color) -> Unit) {
-    SubtitleStyleSection(title) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SubtitleColorSwatches.forEach { swatch ->
-                val selected = swatch.copy(alpha = 1f) == color.copy(alpha = 1f)
-                Box(
-                    Modifier.size(48.dp)
-                        .semantics { contentDescription = "$title ${swatch.toStorageHexString()}" }
-                        .selectable(selected, role = Role.RadioButton, onClick = { onColorSelected(swatch) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(30.dp).clip(CircleShape).background(swatch)
-                        .border(if (selected) 3.dp else 1.dp, MaterialTheme.nuvio.colors.textPrimary.copy(alpha = if (selected) 1f else .35f), CircleShape))
+    var open by remember { mutableStateOf(false) }
+    var draft by remember(color, open) { mutableStateOf(color) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { open = true },
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = MaterialTheme.nuvio.colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
+        Box(Modifier.size(28.dp).clip(CircleShape).background(color)
+            .border(1.dp, MaterialTheme.nuvio.colors.textMuted, CircleShape))
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 26.dp).clip(RoundedCornerShape(6.dp)).background(draft))
+                Text("Colors", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (SubtitleColorSwatches.toList() + listOf(Color.White, Color.Black, Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta)).distinct().forEach { swatch ->
+                        val selected = swatch.copy(alpha = 1f) == draft.copy(alpha = 1f)
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(swatch)
+                            .border(if (selected) 3.dp else 1.dp, MaterialTheme.nuvio.colors.textMuted, CircleShape)
+                            .semantics { contentDescription = "$title ${swatch.toStorageHexString()}" }
+                            .selectable(selected, role = Role.RadioButton, onClick = { draft = swatch.copy(alpha = draft.alpha) }))
+                    }
+                }
+                Text("Luminance", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0f, .2f, .4f, .6f, .8f, 1f).forEach { v ->
+                        val swatch = Color(v, v, v, draft.alpha)
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(swatch)
+                            .border(1.dp, MaterialTheme.nuvio.colors.textMuted, CircleShape)
+                            .clickable { draft = swatch })
+                    }
+                }
+                Text("Custom RGB", style = MaterialTheme.typography.labelMedium)
+                listOf("Red" to draft.red, "Green" to draft.green, "Blue" to draft.blue).forEachIndexed { i, (label, v) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.widthIn(min = 44.dp), style = MaterialTheme.typography.labelSmall)
+                        Slider(value = v, modifier = Modifier.weight(1f), onValueChange = { next ->
+                            draft = when (i) {
+                                0 -> draft.copy(red = next)
+                                1 -> draft.copy(green = next)
+                                else -> draft.copy(blue = next)
+                            }
+                        })
+                    }
                 }
             }
-        }
-    }
+        },
+        confirmButton = { TextButton(onClick = { onColorSelected(draft); open = false }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+    )
 }
 
 @Composable

@@ -55,12 +55,18 @@ internal class AnimeShaderEffect(
                 input = input,
                 output = fitToDisplay(input, displayLongSide, displayShortSide),
             )
+            // Only a real upscale pass may enlarge the processed frame. Never reduce a source-sized frame.
             val target = targetSize(input, displayLongSide, displayShortSide)
-            return plan.copy(outputSize = target)
+            val output = if (plan.outputSize.width > input.width && plan.outputSize.height > input.height) {
+                MpvTextureSize(min(target.width, plan.outputSize.width), min(target.height, plan.outputSize.height))
+            } else input
+            return plan.copy(outputSize = output)
         }
 
         fun targetSize(input: MpvTextureSize, displayLongSide: Int, displayShortSide: Int): MpvTextureSize =
-            fitToDisplay(input, displayLongSide, displayShortSide)
+            fitToDisplay(input, displayLongSide, displayShortSide).let { fitted ->
+                if (fitted.width < input.width || fitted.height < input.height) input else fitted
+            }
 
         fun fitToDisplay(input: MpvTextureSize, displayLongSide: Int, displayShortSide: Int): MpvTextureSize {
             if (input.width <= 0 || input.height <= 0 || displayLongSide <= 0 || displayShortSide <= 0) {
