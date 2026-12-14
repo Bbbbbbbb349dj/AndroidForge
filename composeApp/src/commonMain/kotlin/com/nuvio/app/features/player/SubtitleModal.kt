@@ -181,6 +181,7 @@ fun SubtitleModal(
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     LaunchedEffect(Unit) { PlayerSettingsRepository.ensureLoaded() }
     var page by remember(visible) { mutableStateOf("tracks") }
+    var appearanceSection by remember(visible) { mutableStateOf("Font") }
     var languageQuery by remember(visible) { mutableStateOf("") }
     var layoutMenu by remember(visible) { mutableStateOf(false) }
     fun selectLanguage(item: SubtitleLanguageItem) {
@@ -215,13 +216,13 @@ fun SubtitleModal(
             val splitWidthAvailable = maxWidth >= 660.dp
             val split = playerSettings.subtitleSplitView && splitWidthAvailable
             val wideTracks = split && page == "tracks"
-            val contentWidth = if (split) 820.dp else 520.dp
+            val contentWidth = if (split) 820.dp else 600.dp
             val landscape = maxWidth > maxHeight
             val panelHeight = if (landscape) maxHeight else (maxHeight * .68f)
             val tokens = MaterialTheme.nuvio
             Column(
                 Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter)
-                    .widthIn(max = if (landscape) minOf(contentWidth, maxWidth * (if (split) .70f else .56f)) else contentWidth)
+                    .widthIn(max = if (landscape) minOf(contentWidth, maxWidth * (if (split) .72f else .66f)) else contentWidth)
                     .fillMaxWidth().height(panelHeight).clip(RoundedCornerShape(if (landscape) 12.dp else 16.dp))
                     .background(Color(0xFF17191E)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}.padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -316,7 +317,7 @@ fun SubtitleModal(
                                 val option = keyed.value
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     val ordinal = keyedOptions.indexOf(keyed) + 1
-                                    if (keyedOptions.size > 1) Text(ordinal.toString(), color = tokens.colors.textMuted,
+                                    if (keyedOptions.size > 1) Text(ordinal.toString(), color = if (option.id == selectedOptionId) tokens.colors.accent else tokens.colors.textMuted,
                                         style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 6.dp))
                                     Box(Modifier.weight(1f)) {
                                         SubtitleOptionRow(option, option.id == selectedOptionId) {
@@ -359,11 +360,60 @@ fun SubtitleModal(
                         }
                         tracks(Modifier.weight(1f).fillMaxWidth())
                     }
-                    "appearance", "sync" -> {
-                        if (page == "appearance") SubtitleAppearancePreview(subtitleStyle, compact = true)
+                    "appearance" -> {
+                        val nativeVlc = LocalPlayerSubtitleEngine.current.equals("VLC", true) && !LocalLiveExternalSubtitleStyling.current
+                        val sections = listOf("Font", "Edge", "Background", "Layout", "Language")
+                        val categoryRail: @Composable (Modifier, Boolean) -> Unit = { railModifier, vertical ->
+                            val item: @Composable (String) -> Unit = { name ->
+                                val selected = appearanceSection == name
+                                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (selected) tokens.colors.accent.copy(alpha = .10f) else Color.Transparent)
+                                    .clickable { appearanceSection = name }.padding(horizontal = 8.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(name, modifier = Modifier.weight(1f), color = if (selected) tokens.colors.accent else tokens.colors.textPrimary,
+                                        style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    if (selected && vertical) Icon(Icons.Rounded.Check, null, tint = tokens.colors.accent, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                            if (vertical) Column(railModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                sections.forEach { item(it) }
+                            } else Row(railModifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                sections.forEach { name -> Box(Modifier.weight(1f)) { item(name) } }
+                            }
+                        }
+                        val controls: @Composable (Modifier) -> Unit = { contentModifier ->
+                            Column(contentModifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                SubtitleAppearancePreview(subtitleStyle, compact = true)
+                                androidx.compose.runtime.key(appearanceSection) {
+                                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                                        SubtitleAppearanceControls(style = subtitleStyle, spacing = 4.dp,
+                                            supportsAssStyleCustomization = supportsAssStyleCustomization,
+                                            compactSections = true, selectedSection = appearanceSection, onStyleChanged = onStyleChanged)
+                                    }
+                                }
+                            }
+                        }
+                        if (landscape) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            categoryRail(Modifier.width(108.dp).fillMaxHeight(), true)
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(tokens.colors.borderSubtle))
+                            controls(Modifier.weight(1f).fillMaxHeight())
+                        } else {
+                            categoryRail(Modifier.fillMaxWidth(), false)
+                            controls(Modifier.weight(1f).fillMaxWidth())
+                        }
+                        HorizontalDivider(color = tokens.colors.borderSubtle)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (nativeVlc) "Native VLC" else "Live preview", modifier = Modifier.weight(1f),
+                                color = tokens.colors.textMuted, style = MaterialTheme.typography.labelSmall)
+                            TextButton(onClick = { onStyleChanged(subtitleStyle.resetAppearance()) }) { Text("Reset") }
+                            if (nativeVlc) TextButton(onClick = { applyPlaybackStyle(subtitleStyle) }) { Text("Apply") }
+                        }
+                    }
+                    "sync" -> {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (page == "sync") AutoSyncStatusIndicator(subtitleUrl = effectiveSelectedAddonSubtitle?.url)
+                            AutoSyncStatusIndicator(subtitleUrl = effectiveSelectedAddonSubtitle?.url)
                                 SubtitleStylePanel(
                                     style = subtitleStyle,
                                     subtitleDelayMs = subtitleDelayMs,
@@ -371,8 +421,8 @@ fun SubtitleModal(
                                     subtitleAutoSyncState = subtitleAutoSyncState,
                                     isCompact = true,
                                     showHeader = false,
-                                    showAppearance = page == "appearance",
-                                    showSync = page == "sync",
+                                    showAppearance = false,
+                                    showSync = true,
                                     showPreview = false,
                                     supportsAssStyleCustomization = supportsAssStyleCustomization,
                                     onStyleChanged = onStyleChanged,
@@ -384,18 +434,7 @@ fun SubtitleModal(
                                     onAutoSyncReload = onAutoSyncReload,
                                 )
                         }
-                        if (page == "appearance" && LocalPlayerSubtitleEngine.current.equals("VLC", true) && !LocalLiveExternalSubtitleStyling.current) {
-                            HorizontalDivider(color = tokens.colors.borderSubtle)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = { onStyleChanged(subtitleStyle.resetAppearance()) }) { Text("Reset") }
-                                TextButton(onClick = { applyPlaybackStyle(subtitleStyle) }) { Text("Apply") }
-                            }
-                        } else if (page == "appearance") {
-                            HorizontalDivider(color = tokens.colors.borderSubtle)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { onStyleChanged(subtitleStyle.resetAppearance()) }) { Text("Reset") }
-                            }
-                        }
+
                     }
                     else -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {

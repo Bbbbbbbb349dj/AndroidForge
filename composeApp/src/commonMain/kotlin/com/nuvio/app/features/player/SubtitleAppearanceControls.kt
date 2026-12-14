@@ -64,6 +64,7 @@ internal fun SubtitleAppearanceControls(
     spacing: Dp,
     supportsAssStyleCustomization: Boolean = false,
     compactSections: Boolean = false,
+    selectedSection: String? = null,
     onStyleChanged: (SubtitleStyleState) -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
@@ -71,21 +72,21 @@ internal fun SubtitleAppearanceControls(
     val liveVlc = LocalLiveExternalSubtitleStyling.current
     val vlc = nativeVlc && !liveVlc
     val layoutSupported = LocalPlayerSubtitleVerticalPositionSupported.current
-    var section by remember { mutableStateOf("Font") }
+    var localSection by remember { mutableStateOf("Font") }
+    val section = selectedSection ?: localSection
     val textSupported = layoutSupported || vlc
     val advancedText = layoutSupported && LocalPlayerSubtitleTextLayoutSupported.current && !vlc
     val sections = if (textSupported) listOf("Font", "Edge", "Background", "Layout", "Language") else listOf("Layout", "Language")
     fun visible(name: String) = !compactSections || section == name || (!textSupported && name == "Layout")
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.coerceAtMost(12.dp))) {
-        if (compactSections) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compactSections) 4.dp else spacing.coerceAtMost(12.dp))) {
+        if (compactSections && selectedSection == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             sections.forEach { name ->
-                Text(name, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { section = name }
+                Text(name, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { localSection = name }
                     .padding(horizontal = 4.dp, vertical = 10.dp),
                     color = if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent else MaterialTheme.nuvio.colors.textMuted,
                     style = MaterialTheme.typography.labelSmall)
             }
         }
-        if (compactSections && vlc && section == "Font") Text("Select a plain SRT subtitle for live advanced styling. Embedded and authored tracks use VLC.", color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.labelSmall)
         if (!compactSections && vlc) Text("VLC · Tap Apply to playback to reload the current video with the new style. ASS and image subtitles may keep authored styles.",
             color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
         else if (!compactSections) Text("Styles apply to text subtitles. Authored ASS and image subtitles may retain their original appearance.",
