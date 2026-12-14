@@ -215,13 +215,13 @@ fun SubtitleModal(
             val splitWidthAvailable = maxWidth >= 660.dp
             val split = playerSettings.subtitleSplitView && splitWidthAvailable
             val wideTracks = split && page == "tracks"
-            val contentWidth = if (split) 820.dp else 560.dp
+            val contentWidth = if (split) 820.dp else 520.dp
             val landscape = maxWidth > maxHeight
             val panelHeight = if (landscape) maxHeight else (maxHeight * .68f)
             val tokens = MaterialTheme.nuvio
             Column(
                 Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter)
-                    .widthIn(max = if (landscape) minOf(contentWidth, maxWidth * (if (split) .70f else .60f)) else contentWidth)
+                    .widthIn(max = if (landscape) minOf(contentWidth, maxWidth * (if (split) .70f else .56f)) else contentWidth)
                     .fillMaxWidth().height(panelHeight).clip(RoundedCornerShape(if (landscape) 12.dp else 16.dp))
                     .background(Color(0xFF17191E)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}.padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -384,10 +384,16 @@ fun SubtitleModal(
                                     onAutoSyncReload = onAutoSyncReload,
                                 )
                         }
-                        if (page == "appearance" && LocalPlayerSubtitleEngine.current.equals("VLC", true)) {
+                        if (page == "appearance" && LocalPlayerSubtitleEngine.current.equals("VLC", true) && !LocalLiveExternalSubtitleStyling.current) {
                             HorizontalDivider(color = tokens.colors.borderSubtle)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { applyPlaybackStyle(subtitleStyle) }) { Text("Apply to playback") }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { onStyleChanged(subtitleStyle.resetAppearance()) }) { Text("Reset") }
+                                TextButton(onClick = { applyPlaybackStyle(subtitleStyle) }) { Text("Apply") }
+                            }
+                        } else if (page == "appearance") {
+                            HorizontalDivider(color = tokens.colors.borderSubtle)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { onStyleChanged(subtitleStyle.resetAppearance()) }) { Text("Reset") }
                             }
                         }
                     }

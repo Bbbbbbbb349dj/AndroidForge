@@ -288,7 +288,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         LocalPlayerSubtitleTextLayoutSupported provides !isAssSubtitleStyleActive,
         LocalApplyPlaybackSubtitleStyle provides { style -> playerController?.commitSubtitleStyle(style); Unit },
         LocalPlayerSubtitleEngine provides (playerController?.playbackEngine?.name ?: "primary"),
-        LocalPlayerSubtitleVerticalPositionSupported provides (playerController?.playbackEngine != AndroidPlaybackEngine.VLC),
+        LocalLiveExternalSubtitleStyling provides (playerController?.supportsLiveExternalSubtitleStyling == true),
+        LocalPlayerSubtitleVerticalPositionSupported provides (playerController?.playbackEngine != AndroidPlaybackEngine.VLC || playerController?.supportsLiveExternalSubtitleStyling == true),
         LocalPlayerSubtitleBottomClearance provides subtitleClearance,
         LocalPlayerSubtitleClearanceReporter provides reportSubtitleClearance,
     ) {

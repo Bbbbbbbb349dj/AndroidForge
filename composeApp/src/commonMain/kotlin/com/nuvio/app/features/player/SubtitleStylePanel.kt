@@ -176,7 +176,7 @@ fun SubtitleStylePanel(
             onReload = onAutoSyncReload,
         )
 
-        if (showAppearance) Text(
+        if (showAppearance && showPreview) Text(
             text = stringResource(Res.string.subtitle_reset_appearance),
             modifier = Modifier.clip(RoundedCornerShape(12.dp))
                 .clickable { onStyleChanged(style.resetAppearance()) }
@@ -196,7 +196,7 @@ internal fun SubtitleAppearancePreview(style: SubtitleStyleState, modifier: Modi
                 modifier = Modifier.padding(bottom = (style.subtitleBottomMarginDp / 4).coerceIn(4, 20).dp),
                 scale = if (compact) .58f else .72f)
         }
-        Text(if (LocalPlayerSubtitleEngine.current.equals("VLC", true)) "Style preview · VLC applies supported options on reopen"
+        Text(if (LocalPlayerSubtitleEngine.current.equals("VLC", true) && !LocalLiveExternalSubtitleStyling.current) "Preview · native VLC applies supported options on reopen"
             else "Subtitle preview", color = MaterialTheme.nuvio.colors.textMuted,
             style = MaterialTheme.typography.labelSmall)
     }

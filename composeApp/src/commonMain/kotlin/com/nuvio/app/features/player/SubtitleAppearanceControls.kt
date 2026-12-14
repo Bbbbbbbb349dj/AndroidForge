@@ -67,7 +67,9 @@ internal fun SubtitleAppearanceControls(
     onStyleChanged: (SubtitleStyleState) -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
-    val vlc = LocalPlayerSubtitleEngine.current.equals("VLC", ignoreCase = true)
+    val nativeVlc = LocalPlayerSubtitleEngine.current.equals("VLC", ignoreCase = true)
+    val liveVlc = LocalLiveExternalSubtitleStyling.current
+    val vlc = nativeVlc && !liveVlc
     val layoutSupported = LocalPlayerSubtitleVerticalPositionSupported.current
     var section by remember { mutableStateOf("Font") }
     val textSupported = layoutSupported || vlc
@@ -78,19 +80,19 @@ internal fun SubtitleAppearanceControls(
         if (compactSections) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             sections.forEach { name ->
                 Text(name, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { section = name }
-                    .background(if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent.copy(alpha = .15f) else Color.Transparent)
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
                     color = if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent else MaterialTheme.nuvio.colors.textMuted,
                     style = MaterialTheme.typography.labelSmall)
             }
         }
+        if (compactSections && vlc && section == "Font") Text("Select a plain SRT subtitle for live advanced styling. Embedded and authored tracks use VLC.", color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.labelSmall)
         if (!compactSections && vlc) Text("VLC · Tap Apply to playback to reload the current video with the new style. ASS and image subtitles may keep authored styles.",
             color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
         else if (!compactSections) Text("Styles apply to text subtitles. Authored ASS and image subtitles may retain their original appearance.",
             color = MaterialTheme.nuvio.colors.textMuted, style = MaterialTheme.typography.bodySmall)
         if (layoutSupported || vlc) {
         if (visible("Font")) {
-        AppearanceGroupLabel("Text")
+        if (!compactSections) AppearanceGroupLabel("Text")
         if (supportsAssStyleCustomization && !vlc) {
             SubtitleToggleControl(
                 stringResource(Res.string.subtitle_customize_ass),
@@ -152,7 +154,7 @@ internal fun SubtitleAppearanceControls(
         }
         }
         if (visible("Background")) {
-        AppearanceGroupLabel("Background", divider = !compactSections)
+        if (!compactSections) AppearanceGroupLabel("Background", divider = true)
         SubtitleColorControl(stringResource(Res.string.settings_playback_subtitle_background_color), style.backgroundColor) {
             onStyleChanged(style.copy(backgroundColor = it))
         }
@@ -174,7 +176,7 @@ internal fun SubtitleAppearanceControls(
         }
         }
         if (visible("Edge")) {
-        AppearanceGroupLabel("Outline and shadow", divider = !compactSections)
+        if (!compactSections) AppearanceGroupLabel("Outline and shadow", divider = true)
         val edgeModes = if (advancedText) listOf("None", "Outline", "Shadow", "Raised", "Depressed", "Outline + shadow")
             else listOf("None", "Outline", "Shadow", "Outline + shadow")
         val selectedEdge = when {
@@ -225,7 +227,7 @@ internal fun SubtitleAppearanceControls(
         }
         }
         if (visible("Layout")) {
-        AppearanceGroupLabel("Position", divider = !compactSections)
+        if (!compactSections) AppearanceGroupLabel("Position", divider = true)
         SubtitleValueControl("Bottom margin (dp)", style.subtitleBottomMarginDp, 0..96, 2) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(bottomMarginDp = it)))
         }
@@ -299,7 +301,7 @@ internal fun SubtitleAppearanceControls(
 
         }
         if (visible("Language")) {
-            AppearanceGroupLabel("Language and cleanup", divider = !compactSections)
+            if (!compactSections) AppearanceGroupLabel("Language and cleanup", divider = true)
             val prefs by PlayerSettingsRepository.uiState.collectAsState()
             val languages = linkedMapOf("none" to "None", "en" to "English", "hi" to "Hindi", "gu" to "Gujarati",
                 "ja" to "Japanese", "es" to "Spanish", "fr" to "French", "de" to "German", "ko" to "Korean", "zh" to "Chinese", "ar" to "Arabic")

@@ -10,6 +10,17 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Rational
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -54,10 +65,22 @@ internal fun VlcPlayerSurface(
     }
     // Restore VideoLAN's original native layout and helper. Each source owns its own view.
     key(player) {
-        AndroidView(modifier = modifier, factory = { VLCVideoLayout(it).also(player::attach) },
-            update = { player.setResizeMode(resizeMode) })
+        Box(modifier) {
+            AndroidView(modifier = Modifier.fillMaxSize(), factory = { VLCVideoLayout(it).also(player::attach) },
+                update = { player.setResizeMode(resizeMode) })
+            if (player.supportsLiveExternalSubtitleStyling) {
+                StyledSubtitleOverlay(player.liveSubtitleCues, player.liveSubtitleStyle,
+                    videoResizeMode = resizeMode)
+            }
+        }
     }
     LaunchedEffect(player, playWhenReady) { if (playWhenReady) player.play() else player.pause() }
+    LaunchedEffect(player) {
+        while (isActive && !player.closed) {
+            player.updateLiveSubtitleCues()
+            delay(if (player.supportsLiveExternalSubtitleStyling) 40L else 250L)
+        }
+    }
     LaunchedEffect(player) {
         onControllerReady(player)
         while (isActive && !player.closed) {
@@ -150,6 +173,42 @@ private class VlcPlaybackSession(
     private var audioId: Int? = null
     private var subtitleId: Int? = null
     private var subtitleUri: String? = null
+    private val subtitleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var subtitleLoad: Job? = null
+    private var subtitleTimeline: List<SubtitleSyncCue> = emptyList()
+    private var subtitlePrefixEnd = LongArray(0)
+    private var liveSidecar by mutableStateOf(false)
+    override val supportsLiveExternalSubtitleStyling: Boolean get() = liveSidecar
+    var liveSubtitleCues by mutableStateOf(StyledSubtitleCues())
+        private set
+    var liveSubtitleStyle by mutableStateOf(nativeSubtitleStyle)
+        private set
+    private fun clearLiveSidecar() {
+        subtitleLoad?.cancel(); subtitleLoad = null
+        liveSidecar = false; subtitleTimeline = emptyList(); subtitlePrefixEnd = LongArray(0)
+        liveSubtitleCues = StyledSubtitleCues()
+    }
+    fun updateLiveSubtitleCues() {
+        if (!liveSidecar || closed) return
+        val at = player.time - subtitleDelay / 1000L
+        if (opening || ended || failed || at < 0L) { liveSubtitleCues = StyledSubtitleCues(); return }
+        // Binary search followed by a bounded backward walk; supports overlapping cues and seeks.
+        var lo = 0; var hi = subtitleTimeline.size
+        while (lo < hi) {
+            val mid = (lo + hi) / 2
+            if (subtitleTimeline[mid].startTimeMs <= at) lo = mid + 1 else hi = mid
+        }
+        val blocks = mutableListOf<StyledSubtitleBlock>()
+        var i = lo - 1
+        while (i >= 0 && subtitlePrefixEnd[i] > at) {
+            val cue = subtitleTimeline[i--]
+            if (cue.endTimeMs <= at) continue
+            val body = if (liveSubtitleStyle.stripSdh) SubtitleSdhFilter.filter(cue.text).orEmpty() else cue.text
+            if (body.isNotBlank()) blocks.add(StyledSubtitleBlock(AnnotatedString(body)))
+        }
+        val next = styledSubtitleCues(blocks.asReversed())
+        if (next != liveSubtitleCues) liveSubtitleCues = next
+    }
     private var audioLanguages = emptyList<String>()
     private var subtitleLanguage: String? = null
     private var subtitleDelay = 0L
@@ -238,11 +297,15 @@ private class VlcPlaybackSession(
     }
 
     override fun applySubtitleStyle(style: SubtitleStyleState) {
-        // Other engines apply live; VLC commits on demand to avoid decoder restarts for sliders.
+        liveSubtitleStyle = style
+        if (liveSidecar) updateLiveSubtitleCues()
+        // Embedded and authored tracks retain native VLC; those settings commit on demand.
     }
 
     override fun commitSubtitleStyle(style: SubtitleStyleState) {
-        if (closed || style == nativeSubtitleStyle) return
+        if (closed) return
+        applySubtitleStyle(style)
+        if (liveSidecar || style == nativeSubtitleStyle) return
         val layout = view ?: return
         if (!started || opening || buffering || !player.isSeekable) {
             com.nuvio.app.core.ui.NuvioToastController.show("Apply when seekable playback is ready")
@@ -317,7 +380,7 @@ private class VlcPlaybackSession(
             }
             audioSource?.let { next.addSlave(IMedia.Slave(IMedia.Slave.Type.Audio, 4, slaveUri(it).toString())) }
             player.media = next
-            subtitleUri?.let { player.addSlave(IMedia.Slave.Type.Subtitle, slaveUri(it), true) }
+            if (!liveSidecar) subtitleUri?.let { player.addSlave(IMedia.Slave.Type.Subtitle, slaveUri(it), true) }
             focus.request()
             player.play() // Parse/preroll also when paused; Playing callback honors desiredPlay.
             InAppLogger.info("Player/VLC", "Embedded LibVLC ${LibVLC.version()} local=${isLocalPlaybackUri(source)} hardwareAllowed=${!softwareRetry}")
@@ -338,6 +401,7 @@ private class VlcPlaybackSession(
         audioId?.let { player.setAudioTrack(it) } ?: getAudioTracks().firstOrNull { track ->
             audioLanguages.any { languageMatchesPreference(track.language, it) }
         }?.let { player.setAudioTrack(it.index) }
+        if (liveSidecar) { player.setSpuTrack(-1); return }
         subtitleId?.let { player.setSpuTrack(it) } ?: subtitleLanguage?.takeIf { subtitleUri == null }?.let { language ->
             if (language.lowercase() in setOf("none", "off", "disabled")) player.setSpuTrack(-1)
             else getSubtitleTracks().firstOrNull { languageMatchesPreference(it.language, language) }?.let { player.setSpuTrack(it.index) }
@@ -423,6 +487,7 @@ private class VlcPlaybackSession(
     override fun releaseForExit() {
         if (closed) return
         closed = true
+        clearLiveSidecar(); subtitleScope.cancel()
         player.setEventListener(null)
         view?.keepScreenOn = false
         view?.viewTreeObserver?.let { if (it.isAlive) it.removeOnGlobalLayoutListener(subtitleViewportGuard) }
@@ -521,13 +586,46 @@ private class VlcPlaybackSession(
     }
     override fun applyAudioLanguagePreferences(languages: List<String>) { audioLanguages = languages; if (!closed) applySelections() }
     override fun selectAudioTrack(index: Int) { audioId = index; if (!closed) player.setAudioTrack(index) }
-    override fun selectSubtitleTrack(index: Int) { subtitleId = index; subtitleUri = null; if (!closed) player.setSpuTrack(index) }
+    override fun selectSubtitleTrack(index: Int) { clearLiveSidecar(); subtitleId = index; subtitleUri = null; if (!closed) player.setSpuTrack(index) }
     override fun setSubtitleUri(url: String) {
         if (closed) return
+        clearLiveSidecar()
+        // Keep native subtitles visible until an eligible local SRT is fully parsed.
         runCatching { if (player.addSlave(IMedia.Slave.Type.Subtitle, slaveUri(url), true)) { subtitleUri = url; subtitleId = null } }
-            .onFailure { error("VLC subtitle could not be opened: ${it.javaClass.simpleName}") }
+            .onFailure { com.nuvio.app.core.ui.NuvioToastController.show("VLC subtitle could not be opened") }
+        if (!isLocalPlaybackUri(url)) return
+        subtitleLoad = subtitleScope.launch {
+            val timeline = try {
+                withContext(Dispatchers.IO) {
+                    val raw = context.contentResolver.openInputStream(vlcPlaybackUri(url))?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            if (out.size() + n > 4 * 1024 * 1024) return@use null
+                            out.write(buffer, 0, n)
+                        }
+                        out.toString("UTF-8")
+                    } ?: return@withContext emptyList()
+                    // Authored ASS/SSA, positioned VTT, bitmap and styled SRT stay in VLC.
+                    if (PlayerSubtitleCueParser.fileExtension(raw, url) != "srt" ||
+                        raw.contains('\uFFFD') || Regex("""(?is)<[^>]+>|\{\\[^}]+}""").containsMatchIn(raw)) return@withContext emptyList()
+                    PlayerSubtitleCueParser.parseFromText(raw, url).sortedBy { it.startTimeMs }
+                }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+            if (closed || subtitleUri != url || timeline.isEmpty()) return@launch
+            if (!player.setSpuTrack(-1)) return@launch
+            subtitleTimeline = timeline
+            var maxEnd = 0L
+            subtitlePrefixEnd = LongArray(timeline.size) { i ->
+                maxEnd = maxOf(maxEnd, timeline[i].endTimeMs); maxEnd
+            }
+            liveSidecar = true
+            updateLiveSubtitleCues()
+        }
     }
-    override fun clearExternalSubtitle() { subtitleUri = null; subtitleId = -1; if (!closed) player.setSpuTrack(-1) }
+    override fun clearExternalSubtitle() { clearLiveSidecar(); subtitleUri = null; subtitleId = -1; if (!closed) player.setSpuTrack(-1) }
     override fun clearExternalSubtitleAndSelect(trackIndex: Int) { clearExternalSubtitle(); selectSubtitleTrack(trackIndex) }
     override fun applySubtitlePreferences(preferredLanguage: String, secondaryPreferredLanguage: String?, useForcedSubtitles: Boolean,
         autoSelectionApplied: Boolean, hasActiveSubtitle: Boolean, useCustomSubtitles: Boolean) {
@@ -535,7 +633,7 @@ private class VlcPlaybackSession(
         subtitleLanguage = preferredLanguage
         if (!closed) applySelections()
     }
-    override fun setSubtitleDelayMs(delayMs: Int) { subtitleDelay = delayMs * 1000L; if (!closed) player.setSpuDelay(subtitleDelay) }
+    override fun setSubtitleDelayMs(delayMs: Int) { subtitleDelay = delayMs * 1000L; if (!closed) { player.setSpuDelay(subtitleDelay); updateLiveSubtitleCues() } }
     override fun setAudioDelayMs(delayMs: Int) { audioDelay = delayMs * 1000L; if (!closed) player.setAudioDelay(audioDelay) }
     override fun currentPlayerVolume() = PlayerAudioLevel(volume, muted)
     override fun setPlayerVolume(level: Float): PlayerAudioLevel { volume = level.coerceIn(0f, 1f); if (!closed) player.setVolume(if (muted) 0 else (volume * 100).toInt()); return currentPlayerVolume() }
