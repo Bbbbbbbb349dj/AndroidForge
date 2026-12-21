@@ -180,7 +180,7 @@ object ThemeSettingsRepository {
         _liquidGlassAutoHideOnScrollEnabled.value =
             ThemeSettingsStorage.loadLiquidGlassAutoHideOnScrollEnabled() ?: false
         _dynamicArtworkBackgroundEnabled.value =
-            ThemeSettingsStorage.loadDynamicArtworkBackgroundEnabled() ?: false
+            ThemeSettingsStorage.loadDynamicArtworkBackgroundEnabled() ?: true
         _showCatalogAccentEnabled.value =
             ThemeSettingsStorage.loadShowCatalogAccentEnabled() ?: false
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
@@ -482,7 +482,7 @@ object ThemeSettingsRepository {
     private fun applyEffectiveTheme() {
         val access = MemberAccessRepository.access.value
         val effective = resolveAppTheme(
-            selectedTheme = _selectedThemePreference.value,
+            selectedTheme = _selectedThemePreference.value ?: AppTheme.SUNSET,
             entitlements = access.entitlements,
         )
         _customThemeColors.value = resolveCustomThemeColors(_customThemePreference.value, access.tier)

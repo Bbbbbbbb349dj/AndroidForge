@@ -272,7 +272,7 @@ fun NuvioTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = NuvioTypography,
-            shapes = androidx.compose.material3.Shapes(),
+            shapes = androidx.compose.material3.Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),
         ) {
             SharedCardStylesProvider {
                 SkeletonAnimationProvider(content = content)

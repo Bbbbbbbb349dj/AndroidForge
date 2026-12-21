@@ -1,5 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 
+import com.nuvio.app.features.home.OneBadge
+
 package com.nuvio.app.features.home.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -197,6 +199,7 @@ private fun OriginalPosterGridTile(
                 )
             }
             NuvioPosterWatchedOverlay(isWatched = isWatched)
+            OneBadge(item)
         }
         if (!hideLabels) {
             Text(

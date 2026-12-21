@@ -443,7 +443,7 @@ internal fun PlayerControlsShell(
                         seekPreview = seekPreview, onTouchChange = onTimelineTouchChange, showTimeRow = false,
                     )
                     // The seekbar already reserves its own touch area; avoid a second large gap.
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
                     PlayerControlActions(
                         showRuntime = false,
                         additionalOverflowActions = listOfNotNull(onLiveChannelsClick?.let {
@@ -1046,6 +1046,8 @@ internal fun PlayPauseControlButton(
 
     Box(
         modifier = Modifier
+            .background(LocalPlayerControlAccent.current.copy(alpha=.19f), CircleShape)
+            .border(1.dp,LocalPlayerControlAccent.current.copy(alpha=.58f), CircleShape)
             .playerLiquidGlass(
                 shape = CircleShape,
                 refractionHeight = 10.dp,
@@ -1226,7 +1228,7 @@ private fun PlayerBufferedTrack(bufferedFraction: Float, enabled: Boolean = true
     val bufferedState = remember { SliderState(trackRange = 0f..1f) }
     bufferedState.value = bufferedFraction
     SliderDefaults.Track(
-        modifier = Modifier.height(4.dp),
+        modifier = Modifier.height(6.dp),
         sliderState = bufferedState,
         enabled = enabled,
         colors = SliderDefaults.colors(
@@ -1263,7 +1265,7 @@ private fun PlayerProgressTrack(
     Box {
         SliderDefaults.Track(
             sliderState = sliderState,
-            modifier = Modifier.height(4.dp),
+            modifier = Modifier.height(6.dp),
             drawStopIndicator = null,
             thumbTrackGapSize = 0.dp,
             colors = inactiveTrackColors,
@@ -1271,7 +1273,7 @@ private fun PlayerProgressTrack(
         PlayerBufferedTrack(bufferedFraction = bufferedFraction)
         SliderDefaults.Track(
             sliderState = sliderState,
-            modifier = Modifier.height(4.dp),
+            modifier = Modifier.height(6.dp),
             drawStopIndicator = null,
             thumbTrackGapSize = 0.dp,
             colors = activeTrackColors,

@@ -1,5 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 
+import com.nuvio.app.features.home.OneBadge
+
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -140,7 +142,7 @@ private fun OriginalNuvioPosterCard(
     isWatched: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState(),
+    posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState(), oneItem: com.nuvio.app.features.home.MetaPreview? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val cardWidth = shape.cardWidth(basePosterWidthDp = posterCardStyle.widthDp)
@@ -246,6 +248,7 @@ private fun OriginalNuvioPosterCard(
             }
 
             NuvioPosterWatchedOverlay(isWatched = isWatched)
+            oneItem?.let { OneBadge(it) }
         }
         if (shouldShowTitleBelow) {
             Text(
@@ -409,10 +412,10 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
     fallbackImageUrl: String? = null, shape: NuvioPosterShape = NuvioPosterShape.Poster,
     detailLine: String? = null, showTitleBelow: Boolean = true, bottomLeftLogoUrl: String? = null,
     bottomLeftText: String? = null, isWatched: Boolean = false, onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null, posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState()) {
+    onLongClick: (() -> Unit)? = null, posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState(), oneItem: com.nuvio.app.features.home.MetaPreview? = null) {
 
         OriginalNuvioPosterCard(title, imageUrl, modifier, fallbackImageUrl, shape, detailLine, showTitleBelow,
-            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, onLongClick, posterCardStyle)
+            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, onLongClick, posterCardStyle, oneItem)
         return
 
     val tokens = MaterialTheme.nuvio

@@ -1142,6 +1142,10 @@ fun HomeScreen(
         }
     }
     val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
+    var oneClassic by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val oneSource = remember(homeHeroState.items, homeUiState.sections) {
+        homeHeroState.items.ifEmpty { homeUiState.sections.flatMap { it.items }.take(18) }
+    }
     val showHeroSlot = shouldShowHomeHeroSlot(
         heroEnabled = homeSettingsUiState.heroEnabled,
         hasHeroItems = homeUiState.heroItems.isNotEmpty(),
@@ -1234,6 +1238,7 @@ fun HomeScreen(
                                     },
                                 )
 
+                                !oneClassic && oneSource.isNotEmpty() -> OneDeck(oneSource, onPosterClick, onPosterLongClick, onActiveHeroArtworkChange, { oneClassic=true })
                                 homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
                                     items = homeHeroState.items,
                                     modifier = Modifier,
@@ -1454,6 +1459,13 @@ fun HomeScreen(
                             disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
 
+                        if (!oneClassic && !enhancedSettings.quietHomeModeEnabled) {
+                            item(key="one_picks") {
+                                OnePicks(personalized.shelves.flatMap { it.items } + homeUiState.sections.flatMap { it.items },
+                                    onPosterClick, onPosterLongClick, "Find your next watch", personalized.reasons)
+                            }
+                            if (onCatalogClick != null) item(key="one_catalogs") { OneCatalogs(homeUiState.sections, onCatalogClick) }
+                        }
                         if (homeConciergeState != null) {
                             item(key = "home_concierge_section", contentType = "concierge") {
                                 HomeConciergeSection(
@@ -1677,6 +1689,7 @@ fun HomeScreen(
             }
         }
 
+        if (oneClassic) Text("Nuvio One", Modifier.align(Alignment.TopStart).statusBarsPadding().clickable { oneClassic=false }.padding(16.dp))
         if (onSearchClick != null) {
             Box(
                 modifier = Modifier

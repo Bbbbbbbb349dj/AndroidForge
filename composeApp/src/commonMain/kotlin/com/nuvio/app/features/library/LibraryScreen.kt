@@ -1,5 +1,9 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 
+import androidx.compose.foundation.layout.offset
+
+import androidx.compose.ui.draw.rotate
+
 package com.nuvio.app.features.library
 
 import com.nuvio.app.core.ui.nuvio
@@ -3788,14 +3792,14 @@ private fun LibraryCollectionOverview(sections: List<LibrarySection>, onOpen: (L
             items(sections, key = { it.type }) { section ->
                 Column(Modifier.width(144.dp).clip(RoundedCornerShape(10.dp)).clickable { onOpen(section) },
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceElevated),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)).background(colors.surfaceElevated), contentAlignment = Alignment.Center) {
                         val artwork = section.items.mapNotNull { it.poster?.takeIf(String::isNotBlank) }.distinct().take(3)
                         if (artwork.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.GridView, null, tint = colors.textMuted)
-                        } else artwork.forEach { poster ->
+                        } else artwork.forEachIndexed { index, poster ->
+                            val shift = index - (artwork.size-1)/2f
                             AsyncImage(model = poster, contentDescription = null,
-                                modifier = Modifier.weight(1f).fillMaxSize(), contentScale = ContentScale.Crop)
+                                modifier = Modifier.offset(x=(shift*30).dp).rotate(shift*10f).size(58.dp,87.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
                         }
                     }
                     Text(localizedLibrarySectionTitle(section.type, section.displayTitle), style = MaterialTheme.typography.titleSmall,

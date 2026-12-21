@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.background
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +46,11 @@ internal fun BatchDownloadWorkspace(
                         Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close batch downloads") }
+                }
+                if (step.contains("/")) Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    repeat(2) { i ->
+                        Box(Modifier.weight(1f).height(4.dp).background(tokens.colors.accent.copy(alpha=if (i==0 || step.replace(" ","").contains("2/2")) 1f else .18f),RoundedCornerShape(4.dp)))
+                    }
                 }
                 content()
             }

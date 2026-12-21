@@ -33,6 +33,7 @@ fun HomePosterCard(
     }
 
     NuvioPosterCard(
+        oneItem = item,
         title = item.name,
         imageUrl = imageUrl,
         modifier = modifier,

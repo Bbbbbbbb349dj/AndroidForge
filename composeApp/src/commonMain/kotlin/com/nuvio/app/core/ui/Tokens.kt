@@ -50,11 +50,11 @@ object NuvioTokens {
     object Radius {
         val none = Space.none
         val xs = Space.s4
-        val sm = Space.s6
-        val md = Space.s8
-        val lg = Space.s12
-        val xl = Space.s16
-        val xxl = Space.s24
+        val sm = Space.s8
+        val md = Space.s12
+        val lg = Space.s16
+        val xl = Space.s20
+        val xxl = 28.dp
         val full = 999.dp
 
         val card = xxl

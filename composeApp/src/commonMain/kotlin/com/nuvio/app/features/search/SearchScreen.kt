@@ -1,5 +1,7 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.home.OnePicks
+
 import com.nuvio.app.core.ui.nuvio
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.background.appBackgroundCover
@@ -455,6 +457,9 @@ fun SearchScreen(
                             )
                         }
                     }
+                    if (!isSearchFocused && discoverUiState.items.isNotEmpty()) item(key="one_discover") {
+                        OnePicks(discoverUiState.items, onPosterClick, onPosterLongClick, "Discover")
+                    }
                     discoverContent(
                         state = discoverUiState,
                         isSourceLoading = addonManifestsLoading,
@@ -526,6 +531,9 @@ fun SearchScreen(
                         }
 
                         else -> {
+                            item(key="one_matches") {
+                                OnePicks(searchResultSections.flatMap { it.items },onPosterClick,onPosterLongClick,"Top matches")
+                            }
                             items(
                                 items = searchResultSections.withDuplicateSafeLazyKeys { section -> section.key },
                                 key = { section -> section.lazyKey },
