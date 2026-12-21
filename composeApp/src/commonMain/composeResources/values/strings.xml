@@ -2805,7 +2805,7 @@
 
     <!-- Nuvio Enhanced Settings Strings -->
     <string name="compose_about_nuvio_version_format">Based on Nuvio %1$s</string>
-    <string name="compose_auth_brand_name">Nuvio Enhanced</string>
+    <string name="compose_auth_brand_name">Nuvio One</string>
     <string name="compose_player_outline_thickness">Outline Thickness</string>
     <string name="compose_player_retry">Try again</string>
     <string name="compose_player_copy_diagnostics">Copy diagnostics</string>
@@ -3127,8 +3127,8 @@
     <string name="search_tmdb_fallback_title">Built-in TMDB search</string>
     <string name="search_tmdb_fallback_subtitle">Results from TMDB when addons cannot answer</string>
     <string name="settings_nuvio_enhanced_category">Enhanced</string>
-    <string name="settings_nuvio_enhanced_section">Nuvio Enhanced</string>
-    <string name="settings_nuvio_enhanced_title">Nuvio Enhanced</string>
+    <string name="settings_nuvio_enhanced_section">Nuvio One</string>
+    <string name="settings_nuvio_enhanced_title">Nuvio One</string>
     <string name="settings_nuvio_enhanced_description">Fork-only premium controls, homepage intelligence, backup and import.</string>
     <string name="settings_new_feature_badge">New</string>
     <string name="home_smart_resume_signal_continue_now">Continue now</string>
@@ -3250,7 +3250,7 @@
     <string name="nuvio_enhanced_filter_movies">Movies</string>
     <string name="nuvio_enhanced_highlight_title">Highlight new Enhanced settings</string>
     <string name="nuvio_enhanced_highlight_desc">New fork-specific options receive a subtle outline until you use or mark them as seen.</string>
-    <string name="nuvio_enhanced_footer_title">Nuvio Enhanced</string>
+    <string name="nuvio_enhanced_footer_title">Nuvio One</string>
     <string name="nuvio_enhanced_footer_desc">Follow releases on GitHub for updates and new feature releases.</string>
     <string name="nuvio_enhanced_footer_github">GitHub</string>
     <string name="nuvio_enhanced_footer_releases">Releases</string>
