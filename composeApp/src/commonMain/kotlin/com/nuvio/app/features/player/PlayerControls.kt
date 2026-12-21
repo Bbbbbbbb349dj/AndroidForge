@@ -951,8 +951,8 @@ private fun CenterControls(
     showSkipButtons: Boolean = true,
 ) {
     Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(metrics.centerGap),
+        modifier = modifier.background(Color.Black.copy(alpha=.32f), CircleShape).border(1.dp,Color.White.copy(alpha=.12f),CircleShape).padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(metrics.centerGap * .68f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showSkipButtons) SideControlButton(
@@ -1444,7 +1444,7 @@ private fun TimePill(
 ) {
     val glassModifier = if (glass) {
         Modifier.playerLiquidGlass(
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             refractionHeight = 4.dp,
             refractionAmount = 6.dp,
         )
@@ -1476,7 +1476,7 @@ internal fun PlayerActionPillButton(
 ) {
     Row(
         modifier = Modifier
-            .playerLiquidGlass(RoundedCornerShape(10.dp))
+            .border(1.dp,Color.White.copy(alpha=.14f),CircleShape).playerLiquidGlass(CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

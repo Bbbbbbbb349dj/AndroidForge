@@ -274,7 +274,7 @@ private fun OriginalNuvioScreenHeader(
                     Text(
                         text = currentTitle,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.displayLarge,
+                        style = MaterialTheme.typography.displayLarge.copy(fontWeight=FontWeight.ExtraBold,letterSpacing=MaterialTheme.typography.displayLarge.fontSize * -0.035f),
                         color = tokens.colors.textPrimary,
                         textAlign = TextAlign.Start,
                         maxLines = 1,

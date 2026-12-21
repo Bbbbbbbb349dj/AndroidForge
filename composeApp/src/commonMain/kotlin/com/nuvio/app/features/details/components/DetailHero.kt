@@ -273,9 +273,9 @@ private fun OriginalDetailHero(
                                     0.00f to Color.Transparent,
                                     0.16f to bottomGradientColor.copy(alpha = 0.04f),
                                     0.32f to bottomGradientColor.copy(alpha = 0.14f),
-                                    0.50f to bottomGradientColor.copy(alpha = 0.34f),
-                                    0.68f to bottomGradientColor.copy(alpha = 0.62f),
-                                    0.84f to bottomGradientColor.copy(alpha = 0.84f),
+                                    0.50f to bottomGradientColor.copy(alpha = 0.19f),
+                                    0.68f to bottomGradientColor.copy(alpha = 0.52f),
+                                    0.84f to bottomGradientColor.copy(alpha = 0.92f),
                                     1.00f to bottomGradientColor,
                                 ),
                             ),
@@ -294,7 +294,7 @@ private fun OriginalDetailHero(
                             model = logoUrl,
                             contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
                             modifier = Modifier
-                                .fillMaxWidth(if (isTablet) 0.56f else 0.6f)
+                                .fillMaxWidth(if (isTablet) 0.56f else 0.73f)
                                 .widthIn(max = contentMaxWidth)
                                 .height(if (isTablet) 72.dp else 80.dp),
                             alignment = Alignment.Center,
@@ -313,9 +313,9 @@ private fun OriginalDetailHero(
                     if (meta.genres.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = meta.genres.take(3).joinToString(" \u2022 "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = meta.genres.take(3).joinToString("   /   ").uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
                             textAlign = TextAlign.Center,
                         )
                     }

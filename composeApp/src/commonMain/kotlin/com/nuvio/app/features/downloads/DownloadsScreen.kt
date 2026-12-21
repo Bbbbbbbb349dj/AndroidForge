@@ -18,6 +18,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -566,9 +567,24 @@ private fun DownloadBatchOverview(episodes: List<DownloadItem>) {
         border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("$completed / ${episodes.size} episodes saved", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            LinearProgressIndicator(progress = { completed.toFloat() / episodes.size.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth(), color = tokens.colors.accent)
-            Text("$active downloading · $queued queued · ${paused.size} paused · ${failed.size} failed",
-                style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+            if (episodes.size in 1..48) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    episodes.forEach { episode ->
+                        val tint = when (episode.status) {
+                            DownloadStatus.Completed -> tokens.colors.accent
+                            DownloadStatus.Downloading -> tokens.colors.accent.copy(alpha=.55f)
+                            DownloadStatus.Failed -> tokens.colors.danger
+                            else -> tokens.colors.textSecondary.copy(alpha=.2f)
+                        }
+                        Box(Modifier.weight(1f).height(9.dp).background(tint,RoundedCornerShape(4.dp)))
+                    }
+                }
+            } else LinearProgressIndicator(progress = { completed.toFloat() / episodes.size.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth(), color = tokens.colors.accent)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                listOf("Active" to active,"Queued" to queued,"Paused" to paused.size,"Failed" to failed.size).forEach { (label,n) ->
+                    if(n>0) Text("$n $label",style=MaterialTheme.typography.labelMedium,color=if(label=="Failed") tokens.colors.danger else tokens.colors.textSecondary)
+                }
+            }
             if (failed.isNotEmpty()) Text("Failed episodes keep their partial files. Retry them without restarting completed episodes.",
                 style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

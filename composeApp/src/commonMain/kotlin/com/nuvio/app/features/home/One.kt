@@ -54,7 +54,7 @@ private fun MetaPreview.line() = listOfNotNull(imdbRating?.let { "★ $it" },rel
 
 @Composable
 internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, actions: ((MetaPreview)->Unit)?,
-    art: (String?)->Unit, classic: ()->Unit, resume: ((MetaPreview)->Unit)? = null) {
+    art: (String?)->Unit, classic: ()->Unit, resumeFor: (MetaPreview)->(() -> Unit)? = { null }) {
     val all = remember(source) { source.distinctBy { it.stableKey() }.take(24) }
     if (all.isEmpty()) return
     var genre by rememberSaveable { mutableStateOf("") }
@@ -66,6 +66,7 @@ internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, ac
     val midpoint = if (count==1) 0 else count * 500
     val pager = rememberPagerState(initialPage=midpoint) { if(count==1) 1 else count*1001 }
     val active = deck[pager.currentPage % count]
+    val resume = resumeFor(active)
     LaunchedEffect(active.poster,active.banner) { art(active.poster ?: active.banner) }
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(vertical=14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -76,12 +77,12 @@ internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, ac
             IconButton(onClick={menu=true}) { Icon(Icons.Rounded.Tune,"Tune featured titles") }
             DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                 (listOf("")+choices).forEach { g ->
-                    DropdownMenuItem(text={Text(g.ifEmpty { "All titles" })},onClick={genre=g;menu=false;scope.launch { pager.scrollToPage(0) }})
+                    DropdownMenuItem(text={Text(g.ifEmpty { "All titles" })},onClick={genre=g;menu=false;scope.launch { val n=all.count { g in it.genres }.takeIf { it>0 } ?: all.size; pager.scrollToPage(if(n==1) 0 else n*500) }})
                 }
                 DropdownMenuItem(text={Text("Classic banner")},onClick={menu=false;classic()})
             }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(accent.copy(alpha=.22f), Color.Transparent)))) {
             val w = (maxWidth*.54f).coerceIn(140.dp,254.dp)
             HorizontalPager(state=pager,pageSize=PageSize.Fixed(w),contentPadding=PaddingValues(horizontal=((maxWidth-w)/2).coerceAtLeast(0.dp),vertical=22.dp),
                 pageSpacing=w*(-.165f),beyondViewportPageCount=1,modifier=Modifier.fillMaxWidth()) { page ->
@@ -121,7 +122,7 @@ internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, ac
         }
         Text(active.name,Modifier.padding(horizontal=18.dp),fontSize=28.sp,lineHeight=31.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
         Text(active.line(),Modifier.padding(12.dp),style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)
-        Button(onClick={if(resume!=null) resume(active) else open?.invoke(active)},modifier=Modifier.heightIn(min=48.dp),shape=CircleShape) {
+        Button(onClick={if(resume!=null) resume() else open?.invoke(active)},modifier=Modifier.heightIn(min=48.dp),shape=CircleShape) {
             Icon(if(resume!=null) Icons.Rounded.PlayArrow else Icons.Rounded.Info,null)
             Text(if(resume!=null)" Resume" else " View details",fontWeight=FontWeight.Bold)
         }

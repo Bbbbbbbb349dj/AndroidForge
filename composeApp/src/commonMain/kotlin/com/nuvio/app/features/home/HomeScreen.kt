@@ -1238,7 +1238,10 @@ fun HomeScreen(
                                     },
                                 )
 
-                                !oneClassic && oneSource.isNotEmpty() -> OneDeck(oneSource, onPosterClick, onPosterLongClick, onActiveHeroArtworkChange, { oneClassic=true })
+                                !oneClassic && oneSource.isNotEmpty() -> OneDeck(oneSource, onPosterClick, onPosterLongClick, onActiveHeroArtworkChange, { oneClassic=true }) { featured ->
+                                    val match = continueWatchingItems.firstOrNull { it.parentMetaId==featured.id && it.parentMetaType.equals(featured.type,true) }
+                                    if (match!=null && onContinueWatchingClick!=null) ({ onContinueWatchingClick(match) }) else null
+                                }
                                 homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
                                     items = homeHeroState.items,
                                     modifier = Modifier,

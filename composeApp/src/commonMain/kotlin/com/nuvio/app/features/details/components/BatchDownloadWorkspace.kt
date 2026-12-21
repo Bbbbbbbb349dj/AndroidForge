@@ -63,11 +63,11 @@ internal fun BatchDownloadWorkspace(
 @Composable
 internal fun BatchWorkspaceCounts(ready: Int, scanning: Int, waiting: Int, missing: Int) {
     val tokens = MaterialTheme.nuvio
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().background(tokens.colors.surfaceCard, RoundedCornerShape(18.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         listOf("Ready" to ready, "Scanning" to scanning, "Waiting" to waiting, "Missing" to missing).forEach { (label, count) ->
-            Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = tokens.colors.surfaceCard,
+            Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = if (count > 0) tokens.colors.accent.copy(alpha=.1f) else tokens.colors.surfaceCard,
                 border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.padding(horizontal = 2.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(count.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                         color = if (label == "Missing" && count > 0) tokens.colors.danger else tokens.colors.accent)
                     Text(label, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textSecondary, maxLines = 1)
