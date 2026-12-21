@@ -42,6 +42,7 @@ jobs:
           export NUVIO_RELEASE_KEY_PASSWORD="$NUVIO_RELEASE_STORE_PASSWORD"
           export NUVIO_RELEASE_STORE_FILE="$RUNNER_TEMP/one.p12" NUVIO_RELEASE_KEY_ALIAS=one
           keytool -genkeypair -alias one -keyalg RSA -keystore "$NUVIO_RELEASE_STORE_FILE" -storepass:env NUVIO_RELEASE_STORE_PASSWORD -dname "CN=Nuvio One Test" -validity 3650
+          for m in org/jetbrains/compose/compose-gradle-plugin org/jetbrains/compose/material3/material3 org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose io/coil-kt/coil3/coil-compose; do echo "$m"; curl -fsSL "https://repo.maven.apache.org/maven2/$m/maven-metadata.xml" | grep "<version>" | tail -12; done
           chmod +x gradlew
           ./gradlew -Pnuvio.one=true -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --max-workers=2
           cp "$(find androidApp/build/outputs/apk/full/release -name '*.apk' -print -quit)" "Nuvio One.apk"
