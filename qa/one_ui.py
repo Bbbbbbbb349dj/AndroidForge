@@ -64,6 +64,35 @@ for label in ('Not now','Skip','No thanks','Continue'):
         break
 time.sleep(4)
 shot('07-home')
+import exploratory_fixture as sample
+import threading, functools, shutil
+sample.BASE='http://127.0.0.1:8090'
+adb('reverse','tcp:8090','tcp:8090')
+(sample.DATA/'art').mkdir(exist_ok=True,parents=True)
+(sample.DATA/'media').mkdir(exist_ok=True,parents=True)
+shutil.copy('one.mp4',sample.DATA/'media/qa-pattern-180.mp4')
+for i in range(6):
+    for prefix,scale in [('', '240:360'),('wide-', '640:360')]:
+        subprocess.run(['ffmpeg','-loglevel','error','-ss',str(i+1),'-i','one.mp4','-frames:v','1','-vf',f'scale={scale},hue=h={60*i}',str(sample.DATA/f'art/{prefix}{i}.png')],check=True)
+server=sample.ThreadingHTTPServer(('127.0.0.1',8090),functools.partial(sample.Handler,directory=str(sample.DATA)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+if tap('Browse add-ons'):
+    shot('07-addons')
+    if tap('Addon URL'):
+        shell('input','text',sample.BASE+'/manifest.json')
+        time.sleep(2)
+        shell('input','keyevent','KEYCODE_BACK')
+        time.sleep(2)
+        tap('Install Addon','Add Addon')
+        time.sleep(7)
+        shot('07-install')
+        tap('OK','Done','Close')
+    shell('am','force-stop','com.nuvio.one')
+    shell('am','start','-W','-n','com.nuvio.one/com.nuvio.app.MainActivity')
+    time.sleep(9)
+    tap('Cinema')
+    time.sleep(8)
+    shot('07-catalogue')
 shell('input','swipe',525,1850,525,400,680)
 time.sleep(2)
 shot('08-scroll')
