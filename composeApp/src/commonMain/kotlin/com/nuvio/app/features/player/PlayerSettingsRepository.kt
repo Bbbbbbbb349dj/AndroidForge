@@ -36,7 +36,7 @@ fun snapToAllowedTimeout(value: Int): Int {
 data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
     val showPlayerTitleLogo: Boolean = false,
-    val playerTitleAtTop: Boolean = false,
+    val playerTitleAtTop: Boolean = true,
     val subtitleSplitView: Boolean = false,
     val toolbarLayout: PlayerToolbarLayout = PlayerToolbarLayout.Default,
     val showLoadingOverlay: Boolean = true,
@@ -181,7 +181,7 @@ object PlayerSettingsRepository {
     private var legacyBottomButtons = LegacyPlayerButtonLayouts.DefaultBottom
     private var legacyTopButtons = LegacyPlayerButtonLayouts.DefaultTop
     private var showPlayerTitleLogo = false
-    private var playerTitleAtTop = false
+    private var playerTitleAtTop = true
     private var subtitleSplitView = false
     private var showLoadingOverlay = true
     private var showPlayerLoadingStatus = true
@@ -312,7 +312,7 @@ object PlayerSettingsRepository {
         legacyBottomButtons = LegacyPlayerButtonLayouts.DefaultBottom
         legacyTopButtons = LegacyPlayerButtonLayouts.DefaultTop
         showPlayerTitleLogo = false
-        playerTitleAtTop = false
+        playerTitleAtTop = true
         subtitleSplitView = false
         showLoadingOverlay = true
         showPlayerLoadingStatus = true
@@ -436,7 +436,7 @@ object PlayerSettingsRepository {
         legacyBottomButtons = LegacyPlayerButtonLayouts.decodeBottom(PlayerSettingsStorage.loadLegacyBottomButtons())
         legacyTopButtons = LegacyPlayerButtonLayouts.decodeTop(PlayerSettingsStorage.loadLegacyTopButtons())
         showPlayerTitleLogo = PlayerSettingsStorage.loadShowPlayerTitleLogo() ?: false
-        playerTitleAtTop = PlayerSettingsStorage.loadPlayerTitleAtTop() ?: false
+        playerTitleAtTop = PlayerSettingsStorage.loadPlayerTitleAtTop() ?: true
         subtitleSplitView = PlayerSettingsStorage.loadSubtitleSplitView() ?: false
         showLoadingOverlay = PlayerSettingsStorage.loadShowLoadingOverlay() ?: true
         showPlayerLoadingStatus = PlayerSettingsStorage.loadShowPlayerLoadingStatus() ?: true

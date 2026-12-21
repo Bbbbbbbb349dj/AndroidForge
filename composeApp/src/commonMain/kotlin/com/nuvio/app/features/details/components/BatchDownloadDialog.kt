@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.items as tiles
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -285,16 +287,12 @@ private fun EpisodeSelectionDialog(
                 }
             }
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns=androidx.compose.foundation.lazy.grid.GridCells.Adaptive(132.dp),
+                modifier=Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement=Arrangement.spacedBy(9.dp),verticalArrangement=Arrangement.spacedBy(9.dp)
             ) {
-                items(
-                    items = currentSeasonEpisodes,
-                    key = { it.batchKey(plan.visibleSeason) },
-                ) { episode ->
+                tiles(currentSeasonEpisodes,key={it.batchKey(plan.visibleSeason)}) { episode ->
                     val episodeNumber = episode.episode ?: 0
                     val key = episode.batchKey(plan.visibleSeason)
                     val isChecked = key in plan.selectedEpisodeKeys
@@ -315,30 +313,20 @@ private fun EpisodeSelectionDialog(
                             color = if (isChecked) tokens.colors.accent.copy(alpha = 0.65f) else tokens.colors.borderSubtle,
                         ),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if(!LocalBatchCompact.current && !episode.thumbnail.isNullOrBlank()) {
-                                coil3.compose.AsyncImage(model=episode.thumbnail,contentDescription=null,
-                                    modifier=Modifier.size(68.dp,46.dp).clip(RoundedCornerShape(9.dp)),
-                                    contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                        Column(Modifier.fillMaxWidth()) {
+                            Box(Modifier.fillMaxWidth().height(if(LocalBatchCompact.current)48.dp else 82.dp).background(androidx.compose.ui.graphics.Color(0xFF171924))) {
+                                if(!episode.thumbnail.isNullOrBlank()) coil3.compose.AsyncImage(model=episode.thumbnail,contentDescription=null,
+                                    modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                Row(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha=.42f)).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+                                    Text("E"+episodeNumber.toString().padStart(2,'0'),Modifier.weight(1f),color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold)
+                                    Checkbox(checked=unavailable||isChecked,enabled=!unavailable,onCheckedChange=null)
+                                }
                             }
-                            Checkbox(
-                                checked = if (unavailable) true else isChecked,
-                                enabled = !unavailable,
-                                onCheckedChange = {
-                                    BatchDownloadCoordinator.toggleEpisodeSelection(plan.visibleSeason, episodeNumber)
-                                },
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(Modifier.padding(9.dp)) {
                                 val episodeTitle = episode.title?.takeIf { it.isNotBlank() }
                                     ?: stringResource(Res.string.downloads_episode_fallback_title, episodeNumber)
                                 Text(
-                                    text = localizedEpisodeLabel(plan.visibleSeason, episodeNumber, episodeTitle),
+                                    text = episodeTitle,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = if (unavailable) tokens.colors.textMuted else tokens.colors.textPrimary,
                                     maxLines = 2,

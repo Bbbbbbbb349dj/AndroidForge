@@ -84,20 +84,9 @@ internal fun LazyListScope.discoverContent(
         }
 
         else -> {
-            items(
-                count = (state.items.size + columns - 1) / columns,
-                contentType = { DiscoverPosterRowContentType },
-            ) { rowIndex ->
-                val firstIndex = rowIndex * columns
-                PosterGridRow(
-                    items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),
-                    columns = columns,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = onPosterLongClick,
-                )
+            items(count=(state.items.size+8)/9,contentType={DiscoverPosterRowContentType}) { page ->
+                val start=page*9
+                com.nuvio.app.features.home.Mosaic(state.items.subList(start,minOf(start+9,state.items.size)),onPosterClick,onPosterLongClick,watchedKeys,fullyWatchedSeriesKeys)
             }
             if (state.isLoading) {
                 item {

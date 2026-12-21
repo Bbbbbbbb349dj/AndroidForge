@@ -37,7 +37,7 @@ internal fun PlayerBottomActionRow(
     BottomControlRowSurface {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         // Preserve saved order without scrolling, wrapping or shrinking touch targets.
-        val rowCapacity = playerRowCapacity(maxWidth.value)
+        val rowCapacity = ((maxWidth.value-48f)/106f).toInt().coerceAtLeast(0)
         // Respect persisted placement/order, including Download; excess buttons remain reachable.
         val rowActions = primary.take(rowCapacity)
         val menuActions = primary.drop(rowCapacity) + overflow
@@ -53,12 +53,12 @@ internal fun PlayerBottomActionRow(
             rowActions.forEach { action ->
                 TextButton(
                     onClick = { onInteraction(); action.onClick() },
-                    modifier = Modifier.width(64.dp).heightIn(min = 48.dp).semantics { contentDescription = action.description },
+                    modifier = Modifier.width(106.dp).heightIn(min = 48.dp).semantics { contentDescription = action.description },
                     contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Row(Modifier.background(Color(0xD91B1C26),CircleShape).padding(horizontal=8.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         val tint = action.tint ?: playerControlForeground
-                        Box(Modifier.size(38.dp,28.dp).background(Color.Black.copy(alpha=.52f),CircleShape),contentAlignment=Alignment.Center) {
+                        Box(Modifier.size(20.dp),contentAlignment=Alignment.Center) {
                             if (action.painter != null) Icon(action.painter, null, Modifier.size(20.dp), tint)
                             else action.icon?.let { Icon(it, null, Modifier.size(20.dp), tint) }
                         }

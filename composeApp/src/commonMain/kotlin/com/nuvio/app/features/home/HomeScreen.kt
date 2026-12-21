@@ -1143,6 +1143,7 @@ fun HomeScreen(
         }
     }
     val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
+    var channel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
     var oneClassic by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val oneSource = remember(homeHeroState.items, homeUiState.sections) {
         homeHeroState.items.ifEmpty { homeUiState.sections.flatMap { it.items }.take(18) }
@@ -1397,13 +1398,7 @@ fun HomeScreen(
                                 }
 
                                 else -> {
-                                    HomeEmptyStateCard(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        title = stringResource(Res.string.home_empty_no_sources_title),
-                                        message = stringResource(Res.string.home_empty_no_sources_message),
-                                        actionLabel = stringResource(Res.string.addon_title),
-                                        onActionClick = onManageSources,
-                                    )
+                                    Welcome(onManageSources)
                                 }
                             }
                         }
@@ -1466,11 +1461,21 @@ fun HomeScreen(
                         )
 
                         if (!oneClassic && !enhancedSettings.quietHomeModeEnabled) {
-                            item(key="one_picks") {
-                                OnePicks(personalized.shelves.flatMap { it.items } + homeUiState.sections.flatMap { it.items },
-                                    onPosterClick, onPosterLongClick, "Find your next watch", personalized.reasons)
+                            item(key="one_channels") {
+                                IndexStrip(listOf("For you","Catalogues","Shuffle"),channel,Modifier.padding(horizontal=18.dp)){channel=it}
                             }
-                            if (onCatalogClick != null) item(key="one_catalogs") { OneCatalogs(homeUiState.sections, onCatalogClick) }
+                            when(channel) {
+                                0 -> item(key="one_picks") {
+                                    OnePicks(personalized.shelves.flatMap { it.items } + homeUiState.sections.flatMap { it.items },
+                                        onPosterClick,onPosterLongClick,"Tonight’s pick",personalized.reasons,true)
+                                    Mosaic(homeUiState.sections.take(9).mapNotNull{it.items.getOrNull(1)},onPosterClick,onPosterLongClick)
+                                }
+                                1 -> if(onCatalogClick!=null) item(key="one_catalogs"){ OneCatalogs(homeUiState.sections,onCatalogClick) }
+                                2 -> item(key="shuffle") {
+                                    val mix=remember(homeUiState.sections){homeUiState.sections.flatMap{it.items}.shuffled()}
+                                    OnePicks(mix,onPosterClick,onPosterLongClick,"Surprise me")
+                                }
+                            }
                         }
                         if (homeConciergeState != null) {
                             item(key = "home_concierge_section", contentType = "concierge") {

@@ -113,8 +113,8 @@ android {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = if (providers.gradleProperty("nuvio.one").orNull == "true") 3 else releaseAppVersionCode
-        versionName = if (providers.gradleProperty("nuvio.one").orNull == "true") "1.0.2" else releaseAppVersionName
+        versionCode = if (providers.gradleProperty("nuvio.one").orNull == "true") 4 else releaseAppVersionCode
+        versionName = if (providers.gradleProperty("nuvio.one").orNull == "true") "1.1.0" else releaseAppVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -306,7 +306,7 @@ fun SearchScreen(
                         title = headerTitle,
                         modifier = Modifier.padding(horizontal = 16.dp),
                         actions = {
-                            NuvioIconActionButton(
+                            if(searchShown) NuvioIconActionButton(
                                 icon = if (searchShown) Icons.Rounded.Close else Icons.Rounded.Search,
                                 contentDescription = stringResource(Res.string.compose_nav_search),
                                 onClick = {
@@ -416,7 +416,10 @@ fun SearchScreen(
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
                     }
                     }
-                    if (query.isBlank()) {
+                    if(!searchShown) {
+                        com.nuvio.app.features.home.Finder { isSearchVisible=true; searchFocusRequest++ }
+                    }
+                    if (!searchShown) {
                         DiscoverFilterRow(
                             state = discoverUiState,
                             modifier = Modifier
@@ -543,24 +546,11 @@ fun SearchScreen(
                             item(key="one_type_filters") {
                                 com.nuvio.app.features.home.SearchLens(types,activeType) { chosenType=it }
                             }
-                            item(key="one_matches") {
-                                val matches=searchResultSections.flatMap { it.items }
-                                val lead=matches.firstOrNull { it.name.equals(query.trim(),true) } ?: matches.firstOrNull()
-                                if(lead!=null) com.nuvio.app.features.home.SearchLead(lead,onPosterClick,onPosterLongClick)
-                            }
-                            items(
-                                items = searchResultSections.withDuplicateSafeLazyKeys { section -> section.key },
-                                key = { section -> section.lazyKey },
-                            ) { keyedSection ->
-                                val section = keyedSection.value
-                                HomeCatalogRowSection(
-                                    section = section,
-                                    modifier = Modifier.padding(bottom = 12.dp),
-                                    watchedKeys = watchedUiState.watchedKeys,
-                                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                    onPosterClick = onPosterClick,
-                                    onPosterLongClick = onPosterLongClick,
-                                )
+                            val matches=searchResultSections.flatMap { it.items }.distinctBy { it.type to it.id }
+                            val lead=matches.firstOrNull { it.name.equals(query.trim(),true) } ?: matches.firstOrNull()
+                            if(lead!=null) item(key="one_matches") { com.nuvio.app.features.home.SearchLead(lead,onPosterClick,onPosterLongClick) }
+                            items(matches.filterNot {it==lead}.chunked(9)) { page ->
+                                com.nuvio.app.features.home.Mosaic(page,onPosterClick,onPosterLongClick,watchedUiState.watchedKeys,fullyWatchedSeriesKeys)
                             }
                             if (uiState.isLoading) {
                                 item(key = "search_loading_more") {

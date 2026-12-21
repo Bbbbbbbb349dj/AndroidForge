@@ -358,7 +358,7 @@ private fun LazyListScope.downloadsRootContent(
         }
     }
 
-    val showAppDownloads = !localState.isSupported || viewFilter == "all" || viewFilter == "app"
+    val showAppDownloads = !localState.isSupported || viewFilter != "local"
     val showLocalFolders = localState.isSupported && (viewFilter == "all" || viewFilter == "local")
 
     if (showLocalFolders && (localSeriesGroups.isNotEmpty() || localMovies.isNotEmpty())) {
@@ -445,7 +445,9 @@ private fun LazyListScope.downloadsRootContent(
         }
     }
 
-    if (activeItems.isNotEmpty()) {
+    if(viewFilter=="queue" && activeItems.isEmpty()) item { DownloadsEmptyState("Queue clear","All transfers have finished.") }
+    if(viewFilter=="ready" && entries.isEmpty()) item { DownloadsEmptyState("Nothing saved yet","Finished downloads will appear here.") }
+    if (activeItems.isNotEmpty() && viewFilter!="ready") {
         item(key = "active_header") {
             val hasDownloading = activeItems.any { it.status == DownloadStatus.Downloading }
             val hasPaused = activeItems.any { it.status == DownloadStatus.Paused }
@@ -477,7 +479,7 @@ private fun LazyListScope.downloadsRootContent(
         }
     }
 
-    if (entries.isNotEmpty()) {
+    if (entries.isNotEmpty() && viewFilter!="queue") {
         item(key = "downloaded_header") {
             SectionHeader(title = stringResource(Res.string.downloads_section_downloaded))
         }
@@ -843,105 +845,18 @@ private fun LocalFoldersToolbar(
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            listOf(
-                "all" to "All (${appDownloadsCount + localTitlesCount})",
-                "app" to "App Downloads ($appDownloadsCount)",
-                "local" to "Local Media ($localTitlesCount)",
-            ).forEach { (key, label) ->
-                val selected = viewFilter == key
-                Surface(
-                    shape = RoundedCornerShape(NuvioTokens.Radius.full),
-                    color = if (selected) tokens.colors.accent else tokens.colors.surfaceCard,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (selected) tokens.colors.accent else tokens.colors.borderSubtle,
-                    ),
-                    modifier = Modifier.clickable { onViewFilterChange(key) },
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) tokens.colors.onAccent else tokens.colors.textSecondary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                    )
+        val keys=listOf("all","queue","ready","local")
+        com.nuvio.app.features.home.IndexStrip(listOf("All","Transfers","Saved","Device"),keys.indexOf(viewFilter)){onViewFilterChange(keys[it])}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            listOf("Add folder" to onAddFolder,"Open video" to onPickSingleVideo).forEachIndexed { i,pair ->
+                Column(Modifier.weight(1f).background(tokens.colors.surfaceCard,RoundedCornerShape(20.dp))
+                    .clickable(onClick=pair.second).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Icon(if(i==0) Icons.Rounded.Folder else Icons.Rounded.Movie,null,tint=tokens.colors.accent)
+                    Text(pair.first,color=tokens.colors.textPrimary,fontWeight=FontWeight.Bold)
                 }
             }
         }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(NuvioTokens.Radius.md),
-                color = tokens.colors.surfaceCard,
-                border = BorderStroke(1.dp, tokens.colors.borderSubtle),
-                modifier = Modifier.clickable(onClick = onAddFolder),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = tokens.colors.accent,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.Folder,
-                        contentDescription = null,
-                        tint = tokens.colors.textPrimary,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Add Folder",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tokens.colors.textPrimary,
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(NuvioTokens.Radius.md),
-                color = tokens.colors.surfaceCard,
-                border = BorderStroke(1.dp, tokens.colors.borderSubtle),
-                modifier = Modifier.clickable(onClick = onPickSingleVideo),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Movie,
-                        contentDescription = null,
-                        tint = tokens.colors.accent,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Open Video",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tokens.colors.textPrimary,
-                    )
-                }
-            }
-
+        Row(Modifier.fillMaxWidth()) {
             if (folders.isNotEmpty() || isScanning) {
                 Surface(
                     shape = RoundedCornerShape(NuvioTokens.Radius.md),

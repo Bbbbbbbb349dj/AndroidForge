@@ -514,10 +514,7 @@ internal fun PlayerControlsShell(
                             onHeightChanged = { titleDetailsHeight = it },
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Box(modifier = Modifier.weight(1f)) {
                             PlayerChapterLabel(
                                 chapters = playbackSnapshot.chapters,
@@ -531,8 +528,10 @@ internal fun PlayerControlsShell(
                                 },
                             )
                         }
+                        Box(Modifier.weight(1.65f)) {
+                            PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, metrics)
+                        }
                     }
-                    PlayerPlaybackTimeRow(playbackSnapshot, displayedPositionMs, showRemainingTime, onRuntimeClick, metrics)
                     PlayerTimeline(
                         snapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
@@ -939,8 +938,8 @@ private fun CenterControls(
     showSkipButtons: Boolean = true,
 ) {
     Row(
-        modifier = modifier.background(Color.Black.copy(alpha=.32f), CircleShape).border(1.dp,Color.White.copy(alpha=.12f),CircleShape).padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(metrics.centerGap * .68f),
+        modifier = modifier.fillMaxWidth(.74f).widthIn(max=430.dp),
+        horizontalArrangement = if(showSkipButtons) Arrangement.SpaceEvenly else Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showSkipButtons) SideControlButton(
@@ -1034,13 +1033,7 @@ internal fun PlayPauseControlButton(
 
     Box(
         modifier = Modifier
-            .background(LocalPlayerControlAccent.current.copy(alpha=.19f), CircleShape)
-            .border(1.dp,LocalPlayerControlAccent.current.copy(alpha=.58f), CircleShape)
-            .playerLiquidGlass(
-                shape = CircleShape,
-                refractionHeight = 10.dp,
-                refractionAmount = 14.dp,
-            )
+            .background(Color(0xFFFFD0B3),RoundedCornerShape(38))
             .clickable(onClick = onClick)
             .padding(metrics.playButtonPadding),
         contentAlignment = Alignment.Center,
@@ -1057,7 +1050,7 @@ internal fun PlayPauseControlButton(
                 } else {
                     stringResource(Res.string.detail_btn_play)
                 },
-                tint = LocalPlayerControlAccent.current,
+                tint = Color(0xFF18131D),
                 modifier = Modifier.size(metrics.playIconSize),
             )
         }

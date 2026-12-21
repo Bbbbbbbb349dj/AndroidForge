@@ -344,33 +344,10 @@ internal fun LibraryCategoryNavBar(
         }
     }
 
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items(items = tabs, key = { it.first }) { (key, labelAndCount) ->
-            val (label, count) = labelAndCount
-            val isSelected = selectedTabKey == key
-            Column(
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (isSelected) tokens.colors.accent else tokens.colors.surfaceCard)
-                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onTabSelected(key) })
-                    .heightIn(min = 44.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(label, style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) tokens.colors.onAccent else tokens.colors.textPrimary,
-                        maxLines = 1)
-                    if (count > 0 || isSelected) Text(count.toString(), style = MaterialTheme.typography.labelSmall,
-                        color = if(isSelected) tokens.colors.onAccent else tokens.colors.textSecondary)
-                }
-            }
-        }
-    }
+    com.nuvio.app.features.home.IndexStrip(tabs.map { (key,pair) ->
+        if(pair.second>0) "${pair.first}  ${pair.second}" else pair.first
+    },tabs.indexOfFirst{it.first==selectedTabKey},modifier.padding(horizontal=16.dp)) { onTabSelected(tabs[it].first) }
+
 }
 
 @Composable

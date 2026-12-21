@@ -859,7 +859,7 @@ fun LibraryScreen(
                     }
 
                     else -> {
-                        if (savedSearchQuery.isBlank() && onPosterClick != null) {
+                        if (savedSearchQuery.isBlank() && onPosterClick != null && selectedLocalCategoryKey != LOCAL_LIBRARY_ALL_TAB_KEY) {
                             item(key="one_saved_spotlight") {
                                 val picks = remember(sortedSections,verticalProjection.entries) {
                                     if (effectiveLayoutForSaved == LibraryLayoutMode.VERTICAL) verticalProjection.entries.map { it.item }
@@ -1344,25 +1344,11 @@ private fun LibrarySourceSwitch(
             LibraryViewMode.Saved to stringResource(Res.string.library_source_saved),
             LibraryViewMode.Cloud to stringResource(Res.string.library_source_cloud),
         ) + if (showServers) listOf(LibraryViewMode.Servers to stringResource(Res.string.library_source_servers)) else emptyList()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            sources.forEach { (mode, label) ->
-                val selected = mode == selectedMode
-                Column(Modifier.weight(1f).selectable(selected = selected, role = Role.Tab,
-                    onClick = { onModeSelected(mode) }), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted)
-                    }
-                    Box(Modifier.fillMaxWidth().height(2.dp)
-                        .background(if (selected) tokens.colors.accent else Color.Transparent))
-                }
-            }
-        }
-        HorizontalDivider(color = tokens.colors.borderSubtle)
+        com.nuvio.app.features.home.IndexStrip(sources.map{it.second},sources.indexOfFirst{it.first==selectedMode}) { onModeSelected(sources[it].first) }
         if (selectedMode != LibraryViewMode.Servers) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End) {
-                Text(if (selectedMode == LibraryViewMode.Saved) "Your titles" else "Cloud files",
+                Text(if (selectedMode == LibraryViewMode.Saved) "Organise" else "Cloud files",
                     modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                     color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
@@ -3797,9 +3783,10 @@ private fun LibraryCollectionOverview(sections: List<LibrarySection>, onOpen: (L
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Collections", modifier = Modifier.padding(horizontal = 16.dp),
             style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(sections, key = { it.type }) { section ->
-                Column(Modifier.width(144.dp).clip(RoundedCornerShape(10.dp)).clickable { onOpen(section) },
+        sections.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().padding(horizontal=16.dp), horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+              pair.forEach { section ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(colors.surfaceCard).clickable { onOpen(section) }.padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)).background(colors.surfaceElevated), contentAlignment = Alignment.Center) {
                         val artwork = section.items.mapNotNull { it.poster?.takeIf(String::isNotBlank) }.distinct().take(3)
@@ -3816,6 +3803,7 @@ private fun LibraryCollectionOverview(sections: List<LibrarySection>, onOpen: (L
                     Text("${section.items.size} titles", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                 }
             }
+              }
+            }
         }
     }
-}

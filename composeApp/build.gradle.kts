@@ -346,7 +346,7 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
         localPropertiesFile.set(it)
     }
     appVersionName.set(releaseAppVersionName)
-    appVersionCode.set(if (providers.gradleProperty("nuvio.one").orNull == "true") 3 else releaseAppVersionCode)
+    appVersionCode.set(if (providers.gradleProperty("nuvio.one").orNull == "true") 4 else releaseAppVersionCode)
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL", "SUPABASE_URL", fallback = publicNuvioApiUrl))
     supabaseAnonKey.set(runtimeConfigValue("NUVIO_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY", fallback = publicNuvioApiKey))
     supabaseFallbackUrl.set(runtimeConfigValue("NUVIO_SUPABASE_FALLBACK_URL"))

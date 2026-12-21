@@ -41,7 +41,7 @@ jobs:
       - name: Compile One screens
         run: |
           chmod +x gradlew
-          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.0.2 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :composeApp:compileAndroidMain --no-daemon --max-workers=2
+          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.1.0 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :composeApp:compileAndroidMain --no-daemon --max-workers=2
       - name: Assemble isolated test APK
         run: |
           export NUVIO_RELEASE_STORE_PASSWORD=$(openssl rand -hex 24)
@@ -49,12 +49,12 @@ jobs:
           export NUVIO_RELEASE_STORE_FILE="$RUNNER_TEMP/one.p12" NUVIO_RELEASE_KEY_ALIAS=one
           keytool -genkeypair -alias one -keyalg RSA -keystore "$NUVIO_RELEASE_STORE_FILE" -storepass:env NUVIO_RELEASE_STORE_PASSWORD -dname "CN=Nuvio One Test" -validity 3650
           chmod +x gradlew
-          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.0.2 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --max-workers=2
+          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.1.0 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --max-workers=2
           cp "$(find androidApp/build/outputs/apk/full/release -name '*.apk' -print -quit)" "Nuvio One.apk"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "Nuvio One.apk"
           "$BT/aapt" dump badging "Nuvio One.apk" > badging.txt
-          grep "^package: name='com.nuvio.one' versionCode='3' versionName='1.0.2'" badging.txt
+          grep "^package: name='com.nuvio.one' versionCode='4' versionName='1.1.0'" badging.txt
           grep "application-label:'Nuvio One'" badging.txt
           sha256sum "Nuvio One.apk"
       - uses: actions/upload-artifact@v4

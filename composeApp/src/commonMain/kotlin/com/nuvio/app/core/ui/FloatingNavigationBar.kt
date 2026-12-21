@@ -118,6 +118,10 @@ internal fun FloatingNavigationBar(
     scrollBounceDirection: Float = 0f,
 ) {
     if (items.isEmpty()) return
+    if (!compactSize && !inlineLabels) {
+        com.nuvio.app.features.home.Dock(items,modifier,contentPadding)
+        return
+    }
 
     val showGlow = !floatingNavigationGlowSupported || glowEnabled
     val glowStrength by animateFloatAsState(
