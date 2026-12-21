@@ -35,14 +35,13 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;3.22.1'
           rustup target add aarch64-linux-android
-          curl -fsSL 'https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz' | tar -xz -C "$HOME/.cargo/bin" cargo-ndk || cargo install cargo-ndk --locked
+          cargo install cargo-ndk --version 4.1.2 --locked
       - name: Assemble isolated test APK
         run: |
           export NUVIO_RELEASE_STORE_PASSWORD=$(openssl rand -hex 24)
           export NUVIO_RELEASE_KEY_PASSWORD="$NUVIO_RELEASE_STORE_PASSWORD"
           export NUVIO_RELEASE_STORE_FILE="$RUNNER_TEMP/one.p12" NUVIO_RELEASE_KEY_ALIAS=one
           keytool -genkeypair -alias one -keyalg RSA -keystore "$NUVIO_RELEASE_STORE_FILE" -storepass:env NUVIO_RELEASE_STORE_PASSWORD -dname "CN=Nuvio One Test" -validity 3650
-          for m in org/jetbrains/compose/compose-gradle-plugin org/jetbrains/compose/material3/material3 org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose io/coil-kt/coil3/coil-compose; do echo "$m"; curl -fsSL "https://repo.maven.apache.org/maven2/$m/maven-metadata.xml" | grep "<version>" | tail -12; done
           chmod +x gradlew
           ./gradlew -Pnuvio.one=true -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --max-workers=2
           cp "$(find androidApp/build/outputs/apk/full/release -name '*.apk' -print -quit)" "Nuvio One.apk"

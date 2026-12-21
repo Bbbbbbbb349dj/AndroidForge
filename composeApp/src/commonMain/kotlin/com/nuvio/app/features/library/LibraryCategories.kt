@@ -354,22 +354,20 @@ internal fun LibraryCategoryNavBar(
             val (label, count) = labelAndCount
             val isSelected = selectedTabKey == key
             Column(
-                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (isSelected) tokens.colors.accent.copy(alpha=.17f) else tokens.colors.surfaceCard)
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onTabSelected(key) })
                     .heightIn(min = 44.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                Row(Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(label, style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) tokens.colors.textPrimary else tokens.colors.textMuted,
+                        color = if (isSelected) tokens.colors.accent else tokens.colors.textMuted,
                         maxLines = 1)
                     if (count > 0 || isSelected) Text(count.toString(), style = MaterialTheme.typography.labelSmall,
                         color = tokens.colors.textMuted)
                 }
-                Box(Modifier.width(24.dp).height(2.dp).background(if (isSelected) tokens.colors.accent else androidx.compose.ui.graphics.Color.Transparent,
-                    RoundedCornerShape(2.dp)))
             }
         }
     }
