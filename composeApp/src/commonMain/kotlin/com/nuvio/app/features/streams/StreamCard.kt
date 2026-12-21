@@ -95,7 +95,7 @@ internal fun OriginalStreamCard(
     outlined: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
-    val cardShape = RoundedCornerShape(12.dp)
+    val cardShape = RoundedCornerShape(20.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val audioVariantLabel = remember(stream) { StreamBadgePresentation.audioVariantOf(stream) }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
@@ -139,6 +139,8 @@ internal fun OriginalStreamCard(
                     Modifier
                 },
             )
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha=if(isCurrent) .18f else .065f),Color.Transparent)))
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
@@ -267,8 +269,8 @@ private fun StreamCardBadgeRow(
         if (audioVariantLabel != null) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color.White.copy(alpha = 0.16f))
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
                 Text(

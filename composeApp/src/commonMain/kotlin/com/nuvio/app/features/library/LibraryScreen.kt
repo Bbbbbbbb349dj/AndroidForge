@@ -859,22 +859,26 @@ fun LibraryScreen(
                     }
 
                     else -> {
-                        if (savedSearchQuery.isBlank() && onPosterClick != null && sortedSections.isNotEmpty()) {
+                        if (savedSearchQuery.isBlank() && onPosterClick != null) {
                             item(key="one_saved_spotlight") {
-                                com.nuvio.app.features.home.SavedSpotlight(sortedSections.flatMap { it.items },onPosterClick)
+                                val picks = remember(sortedSections,verticalProjection.entries) {
+                                    if (effectiveLayoutForSaved == LibraryLayoutMode.VERTICAL) verticalProjection.entries.map { it.item }
+                                    else sortedSections.flatMap { it.items }
+                                }
+                                com.nuvio.app.features.home.SavedSpotlight(picks,onPosterClick)
                             }
                         }
-                                if (uiState.sourceMode == LibrarySourceMode.LOCAL &&
-                                    selectedLocalCategoryKey == LOCAL_LIBRARY_ALL_TAB_KEY && savedSearchQuery.isBlank()) {
-                                    val collections = sortedSections.filter { LocalLibraryCategory.fromKey(it.type) != null && it.items.isNotEmpty() }
-                                    if (collections.isNotEmpty()) item(key = "library_collection_overview") {
-                                        LibraryCollectionOverview(collections) { section ->
-                                            selectedLocalCategoryKey = section.type
-                                            selectedLibraryType = null
-                                            coroutineScope.launch { listState.scrollToItem(0) }
-                                        }
-                                    }
+                        if (uiState.sourceMode == LibrarySourceMode.LOCAL &&
+                            selectedLocalCategoryKey == LOCAL_LIBRARY_ALL_TAB_KEY && savedSearchQuery.isBlank()) {
+                            val collections = filteredSectionsBySearch.filter { LocalLibraryCategory.fromKey(it.type) != null && it.items.isNotEmpty() }
+                            if (collections.isNotEmpty()) item(key = "library_collection_overview") {
+                                LibraryCollectionOverview(collections) { section ->
+                                    selectedLocalCategoryKey = section.type
+                                    selectedLibraryType = null
+                                    coroutineScope.launch { listState.scrollToItem(0) }
                                 }
+                            }
+                        }
                         // On-screen LibrarySavedControls replaced by the Library-only Sort & Filter FAB.
                         when (effectiveLayoutForSaved) {
                             LibraryLayoutMode.HORIZONTAL -> {

@@ -4,6 +4,8 @@ package com.nuvio.app.features.collection
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -297,6 +299,12 @@ private fun OriginalCollectionListItem(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(Modifier.padding(end=12.dp).size(64.dp,76.dp).clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha=.13f)),contentAlignment=Alignment.Center) {
+                Text(collection.title.take(1).uppercase(),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
+                if(!collection.backdropImageUrl.isNullOrBlank()) coil3.compose.AsyncImage(model=collection.backdropImageUrl,
+                    contentDescription=null,modifier=Modifier.matchParentSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+            }
             Column(modifier = Modifier.weight(1f)) {
                 val summary = buildString {
                     append(stringResource(Res.string.collections_folder_count, collection.folders.size))

@@ -181,8 +181,8 @@ fun SubtitleStylePanel(
             modifier = Modifier.clip(RoundedCornerShape(12.dp))
                 .clickable { onStyleChanged(style.resetAppearance()) }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
+            color = LocalPlayerControlAccent.current,
+            style = MaterialTheme.typography.titleMedium,
         )
     }
 }
@@ -190,8 +190,8 @@ fun SubtitleStylePanel(
 @Composable
 internal fun SubtitleAppearancePreview(style: SubtitleStyleState, modifier: Modifier = Modifier, compact: Boolean = false) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().height(if (compact) 58.dp else 104.dp).clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF353A40)), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxWidth().height(if (compact) 58.dp else 104.dp).clip(RoundedCornerShape(18.dp))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF415472), Color(0xFFE5A27C), Color(0xFF322942),Color(0xFF101626)))), contentAlignment = Alignment.BottomCenter) {
             StyledSubtitleText("A moment changes everything.", style,
                 modifier = Modifier.padding(bottom = (style.subtitleBottomMarginDp / 4).coerceIn(4, 20).dp),
                 scale = if (compact) .58f else .72f)

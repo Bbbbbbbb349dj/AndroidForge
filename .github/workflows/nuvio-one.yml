@@ -36,6 +36,10 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;3.22.1'
           rustup target add aarch64-linux-android
           cargo install cargo-ndk --version 4.1.2 --locked
+      - name: Compile One screens
+        run: |
+          chmod +x gradlew
+          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.0.0 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :composeApp:compileAndroidMain --no-daemon --max-workers=2
       - name: Assemble isolated test APK
         run: |
           export NUVIO_RELEASE_STORE_PASSWORD=$(openssl rand -hex 24)

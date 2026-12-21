@@ -127,7 +127,7 @@ import org.jetbrains.compose.resources.stringResource
 internal val AuthTextPrimary = Color(0xFFF5F7F8)
 internal val AuthTextSecondary = Color(0xFF969CA3)
 private val AuthTextMuted = Color(0xFF6E7178)
-private val AuthPrimaryButtonBackground = Color(0xFFF5F5F5)
+private val AuthPrimaryButtonBackground = Color(0xFFFFC097)
 private val AuthPrimaryButtonText = Color(0xFF111111)
 internal val AuthFieldBackground = Color.White.copy(alpha = 0.04f)
 private val AuthFieldBackgroundMobile = Color.White.copy(alpha = 0.035f)
@@ -256,7 +256,7 @@ fun AuthScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF30212B),Color(0xFF100F16),Color(0xFF0B0B10))))
             .pointerInput(emailFieldBounds, passwordFieldBounds) {
                 awaitEachGesture {
                     val down = awaitFirstDown(
@@ -703,10 +703,11 @@ private fun AuthBrandLockup(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppBrandWordmark(
-            contentDescription = null,
-            modifier = Modifier.height(logoHeight),
-        )
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            AppBrandWordmark(contentDescription=null,modifier=Modifier.height(logoHeight))
+            Text("ONE",modifier=Modifier.background(Color(0xFFFFC097),androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).padding(horizontal=9.dp,vertical=5.dp),
+                color=Color(0xFF211721),fontSize=14.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+        }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = stringResource(Res.string.compose_auth_tagline),

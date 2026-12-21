@@ -118,7 +118,7 @@ internal fun OriginalPlayerSidePanel(
                 ),
         ) {
             val resolvedWidth = minOf(maxWidth, width)
-            val shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+            val shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
 
             Column(
                 modifier = Modifier
@@ -138,6 +138,7 @@ internal fun OriginalPlayerSidePanel(
                         refractionHeight = 10.dp,
                         refractionAmount = 18.dp,
                     )
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tokens.colors.accent.copy(alpha=.11f),Color.Transparent,Color.Transparent)))
                     .clickable(
                         interactionSource = panelInteraction,
                         indication = null,
@@ -172,11 +173,12 @@ internal fun OriginalPlayerPanelHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(Modifier.size(5.dp,22.dp).background(tokens.colors.accent, RoundedCornerShape(4.dp)))
         Text(
             text = title,
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 12.dp),
+                .padding(start = 10.dp,end = 12.dp),
             color = tokens.colors.textPrimary,
             style = MaterialTheme.typography.headlineSmall,
             maxLines = 1,
@@ -211,8 +213,8 @@ internal fun OriginalPlayerDialogButton(
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else tokens.opacity.disabled)
-            .clip(RoundedCornerShape(12.dp))
-            .background(tokens.colors.surfaceCard)
+            .clip(RoundedCornerShape(50))
+            .background(tokens.colors.accent.copy(alpha=.14f))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,

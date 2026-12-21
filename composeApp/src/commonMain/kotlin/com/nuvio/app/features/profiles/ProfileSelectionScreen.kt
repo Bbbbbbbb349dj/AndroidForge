@@ -482,7 +482,9 @@ private fun OriginalProfileAvatarCard(
                 scaleY = animScale.value * pressScale
                 translationY = animOffset.value
             }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(26.dp))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha=.14f),MaterialTheme.colorScheme.surface.copy(alpha=.55f))))
+            .border(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=.22f),RoundedCornerShape(26.dp))
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
