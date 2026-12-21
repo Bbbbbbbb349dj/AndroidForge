@@ -10,9 +10,15 @@ def shell(*args):
 def shot(label):
     path=out/(label+'.png')
     path.write_bytes(adb('exec-out','screencap','-p'))
+    try:
+        shell('uiautomator','dump','/sdcard/one.xml')
+        root=ET.fromstring(adb('exec-out','cat','/sdcard/one.xml'))
+        labels=[(n.get('text') or n.get('content-desc'),n.get('bounds')) for n in root.iter('node') if n.get('package')=='com.nuvio.one' and (n.get('text') or n.get('content-desc'))]
+        print(label,labels[:45],flush=True)
+    except Exception: pass
     return path
 def tap(*labels):
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             shell('uiautomator','dump','/sdcard/one.xml')
             root=ET.fromstring(adb('exec-out','cat','/sdcard/one.xml'))
@@ -40,14 +46,34 @@ time.sleep(12)
 shot('01-launch')
 if tap('Continue Without Account','Continue as guest'):
     shot('02-guest')
-    if tap('Default','Guest','Profile 1','User 1'):shot('03-profile')
-time.sleep(6)
-shot('04-initial')
-if tap('Home'):
-    shot('05-home')
-    shell('input','swipe',525,1750,525,465,650)
-    time.sleep(2)
-    shot('06-scroll')
-for i,label in enumerate(['Search','Library','Downloads'],7):
+    if tap('Add Profile'):
+        shot('03-create')
+        if tap('Profile name'):
+            shell('input','text','Cinema')
+            time.sleep(1)
+            shell('input','keyevent','KEYCODE_BACK')
+            time.sleep(2)
+            tap('Create Profile','Save')
+            shot('04-created')
+    tap('Cinema','Default','Guest','Profile 1','User 1')
+time.sleep(7)
+shot('05-initial')
+for label in ('Not now','Skip','No thanks','Continue'):
+    if tap(label):
+        shot('06-'+label)
+        break
+time.sleep(4)
+shot('07-home')
+shell('input','swipe',525,1850,525,400,680)
+time.sleep(2)
+shot('08-scroll')
+for i,label in enumerate(['Search','Library','Downloads'],9):
     if tap(label):shot(str(i)+'-'+label)
 if not shell('pidof','com.nuvio.one').strip():raise RuntimeError('app not running')
+adb('push','one.mp4','/sdcard/Download/one.mp4')
+shell('am','start','-W','-n','com.nuvio.one/com.nuvio.app.LocalVideoPlayerActivity','-a','android.intent.action.VIEW','-d','file:///sdcard/Download/one.mp4','-t','video/mp4')
+time.sleep(9)
+shot('12-playback')
+shell('input','tap',400,520)
+time.sleep(.7)
+shot('13-controls')
