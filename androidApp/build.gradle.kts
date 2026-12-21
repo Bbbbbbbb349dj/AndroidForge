@@ -94,16 +94,19 @@ android {
 
     defaultConfig {
         applicationId = when {
+            providers.gradleProperty("nuvio.one").orNull == "true" -> "com.nuvio.one"
             player330Apk -> "com.nuvio.enhanced.player330"
             recoveryApk -> "com.nuvio.enhanced.recovery"
             else -> "com.nuvio.enhanced"
         }
         manifestPlaceholders["appDisplayName"] = when {
+            providers.gradleProperty("nuvio.one").orNull == "true" -> "Nuvio One"
             player330Apk -> "Nuvio Player 330"
             recoveryApk -> "Nuvio Enhanced Recovery"
             else -> "Nuvio Enhanced"
         }
         manifestPlaceholders["localPlayerAffinity"] = when {
+            providers.gradleProperty("nuvio.one").orNull == "true" -> "com.nuvio.one.localplayer"
             player330Apk -> "com.nuvio.enhanced.player330.localplayer"
             recoveryApk -> "com.nuvio.enhanced.recovery.localplayer"
             else -> "com.nuvio.app.localplayer"

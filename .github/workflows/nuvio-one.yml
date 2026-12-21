@@ -1,0 +1,57 @@
+name: Nuvio One ARM64
+on:
+  push:
+    branches: [experiment/nuvio-one]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry
+          key: one-arm64-v1
+      - name: Prepare Android and Rust
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;3.22.1'
+          rustup target add aarch64-linux-android
+          curl -fsSL 'https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz' | tar -xz -C "$HOME/.cargo/bin" cargo-ndk || cargo install cargo-ndk --locked
+      - name: Assemble isolated test APK
+        run: |
+          export NUVIO_RELEASE_STORE_PASSWORD=$(openssl rand -hex 24)
+          export NUVIO_RELEASE_KEY_PASSWORD="$NUVIO_RELEASE_STORE_PASSWORD"
+          export NUVIO_RELEASE_STORE_FILE="$RUNNER_TEMP/one.p12" NUVIO_RELEASE_KEY_ALIAS=one
+          keytool -genkeypair -alias one -keyalg RSA -keystore "$NUVIO_RELEASE_STORE_FILE" -storepass:env NUVIO_RELEASE_STORE_PASSWORD -dname "CN=Nuvio One Test" -validity 3650
+          chmod +x gradlew
+          ./gradlew -Pnuvio.one=true -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --max-workers=2
+          cp "$(find androidApp/build/outputs/apk/full/release -name '*.apk' -print -quit)" "Nuvio One.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "Nuvio One.apk"
+          "$BT/aapt" dump badging "Nuvio One.apk" > badging.txt
+          grep "^package: name='com.nuvio.one'" badging.txt
+          grep "application-label:'Nuvio One'" badging.txt
+          sha256sum "Nuvio One.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-One
+          path: Nuvio One.apk
