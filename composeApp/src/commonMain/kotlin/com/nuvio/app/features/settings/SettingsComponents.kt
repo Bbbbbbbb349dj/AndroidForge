@@ -107,7 +107,8 @@ private fun SettingsCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = tokens.colors.surface,
-        shape = tokens.shapes.compactCard,
+        shape = RoundedCornerShape(if(isTablet) 26.dp else 22.dp),
+        border = BorderStroke(1.dp,tokens.colors.borderSubtle),
     ) {
         Column(content = content)
     }
@@ -319,7 +320,7 @@ internal fun SettingsNavigationRow(
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
     Row(
         modifier = Modifier.fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 64.dp).background(if(highlighted) tokens.colors.accent.copy(alpha=.13f) else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = horizontalPadding, vertical = 11.dp)
             .alpha(if (enabled) 1f else tokens.opacity.medium),
@@ -328,13 +329,13 @@ internal fun SettingsNavigationRow(
     ) {
         if (iconPainter != null) {
             androidx.compose.foundation.Image(painter = iconPainter, contentDescription = null,
-                modifier = Modifier.size(24.dp), contentScale = ContentScale.Fit)
+                modifier = Modifier.size(38.dp).background(tokens.colors.accent.copy(alpha=.12f),RoundedCornerShape(13.dp)).padding(8.dp), contentScale = ContentScale.Fit)
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = tokens.colors.textMuted)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(38.dp).background(tokens.colors.accent.copy(alpha=.12f),RoundedCornerShape(13.dp)).padding(8.dp), tint = tokens.colors.accent)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.Medium)
+                fontWeight = FontWeight.SemiBold)
             if (!description.isNullOrBlank()) {
                 Text(description, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
             }

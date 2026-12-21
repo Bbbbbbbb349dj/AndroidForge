@@ -693,7 +693,7 @@ private fun OriginalPlayerHeader(
                     .padding(end = if (enhancedSettings.playerStatusOverlayEnabled) 36.dp else 12.dp),
             ) {
                 Column(
-                    modifier = Modifier.graphicsLayer { alpha = metadataAlpha },
+                    modifier = Modifier.graphicsLayer { alpha = metadataAlpha }.padding(start=6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     PlayerTitleArtwork(
@@ -732,27 +732,15 @@ private fun OriginalPlayerHeader(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = streamTitle,
-                            style = typeScale.labelSm.copy(
-                                fontSize = metrics.metadataSize,
-                                lineHeight = metrics.metadataSize * 1.25f,
-                            ),
-                            color = playerControlForeground.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = providerName,
-                            style = typeScale.labelSm.copy(
-                                fontSize = metrics.metadataSize,
-                                lineHeight = metrics.metadataSize * 1.25f,
-                                fontStyle = FontStyle.Italic,
-                            ),
-                            color = playerControlForeground.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (providerName.isNotBlank()) Text(
+                            text=providerName,
+                            modifier=Modifier.widthIn(max=112.dp).background(LocalPlayerControlAccent.current.copy(alpha=.22f), CircleShape).padding(horizontal=9.dp,vertical=3.dp),
+                            style=typeScale.labelSm.copy(fontSize=metrics.metadataSize,fontWeight=FontWeight.Bold),
+                            color=playerControlForeground,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        if (streamTitle.isNotBlank()) Text(
+                            text=streamTitle,modifier=Modifier.weight(1f),
+                            style=typeScale.labelSm.copy(fontSize=metrics.metadataSize,lineHeight=metrics.metadataSize*1.25f),
+                            color=playerControlForeground.copy(alpha=.85f),maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                 }
                 ParentalGuideOverlay(
@@ -1182,6 +1170,10 @@ internal fun PlayerSeekBar(
                     },
                     enabled = durationMs > 0L,
                     interactionSource = interactionSource,
+                    thumb = {
+                        val engaged = isPressed || isDragged
+                        Box(Modifier.size(4.dp,if(engaged) 24.dp else 16.dp).background(Color.White,CircleShape))
+                    },
                     track = { sliderState -> PlayerProgressTrack(sliderState, bufferedFraction, chapterMarks) },
                 )
             }

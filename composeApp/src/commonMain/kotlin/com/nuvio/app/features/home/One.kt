@@ -200,3 +200,47 @@ internal fun OneCatalogs(sections: List<HomeCatalogSection>, open: (HomeCatalogS
         }
     }
 }
+
+@Composable
+internal fun SavedSpotlight(saved: List<LibraryItem>, open: (LibraryItem)->Unit) {
+    val titles = remember(saved) { saved.distinctBy { it.type to it.id }.sortedByDescending { it.savedAtEpochMs } }
+    if (titles.isEmpty()) return
+    var index by rememberSaveable { mutableIntStateOf(0) }
+    val current = titles[index % titles.size]
+    val color = MaterialTheme.colorScheme.primary
+    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("From your library",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            Text("${titles.size} saved",style=MaterialTheme.typography.labelMedium,color=color)
+        }
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xff17151b)).clickable { open(current) }) {
+            AsyncImage(current.banner ?: current.landscapePoster ?: current.poster,null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha=.58f),Color.Black.copy(alpha=.88f)))))
+            Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(94.dp,141.dp).clip(RoundedCornerShape(12.dp))) {
+                    AsyncImage(current.poster ?: current.banner,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    OneBadge(current.toMetaPreview())
+                }
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text(current.name,color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(current.toMetaPreview().line(),color=Color.White.copy(alpha=.8f),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if(titles.size>1) TextButton(onClick={index=(index+(1 until titles.size).random())%titles.size},colors=ButtonDefaults.textButtonColors(contentColor=Color.White,containerColor=Color.White.copy(alpha=.15f))) {
+                        Icon(Icons.Rounded.Shuffle,null,Modifier.size(17.dp))
+                        Text("  Pick another")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SearchLens(types: List<String>, selected: String, choose: (String)->Unit) {
+    if(types.size<2) return
+    LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        (listOf("")+types).forEach { kind ->
+            item { FilterChip(selected=kind==selected,onClick={choose(kind)},shape=CircleShape,
+                label={Text(if(kind.isBlank()) "All results" else kind.replaceFirstChar { it.uppercase() })}) }
+        }
+    }
+}

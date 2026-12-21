@@ -2,6 +2,7 @@ package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -171,7 +172,7 @@ private fun EpisodeSelectionDialog(
     onDismissRequest: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    BatchDownloadWorkspace(title = plan.meta.name, step = "Batch download ·1 /2 · Select episodes", onDismissRequest = onDismissRequest) {
+    BatchDownloadWorkspace(title = plan.meta.name, step = "01 / 2   •   Choose episodes", onDismissRequest = onDismissRequest) {
         val downloadsUiState by remember {
             DownloadsRepository.ensureLoaded()
             DownloadsRepository.uiState
@@ -188,10 +189,17 @@ private fun EpisodeSelectionDialog(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(shape = RoundedCornerShape(16.dp), color = tokens.colors.accent.copy(alpha = 0.10f)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${plan.totalSelectedCount} episodes selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (!LocalBatchCompact.current) Text("Choose across seasons. Already saved or queued episodes are kept safe.", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+            val total = plan.episodesBySeason.values.sumOf { it.size }
+            Row(Modifier.fillMaxWidth().background(tokens.colors.accent.copy(alpha=.09f), RoundedCornerShape(20.dp)).padding(horizontal=14.dp,vertical=8.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                if(!LocalBatchCompact.current) Box(contentAlignment=Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator(progress={plan.totalSelectedCount.toFloat()/total.coerceAtLeast(1)},
+                        modifier=Modifier.size(54.dp),color=tokens.colors.accent,trackColor=tokens.colors.borderSubtle,strokeWidth=4.dp)
+                    Text(plan.totalSelectedCount.toString(),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("${plan.totalSelectedCount} of $total selected",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                    if(!LocalBatchCompact.current) Text("Saved and queued episodes are skipped.",style=MaterialTheme.typography.bodySmall,color=tokens.colors.textSecondary)
                 }
             }
             if (plan.availableSeasons.size > 1) {
@@ -312,6 +320,11 @@ private fun EpisodeSelectionDialog(
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            if(!LocalBatchCompact.current && !episode.thumbnail.isNullOrBlank()) {
+                                coil3.compose.AsyncImage(model=episode.thumbnail,contentDescription=null,
+                                    modifier=Modifier.size(68.dp,46.dp).clip(RoundedCornerShape(9.dp)),
+                                    contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                            }
                             Checkbox(
                                 checked = if (unavailable) true else isChecked,
                                 enabled = !unavailable,
@@ -409,7 +422,7 @@ private fun SourceSelectionDialog(
         "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound || it.status == EpisodePlanStatus.Loading }
         else -> episodes
     }
-    BatchDownloadWorkspace(title = plan.meta.name, step = "Batch download ·2 /2 · Review sources", onDismissRequest = onDismissRequest) {
+    BatchDownloadWorkspace(title = plan.meta.name, step = "02 / 2   •   Check sources", onDismissRequest = onDismissRequest) {
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -675,9 +688,14 @@ private fun EpisodeSourcePlanRow(
         localizedEpisodeLabel(season, episodeNumber, episodeTitle)
     } ?: episodeTitle
 
+    val statusTint = when (item.status) {
+        EpisodePlanStatus.Ready -> tokens.colors.accent
+        EpisodePlanStatus.NoSourceFound -> tokens.colors.danger
+        else -> tokens.colors.textSecondary
+    }
     if (LocalBatchCompact.current) {
         Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(NuvioTokens.Radius.md),
-            color = tokens.colors.surfaceCard, border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
+            color = statusTint.copy(alpha=.09f), border = BorderStroke(1.dp, statusTint.copy(alpha=.3f))) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(displayText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -702,8 +720,8 @@ private fun EpisodeSourcePlanRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(NuvioTokens.Radius.md),
-        color = tokens.colors.surfaceCard,
-        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
+        color = statusTint.copy(alpha=.09f),
+        border = BorderStroke(1.dp, statusTint.copy(alpha=.3f)),
     ) {
         Column(
             modifier = Modifier

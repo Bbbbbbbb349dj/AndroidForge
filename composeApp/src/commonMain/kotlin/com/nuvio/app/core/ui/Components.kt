@@ -187,11 +187,13 @@ private fun OriginalNuvioSurfaceCard(
         modifier = modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.card),
         color = tokens.colors.surface,
         shape = tokens.shapes.card,
+        border = androidx.compose.foundation.BorderStroke(1.dp,tokens.colors.borderSubtle),
         tonalElevation = tonalElevation.dp,
         shadowElevation = tokens.elevation.flat,
     ) {
         Column(
-            modifier = Modifier.padding(tokens.spacing.cardPadding),
+            modifier = Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(tokens.colors.accent.copy(alpha=.065f),Color.Transparent))).padding(tokens.spacing.cardPadding),
             content = content,
         )
     }
@@ -300,13 +302,11 @@ private fun OriginalNuvioSectionLabel(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    Text(
-        text = text,
-        modifier = modifier,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.nuvio.colors.textMuted,
-        fontWeight = FontWeight.Bold,
-    )
+    val colors = MaterialTheme.nuvio.colors
+    Row(modifier=modifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.width(4.dp).height(14.dp).background(colors.accent,androidx.compose.foundation.shape.CircleShape))
+        Text(text,style=MaterialTheme.typography.labelLarge,color=colors.textPrimary,fontWeight=FontWeight.Bold)
+    }
 }
 
 @Composable
@@ -341,7 +341,7 @@ fun NuvioIconActionButton(
     IconButton(
         modifier = modifier
             .background(
-                color = tokens.colors.background.copy(alpha = 0.001f),
+                color = tokens.colors.accent.copy(alpha = .10f),
                 shape = tokens.shapes.avatar,
             ),
         onClick = onClick,
@@ -393,7 +393,7 @@ private fun OriginalNuvioPrimaryButton(
     onClick: () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
-    val shape = tokens.shapes.button
+    val shape = androidx.compose.foundation.shape.CircleShape
     val palette = MaterialTheme.themePalette
     val containerBrush = if (enabled) {
         palette.accentBrush()
@@ -480,7 +480,7 @@ fun OriginalNuvioInputField(
         trailingIcon = trailingContent,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = tokens.colors.borderFocus,
-            unfocusedBorderColor = tokens.colors.borderDefault,
+            unfocusedBorderColor = tokens.colors.borderSubtle,
             focusedContainerColor = containerColor,
             unfocusedContainerColor = containerColor,
             cursorColor = tokens.colors.accent,

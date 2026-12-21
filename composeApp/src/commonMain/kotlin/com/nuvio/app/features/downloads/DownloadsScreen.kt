@@ -429,12 +429,20 @@ private fun LazyListScope.downloadsRootContent(
 
     item(key = "summary") {
         val titleCount = items.distinctBy { it.parentMetaId }.size
-        SummaryText(
-            listOf(
-                pluralStringResource(Res.plurals.downloads_titles, titleCount, titleCount),
-                formatBytes(items.sumOf { it.sizeOnDiskBytes }),
-            ),
-        )
+        val colors = MaterialTheme.nuvio.colors
+        val finished = items.count { it.status==DownloadStatus.Completed }
+        Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.accent.copy(alpha=.17f),colors.surfaceCard)),RoundedCornerShape(24.dp))
+            .padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(formatBytes(items.sumOf { it.sizeOnDiskBytes }),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+                    Text(pluralStringResource(Res.plurals.downloads_titles,titleCount,titleCount),color=colors.textSecondary)
+                }
+                Text("$finished / ${items.size} saved",color=colors.accent,style=MaterialTheme.typography.labelLarge)
+            }
+            LinearProgressIndicator(progress={finished.toFloat()/items.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth(),color=colors.accent)
+        }
     }
 
     if (activeItems.isNotEmpty()) {

@@ -859,9 +859,11 @@ fun LibraryScreen(
                     }
 
                     else -> {
-                        // On-screen LibrarySavedControls replaced by the Library-only Sort & Filter FAB.
-                        when (effectiveLayoutForSaved) {
-                            LibraryLayoutMode.HORIZONTAL -> {
+                        if (savedSearchQuery.isBlank() && onPosterClick != null && sortedSections.isNotEmpty()) {
+                            item(key="one_saved_spotlight") {
+                                com.nuvio.app.features.home.SavedSpotlight(sortedSections.flatMap { it.items },onPosterClick)
+                            }
+                        }
                                 if (uiState.sourceMode == LibrarySourceMode.LOCAL &&
                                     selectedLocalCategoryKey == LOCAL_LIBRARY_ALL_TAB_KEY && savedSearchQuery.isBlank()) {
                                     val collections = sortedSections.filter { LocalLibraryCategory.fromKey(it.type) != null && it.items.isNotEmpty() }
@@ -873,6 +875,9 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
+                        // On-screen LibrarySavedControls replaced by the Library-only Sort & Filter FAB.
+                        when (effectiveLayoutForSaved) {
+                            LibraryLayoutMode.HORIZONTAL -> {
                                 libraryEnhancedSections(
                                     content = enhancedLibraryContent,
                                     onPosterClick = onPosterClick,

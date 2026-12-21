@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Typography
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -116,8 +117,9 @@ private val NuvioTypography: Typography
         ),
         titleLarge = TextStyle(
             fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.titleSm,
-            lineHeight = NuvioTokens.LineHeight.materialTitleLarge,
+            fontSize = 20.sp,
+            lineHeight = 25.sp,
+            letterSpacing = (-.45).sp,
             fontWeight = FontWeight.SemiBold,
         ),
         titleMedium = TextStyle(

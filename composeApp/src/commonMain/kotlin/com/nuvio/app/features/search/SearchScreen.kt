@@ -432,7 +432,15 @@ fun SearchScreen(
 
             // Search spans every searchable catalog, independent of Discover's type.
 
-            val searchResultSections = uiState.sections
+            val allSections = uiState.sections
+            val types = remember(allSections) { allSections.flatMap { it.items }.map { it.type }.filter { it.isNotBlank() }.distinct() }
+            var chosenType by remember(query) { mutableStateOf("") }
+            val activeType = chosenType.takeIf { it in types && types.size > 1 }.orEmpty()
+            val searchResultSections = remember(allSections,activeType) {
+                if(activeType.isEmpty()) allSections else allSections.map { section ->
+                    section.copy(items=section.items.filter { it.type==activeType })
+                }.filter { it.items.isNotEmpty() }
+            }
             NuvioScreen(
                 horizontalPadding = 0.dp,
                 topPadding = 0.dp,
@@ -531,6 +539,9 @@ fun SearchScreen(
                         }
 
                         else -> {
+                            item(key="one_type_filters") {
+                                com.nuvio.app.features.home.SearchLens(types,activeType) { chosenType=it }
+                            }
                             item(key="one_matches") {
                                 OnePicks(searchResultSections.flatMap { it.items },onPosterClick,onPosterLongClick,"Top matches")
                             }
