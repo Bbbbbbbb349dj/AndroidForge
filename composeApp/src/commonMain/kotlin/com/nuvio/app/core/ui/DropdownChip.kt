@@ -74,8 +74,8 @@ fun OriginalNuvioDropdownChip(
 
     Row(
         modifier = modifier
-            .clip(tokens.shapes.compactCard)
-            .background(tokens.colors.surface)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(tokens.colors.surfaceCard)
             .then(
                 if (enabled) {
                     Modifier.clickable { isSheetVisible = true }
@@ -90,7 +90,7 @@ fun OriginalNuvioDropdownChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
+            color = if (enabled) tokens.colors.textPrimary else tokens.colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
@@ -99,7 +99,7 @@ fun OriginalNuvioDropdownChip(
             imageVector = Icons.Rounded.KeyboardArrowDown,
             contentDescription = null,
             modifier = Modifier.size(NuvioTokens.Icon.sm + NuvioTokens.Space.s2),
-            tint = if (enabled) tokens.colors.textMuted else tokens.colors.borderDefault,
+            tint = if (enabled) tokens.colors.accent else tokens.colors.textMuted,
         )
     }
 

@@ -436,7 +436,7 @@ private fun LazyListScope.downloadsRootContent(
             .padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(formatBytes(items.sumOf { it.sizeOnDiskBytes }),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+                    Text(formatBytes(items.sumOf { it.sizeOnDiskBytes }),color=colors.textPrimary,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
                     Text(pluralStringResource(Res.plurals.downloads_titles,titleCount,titleCount),color=colors.textSecondary)
                 }
                 Text("$finished / ${items.size} saved",color=colors.accent,style=MaterialTheme.typography.labelLarge)
@@ -574,7 +574,7 @@ private fun DownloadBatchOverview(episodes: List<DownloadItem>) {
     Surface(shape = RoundedCornerShape(20.dp), color = tokens.colors.surfaceCard,
         border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("$completed / ${episodes.size} episodes saved", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("$completed / ${episodes.size} episodes saved", color=tokens.colors.textPrimary,style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (episodes.size in 1..48) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                     episodes.forEach { episode ->
@@ -858,7 +858,7 @@ private fun LocalFoldersToolbar(
                 val selected = viewFilter == key
                 Surface(
                     shape = RoundedCornerShape(NuvioTokens.Radius.full),
-                    color = if (selected) tokens.colors.accent.copy(alpha = 0.2f) else tokens.colors.surfaceCard,
+                    color = if (selected) tokens.colors.accent else tokens.colors.surfaceCard,
                     border = BorderStroke(
                         width = 1.dp,
                         color = if (selected) tokens.colors.accent else tokens.colors.borderSubtle,
@@ -869,8 +869,8 @@ private fun LocalFoldersToolbar(
                         text = label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) tokens.colors.accent else tokens.colors.textSecondary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        color = if (selected) tokens.colors.onAccent else tokens.colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
                     )
                 }
             }

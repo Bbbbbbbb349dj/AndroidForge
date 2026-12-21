@@ -38,8 +38,8 @@ data class ThemeColorPalette(
     val backgroundCard: Color = Color(0xFF242424),
     val isLight: Boolean = false,
     val textPrimary: Color = Color(0xFFF5F7F8),
-    val textSecondary: Color = Color(0xFFB8BEC5),
-    val textMuted: Color = Color(0xFF969CA3),
+    val textSecondary: Color = Color(0xFFCFD3DF),
+    val textMuted: Color = Color(0xFFB5BACA),
     val borderDefault: Color = Color(0xFF252A2A),
     val borderStrong: Color = Color(0xFF3A4040),
     val errorColor: Color = Color(0xFFE36A8A),
@@ -261,15 +261,17 @@ object ThemeColors {
     )
 
     val Sunset = ThemeColorPalette(
-        secondary = Color(0xFFF97316),
-        secondaryVariant = Color(0xFFF43F5E),
+        secondary = Color(0xFFFFBC98),
+        secondaryVariant = Color(0xFFFF9CAE),
+        onSecondary = Color(0xFF27151A),
+        onSecondaryVariant = Color(0xFF27151A),
         accentGradient = listOf(Color(0xFFF43F5E), Color(0xFFFB7185), Color(0xFFF97316), Color(0xFFFB923C)),
         nativeAccentHex = "#F97316",
         focusRing = Color(0xFFFB7185),
         focusBackground = Color(0xFF402019),
-        background = Color(0xFF120C09),
-        backgroundElevated = Color(0xFF211713),
-        backgroundCard = Color(0xFF2D1E18),
+        background = Color(0xFF0C0D12),
+        backgroundElevated = Color(0xFF15161E),
+        backgroundCard = Color(0xFF20222D),
     )
 
     val Custom = ThemeColorPalette(

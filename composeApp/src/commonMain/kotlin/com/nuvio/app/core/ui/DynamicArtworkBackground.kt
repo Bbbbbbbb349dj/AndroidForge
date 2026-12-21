@@ -24,7 +24,7 @@ val LocalDynamicArtworkBackgroundActive = staticCompositionLocalOf { false }
 
 val LocalDynamicArtworkBackgroundColor = staticCompositionLocalOf<State<Color>?> { null }
 
-private const val DOMINANT_BLEND_FRACTION = 0.42f
+private const val DOMINANT_BLEND_FRACTION = 0.105f
 
 private const val COLOR_TRANSITION_MS = 600
 

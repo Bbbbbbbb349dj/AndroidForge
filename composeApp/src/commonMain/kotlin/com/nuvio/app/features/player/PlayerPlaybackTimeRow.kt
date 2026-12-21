@@ -1,6 +1,9 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,8 +28,8 @@ internal fun PlayerPlaybackTimeRow(snapshot: PlayerPlaybackSnapshot, positionMs:
             Text(
                 if (snapshot.durationMs > 0L) formatPlaybackRuntime(positionMs.coerceIn(0, snapshot.durationMs), snapshot.durationMs, remaining)
                 else "${formatPlaybackTime(positionMs)} / —",
-                color = playerControlForeground, style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.heightIn(min = 24.dp).wrapContentHeight().clickable(onClick = onToggle),
+                color = Color.White, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.background(Color.Black.copy(alpha=.65f),CircleShape).clickable(onClick=onToggle).padding(horizontal=12.dp,vertical=5.dp),
                 maxLines = 1,
             )
         }

@@ -354,7 +354,7 @@ internal fun LibraryCategoryNavBar(
             val (label, count) = labelAndCount
             val isSelected = selectedTabKey == key
             Column(
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (isSelected) tokens.colors.accent.copy(alpha=.17f) else tokens.colors.surfaceCard)
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (isSelected) tokens.colors.accent else tokens.colors.surfaceCard)
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onTabSelected(key) })
                     .heightIn(min = 44.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -363,10 +363,10 @@ internal fun LibraryCategoryNavBar(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(label, style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) tokens.colors.accent else tokens.colors.textMuted,
+                        color = if (isSelected) tokens.colors.onAccent else tokens.colors.textPrimary,
                         maxLines = 1)
                     if (count > 0 || isSelected) Text(count.toString(), style = MaterialTheme.typography.labelSmall,
-                        color = tokens.colors.textMuted)
+                        color = if(isSelected) tokens.colors.onAccent else tokens.colors.textSecondary)
                 }
             }
         }

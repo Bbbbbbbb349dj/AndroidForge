@@ -39,7 +39,7 @@ jobs:
       - name: Compile One screens
         run: |
           chmod +x gradlew
-          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.0.0 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :composeApp:compileAndroidMain --no-daemon --max-workers=2
+          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.0.1 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :composeApp:compileAndroidMain --no-daemon --max-workers=2
       - name: Assemble isolated test APK
         run: |
           export NUVIO_RELEASE_STORE_PASSWORD=$(openssl rand -hex 24)
@@ -47,15 +47,46 @@ jobs:
           export NUVIO_RELEASE_STORE_FILE="$RUNNER_TEMP/one.p12" NUVIO_RELEASE_KEY_ALIAS=one
           keytool -genkeypair -alias one -keyalg RSA -keystore "$NUVIO_RELEASE_STORE_FILE" -storepass:env NUVIO_RELEASE_STORE_PASSWORD -dname "CN=Nuvio One Test" -validity 3650
           chmod +x gradlew
-          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.0.0 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --max-workers=2
+          ./gradlew -Pnuvio.one=true -Pnuvio.app.versionName=1.0.1 -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -PreleaseMinifyEnabled=false :androidApp:assembleFullRelease --no-daemon --max-workers=2
           cp "$(find androidApp/build/outputs/apk/full/release -name '*.apk' -print -quit)" "Nuvio One.apk"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "Nuvio One.apk"
           "$BT/aapt" dump badging "Nuvio One.apk" > badging.txt
-          grep "^package: name='com.nuvio.one' versionCode='1' versionName='1.0.0'" badging.txt
+          grep "^package: name='com.nuvio.one' versionCode='2' versionName='1.0.1'" badging.txt
           grep "application-label:'Nuvio One'" badging.txt
           sha256sum "Nuvio One.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: Nuvio-One
           path: Nuvio One.apk
+  inspect:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nuvio-One
+      - name: Prepare virtual device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p captures
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 qa/one_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: One-Android-16
+          path: captures/

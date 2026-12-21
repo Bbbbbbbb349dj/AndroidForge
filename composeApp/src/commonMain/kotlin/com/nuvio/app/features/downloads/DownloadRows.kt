@@ -2,6 +2,10 @@ package com.nuvio.app.features.downloads
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -194,7 +198,11 @@ private fun DownloadRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .padding(vertical=4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(tokens.colors.surfaceCard)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(start=10.dp,end=4.dp,top=10.dp,bottom=10.dp),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -207,7 +215,7 @@ private fun DownloadRow(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
@@ -242,7 +250,7 @@ private fun TransferButton(
         } else {
             val isDownloading = item.status == DownloadStatus.Downloading
             val trackColor = tokens.colors.borderStrong
-            val strokeWidth = NuvioTokens.Space.s2
+            val strokeWidth = 3.dp
             val ringColor = if (isDownloading) Color.White else tokens.colors.textMuted
             val ringModifier = Modifier
                 .size(NuvioTokens.Space.s32)

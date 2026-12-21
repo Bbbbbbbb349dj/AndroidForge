@@ -93,7 +93,7 @@ internal fun PlayerTimelineDetails(
 ) {
     val typeScale = MaterialTheme.nuvioTypeScale
     val density = LocalDensity.current
-    val titleShadow = if (transparentTopTitle) Shadow(Color.Black, Offset(0f, 1.5f), 3f) else null
+    val titleShadow = Shadow(Color.Black, Offset(0f, 2f), 5f)
     // Screenshot-style title block, default player only (legacy uses
     // ProgressControls and does not call this). Order matches the
     // screenshot: large title, badge pills, then the meta line, with
@@ -136,7 +136,7 @@ internal fun PlayerTimelineDetails(
                         modifier = Modifier
                             .border(
                                 width = 1.dp,
-                                color = playerControlForeground.copy(alpha = 0.45f),
+                                color = LocalPlayerControlAccent.current.copy(alpha=.72f),
                                 shape = RoundedCornerShape(999.dp),
                             )
                             .then(if (transparentTopTitle) Modifier else Modifier.playerLiquidGlass(RoundedCornerShape(999.dp)))
@@ -272,6 +272,13 @@ internal fun PlayerTimeline(
                                     size = Size(size.width * (state.value / rangeEnd).coerceIn(0f, 1f), trackHeight),
                                     cornerRadius = radius,
                                 )
+                                if (durationMs>0 && size.width>0f) {
+                                    val radiusPx = if (isInteracting) 8.dp.toPx() else 5.dp.toPx()
+                                    val x = (size.width * (state.value / rangeEnd).coerceIn(0f,1f)).coerceIn(0f,size.width)
+                                    val centerPoint = Offset(x,size.height/2f)
+                                    drawCircle(Color.Black.copy(alpha=.55f),radiusPx+1.dp.toPx(),centerPoint)
+                                    drawCircle(Color.White,radiusPx,centerPoint)
+                                }
                                 val markWidth = PlayerChapterMarkWidth.toPx()
                                 chapterMarks.forEach { fraction ->
                                     drawRect(

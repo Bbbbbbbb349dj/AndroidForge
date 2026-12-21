@@ -82,7 +82,7 @@ internal fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = fals
             surface = palette.backgroundElevated,
             onSurface = palette.textPrimary,
             surfaceVariant = palette.backgroundCard,
-            onSurfaceVariant = palette.textMuted,
+            onSurfaceVariant = palette.textSecondary,
             outline = palette.borderDefault,
             outlineVariant = palette.borderDefault.copy(alpha = 0.6f),
             error = palette.errorColor,
@@ -276,8 +276,10 @@ fun NuvioTheme(
             typography = NuvioTypography,
             shapes = androidx.compose.material3.Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),
         ) {
-            SharedCardStylesProvider {
-                SkeletonAnimationProvider(content = content)
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colorScheme.onBackground) {
+                SharedCardStylesProvider {
+                    SkeletonAnimationProvider(content = content)
+                }
             }
         }
     }

@@ -198,7 +198,7 @@ private fun EpisodeSelectionDialog(
                     Text(plan.totalSelectedCount.toString(),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("${plan.totalSelectedCount} of $total selected",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                    Text("${plan.totalSelectedCount} of $total selected",color=tokens.colors.textPrimary,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
                     if(!LocalBatchCompact.current) Text("Saved and queued episodes are skipped.",style=MaterialTheme.typography.bodySmall,color=tokens.colors.textSecondary)
                 }
             }
@@ -427,7 +427,7 @@ private fun SourceSelectionDialog(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (LocalBatchCompact.current) Text("${progress.ready} ready · ${progress.pending} pending · ${progress.missing} missing", style = MaterialTheme.typography.bodySmall)
+            if (LocalBatchCompact.current) Text("${progress.ready} ready · ${progress.pending} pending · ${progress.missing} missing", color=tokens.colors.textPrimary,style = MaterialTheme.typography.bodySmall)
             else BatchWorkspaceCounts(progress.ready, progress.scanning, progress.waiting, progress.missing)
             if (!LocalBatchCompact.current) LinearProgressIndicator(
                 progress = { if (progress.total == 0) 0f else (progress.total - progress.pending).toFloat() / progress.total },

@@ -1,6 +1,10 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.*
@@ -52,16 +56,20 @@ internal fun PlayerBottomActionRow(
                     modifier = Modifier.width(64.dp).heightIn(min = 48.dp).semantics { contentDescription = action.description },
                     contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(3.dp)) {
                         val tint = action.tint ?: playerControlForeground
-                        if (action.painter != null) Icon(action.painter, null, Modifier.size(20.dp), tint)
-                        else action.icon?.let { Icon(it, null, Modifier.size(20.dp), tint) }
-                        Text(action.label ?: action.description, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.size(38.dp,28.dp).background(Color.Black.copy(alpha=.52f),CircleShape),contentAlignment=Alignment.Center) {
+                            if (action.painter != null) Icon(action.painter, null, Modifier.size(20.dp), tint)
+                            else action.icon?.let { Icon(it, null, Modifier.size(20.dp), tint) }
+                        }
+                        Text(action.label ?: action.description, color = Color.White, fontSize = 11.sp,
+                            style=MaterialTheme.typography.labelSmall.copy(shadow=androidx.compose.ui.graphics.Shadow(Color.Black,blurRadius=5f)),
+                            fontWeight=FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             Box {
-                IconButton(onClick = { menuOpen = true; onInteraction() }) {
+                IconButton(modifier=Modifier.background(Color.Black.copy(alpha=.5f),CircleShape),onClick = { menuOpen = true; onInteraction() }) {
                     Icon(Icons.Rounded.MoreVert, stringResource(Res.string.compose_player_more_actions), tint = playerControlForeground)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

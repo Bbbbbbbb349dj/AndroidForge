@@ -49,12 +49,28 @@ internal fun BoxScope.OneBadge(item: MetaPreview) {
     }
 }
 
-private fun MetaPreview.line() = listOfNotNull(imdbRating?.let { "★ $it" },releaseInfo?.take(4),
-    genres.take(2).joinToString(" / ").ifBlank { type }, runtime).joinToString("  ·  ")
+private fun MetaPreview.line(): String = listOfNotNull(
+    imdbRating?.trim()?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }?.let { "★ $it" },
+    releaseInfo?.let { Regex("[12][0-9]{3}").find(it)?.value },
+    genres.filter { it.isNotBlank() }.take(2).joinToString(" / ").ifBlank { type },
+    runtime?.takeIf { it.isNotBlank() }
+).filter { it.isNotBlank() }.joinToString("  ·  ")
+
+@Composable
+private fun OneFilter(label:String, selected:Boolean, choose:()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    FilterChip(selected=selected,onClick=choose,shape=CircleShape,
+        colors=FilterChipDefaults.filterChipColors(
+            containerColor=scheme.surfaceVariant,selectedContainerColor=scheme.primary,
+            labelColor=scheme.onSurface,selectedLabelColor=scheme.onPrimary),
+        border=null,
+        label={Text(label,color=if(selected) scheme.onPrimary else scheme.onSurface,
+            fontWeight=if(selected) FontWeight.Bold else FontWeight.Medium)})
+}
 
 @Composable
 internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, actions: ((MetaPreview)->Unit)?,
-    art: (String?)->Unit, classic: ()->Unit, resumeFor: (MetaPreview)->(() -> Unit)? = { null }) {
+    art: (String?)->Unit, classic: ()->Unit, search: (() -> Unit)?, resumeFor: (MetaPreview)->(() -> Unit)? = { null }) {
     val all = remember(source) { source.distinctBy { it.stableKey() }.take(24) }
     if (all.isEmpty()) return
     var genre by rememberSaveable { mutableStateOf("") }
@@ -69,12 +85,14 @@ internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, ac
     val resume = resumeFor(active)
     LaunchedEffect(active.poster,active.banner) { art(active.poster ?: active.banner) }
     val accent = MaterialTheme.colorScheme.primary
+    val ink = MaterialTheme.colorScheme.onBackground
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(vertical=14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().padding(start=20.dp,end=70.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text("nuvio",fontSize=26.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp)
+        Row(Modifier.fillMaxWidth().padding(start=20.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("nuvio",color=ink,fontSize=26.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp)
             Text(" one",fontSize=26.sp,fontWeight=FontWeight.Bold,color=accent,letterSpacing=(-1).sp)
             Spacer(Modifier.weight(1f))
-            IconButton(onClick={menu=true}) { Icon(Icons.Rounded.Tune,"Tune featured titles") }
+            IconButton(onClick={menu=true}) { Icon(Icons.Rounded.Tune,"Tune featured titles",tint=ink) }
+            if(search!=null) IconButton(onClick=search,modifier=Modifier.background(MaterialTheme.colorScheme.surfaceVariant,CircleShape)) { Icon(Icons.Rounded.Search,"Search",tint=ink) }
             DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                 (listOf("")+choices).forEach { g ->
                     DropdownMenuItem(text={Text(g.ifEmpty { "All titles" })},onClick={genre=g;menu=false;scope.launch { val n=all.count { g in it.genres }.takeIf { it>0 } ?: all.size; pager.scrollToPage(if(n==1) 0 else n*500) }})
@@ -109,7 +127,7 @@ internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, ac
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically) {
-            IconButton(enabled=count>1,onClick={scope.launch { pager.animateScrollToPage(midpoint+(pager.currentPage%count+(1 until count).random())%count) }}) { Icon(Icons.Rounded.Shuffle,"Surprise me") }
+            IconButton(enabled=count>1,onClick={scope.launch { pager.animateScrollToPage(midpoint+(pager.currentPage%count+(1 until count).random())%count) }}) { Icon(Icons.Rounded.Shuffle,"Surprise me",tint=ink) }
             Row(verticalAlignment=Alignment.CenterVertically) {
                 deck.forEachIndexed { i, _ ->
                     val selected=i==pager.currentPage%count
@@ -118,10 +136,10 @@ internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, ac
                     }
                 }
             }
-            IconButton(onClick={actions?.invoke(active)}) { Icon(Icons.Rounded.BookmarkBorder,"Library and title actions") }
+            IconButton(onClick={actions?.invoke(active)}) { Icon(Icons.Rounded.BookmarkBorder,"Library and title actions",tint=ink) }
         }
-        Text(active.name,Modifier.padding(horizontal=18.dp),fontSize=28.sp,lineHeight=31.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
-        Text(active.line(),Modifier.padding(12.dp),style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)
+        Text(active.name,Modifier.padding(horizontal=18.dp),color=ink,fontSize=28.sp,lineHeight=31.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
+        Text(active.line(),Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)
         Button(onClick={if(resume!=null) resume() else open?.invoke(active)},modifier=Modifier.heightIn(min=48.dp),shape=CircleShape) {
             Icon(if(resume!=null) Icons.Rounded.PlayArrow else Icons.Rounded.Info,null)
             Text(if(resume!=null)" Resume" else " View details",fontWeight=FontWeight.Bold)
@@ -131,7 +149,7 @@ internal fun OneDeck(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, ac
 
 @Composable
 internal fun OnePicks(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, actions: ((MetaPreview)->Unit)?,
-    title: String, reasons: Map<String,String> = emptyMap()) {
+    title: String, reasons: Map<String,String> = emptyMap(), spotlightOnly:Boolean=false) {
     val pool=remember(source){source.distinctBy { it.stableKey() }.take(180)}
     if(pool.isEmpty()) return
     var filter by rememberSaveable { mutableStateOf("") }
@@ -142,18 +160,18 @@ internal fun OnePicks(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, a
     val picks=groups[filter] ?: pool
     Column(Modifier.padding(horizontal=18.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-            if(picks.size>1) IconButton(onClick={start=(start+minOf(4,picks.size-1))%picks.size}) { Icon(Icons.Rounded.Shuffle,"Change picks") }
+            Text(title,Modifier.weight(1f),color=MaterialTheme.colorScheme.onBackground,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            if(picks.size>1) IconButton(onClick={start=(start+(1 until picks.size).random())%picks.size}) { Icon(Icons.Rounded.Shuffle,"Change picks",tint=MaterialTheme.colorScheme.onBackground) }
         }
         if(groups.isNotEmpty()) LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            (listOf("")+groups.keys).forEach { name -> item { FilterChip(selected=filter==name,onClick={filter=name;start=0},label={Text(name.ifBlank{"All"})},shape=CircleShape) } }
+            (listOf("")+groups.keys).forEach { name -> item { OneFilter(name.ifBlank{"All"},filter==name) { filter=name;start=0 } } }
         }
-        repeat(minOf(4,picks.size)) { i ->
+        repeat(minOf(if(spotlightOnly) 1 else 4,picks.size)) { i ->
             val p=picks[(start+i)%picks.size]
             val reason=reasons[recommendationKey(p.type,p.id)]
             if(i==0) Box(Modifier.fillMaxWidth().height(226.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).clickable { open?.invoke(p) }) {
                 AsyncImage(p.banner ?: p.landscapePoster ?: p.poster,p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.9f)))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.24f),Color.Black.copy(alpha=.86f),Color.Black.copy(alpha=.97f)))))
                 OneBadge(p)
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                     if(!reason.isNullOrBlank()) Text(reason,color=Color(0xFFFFCEAB),maxLines=2,fontSize=13.sp)
@@ -161,14 +179,15 @@ internal fun OnePicks(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, a
                     Text(p.line(),color=Color.White,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
                 IconButton(onClick={actions?.invoke(p)},modifier=Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha=.64f),CircleShape)){Icon(Icons.Rounded.MoreHoriz,"Title actions",tint=Color.White)}
-            } else Row(Modifier.fillMaxWidth().clickable { open?.invoke(p) },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            } else Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
+                .clickable { open?.invoke(p) }.padding(start=8.dp,top=8.dp,bottom=8.dp,end=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 AsyncImage(p.poster ?: p.banner,null,Modifier.size(52.dp,78.dp).clip(RoundedCornerShape(8.dp)),contentScale=ContentScale.Crop)
                 Column(Modifier.weight(1f)) {
-                    Text(p.name,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
-                    Text(p.line(),style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(p.name,color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(p.line(),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
                     if(!reason.isNullOrBlank()) Text(reason,color=MaterialTheme.colorScheme.primary,fontSize=12.sp,maxLines=2)
                 }
-                IconButton(onClick={actions?.invoke(p)}){Icon(Icons.Rounded.MoreHoriz,"Title actions")}
+                IconButton(onClick={actions?.invoke(p)}){Icon(Icons.Rounded.MoreHoriz,"Title actions",tint=MaterialTheme.colorScheme.onSurface)}
             }
         }
     }
@@ -178,7 +197,7 @@ internal fun OnePicks(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, a
 internal fun OneCatalogs(sections: List<HomeCatalogSection>, open: (HomeCatalogSection)->Unit) {
     val catalogs = sections.filter { it.items.isNotEmpty() }
     if (catalogs.isEmpty()) return
-    Text("Browse catalogues",Modifier.padding(horizontal=18.dp,vertical=12.dp),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+    Text("Browse catalogues",Modifier.padding(horizontal=18.dp,vertical=12.dp),color=MaterialTheme.colorScheme.onBackground,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
     LazyRow(contentPadding=PaddingValues(horizontal=18.dp), horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         items(catalogs.size) { index ->
             val section=catalogs[index]
@@ -194,7 +213,7 @@ internal fun OneCatalogs(sections: List<HomeCatalogSection>, open: (HomeCatalogS
                         },contentScale=ContentScale.Crop)
                     }
                 }
-                Text(section.title,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
+                Text(section.title,color=MaterialTheme.colorScheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
                 Text(section.addonName,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
             }
         }
@@ -210,7 +229,7 @@ internal fun SavedSpotlight(saved: List<LibraryItem>, open: (LibraryItem)->Unit)
     val color = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text("From your library",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            Text("From your library",Modifier.weight(1f),color=MaterialTheme.colorScheme.onBackground,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
             Text("${titles.size} saved",style=MaterialTheme.typography.labelMedium,color=color)
         }
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xff17151b)).clickable { open(current) }) {
@@ -239,8 +258,28 @@ internal fun SearchLens(types: List<String>, selected: String, choose: (String)-
     if(types.size<2) return
     LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         (listOf("")+types).forEach { kind ->
-            item { FilterChip(selected=kind==selected,onClick={choose(kind)},shape=CircleShape,
-                label={Text(if(kind.isBlank()) "All results" else kind.replaceFirstChar { it.uppercase() })}) }
+            item { OneFilter(if(kind.isBlank()) "All results" else kind.replaceFirstChar { it.uppercase() },kind==selected) { choose(kind) } }
         }
+    }
+}
+
+@Composable
+internal fun SearchLead(item: MetaPreview, open: ((MetaPreview)->Unit)?, actions: ((MetaPreview)->Unit)?) {
+    val scheme=MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp).clip(RoundedCornerShape(22.dp))
+        .background(Brush.horizontalGradient(listOf(scheme.surfaceVariant,scheme.surface)))
+        .clickable { open?.invoke(item) }.padding(12.dp),
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(92.dp,138.dp).clip(RoundedCornerShape(13.dp))) {
+            AsyncImage(item.poster ?: item.banner,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            OneBadge(item)
+        }
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Text("TOP MATCH",color=scheme.primary,letterSpacing=1.sp,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+            Text(item.name,color=scheme.onSurface,style=MaterialTheme.typography.titleLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text(item.line(),color=scheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+            if(!item.description.isNullOrBlank()) Text(item.description.orEmpty(),color=scheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+        }
+        if(actions!=null) IconButton(onClick={actions(item)}) { Icon(Icons.Rounded.MoreHoriz,"Title actions",tint=scheme.onSurface) }
     }
 }

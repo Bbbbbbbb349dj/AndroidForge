@@ -466,7 +466,8 @@ fun SearchScreen(
                         }
                     }
                     if (!isSearchFocused && discoverUiState.items.isNotEmpty()) item(key="one_discover") {
-                        OnePicks(discoverUiState.items, onPosterClick, onPosterLongClick, "Discover")
+                        OnePicks(discoverUiState.items, onPosterClick, onPosterLongClick,
+                            discoverUiState.selectedGenre?.takeIf { it.isNotBlank() } ?: "In the spotlight",spotlightOnly=true)
                     }
                     discoverContent(
                         state = discoverUiState,
@@ -543,7 +544,9 @@ fun SearchScreen(
                                 com.nuvio.app.features.home.SearchLens(types,activeType) { chosenType=it }
                             }
                             item(key="one_matches") {
-                                OnePicks(searchResultSections.flatMap { it.items },onPosterClick,onPosterLongClick,"Top matches")
+                                val matches=searchResultSections.flatMap { it.items }
+                                val lead=matches.firstOrNull { it.name.equals(query.trim(),true) } ?: matches.firstOrNull()
+                                if(lead!=null) com.nuvio.app.features.home.SearchLead(lead,onPosterClick,onPosterLongClick)
                             }
                             items(
                                 items = searchResultSections.withDuplicateSafeLazyKeys { section -> section.key },
@@ -692,10 +695,11 @@ internal fun SearchRecentRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(vertical=3.dp)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onSearchPress)
-            .padding(vertical = 2.dp)
             .background(
-                color = MaterialTheme.colorScheme.background,
+                color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(16.dp),
             )
             .padding(start = 2.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),

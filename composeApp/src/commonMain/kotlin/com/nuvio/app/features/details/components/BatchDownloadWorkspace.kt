@@ -33,7 +33,7 @@ internal fun BatchDownloadWorkspace(
 ) {
     val tokens = MaterialTheme.nuvio
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = tokens.colors.surfaceDialog) {
+        Surface(Modifier.fillMaxSize(), color = tokens.colors.surfaceDialog, contentColor=tokens.colors.textPrimary) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalBatchCompact provides (maxHeight < 500.dp)) {
             Column(
@@ -42,10 +42,10 @@ internal fun BatchDownloadWorkspace(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(step.uppercase(), style = MaterialTheme.typography.labelSmall, color = tokens.colors.accent, fontWeight = FontWeight.Bold)
+                        Text(step.uppercase(), style = MaterialTheme.typography.labelMedium, color = tokens.colors.accent, fontWeight = FontWeight.Bold)
                         Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton(onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close batch downloads") }
+                    IconButton(modifier=Modifier.background(tokens.colors.surfaceCard, RoundedCornerShape(50)),onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close batch downloads") }
                 }
                 if (step.contains("/")) Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     repeat(2) { i ->

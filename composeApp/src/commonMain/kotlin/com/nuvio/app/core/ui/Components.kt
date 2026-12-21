@@ -147,7 +147,7 @@ fun OriginalNuvioScreen(
     } else {
         tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
     }
-    CompositionLocalProvider(LocalNuvioScreenMetrics provides metrics) {
+    CompositionLocalProvider(LocalNuvioScreenMetrics provides metrics, androidx.compose.material3.LocalContentColor provides tokens.colors.textPrimary) {
         LazyColumn(
             state = listState,
             modifier = modifier

@@ -1238,7 +1238,7 @@ fun HomeScreen(
                                     },
                                 )
 
-                                !oneClassic && oneSource.isNotEmpty() -> OneDeck(oneSource, onPosterClick, onPosterLongClick, onActiveHeroArtworkChange, { oneClassic=true }) { featured ->
+                                !oneClassic && oneSource.isNotEmpty() -> OneDeck(oneSource, onPosterClick, onPosterLongClick, onActiveHeroArtworkChange, { oneClassic=true },onSearchClick) { featured ->
                                     val match = continueWatchingItems.firstOrNull { it.parentMetaId==featured.id && it.parentMetaType.equals(featured.type,true) }
                                     if (match!=null && onContinueWatchingClick!=null) ({ onContinueWatchingClick(match) }) else null
                                 }
@@ -1692,8 +1692,8 @@ fun HomeScreen(
             }
         }
 
-        if (oneClassic) Text("Nuvio One", Modifier.align(Alignment.TopStart).statusBarsPadding().clickable { oneClassic=false }.padding(16.dp))
-        if (onSearchClick != null) {
+        if (oneClassic) Text("Nuvio One", Modifier.align(Alignment.TopStart).statusBarsPadding().clickable { oneClassic=false }.padding(16.dp),color=MaterialTheme.colorScheme.onBackground)
+        if (onSearchClick != null && (oneClassic || !showHeroSlot || oneSource.isEmpty() || showHeroSkeleton)) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
