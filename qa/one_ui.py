@@ -71,7 +71,13 @@ for i,label in enumerate(['Search','Library','Downloads'],9):
     if tap(label):shot(str(i)+'-'+label)
 if not shell('pidof','com.nuvio.one').strip():raise RuntimeError('app not running')
 adb('push','one.mp4','/sdcard/Download/one.mp4')
-shell('am','start','-W','-n','com.nuvio.one/com.nuvio.app.LocalVideoPlayerActivity','-a','android.intent.action.VIEW','-d','file:///sdcard/Download/one.mp4','-t','video/mp4')
+shell('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/one.mp4')
+time.sleep(4)
+uri='content://media/external/video/media'
+rows=shell('content','query','--uri',uri,'--projection','_id:_display_name')
+match=re.search(r'_id=(\d+), _display_name=one.mp4',rows)
+video=uri+'/'+match[1] if match else 'content://com.android.externalstorage.documents/document/primary%3ADownload%2Fone.mp4'
+print(shell('am','start','-W','-n','com.nuvio.one/com.nuvio.app.LocalVideoPlayerActivity','-a','android.intent.action.VIEW','--grant-read-uri-permission','-d',video,'-t','video/mp4'))
 time.sleep(9)
 shot('12-playback')
 shell('input','tap',400,520)

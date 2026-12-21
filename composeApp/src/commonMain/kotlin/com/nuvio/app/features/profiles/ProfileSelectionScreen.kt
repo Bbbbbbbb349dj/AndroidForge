@@ -228,6 +228,8 @@ fun ProfileSelectionScreen(
                                 translationY = titleOffset.value
                             },
                     )
+                    Text("ONE",modifier=Modifier.padding(horizontal=6.dp).background(Color(0xFFFFC097),RoundedCornerShape(8.dp))
+                        .padding(horizontal=7.dp,vertical=4.dp),color=Color(0xFF26141D),fontSize=12.sp,letterSpacing=1.sp,fontWeight=FontWeight.Bold)
                     SupporterBadgeIfPresent(
                         height = if (isTabletLayout) 42.dp else 34.dp,
                         modifier = Modifier.graphicsLayer {

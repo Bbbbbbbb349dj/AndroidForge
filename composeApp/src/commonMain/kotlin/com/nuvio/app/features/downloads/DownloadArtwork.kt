@@ -41,6 +41,7 @@ internal fun DownloadPoster(
         item.customPosterUrl(pattern)
     }
     NuvioPosterCard(
+        oneItem = com.nuvio.app.features.home.MetaPreview(item.parentMetaId,item.parentMetaType,item.title),
         title = item.title,
         imageUrl = customPoster ?: originalPoster,
         fallbackImageUrl = originalPoster,

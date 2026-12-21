@@ -38,12 +38,12 @@ internal fun BatchDownloadWorkspace(
             CompositionLocalProvider(LocalBatchCompact provides (maxHeight < 500.dp)) {
             Column(
                 Modifier.testTag("batch-workspace").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(if(LocalBatchCompact.current) 4.dp else 12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(step.uppercase(), style = MaterialTheme.typography.labelMedium, color = tokens.colors.accent, fontWeight = FontWeight.Bold)
-                        Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = if(LocalBatchCompact.current) 1 else 2, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(modifier=Modifier.background(tokens.colors.surfaceCard, RoundedCornerShape(50)),onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close batch downloads") }
                 }

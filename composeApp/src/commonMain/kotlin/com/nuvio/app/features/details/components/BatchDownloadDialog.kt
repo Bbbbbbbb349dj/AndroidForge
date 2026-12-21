@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -187,10 +188,10 @@ private fun EpisodeSelectionDialog(
 
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(if(LocalBatchCompact.current) 3.dp else 10.dp),
         ) {
             val total = plan.episodesBySeason.values.sumOf { it.size }
-            Row(Modifier.fillMaxWidth().background(tokens.colors.accent.copy(alpha=.09f), RoundedCornerShape(20.dp)).padding(horizontal=14.dp,vertical=8.dp),
+            if (!LocalBatchCompact.current) Row(Modifier.fillMaxWidth().background(tokens.colors.accent.copy(alpha=.09f), RoundedCornerShape(20.dp)).padding(horizontal=14.dp,vertical=8.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                 if(!LocalBatchCompact.current) Box(contentAlignment=Alignment.Center) {
                     androidx.compose.material3.CircularProgressIndicator(progress={plan.totalSelectedCount.toFloat()/total.coerceAtLeast(1)},
@@ -236,7 +237,7 @@ private fun EpisodeSelectionDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
+                if (plan.availableSeasons.size == 1 && !LocalBatchCompact.current) Text(
                     text = currentSeasonLabel,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -244,10 +245,10 @@ private fun EpisodeSelectionDialog(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SelectionTextButton(Res.string.downloads_select_unwatched) {
                         BatchDownloadCoordinator.selectUnwatchedForSeason(
@@ -367,7 +368,7 @@ private fun EpisodeSelectionDialog(
                 stringResource(Res.string.downloads_episodes_selected, selectedCount)
             }
 
-            Text(
+            if (LocalBatchCompact.current || seasonsCount > 1) Text(
                 text = summaryText,
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textSecondary,
@@ -441,9 +442,9 @@ private fun SourceSelectionDialog(
                         label = { Text("${seasonLabel(season)} · $count ready") })
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${seasonLabel(currentSeason)} · ${episodes.size} episodes", style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textSecondary, modifier = Modifier.weight(1f))
+                    color = tokens.colors.textSecondary)
                 TextButton(onClick = { showSourceTools = !showSourceTools }) {
                     Text(if (showSourceTools) "Hide filters" else "Source filters")
                 }
@@ -501,9 +502,9 @@ private fun SourceSelectionDialog(
 
         Text(
             when {
-                progress.pending > 0 -> "${progress.total - progress.pending}/${progress.total} checked · Queue unlocks when every selected episode settles."
-                progress.missing > 0 -> "${progress.missing} episodes have no matching source. Queueing below includes ONLY the ${progress.ready} ready episodes."
-                else -> "${progress.ready} episodes ready · Each uses its own source link."
+                progress.pending > 0 -> "Checked ${progress.total - progress.pending} of ${progress.total} sources"
+                progress.missing > 0 -> "${progress.missing} without a source. Only ${progress.ready} ready episodes will download."
+                else -> "${progress.ready} episodes ready to download"
             }, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary,
         )
         DialogButtons {

@@ -1,6 +1,11 @@
 package com.nuvio.app.features.home.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -121,10 +126,12 @@ private fun CollectionFolderCard(
 
     Column(
         modifier = modifier.width(cardWidth),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         val shapeCorner = RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp)
         val imageUrl = collectionFolderCardImageUrl(folder)
+        Box(Modifier.fillMaxWidth().padding(horizontal=10.dp).height(5.dp)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha=.28f),RoundedCornerShape(topStart=12.dp,topEnd=12.dp)))
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -142,7 +149,7 @@ private fun CollectionFolderCard(
             ),
         ) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha=.18f), MaterialTheme.colorScheme.surface))),
                 contentAlignment = Alignment.Center,
             ) {
                 when {
@@ -187,6 +194,8 @@ private fun CollectionFolderCard(
         if (!folder.hideTitle) {
             Text(
                 text = folder.title,
+                modifier = Modifier.padding(top=7.dp),
+                fontWeight=FontWeight.SemiBold,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

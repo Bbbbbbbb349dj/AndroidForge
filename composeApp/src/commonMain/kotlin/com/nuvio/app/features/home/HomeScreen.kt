@@ -173,6 +173,7 @@ fun HomeScreen(
     animateCollectionGifs: Boolean = true,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
     onSearchClick: (() -> Unit)? = null,
+    onManageSources: () -> Unit = {},
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
@@ -1400,6 +1401,8 @@ fun HomeScreen(
                                         modifier = Modifier.padding(horizontal = 16.dp),
                                         title = stringResource(Res.string.home_empty_no_sources_title),
                                         message = stringResource(Res.string.home_empty_no_sources_message),
+                                        actionLabel = stringResource(Res.string.addon_title),
+                                        onActionClick = onManageSources,
                                     )
                                 }
                             }
@@ -1693,7 +1696,7 @@ fun HomeScreen(
         }
 
         if (oneClassic) Text("Nuvio One", Modifier.align(Alignment.TopStart).statusBarsPadding().clickable { oneClassic=false }.padding(16.dp),color=MaterialTheme.colorScheme.onBackground)
-        if (onSearchClick != null && (oneClassic || !showHeroSlot || oneSource.isEmpty() || showHeroSkeleton)) {
+        if (onSearchClick != null && oneClassic && showHeroSlot && oneSource.isNotEmpty()) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)

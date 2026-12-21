@@ -32,8 +32,11 @@ internal fun BoxScope.OneBadge(item: MetaPreview) {
         state.items.firstOrNull { it.id == item.id && it.type.equals(item.type,true) }?.localCategoriesInOrder().orEmpty()
     }
     if (tags.isEmpty()) return
-    Column(Modifier.align(Alignment.TopStart).padding(5.dp).clip(RoundedCornerShape(7.dp))
-        .background(Color(0xE6090A0D)).padding(horizontal=6.dp,vertical=3.dp)) {
+    BoxWithConstraints(Modifier.align(Alignment.TopStart)) {
+        val narrow = maxWidth < 108.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.35f
+        Column(Modifier.padding(if(narrow) 3.dp else 5.dp).clip(RoundedCornerShape(8.dp))
+            .background(Color(0xEC090A0D)).padding(horizontal=if(narrow) 4.dp else 7.dp,vertical=4.dp),
+            verticalArrangement=Arrangement.spacedBy(2.dp)) {
         tags.forEach { tag ->
             val tint = when(tag) {
                 LocalLibraryCategory.COMPLETED -> 0xFF99E7BB
@@ -44,7 +47,19 @@ internal fun BoxScope.OneBadge(item: MetaPreview) {
                 LocalLibraryCategory.SUBSCRIBED -> 0xFFDFBEFF
                 else -> 0xFFFFAD88
             }
-            Text(tag.label, color=Color(tint), fontWeight=FontWeight.Bold,fontSize=10.sp,lineHeight=13.sp)
+            if(narrow) {
+                val symbol = when(tag) {
+                    LocalLibraryCategory.COMPLETED -> Icons.Rounded.Check
+                    LocalLibraryCategory.PLAN_TO_WATCH -> Icons.Rounded.BookmarkBorder
+                    LocalLibraryCategory.ON_HOLD -> Icons.Rounded.Pause
+                    LocalLibraryCategory.DROPPED -> Icons.Rounded.Close
+                    LocalLibraryCategory.FAVOURITES -> Icons.Rounded.Favorite
+                    LocalLibraryCategory.SUBSCRIBED -> Icons.Rounded.Notifications
+                    else -> Icons.Rounded.PlayArrow
+                }
+                Icon(symbol,tag.label,Modifier.size(14.dp),tint=Color(tint))
+            } else Text(tag.label, color=Color(tint), fontWeight=FontWeight.Bold,fontSize=10.sp,lineHeight=13.sp)
+        }
         }
     }
 }
@@ -181,7 +196,10 @@ internal fun OnePicks(source: List<MetaPreview>, open: ((MetaPreview)->Unit)?, a
                 IconButton(onClick={actions?.invoke(p)},modifier=Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha=.64f),CircleShape)){Icon(Icons.Rounded.MoreHoriz,"Title actions",tint=Color.White)}
             } else Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
                 .clickable { open?.invoke(p) }.padding(start=8.dp,top=8.dp,bottom=8.dp,end=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                AsyncImage(p.poster ?: p.banner,null,Modifier.size(52.dp,78.dp).clip(RoundedCornerShape(8.dp)),contentScale=ContentScale.Crop)
+                Box(Modifier.size(56.dp,84.dp).clip(RoundedCornerShape(10.dp))) {
+                    AsyncImage(p.poster ?: p.banner,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    OneBadge(p)
+                }
                 Column(Modifier.weight(1f)) {
                     Text(p.name,color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text(p.line(),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)

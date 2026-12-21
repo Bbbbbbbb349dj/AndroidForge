@@ -763,12 +763,12 @@ private fun ContinueWatchingCard(
                         drawContent()
                         if (!showCardText) return@drawWithContent
 
-                        val startY = size.height * 0.45f
+                        val startY = size.height * 0.24f
                         val gradient = Brush.verticalGradient(
                             colorStops = arrayOf(
                                 0.0f to Color.Transparent,
-                                0.60f to backgroundColor.copy(alpha = 0.70f),
-                                1.0f to backgroundColor.copy(alpha = 0.95f),
+                                0.60f to Color.Black.copy(alpha = 0.65f),
+                                1.0f to Color.Black.copy(alpha = 0.94f),
                             ),
                             startY = startY,
                             endY = size.height,
@@ -864,8 +864,8 @@ private fun ContinueWatchingCard(
                     )
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(999.dp))
-                    .height(cardMetrics.progressHeight)
-                    .background(Color.Black.copy(alpha = 0.30f)),
+                    .height(cardMetrics.progressHeight.coerceAtLeast(4.dp))
+                    .background(Color.White.copy(alpha = 0.24f)),
             ) {
                 Box(
                     modifier = Modifier

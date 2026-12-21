@@ -207,6 +207,7 @@ internal fun AppTabHost(
                     val homeDynamicBackground by ThemeSettingsRepository.dynamicArtworkBackgroundEnabled.collectAsStateWithLifecycle()
                     OpaqueAppSurfaces(enabled = homeDynamicBackground) {
                         HomeScreen(
+                            onManageSources = actions.onAddonsSettingsClick,
                             modifier = Modifier.fillMaxSize(),
                             animateCollectionGifs = state.animateHomeCollectionGifs,
                             scrollToTopRequests = requests.homeScrollToTopRequests,
