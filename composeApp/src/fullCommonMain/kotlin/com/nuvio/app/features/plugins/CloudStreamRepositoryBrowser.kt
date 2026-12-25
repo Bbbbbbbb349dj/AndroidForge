@@ -89,7 +89,7 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
         }.sortedBy { it.metadata.name.lowercase() }
     }
     val repositories = remember(state.repositories, repositoryQuery) {
-        state.repositories.filter { it.manifest.name.contains(repositoryQuery.trim(), true) ||
+        state.repositories.distinctBy { it.manifest.sourceUrl }.filter { it.manifest.name.contains(repositoryQuery.trim(), true) ||
             it.manifest.description.orEmpty().contains(repositoryQuery.trim(), true) }
     }
     val listState = rememberLazyListState()
@@ -170,7 +170,7 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                         }
                     }
                     if (repositoryUrl == null && !installedOnly) {
-                        items(repositories, key = { it.manifest.sourceUrl }) { repository ->
+                        items(repositories, key = { "repository:${it.manifest.sourceUrl}" }) { repository ->
                             val entries = state.plugins.filter { it.metadata.repositoryManifestUrl == repository.manifest.sourceUrl }
                             Row(Modifier.fillMaxWidth().clickable { repositoryUrl = repository.manifest.sourceUrl }.padding(vertical = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
