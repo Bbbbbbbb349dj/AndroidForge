@@ -165,7 +165,8 @@ actual object CloudStreamRepository {
                 onSuccess = { (repository, plugins) ->
                     _uiState.update { current ->
                         current.copy(
-                            repositories = current.repositories + CloudStreamRepositoryItem(repository),
+                            repositories = (current.repositories + CloudStreamRepositoryItem(repository))
+                                .distinctBy { it.manifest.sourceUrl },
                             plugins = (current.plugins + plugins.map(::newPluginItem))
                                 .distinctBy { it.metadata.id.value }
                                 .sortedBy { it.metadata.name.lowercase() },
@@ -915,8 +916,10 @@ actual object CloudStreamRepository {
                 ),
                 enabled = repository.enabled,
             )
+        }.groupBy { it.manifest.sourceUrl }.values.map { duplicates ->
+            duplicates.first().copy(enabled = duplicates.all { it.enabled })
         }
-        val disabledRepoUrls = stored.repositories.filterNot { it.enabled }.map { it.manifestUrl }.toSet()
+        val disabledRepoUrls = repositories.filterNot { it.enabled }.map { it.manifest.sourceUrl }.toSet()
         val plugins = stored.plugins.map { plugin ->
             val metadata = plugin.toMetadata()
             val legacyStorageKey = CloudStreamPluginId(plugin.repositoryManifestUrl, plugin.internalName).storageKey
@@ -927,7 +930,8 @@ actual object CloudStreamRepository {
                         CloudStreamPlatformStorage.migratePackage(legacyStorageKey, storageKey))
                 )
             val compatibility = resolveCompatibility(metadata)
-            val isRepoEnabled = plugin.repositoryManifestUrl !in disabledRepoUrls
+            val isRepoEnabled = runCatching { normalizeCloudStreamRepositoryUrl(plugin.repositoryManifestUrl) }
+                .getOrDefault(plugin.repositoryManifestUrl) !in disabledRepoUrls
             CloudStreamPluginItem(
                 metadata = metadata,
                 compatibility = compatibility,
