@@ -1,0 +1,74 @@
+name: Compile Player330 368
+on:
+  push:
+    branches: [chatgpt/player330-368-cloudstream-fix]
+    paths: [.github/workflows/check-player330-368.yml]
+permissions:
+  contents: read
+concurrency:
+  group: player330-compile368
+  cancel-in-progress: false
+jobs:
+  apk:
+    name: Check release compilation
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      APK_NAME: Nuvio-Player330-v1.66-full-arm64-v8a-release.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Cache Gradle and Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+            nuvio-enhanced-${{ runner.os }}-
+      - name: Configure build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 368
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.66
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          if [[ ! -d "$ANDROID_HOME/cmake/3.22.1" ]]; then
+            "$SDKM" 'cmake;3.22.1'
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android
+          mkdir -p "$HOME/.cargo/bin"
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            curl -fsSL 'https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz' \
+              | tar -xz -C "$HOME/.cargo/bin" cargo-ndk \
+              || cargo install cargo-ndk --locked
+          fi
+      - name: Compile full ARM64 release sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a \
+            -Pnuvio.player330Apk=true -PreleaseMinifyEnabled=false :androidApp:compileFullReleaseKotlin \
+            --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player330-build.log"
