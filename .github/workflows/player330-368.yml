@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   apk:
-    name: Build368 signed ARM64 candidate
+    name: Sign and verify Player330 368 ARM64 bf8c122
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
