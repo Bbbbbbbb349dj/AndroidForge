@@ -476,13 +476,14 @@ internal actual object LocalFolderVideosPlatform {
         items.map { item ->
             val mediaType = if (item.isSeries) "series" else "movie"
             managedMatch(item)?.let { original ->
-                val record = OfflineMetadataRepository[original.parentMetaId]?.takeIf { it.showId == original.parentMetaId && it.type.equals(original.parentMetaType,true) }
+                val oldRecord = OfflineMetadataRepository[original.parentMetaId]
+                val record = oldRecord?.takeIf { it.showId == original.parentMetaId && it.type.equals(original.parentMetaType,true) && normalizedLocalTitle(it.title)==normalizedLocalTitle(original.title) }
                 val video = record?.videos?.singleOrNull { it.season == original.seasonNumber && it.episode == original.episodeNumber }
                 return@map item.copy(title=original.title, resolvedMetaId=original.parentMetaId,
                     isSeries=original.isEpisode, seasonNumber=original.seasonNumber,episodeNumber=original.episodeNumber,
                     seriesKey=if(original.isEpisode)original.parentMetaId else null,
-                    episodeTitle=original.episodeTitle,posterUrl=record?.poster ?: original.poster,
-                    backgroundUrl=record?.background ?: original.background,
+                    episodeTitle=original.episodeTitle,posterUrl=record?.poster ?: original.poster.takeIf { oldRecord == null },
+                    backgroundUrl=record?.background ?: original.background.takeIf { oldRecord == null },
                     episodeThumbnailUrl=video?.thumbnail ?: record?.background ?: record?.poster)
             }
             val keySlug = identity(item)

@@ -131,7 +131,8 @@ fun DownloadsScreen(
                     com.nuvio.app.features.details.MetaDetailsRepository.fetch(show.parentMetaType, id, cacheResult=false, useCache=false)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            if (details == null || details.id != id || !details.type.equals(show.parentMetaType,true)) continue
+            if (details == null || details.id != id || !details.type.equals(show.parentMetaType,true) ||
+                normalizedLocalTitle(details.name) != normalizedLocalTitle(show.title)) continue
             if (profile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) break
             if (details.poster.isNullOrBlank()) continue
             OfflineMetadataRepository.merge(details)
@@ -144,6 +145,9 @@ fun DownloadsScreen(
             val meta = OfflineMetadataRepository[item.parentMetaId]?.takeIf {
                 it.showId == item.parentMetaId && it.type.equals(item.parentMetaType,true)
             } ?: return@map item.withMediaCorrection()
+            if (normalizedLocalTitle(meta.title) != normalizedLocalTitle(item.title)) {
+                return@map item.copy(poster=null,background=null,episodeThumbnail=null).withMediaCorrection()
+            }
             val episode = if (!item.isEpisode) null else meta.videos.firstOrNull {
                 it.id == item.videoId && it.season == item.seasonNumber && it.episode == item.episodeNumber
             } ?: meta.videos.singleOrNull { it.season == item.seasonNumber && it.episode == item.episodeNumber }
@@ -179,6 +183,10 @@ fun DownloadsScreen(
         selectedLocalSeriesKey?.let { key -> localSeriesGroups.firstOrNull { it.key == key } }
     }
     val playLocalVideo: (LocalVideoFileItem) -> Unit = { video ->
+        // Metadata can improve while the local URI and its progress identity remain unchanged.
+        val previousProgress = watchProgressState.progressForVideo(video.syntheticVideoId,video.effectiveParentMetaId)
+            ?: watchProgressState.progressForVideo(video.syntheticVideoId)
+        val playbackParentId = previousProgress?.parentMetaId ?: video.effectiveParentMetaId
         val matchingSeries = if (video.isSeries) {
             localSeriesGroups.firstOrNull { grp ->
                 grp.key == (video.seriesKey ?: LocalMediaParser.canonicalSeriesKey(video.title)) ||
@@ -186,11 +194,11 @@ fun DownloadsScreen(
             }
         } else null
         if (matchingSeries != null) {
-            LocalEpisodePlaylistRegistry.registerFromItems(video.effectiveParentMetaId, matchingSeries.episodes)
+            LocalEpisodePlaylistRegistry.registerFromItems(playbackParentId, matchingSeries.episodes)
         }
         val resolvedEntry = matchingSeries?.let {
             LocalEpisodePlaylistRegistry.findEpisode(
-                parentMetaId = video.effectiveParentMetaId,
+                parentMetaId = playbackParentId,
                 activeSourceUrl = video.uri,
                 videoId = video.syntheticVideoId,
             )
@@ -208,7 +216,7 @@ fun DownloadsScreen(
             episodeTitle = video.episodeTitle,
             episodeThumbnail = video.episodeThumbnailUrl,
             contentType = if (video.isSeries) "series" else "movie",
-            parentMetaId = video.effectiveParentMetaId,
+            parentMetaId = playbackParentId,
             parentMetaType = if (video.isSeries) "series" else "movie",
             sidecarSubtitles = video.sidecarSubtitles,
         )
@@ -493,7 +501,7 @@ private fun LazyListScope.downloadsRootContent(
                 val progress = watchProgressState.progressForVideo(
                     videoId = movie.syntheticVideoId,
                     parentMetaId = movie.effectiveParentMetaId,
-                )
+                ) ?: watchProgressState.progressForVideo(movie.syntheticVideoId)
                 LocalMovieRow(
                     movie = movie,
                     progressFraction = progress?.progressFraction ?: 0f,
@@ -755,7 +763,7 @@ private fun LazyListScope.localSeriesShowContent(
             parentMetaId = ep.effectiveParentMetaId,
             seasonNumber = ep.seasonNumber,
             episodeNumber = ep.episodeNumber,
-        )?.isEffectivelyCompleted == true
+        )?.isEffectivelyCompleted == true || watchProgressState.progressForVideo(ep.syntheticVideoId)?.isEffectivelyCompleted == true
     }
 
     item(key = "local_series_summary") {
@@ -796,7 +804,7 @@ private fun LazyListScope.localSeriesShowContent(
                     parentMetaId = episode.effectiveParentMetaId,
                     seasonNumber = episode.seasonNumber,
                     episodeNumber = episode.episodeNumber,
-                )
+                ) ?: watchProgressState.progressForVideo(episode.syntheticVideoId)
                 LocalSeriesEpisodeRow(
                     episode = episode,
                     fallbackLandscapeUrl = series.backgroundUrl ?: series.posterUrl,
