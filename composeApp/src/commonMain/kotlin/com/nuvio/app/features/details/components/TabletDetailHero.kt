@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -326,8 +328,8 @@ fun OriginalTabletDetailHero(
                         letterSpacing = NuvioTokens.LetterSpacing.none,
                     ),
                     color = colorScheme.onBackground,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (showOverview) {

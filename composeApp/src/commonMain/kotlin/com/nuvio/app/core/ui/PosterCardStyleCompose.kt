@@ -10,3 +10,6 @@ internal fun rememberPosterCardStyleUiState(): PosterCardStyleUiState {
     if (shared != null) return shared.value
     return PosterCardStyleRepository.uiState.collectAsState().value
 }
+
+@Composable
+internal fun titleLineLimit(): Int = if (rememberPosterCardStyleUiState().titleWrapEnabled) 3 else 1

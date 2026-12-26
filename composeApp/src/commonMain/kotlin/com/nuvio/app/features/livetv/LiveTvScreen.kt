@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -997,15 +999,15 @@ private fun OriginalLiveTvChannelGridCell(
                 style = MaterialTheme.typography.labelLarge,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = currentProgramTitle.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textMuted,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -1391,16 +1393,16 @@ private fun OriginalLiveTvRecentChannelCard(
                     text = stringResource(Res.string.live_tv_last_watched_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = tokens.colors.textMuted,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = channel.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
                 LiveTvCategoryLine(categoryName = categoryName)
                 if (programs.isNotEmpty()) {
@@ -1515,8 +1517,8 @@ private fun LiveTvCategoryResultCard(
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = pluralStringResource(Res.plurals.live_tv_category_channel_count, channelCount, channelCount),
@@ -1610,8 +1612,8 @@ private fun OriginalLiveTvChannelCard(
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
                 LiveTvCategoryLine(categoryName = categoryName)
                 if (programs.isNotEmpty()) {
@@ -1664,8 +1666,8 @@ private fun LiveTvCategoryLine(categoryName: String) {
             text = categoryName,
             style = MaterialTheme.typography.bodySmall,
             color = tokens.colors.textMuted,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

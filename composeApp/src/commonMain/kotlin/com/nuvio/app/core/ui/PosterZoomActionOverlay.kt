@@ -297,8 +297,8 @@ fun NuvioPosterZoomActionOverlay(
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
                 )
                 if (!subtitle.isNullOrBlank()) {
@@ -455,8 +455,8 @@ fun NuvioPosterZoomActionOverlay(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = tokens.colors.textMuted,
                                 textAlign = TextAlign.Center,
-                                maxLines = Int.MAX_VALUE,
-                                overflow = TextOverflow.Clip,
+                                maxLines = titleLineLimit(),
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         NuvioPosterWatchedOverlay(

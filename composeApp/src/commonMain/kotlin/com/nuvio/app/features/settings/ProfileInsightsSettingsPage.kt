@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import com.nuvio.app.core.ui.background.appGlassBackdrop
@@ -1096,8 +1098,8 @@ private fun ProfileInsightCollectionSheet(
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(Res.string.profile_insights_collection_count, collection.items.size),
@@ -1236,8 +1238,8 @@ private fun ProfileInsightPosterTile(
             style = MaterialTheme.typography.labelLarge,
             color = tokens.colors.textPrimary,
             fontWeight = FontWeight.SemiBold,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = detailLine,

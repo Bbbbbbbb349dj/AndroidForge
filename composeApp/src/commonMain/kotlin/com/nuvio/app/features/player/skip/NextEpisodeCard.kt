@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -205,8 +207,8 @@ fun NextEpisodeCard(
                     ),
                     color = Color.White,
                     fontSize = 12.sp,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                     fontWeight = FontWeight.SemiBold,
                 )
                 val autoPlayStatus = when {
@@ -226,8 +228,8 @@ fun NextEpisodeCard(
                         text = autoPlayStatus,
                         color = Color.White.copy(alpha = 0.78f),
                         fontSize = 10.sp,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

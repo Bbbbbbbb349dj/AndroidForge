@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -584,8 +586,8 @@ private fun OriginalFolderListItem(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = summary,
@@ -1943,16 +1945,16 @@ private fun OriginalPickerOptionRow(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -2274,8 +2276,8 @@ private fun OriginalFolderTmdbSourceCard(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = titleLineLimit(),
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = stringResource(Res.string.source_tmdb),
@@ -2329,8 +2331,8 @@ private fun OriginalFolderTraktSourceCard(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = titleLineLimit(),
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = stringResource(Res.string.source_trakt),
@@ -2412,15 +2414,15 @@ private fun OriginalFolderCatalogSourceCard(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = matchingCatalog?.addonName ?: source.addonId,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 IconButton(

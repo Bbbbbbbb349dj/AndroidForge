@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -156,8 +158,8 @@ internal fun LiveTvEpgNowNext(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textSecondary,
                     fontWeight = FontWeight.Medium,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             LiveTvEpgProgressBar(
@@ -172,8 +174,8 @@ internal fun LiveTvEpgNowNext(
                 text = "${stringResource(Res.string.live_tv_epg_next)} ${formatLiveTvEpgTime(next.startMillis)} · ${next.title}",
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textMuted,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -247,8 +249,8 @@ fun LiveTvEpgGuideSheet(
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Surface(
@@ -384,8 +386,8 @@ private fun OriginalLiveTvEpgProgramRow(
                 style = MaterialTheme.typography.titleSmall,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             if (isLive) {
                 val minutesLeft = ((program.endMillis - nowMillis) / 60_000L).coerceAtLeast(1L).toInt()

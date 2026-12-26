@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -461,8 +463,8 @@ private fun OriginalLiveTvVodPosterCell(
             style = MaterialTheme.typography.labelLarge,
             color = tokens.colors.textPrimary,
             fontWeight = FontWeight.Medium,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
         item.year?.let { year ->
             Text(
@@ -680,8 +682,8 @@ private fun OriginalLiveTvEpisodeRow(
                     style = MaterialTheme.typography.labelLarge,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
                 episode.durationText?.let {
                     Text(text = it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)

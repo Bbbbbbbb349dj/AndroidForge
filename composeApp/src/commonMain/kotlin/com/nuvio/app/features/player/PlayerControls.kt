@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
@@ -42,7 +44,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.filled.Speed
@@ -724,8 +725,8 @@ private fun OriginalPlayerHeader(
                                 lineHeight = metrics.episodeInfoSize * 1.3f,
                             ),
                             color = playerControlForeground.copy(alpha = 0.9f),
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Row(
@@ -739,8 +740,8 @@ private fun OriginalPlayerHeader(
                                 lineHeight = metrics.metadataSize * 1.25f,
                             ),
                             color = playerControlForeground.copy(alpha = 0.7f),
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = providerName,
@@ -750,8 +751,8 @@ private fun OriginalPlayerHeader(
                                 fontStyle = FontStyle.Italic,
                             ),
                             color = playerControlForeground.copy(alpha = 0.7f),
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -1499,8 +1500,8 @@ internal fun PlayerActionPillButton(
             text = label,
             style = MaterialTheme.nuvioTypeScale.labelSm,
             color = tint,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
             softWrap = false,
         )
     }

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -163,8 +165,8 @@ fun MovieRecommendationCard(
                             text = preview.name,
                             color = Color.White,
                             fontSize = 10.sp,
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = titleLineLimit(),
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Medium,
                         )
                     }

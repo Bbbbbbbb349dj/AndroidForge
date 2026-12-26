@@ -1,5 +1,7 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -418,8 +420,8 @@ private fun PosterCaption(item: ActiveDownloadCard, progress: Float) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -437,8 +439,8 @@ private fun PosterCaption(item: ActiveDownloadCard, progress: Float) {
                 text = item.captionText(),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 color = captionColor,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

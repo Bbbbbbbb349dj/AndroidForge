@@ -19,6 +19,7 @@ private data class StoredPosterCardStylePreferences(
     val cornerRadiusDp: Int = DefaultPosterCardCornerRadiusDp,
     val catalogLandscapeModeEnabled: Boolean = false,
     val hideLabelsEnabled: Boolean = false,
+    val titleWrapEnabled: Boolean = false,
     val alwaysShowLandscapeClearlogo: Boolean = false,
 )
 
@@ -28,6 +29,7 @@ data class PosterCardStyleUiState(
     val cornerRadiusDp: Int = DefaultPosterCardCornerRadiusDp,
     val catalogLandscapeModeEnabled: Boolean = false,
     val hideLabelsEnabled: Boolean = false,
+    val titleWrapEnabled: Boolean = false,
     val alwaysShowLandscapeClearlogo: Boolean = false,
 )
 
@@ -85,6 +87,12 @@ object PosterCardStyleRepository {
         com.nuvio.app.features.home.HomeRepository.applyCurrentSettings()
     }
 
+    fun setTitleWrapEnabled(enabled: Boolean) {
+        ensureLoaded()
+        _uiState.value = _uiState.value.copy(titleWrapEnabled = enabled)
+        persist()
+    }
+
     fun setHideLabelsEnabled(enabled: Boolean) {
         ensureLoaded()
         if (_uiState.value.hideLabelsEnabled == enabled) return
@@ -132,6 +140,7 @@ object PosterCardStyleRepository {
                 cornerRadiusDp = cornerRadiusDp,
                 catalogLandscapeModeEnabled = stored.catalogLandscapeModeEnabled,
                 hideLabelsEnabled = stored.hideLabelsEnabled,
+                titleWrapEnabled = stored.titleWrapEnabled,
                 alwaysShowLandscapeClearlogo = stored.alwaysShowLandscapeClearlogo,
             )
         } else {
@@ -148,6 +157,7 @@ object PosterCardStyleRepository {
                     cornerRadiusDp = _uiState.value.cornerRadiusDp,
                     catalogLandscapeModeEnabled = _uiState.value.catalogLandscapeModeEnabled,
                     hideLabelsEnabled = _uiState.value.hideLabelsEnabled,
+                    titleWrapEnabled = _uiState.value.titleWrapEnabled,
                     alwaysShowLandscapeClearlogo = _uiState.value.alwaysShowLandscapeClearlogo,
                 ),
             ),

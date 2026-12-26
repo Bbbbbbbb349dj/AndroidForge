@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -666,7 +668,7 @@ private fun RatingSheetHeader(meta: MetaDetails) {
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = meta.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+            Text(text = meta.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
             formatMetaReleaseLineForDetails(meta)?.let {
                 Text(text = it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

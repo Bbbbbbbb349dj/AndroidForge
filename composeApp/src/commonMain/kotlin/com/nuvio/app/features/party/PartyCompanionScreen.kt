@@ -83,15 +83,15 @@ private fun OriginalLinkedChat(link: PartyCompanionLink) {
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = tokens.colors.textPrimary,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = if (link.reconnecting) stringResource(Res.string.party_reconnecting) else link.media.displayTitle(),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (link.reconnecting) tokens.colors.accent else tokens.colors.textMuted,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

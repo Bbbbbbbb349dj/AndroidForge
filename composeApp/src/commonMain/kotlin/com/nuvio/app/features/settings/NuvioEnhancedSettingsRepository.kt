@@ -53,6 +53,7 @@ internal data class NuvioEnhancedSettingsUiState(
     val nextEpisodeButtonEnabled: Boolean = true,
     val swipeSeekSensitivity: Float = 1.0f,
     val cloudStreamHomeLayout: CloudStreamHomeLayout = CloudStreamHomeLayout.ROWS,
+    val cloudStreamCatalogSeparateScreen: Boolean = false,
     val catppuccinAccent: CatppuccinAccent = CatppuccinAccent.MAUVE,
     val volumeBoostEnabled: Boolean = true,
     val maxVolumeBoostPercent: Int = 200,
@@ -228,6 +229,7 @@ private data class StoredNuvioEnhancedSettings(
     val nextEpisodeButtonEnabled: Boolean = true,
     val swipeSeekSensitivity: Float = 1.0f,
     val cloudStreamHomeLayout: CloudStreamHomeLayout = CloudStreamHomeLayout.ROWS,
+    val cloudStreamCatalogSeparateScreen: Boolean = false,
     val catppuccinAccent: CatppuccinAccent = CatppuccinAccent.MAUVE,
     val volumeBoostEnabled: Boolean = true,
     val maxVolumeBoostPercent: Int = 200,
@@ -561,6 +563,10 @@ internal object NuvioEnhancedSettingsRepository {
         copy(swipeSeekSensitivity = sensitivity.coerceIn(0.4f, 2.5f))
     }
 
+    fun setCloudStreamCatalogSeparateScreen(enabled: Boolean) = update {
+        copy(cloudStreamCatalogSeparateScreen = enabled)
+    }
+
     fun setCloudStreamHomeLayout(layout: CloudStreamHomeLayout) = update {
         copy(cloudStreamHomeLayout = layout)
     }
@@ -647,6 +653,7 @@ internal object NuvioEnhancedSettingsRepository {
             nextEpisodeButtonEnabled = stored.nextEpisodeButtonEnabled,
             swipeSeekSensitivity = stored.swipeSeekSensitivity.coerceIn(0.4f, 2.5f),
             cloudStreamHomeLayout = stored.cloudStreamHomeLayout,
+            cloudStreamCatalogSeparateScreen = stored.cloudStreamCatalogSeparateScreen,
             catppuccinAccent = stored.catppuccinAccent,
             volumeBoostEnabled = stored.volumeBoostEnabled,
             maxVolumeBoostPercent = stored.maxVolumeBoostPercent,

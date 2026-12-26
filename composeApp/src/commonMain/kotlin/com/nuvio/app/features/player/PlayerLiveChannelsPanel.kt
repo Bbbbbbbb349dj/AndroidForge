@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -227,8 +229,8 @@ fun PlayerLiveChannelsPanel(
                                     text = "${visibleChannels.size}/${channels.size}",
                                     color = colorScheme.onSurfaceVariant,
                                     fontSize = 12.sp,
-                                    maxLines = Int.MAX_VALUE,
-                                    overflow = TextOverflow.Clip,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             PlayerDialogButton(
@@ -601,8 +603,8 @@ private fun LiveChannelRow(
                     color = colorScheme.onSurface,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 if (isCurrent) {
@@ -626,8 +628,8 @@ private fun LiveChannelRow(
                     text = channel.group,
                     color = colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (currentProgram != null) {
@@ -636,8 +638,8 @@ private fun LiveChannelRow(
                     color = colorScheme.onSurface.copy(alpha = 0.85f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
                 LiveTvEpgProgressBar(
                     progress = currentProgram.progressAt(nowMillis),
@@ -653,8 +655,8 @@ private fun LiveChannelRow(
                     text = "${stringResource(Res.string.live_tv_epg_next)} ${formatLiveTvEpgTime(nextProgram.startMillis)} · ${nextProgram.title}",
                     color = colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

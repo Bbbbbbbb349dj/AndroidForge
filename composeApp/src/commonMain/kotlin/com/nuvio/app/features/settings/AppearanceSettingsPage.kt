@@ -332,6 +332,15 @@ internal fun LazyListScope.appearanceSettingsContent(
                     onCheckedChange = onShowCatalogAccentToggle,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                val posterStyle = com.nuvio.app.core.ui.rememberPosterCardStyleUiState()
+                SettingsSwitchRow(
+                    title = "Wrap titles",
+                    description = "Show titles on up to three lines. Off uses one line.",
+                    checked = posterStyle.titleWrapEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = com.nuvio.app.core.ui.PosterCardStyleRepository::setTitleWrapEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 val libraryControlsState by remember {
                     LibraryDisplaySettingsRepository.ensureLoaded()
                     LibraryDisplaySettingsRepository.uiState

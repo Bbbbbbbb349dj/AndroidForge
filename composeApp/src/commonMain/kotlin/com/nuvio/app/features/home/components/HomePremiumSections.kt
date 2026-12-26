@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -239,15 +241,15 @@ private fun HomeConciergeHeader(state: HomeConciergeUiState) {
             text = state.headlineType.localizedHeadline(),
             style = MaterialTheme.typography.headlineSmall,
             color = tokens.colors.textPrimary,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = stringResource(Res.string.home_concierge_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.colors.textMuted,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -330,8 +332,8 @@ private fun HomeConciergePrimaryCard(
                 text = card.title,
                 style = MaterialTheme.typography.titleLarge,
                 color = Color.White,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             card.subtitle?.let { subtitle ->
                 Text(
@@ -422,8 +424,8 @@ private fun HomeConciergeMiniCard(
                 text = card.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = tokens.colors.textPrimary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             card.subtitle?.let { subtitle ->
                 Text(
@@ -472,8 +474,8 @@ private fun HomeConciergeStatPill(stat: HomeConciergeStat) {
             text = stat.type.localizedStat(),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.colors.textMuted,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -665,15 +667,15 @@ private fun HomeSmartShelfComposerContent(
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = "Progress, library, catalog quality and taste clusters are composed into opt-in discovery rails.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textMuted,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         LazyRow(
@@ -760,8 +762,8 @@ private fun HomeSmartShelfCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = shelf.subtitle,
@@ -777,8 +779,8 @@ private fun HomeSmartShelfCard(
                     text = item.name,
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.84f),
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -848,8 +850,8 @@ private fun HomeReleaseRadarSectionContent(
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.colors.textPrimary,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Box(
                     modifier = Modifier
@@ -880,8 +882,8 @@ private fun HomeReleaseRadarSectionContent(
                 text = stringResource(Res.string.home_release_radar_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textMuted,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             if (showDigest) {
                 HomeReleaseRadarDigestRow(digest = digest)
@@ -979,8 +981,8 @@ private fun HomeReleaseRadarCard(
             text = item.title,
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.colors.textPrimary,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
         HomeReleaseSignalBadge(item = item)
         item.subtitle?.let { subtitle ->
@@ -1047,8 +1049,8 @@ private fun HomeReleaseRadarDigestPill(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = tokens.colors.textMuted,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1093,8 +1095,8 @@ private fun HomeReleaseSignalBadge(
             style = MaterialTheme.typography.labelSmall,
             color = tokens.colors.textMuted,
             fontWeight = FontWeight.SemiBold,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

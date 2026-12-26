@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import com.nuvio.app.features.details.seasonLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -457,8 +459,8 @@ private fun GroupHeader(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -728,8 +730,8 @@ private fun QueueRowDetails(item: DownloadItem, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
         val source = item.streamTitle.ifBlank { item.providerName }
         if (source.isNotBlank()) {
@@ -737,8 +739,8 @@ private fun QueueRowDetails(item: DownloadItem, modifier: Modifier = Modifier) {
                 text = source,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Row(
@@ -761,8 +763,8 @@ private fun QueueRowDetails(item: DownloadItem, modifier: Modifier = Modifier) {
                     DownloadStatus.Failed -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

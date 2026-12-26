@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +51,7 @@ internal fun DownloadActionSheet(
     onToggleTransfer: () -> Unit,
     onOpenDetails: () -> Unit,
     onDelete: () -> Unit,
+    onCorrect: () -> Unit = {},
 ) {
     if (item == null) return
     val tokens = MaterialTheme.nuvio
@@ -107,6 +110,11 @@ internal fun DownloadActionSheet(
                 onClick = { dismissAfter(onOpenDetails) },
             )
             NuvioBottomSheetActionRow(
+                icon = Icons.Rounded.Info,
+                title = "Correct title or poster",
+                onClick = { dismissAfter(onCorrect) },
+            )
+            NuvioBottomSheetActionRow(
                 icon = Icons.Rounded.DeleteOutline,
                 title = stringResource(Res.string.action_delete),
                 onClick = { dismissAfter(onDelete) },
@@ -137,16 +145,16 @@ private fun DownloadSheetHeader(
                 text = item.title,
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             item.episodeLabel()?.let { label ->
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textSecondary,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
@@ -156,8 +164,8 @@ private fun DownloadSheetHeader(
                 ).joinToString(DownloadTextSeparator),
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = tokens.colors.textMuted,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

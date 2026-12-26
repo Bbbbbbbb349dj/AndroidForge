@@ -40,13 +40,16 @@ internal fun DownloadPoster(
     val customPoster = remember(item.parentMetaId, item.parentMetaType, pattern) {
         item.customPosterUrl(pattern)
     }
-    NuvioPosterCard(
-        title = item.title,
-        imageUrl = originalPoster ?: customPoster,
-        fallbackImageUrl = customPoster,
-        modifier = modifier.width(NuvioTokens.Space.s48),
-        showTitleBelow = false,
-    )
+    CompactMediaPoster(if (MediaCorrections.get(item.correctionKey()) != null) item.poster else originalPoster ?: customPoster, item.title, modifier)
+}
+
+@Composable
+internal fun CompactMediaPoster(url: String?, title: String, modifier: Modifier = Modifier) {
+    val tokens=MaterialTheme.nuvio
+    Box(modifier.width(54.dp).aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)).background(tokens.colors.surfaceCard),contentAlignment=Alignment.Center) {
+        Icon(Icons.Rounded.Movie, null, modifier=Modifier.size(24.dp), tint=tokens.colors.textMuted)
+        if(!url.isNullOrBlank()) AsyncImage(model=url,contentDescription=title,modifier=Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+    }
 }
 
 @Composable
@@ -65,14 +68,15 @@ internal fun DownloadThumbnail(
             .background(tokens.colors.surfaceCard),
         contentAlignment = Alignment.Center,
     ) {
-        if (imageUrl == null) {
+        run {
             Icon(
                 imageVector = Icons.Rounded.Movie,
                 contentDescription = null,
                 tint = tokens.colors.textMuted,
                 modifier = Modifier.size(NuvioTokens.Icon.md),
             )
-        } else {
+        }
+        if (!imageUrl.isNullOrBlank()) {
             AsyncImage(
                 model = imageUrl,
                 contentDescription = null,

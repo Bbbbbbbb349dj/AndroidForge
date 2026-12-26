@@ -213,8 +213,8 @@ fun NuvioFloatingPrompt(
                                 text = title,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = tokens.colors.textPrimary,
-                                maxLines = Int.MAX_VALUE,
-                                overflow = TextOverflow.Clip,
+                                maxLines = titleLineLimit(),
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = subtitle,

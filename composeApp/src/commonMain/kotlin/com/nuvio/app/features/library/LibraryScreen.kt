@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import com.nuvio.app.core.ui.nuvio
 import androidx.compose.material.icons.rounded.CalendarMonth
 import com.nuvio.app.core.ui.background.isGlassUiActive
@@ -1344,7 +1346,7 @@ private fun LibrarySourceSwitch(
                 Column(Modifier.weight(1f).selectable(selected = selected, role = Role.Tab,
                     onClick = { onModeSelected(mode) }), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        Text(label, style = MaterialTheme.typography.titleSmall, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip,
+                        Text(label, style = MaterialTheme.typography.titleSmall, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis,
                             color = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted)
                     }
                     Box(Modifier.fillMaxWidth().height(2.dp)
@@ -1358,7 +1360,7 @@ private fun LibrarySourceSwitch(
                 horizontalArrangement = Arrangement.End) {
                 Text(if (selectedMode == LibraryViewMode.Saved) "Your titles" else "Cloud files",
                     modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                    color = tokens.colors.textMuted, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                    color = tokens.colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
                     content = trailingActions)
             }
@@ -1548,15 +1550,15 @@ private fun OriginalCloudLibraryRow(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = titleLineLimit(),
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = cloudLibrarySubtitle(item),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = cloudLibraryStatusLine(item),
@@ -1624,8 +1626,8 @@ private fun CloudLibraryFilePicker(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = titleLineLimit(),
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = stringResource(Res.string.cloud_library_file_picker_title),
@@ -2196,15 +2198,15 @@ private fun LibraryCalendarTopBar(
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (onRefresh != null) {
@@ -2268,8 +2270,8 @@ private fun LibraryCalendarFailureBanner(
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onRetry) {
@@ -2849,16 +2851,16 @@ private fun LibraryCalendarEventRow(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
                 event.subtitle?.let { subtitle ->
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
@@ -3806,7 +3808,7 @@ private fun LibraryCollectionOverview(sections: List<LibrarySection>, onOpen: (L
                         }
                     }
                     Text(localizedLibrarySectionTitle(section.type, section.displayTitle), style = MaterialTheme.typography.titleSmall,
-                        color = colors.textPrimary, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                        color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${section.items.size} titles", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                 }
             }

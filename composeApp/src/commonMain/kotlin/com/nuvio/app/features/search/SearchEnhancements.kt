@@ -262,8 +262,8 @@ internal fun SearchCloudStreamExtensionToggleRow(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = tokens.colors.textPrimary,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = when {
@@ -274,8 +274,8 @@ internal fun SearchCloudStreamExtensionToggleRow(
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.colors.textMuted,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -367,16 +367,16 @@ internal fun SearchAutocompleteSuggestionsCard(
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                         color = tokens.colors.textPrimary,
-                                        maxLines = Int.MAX_VALUE,
-                                        overflow = TextOverflow.Clip,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     item.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
                                         Text(
                                             text = sub,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = tokens.colors.textMuted,
-                                            maxLines = Int.MAX_VALUE,
-                                            overflow = TextOverflow.Clip,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }

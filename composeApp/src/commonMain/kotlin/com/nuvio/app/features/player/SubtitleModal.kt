@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import kotlinx.coroutines.launch
 
 import androidx.compose.animation.AnimatedVisibility
@@ -526,8 +528,8 @@ private fun SubtitleRail(
             text = title,
             color = tokens.colors.textMuted,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
         content()
     }
@@ -616,7 +618,7 @@ private fun OriginalSubtitleOptionRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = tokens.colors.textPrimary, style = MaterialTheme.typography.bodyLarge,
-                maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(sourceLabel, formatBadge?.label, metadata).joinToString(" · "),
                 color = tokens.colors.textMuted, style = MaterialTheme.typography.bodySmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)

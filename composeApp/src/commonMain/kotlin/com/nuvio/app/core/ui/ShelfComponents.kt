@@ -344,8 +344,8 @@ private fun OriginalNuvioShelfSectionHeader(
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.Bold,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             val viewAllPlaceholderModifier = if (onViewAllClick == null) {
                 Modifier
@@ -460,7 +460,7 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
         OriginalNuvioPosterCard(title,imageUrl,Modifier.fillMaxWidth(),fallbackImageUrl,shape,detailLine,false,
             bottomLeftLogoUrl,bottomLeftText,isWatched,onClick,onLongClick,posterCardStyle)
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary,softWrap=true)
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary,maxLines=titleLineLimit(), overflow=TextOverflow.Ellipsis)
         if (!detailLine.isNullOrBlank()) Text(detailLine,style=MaterialTheme.typography.labelSmall,color=tokens.colors.textMuted)
     }
 }

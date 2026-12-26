@@ -66,8 +66,8 @@ internal fun AnimeEnhancementBadge(
         color = Color.White.copy(alpha = 0.92f),
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
-        maxLines = Int.MAX_VALUE,
-        overflow = TextOverflow.Clip,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),

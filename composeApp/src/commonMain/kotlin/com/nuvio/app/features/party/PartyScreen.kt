@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.party
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appGlassBackdrop
 import androidx.compose.animation.AnimatedContent
@@ -502,8 +504,8 @@ private fun PreviewCard(preview: PartyPreview) {
                     modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textSecondary,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
@@ -565,8 +567,8 @@ private fun MediaTitle(media: PartyMedia, centered: Boolean) {
                 fontWeight = FontWeight.SemiBold,
                 color = tokens.colors.textPrimary,
                 textAlign = textAlign,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
         }
         media.episodeLabel()?.let { label ->
@@ -575,8 +577,8 @@ private fun MediaTitle(media: PartyMedia, centered: Boolean) {
                 style = MaterialTheme.typography.titleSmall,
                 color = tokens.colors.textSecondary,
                 textAlign = textAlign,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

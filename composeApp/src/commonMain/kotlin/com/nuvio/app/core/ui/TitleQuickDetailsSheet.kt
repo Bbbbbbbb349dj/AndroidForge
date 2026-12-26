@@ -161,8 +161,8 @@ internal fun TitleQuickDetailsSheet(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = titleLineLimit(),
+                        overflow = TextOverflow.Ellipsis,
                     )
 
                     FlowRow(
@@ -182,8 +182,8 @@ internal fun TitleQuickDetailsSheet(
                             text = genres.joinToString(" • "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

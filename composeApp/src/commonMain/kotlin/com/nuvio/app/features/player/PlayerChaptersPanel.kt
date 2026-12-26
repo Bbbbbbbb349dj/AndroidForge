@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -224,8 +226,8 @@ private fun OriginalChapterRow(
                 text = chapter.title ?: stringResource(Res.string.compose_player_chapter_number, number),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isCurrent) accent else tokens.colors.textPrimary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Text(

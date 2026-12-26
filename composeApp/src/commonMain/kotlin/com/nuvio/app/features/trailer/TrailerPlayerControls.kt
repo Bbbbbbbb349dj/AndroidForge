@@ -1,5 +1,7 @@
 package com.nuvio.app.features.trailer
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,8 +103,8 @@ internal fun TrailerPlayerControls(
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = Color.White,
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = titleLineLimit(),
+                            overflow = TextOverflow.Ellipsis,
                         )
                         PlayerHeaderIconButton(
                             icon = Icons.Rounded.FullscreenExit,

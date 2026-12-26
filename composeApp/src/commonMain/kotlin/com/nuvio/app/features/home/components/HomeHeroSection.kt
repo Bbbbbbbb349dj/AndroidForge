@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
@@ -912,8 +914,8 @@ private fun OriginalHeroContentBlock(
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Black,
                 textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
         }
 

@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -207,8 +209,8 @@ private fun OriginalLiveTvGuideRow(
                 text = channel.name,
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.colors.textSecondary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
@@ -251,8 +253,8 @@ private fun OriginalLiveTvGuideRow(
                                 else -> tokens.colors.textPrimary
                             },
                             fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = titleLineLimit(),
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = liveTvEpgTimeRange(program),

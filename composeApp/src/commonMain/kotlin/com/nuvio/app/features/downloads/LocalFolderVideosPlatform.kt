@@ -87,7 +87,7 @@ object LocalMediaParser {
         """(?i)(.*?)[\s._\-]*Season[\s._\-]*(\d{1,2})[\s._\-]*(?:Episode|Ep)[\s._\-]*(\d{1,3})(.*)""",
     )
     private val EP_ONLY_REGEX = Regex(
-        """(?i)(.*?)[\s._\-\[\(]*(?:Episode|Ep|Part|E)[\s._\-]*(\d{1,3})\b(.*)""",
+        """(?i)(.*?)[\s._\-\[\(]*(?:Episode|Ep|E)[\s._\-]*(\d{1,3})\b(.*)""",
     )
     private val LEADING_EP_IN_SEASON_REGEX = Regex(
         """^\s*(\d{1,3})(?:[\s._\-:]+(.*))?$""",
@@ -100,12 +100,12 @@ object LocalMediaParser {
     )
     private val YEAR_TOKEN_REGEX = Regex("""\b(19\d{2}|20\d{2})\b""")
     private val JUNK_TAG_REGEX = Regex(
-        """(?i)\b(2160p|1080p|720p|480p|360p|4k|uhd|fhd|hdrip|web[\s.\-]?dl|webrip|web|bluray|blu[\s.\-]?ray|brrip|bdrip|dvdrip|hdtv|remux|proper|repack|extended|unrated|directors[\s.\-]?cut|x264|x265|h[\s.]?264|h[\s.]?265|hevc|avc|av1|10bit|8bit|hdr10\+?|hdr|dv|dolby[\s.\-]?vision|aac\d*(?:\.\d)?|ddp?\d*(?:\.\d)?|ac3|eac3|dts(?:\-hd)?|truehd|atmos|flac|mp3|dual[\s.\-]?audio|multi[\s.\-]?audio| multi|hindi|eng|english|esub|esubs|subs?|yts(?:\.[a-z]+)?|rarbg|psa|pahe|tigole|qxr|flux|ntb|etrg|evo|galaxy(?:rg|tv)?)\b.*$""",
+        """(?i)(?:[\s._-]+)(?:2160p|1080p|720p|480p|360p|WEB[\s.-]?DL|WEBRip|BluRay|BRRip|BDRip|DVDRip|HDTV|x264|x265|HEVC)\b.*$""",
     )
     private val LEADING_GROUP_BRACKET_REGEX = Regex("""^(?:\[[^\]]{1,32}\]|\([^\)]{1,24}\))[\s._\-]*""")
 
     fun parse(filename: String, parentFolderName: String? = null, grandParentFolderName: String? = null): LocalParsedMediaInfo {
-        val rawStem = filename.substringBeforeLast('.', filename)
+        val rawStem = stripNuvioDownloadSuffix(filename.substringBeforeLast('.', filename))
             .replace(LEADING_GROUP_BRACKET_REGEX, "")
             .trim()
 
@@ -168,7 +168,7 @@ object LocalMediaParser {
             )
         }
 
-        ANIME_DASH_EP_REGEX.matchEntire(filename.substringBeforeLast('.', filename).trim())?.let { m ->
+        ANIME_DASH_EP_REGEX.matchEntire(rawStem)?.takeIf { folderSeason != null || filename.startsWith("[") }?.let { m ->
             val rawShow = m.groupValues[1]
             val ep = m.groupValues[2].toIntOrNull()
             if (ep != null && ep in 1..999 && rawShow.length >= 2) {
@@ -185,7 +185,7 @@ object LocalMediaParser {
         }
 
         val nonGenericParent = parentFolderName?.let(::cleanName)?.takeIf { it.isNotBlank() && !isGenericFolderName(it) }
-        if (folderSeason != null || nonGenericParent != null) {
+        if (folderSeason != null) {
             EP_ONLY_REGEX.matchEntire(rawStem)?.let { m ->
                 val rawShow = m.groupValues[1]
                 val ep = m.groupValues[2].toIntOrNull()
@@ -285,25 +285,14 @@ object LocalMediaParser {
             .replace(JUNK_TAG_REGEX, "")
             .trim()
 
-        val yearMatches = YEAR_TOKEN_REGEX.findAll(spaced).toList()
-        val yearMatch = yearMatches.lastOrNull { m ->
-            m.range.first > 1
-        }
-        // Numerals in a series name (e.g. Scam 1992 or Scam 2010) identify the title.
-        if (yearMatch != null && (spaced.substring(0,yearMatch.range.first).trim().equals("Scam",true)
-                || spaced.substring(yearMatch.range.last+1).trim(' ',']',')','-').any { it.isLetter() })) {
-            return cleanName(spaced) to null
-        }
+        // Only an explicitly bracketed release year is unambiguous.
+        // A bare number may be part of a film or series name (Scam 2003, Blade Runner 2049).
+        val yearMatch = Regex("""[\s]*[\[(](19\d{2}|20\d{2})[\])]\s*$""").find(spaced)
         val year = yearMatch?.groupValues?.getOrNull(1)?.toIntOrNull()
-        val beforeYear = if (yearMatch != null) {
-            spaced.substring(0, yearMatch.range.first)
-        } else {
-            spaced
-        }
-        val cleaned = cleanName(beforeYear)
+        val cleaned = cleanName(if (yearMatch == null) spaced else spaced.substring(0, yearMatch.range.first))
         if (cleaned.isNotBlank()) return cleaned to year
-        val fb = fallback?.let(::cleanName)?.takeIf { !isGenericFolderName(it) }.orEmpty()
-        return fb.ifBlank { cleanName(spaced).ifBlank { "Local Video" } } to year
+        return fallback?.let(::cleanName)?.takeIf { it.isNotBlank() && !isGenericFolderName(it) }
+            .orEmpty().ifBlank { "Local Video" } to year
     }
 
     private fun cleanEpisodeSubtitle(rawTail: String): String? {
@@ -311,7 +300,6 @@ object LocalMediaParser {
             .replace('.', ' ')
             .replace('_', ' ')
             .replace(JUNK_TAG_REGEX, "")
-            .replace(Regex("""\[[^\]]*\]|\([^\)]*\)"""), " ")
             .trim(' ', '-', ':', '.', '_')
             .replace(Regex("\\s+"), " ")
             .trim()
@@ -323,7 +311,6 @@ object LocalMediaParser {
             .replace('.', ' ')
             .replace('_', ' ')
             .replace(JUNK_TAG_REGEX, "")
-            .replace(Regex("""\[[^\]]*\]|\([^\)]*\)"""), " ")
             .trim(' ', '-', ':', '.', '_')
             .replace(Regex("\\s+"), " ")
             .trim()

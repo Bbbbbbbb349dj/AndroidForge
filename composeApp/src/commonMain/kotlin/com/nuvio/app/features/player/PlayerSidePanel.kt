@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -179,8 +181,8 @@ internal fun OriginalPlayerPanelHeader(
                 .padding(end = 12.dp),
             color = tokens.colors.textPrimary,
             style = MaterialTheme.typography.headlineSmall,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

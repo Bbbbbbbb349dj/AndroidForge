@@ -1,6 +1,10 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.nuvio.app.features.library
 
+import androidx.compose.ui.text.style.TextOverflow
+
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -167,7 +171,7 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
     }
     val label: @Composable ()->Unit = {
         Column {
-            Text(name,fontWeight=FontWeight.SemiBold, fontSize=if(list) 16.sp else 13.sp, lineHeight=18.sp)
+            Text(name,fontWeight=FontWeight.SemiBold, fontSize=if(list) 16.sp else 13.sp, lineHeight=18.sp,maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
             if(detail.isNotBlank()) Text(detail,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -189,10 +193,11 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
     val owner = spaceOwner(active,"library") ?: profiles.profiles.firstOrNull { it.profileIndex == active }
     val root = "shelves.${owner?.userId}.${owner?.identity() ?: active}"
     val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < .45f
-    val palette = if (dark) scheme.copy(background=Color(0xff101315),onBackground=Color(0xfff4f5f4),
-        surface=Color(0xff191d20),onSurface=Color(0xfff4f5f4),surfaceVariant=Color(0xff23292d),
-        onSurfaceVariant=Color(0xffb1b9bc),primary=Color(0xffbce6c9),onPrimary=Color(0xff11271a)) else scheme
+    val palette = darkColorScheme(background=Color.Black,onBackground=Color.White,
+        surface=Color(0xff161616),onSurface=Color.White,surfaceVariant=Color(0xff242424),
+        onSurfaceVariant=Color.White,primary=Color(0xff444444),onPrimary=Color.White,
+        secondaryContainer=Color(0xff303030),onSecondaryContainer=Color.White,
+        surfaceContainer=Color(0xff161616),surfaceContainerHigh=Color(0xff202020))
     MaterialTheme(colorScheme=palette) {
         Surface(modifier.fillMaxSize(),color=palette.background,contentColor=palette.onBackground) {
             key(root,active) { ShelfBrowser(root,items.distinctBy { it.ref() },classic,open,edit,downloads) }
@@ -294,7 +299,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                         if(search)FolderSearch(q,"Find a folder or title"){q=it}
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.SpaceBetween,
                             verticalAlignment=Alignment.CenterVertically) {
-                            Segments(listOf("One","Two"),layout){layout=it}
+                            FolderChoice(if(layout=="One") "One column" else "Two columns",listOf("One column","Two columns")){layout=if(it=="One column")"One" else "Two"}
                             FolderChoice(sort,listOf("Status order","Name A–Z","Name Z–A","Most titles","Recently updated")){sort=it}
                         }
                     }
@@ -303,7 +308,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 items(shown.size,key={shown[it].id}) { i ->
                     val s=shown[i];val titles=grouped.getValue(s)
                     Column(Modifier.clickable {current=s.id;target=s.id}) {
-                        StackedCover(s.name,artwork(s,titles),titles.size.toString(),hues[s.color])
+                        StackedCover(s.name,artwork(s,titles),titles.size.toString(),Color(0xff242424),stacked=false)
                         Row(Modifier.padding(top=7.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)){
                                 Text(s.name,fontWeight=FontWeight.Bold,fontSize=if(layout=="One")20.sp else 16.sp)
@@ -320,7 +325,9 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
             var type by rememberSaveable {mutableStateOf("All titles")}
             var genre by rememberSaveable {mutableStateOf("All genres")}
             var order by browseOption("order.${folder.id}",orders.first())
-            var view by browseOption("view.${folder.id}","List")
+            var storedView by browseOption("view.${folder.id}","List")
+            val view = if (storedView in listOf("List","2","3","4")) storedView else "4"
+            var controls by remember { mutableStateOf(false) }
             var shuffle by remember { mutableStateOf(0) }
             val visible=remember(titles,query,type,genre,order,shuffle,fractions) {
                 val rows=titles.filter { it.name.contains(query,true) && (genre=="All genres"||genre in it.genres) &&
@@ -342,32 +349,29 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 Spacer(Modifier.weight(1f))
                 FolderIcon(Icons.Rounded.MoreVert,"Folder options"){menu="Folder options"}
             }
-            LazyVerticalGrid(GridCells.Fixed(view.toIntOrNull()?:1), Modifier.weight(1f),
+            LazyVerticalGrid(GridCells.Fixed(view.toIntOrNull()?.coerceIn(2,4)?:1), Modifier.weight(1f),
                 contentPadding=PaddingValues(bottom=if(selecting) 8.dp else bottom),
                 horizontalArrangement=Arrangement.spacedBy(10.dp), verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                        StackedCover(folder.name,artwork(folder,titles),"",hues[folder.color],false) {
-                            TextButton(onClick={menu="Edit cover"},modifier=Modifier.align(Alignment.BottomEnd).padding(8.dp)
-                                .background(Color(0xcb121718),RoundedCornerShape(20.dp))){Text("Edit cover",color=Color.White)}
-                        }
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Column(Modifier.weight(1f)){
-                                Text(folder.name,fontSize=26.sp,fontWeight=FontWeight.Bold)
-                                Text("${titles.size} titles",color=muted)
-                            }
-                            Button(onClick={selected=emptySet();menu="Add titles"}){Text("+ Add titles")}
-                        }
-                        FolderSearch(query,"Search ${folder.name}"){query=it}
+                        Text(folder.name, fontSize=26.sp, fontWeight=FontWeight.Bold, maxLines=titleLineLimit(), overflow=TextOverflow.Ellipsis)
                         Row(Modifier.horizontalScroll(rememberScrollState())){
                             FolderChoice(type,listOf("All titles","Movies","Series","Anime")){type=it}
                             FolderChoice(genre,listOf("All genres")+titles.flatMap{it.genres}.distinct().sorted()){genre=it}
-                            FolderChoice(order,orders){order=it;shuffle=0}
                         }
-                        Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
-                            Segments(listOf("List","2","3","4"),view){view=it}
-                            FolderIcon(Icons.Rounded.Shuffle,"Shuffle"){shuffle++}
-                            TextButton(onClick={selecting=!selecting;selected=emptySet()}){Text(if(selecting)"Done" else "Select")}
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            FolderChoice(order,orders){order=it;shuffle=0}
+                            Box {
+                                FolderIcon(Icons.Rounded.MoreVert,"View and selection options"){controls=true}
+                                DropdownMenu(controls,{controls=false}) {
+                                    listOf("List","2","3","4").forEach { choice ->
+                                        DropdownMenuItem(text={Text(if(choice=="List") "List" else "$choice columns" + if(view==choice) " ✓" else "")},onClick={storedView=choice;controls=false})
+                                    }
+                                    DropdownMenuItem(text={Text("Shuffle")},onClick={shuffle++;controls=false})
+                                    DropdownMenuItem(text={Text(if(selecting) "Done selecting" else "Select")},onClick={selecting=!selecting;selected=emptySet();controls=false})
+                                    DropdownMenuItem(text={Text("Add titles")},onClick={selected=emptySet();menu="Add titles";controls=false})
+                                }
+                            }
                         }
                         Text("${visible.size} titles",color=muted,fontSize=13.sp)
                     }

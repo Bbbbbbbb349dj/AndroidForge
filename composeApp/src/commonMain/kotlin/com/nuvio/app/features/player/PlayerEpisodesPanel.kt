@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import com.nuvio.app.features.details.seasonLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -424,8 +426,8 @@ private fun OriginalEpisodeRow(
                 text = localizedEpisodeTitle(episode.title, episode.episode) ?: episode.title,
                 color = tokens.colors.textPrimary,
                 style = MaterialTheme.typography.titleMedium,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             episode.released?.takeIf { it.isNotBlank() }?.let { released ->
                 Text(
@@ -439,8 +441,8 @@ private fun OriginalEpisodeRow(
                     text = overview,
                     color = tokens.colors.textSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -500,8 +502,8 @@ private fun EpisodeStreamsPanelContent(
                 },
                 color = tokens.colors.textSecondary,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
         }

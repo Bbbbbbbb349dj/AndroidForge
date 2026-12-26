@@ -1,5 +1,7 @@
 package com.nuvio.app.features.shuffle
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,7 +123,7 @@ internal fun EpisodeShuffleSheet(
                 Column {
                     Text(stringResource(Res.string.random_episode_title), style = MaterialTheme.typography.titleLarge)
                     Text(meta.name, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
                 }
             }
             if (preview == null) {
@@ -175,7 +177,7 @@ internal fun EpisodeShuffleSheet(
                     color = MaterialTheme.colorScheme.primary)
                 Text(localizedSeasonEpisodeCode(preview.season, preview.episode).orEmpty(),
                     style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(preview.title, style = MaterialTheme.typography.headlineSmall, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                Text(preview.title, style = MaterialTheme.typography.headlineSmall, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
                 preview.overview?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)

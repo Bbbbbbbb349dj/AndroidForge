@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -128,8 +130,8 @@ private fun PlayerTitleText(
         text = title,
         style = textStyle,
         color = textColor,
-        maxLines = Int.MAX_VALUE,
-        overflow = TextOverflow.Clip,
+        maxLines = titleLineLimit(),
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )
 }

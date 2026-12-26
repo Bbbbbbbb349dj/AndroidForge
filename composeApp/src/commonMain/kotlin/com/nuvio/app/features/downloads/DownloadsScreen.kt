@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import com.nuvio.app.core.ui.NativeToolbarActionsEffect
 import com.nuvio.app.core.ui.NativeToolbarAction
 import androidx.compose.foundation.background
@@ -31,6 +33,9 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -111,12 +116,14 @@ fun DownloadsScreen(
     }.collectAsStateWithLifecycle()
     val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
     var artworkRevision by remember(profile) { mutableStateOf(0) }
+    var correctionTarget by remember { mutableStateOf<MediaCorrectionTarget?>(null) }
+    var folderMenu by remember { mutableStateOf(false) }
     val shows = remember(storedDownloads.items) { storedDownloads.items.distinctBy { it.parentMetaType to it.parentMetaId } }
     LaunchedEffect(profile, shows.map { it.parentMetaType to it.parentMetaId }) {
         if (com.nuvio.app.features.player.isNetworkOffline()) return@LaunchedEffect
         for (show in shows) {
             val id = show.parentMetaId
-            val marker = "art369.$profile.${show.parentMetaType}.$id"
+            val marker = "art371.$profile.${show.parentMetaType}.$id"
             if (com.nuvio.app.features.library.LibraryStorage.option(marker) == "ok") continue
             if (profile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) break
             val details = try {
@@ -136,13 +143,13 @@ fun DownloadsScreen(
         storedDownloads.copy(items=storedDownloads.items.map { item ->
             val meta = OfflineMetadataRepository[item.parentMetaId]?.takeIf {
                 it.showId == item.parentMetaId && it.type.equals(item.parentMetaType,true)
-            } ?: return@map item
+            } ?: return@map item.withMediaCorrection()
             val episode = if (!item.isEpisode) null else meta.videos.firstOrNull {
                 it.id == item.videoId && it.season == item.seasonNumber && it.episode == item.episodeNumber
             } ?: meta.videos.singleOrNull { it.season == item.seasonNumber && it.episode == item.episodeNumber }
             item.copy(poster=meta.poster ?: item.poster,background=meta.background ?: item.background,
-                episodeThumbnail=episode?.thumbnail ?: meta.seasonPosters[item.seasonNumber ?: -1] ?:
-                    (if(episode==null) item.episodeThumbnail else null) ?: meta.background ?: meta.poster)
+                episodeThumbnail=episode?.thumbnail ?: meta.seasonPosters[item.seasonNumber ?: -1] ?: meta.background ?: meta.poster,
+                episodeTitle=episode?.title ?: item.episodeTitle).withMediaCorrection()
         })
     }
     val watchProgressState by remember {
@@ -164,10 +171,7 @@ fun DownloadsScreen(
     val localState by LocalFolderVideosPlatform.state.collectAsStateWithLifecycle()
     var viewFilter by rememberSaveable { mutableStateOf("all") }
     var selectedLocalFolderUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val visibleLocalVideos = remember(localState.videos, selectedLocalFolderUri) {
-        if (selectedLocalFolderUri == null) localState.videos
-        else localState.videos.filter { it.folderUri == selectedLocalFolderUri }
-    }
+    val visibleLocalVideos = remember(localState.videos, artworkRevision) { localState.videos.map { it.withMediaCorrection() } }
     val (localSeriesGroups, localMovies) = remember(visibleLocalVideos) {
         LocalMediaParser.groupVideos(visibleLocalVideos)
     }
@@ -264,7 +268,20 @@ fun DownloadsScreen(
                 },
                 actions = {
                     if (nativeToolbarOwner != null) return@NuvioScreenHeader
-                    OpenDownloadsFolderButton(tint = MaterialTheme.nuvio.colors.textPrimary)
+                    Box {
+                        IconButton(onClick={folderMenu=true}) { Icon(Icons.Rounded.Folder,"Download & local media options",tint=MaterialTheme.nuvio.colors.textPrimary) }
+                        DropdownMenu(expanded=folderMenu,onDismissRequest={folderMenu=false}) {
+                            DropdownMenuItem(text={Text("Open downloads folder")},onClick={folderMenu=false;if(!DownloadsPlatformDownloader.openDownloadsDirectory()) NuvioToastController.show(openFolderFailedText)})
+                            if(localState.isSupported) {
+                                DropdownMenuItem(text={Text("Add local folder")},onClick={folderMenu=false;LocalFolderVideosPlatform.addFolder()})
+                                DropdownMenuItem(text={Text("Open video")},onClick={folderMenu=false;LocalFolderVideosPlatform.pickAndPlaySingleVideo()})
+                                DropdownMenuItem(text={Text("Refresh local media")},onClick={folderMenu=false;LocalFolderVideosPlatform.refresh()})
+                                localState.folders.forEach { folder ->
+                                    DropdownMenuItem(text={Text("Stop scanning ${folder.displayName}")},onClick={folderMenu=false;LocalFolderVideosPlatform.removeFolder(folder.treeUri)})
+                                }
+                            }
+                        }
+                    }
                     if (selectedShowId == null && activeLocalSeries == null && onOpenSettings != null) {
                         IconButton(onClick = onOpenSettings) {
                             Icon(
@@ -306,6 +323,10 @@ fun DownloadsScreen(
                 onRefreshLocalFolders = { LocalFolderVideosPlatform.refresh() },
                 onOpenLocalSeries = { series -> selectedLocalSeriesKey = series.key },
                 onPlayLocalVideo = playLocalVideo,
+                onCorrectLocal = { videos ->
+                    val first=videos.first()
+                    correctionTarget=MediaCorrectionTarget(videos.map { it.correctionKey() },first.title,first.year,first.posterUrl)
+                },
                 speeds = speeds,
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
@@ -336,7 +357,11 @@ fun DownloadsScreen(
         onToggleTransfer = { actionsItem?.toggleTransfer() },
         onOpenDetails = { actionsItem?.let(onOpenDetails) },
         onDelete = { deleteItemId = actionsItem?.id },
+        onCorrect = { actionsItem?.let { correctionTarget=MediaCorrectionTarget(listOf(it.correctionKey()),it.title,null,it.poster) } },
     )
+    correctionTarget?.let { target ->
+        MediaCorrectionDialog(target=target,close={correctionTarget=null},changed={artworkRevision++})
+    }
 
     val deleteItem = deleteItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
     if (deleteItem != null) {
@@ -367,117 +392,23 @@ private fun LazyListScope.downloadsRootContent(
     onRefreshLocalFolders: () -> Unit,
     onOpenLocalSeries: (LocalSeriesGroup) -> Unit,
     onPlayLocalVideo: (LocalVideoFileItem) -> Unit,
+    onCorrectLocal: (List<LocalVideoFileItem>) -> Unit,
     speeds: Map<String, Long>,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
     onPlay: (DownloadItem) -> Unit,
     onOpenShow: (DownloadItem) -> Unit,
     onOpenActions: (DownloadItem) -> Unit,
 ) {
-    val localTitlesCount = localSeriesGroups.size + localMovies.size
-    if (localState.isSupported) {
-        item(key = "local-folders-toolbar") {
-            LocalFoldersToolbar(
-                viewFilter = viewFilter,
-                appDownloadsCount = items.size,
-                localTitlesCount = localTitlesCount,
-                folders = localState.folders,
-                selectedFolderUri = selectedLocalFolderUri,
-                isScanning = localState.isScanning,
-                onViewFilterChange = onViewFilterChange,
-                onSelectFolderUri = onSelectLocalFolderUri,
-                onAddFolder = onAddLocalFolder,
-                onRemoveFolder = onRemoveLocalFolder,
-                onPickSingleVideo = onPickSingleVideo,
-                onRefresh = onRefreshLocalFolders,
-            )
-        }
-    }
-
-    val showAppDownloads = !localState.isSupported || viewFilter == "all" || viewFilter == "app"
-    val showLocalFolders = localState.isSupported && (viewFilter == "all" || viewFilter == "local")
-
-    if (showLocalFolders && (localSeriesGroups.isNotEmpty() || localMovies.isNotEmpty())) {
-        if (localSeriesGroups.isNotEmpty()) {
-            item(key = "header-local-series") {
-                SectionHeader(
-                    title = "Local Series",
-                    detail = "${localSeriesGroups.size} ${if (localSeriesGroups.size == 1) "show" else "shows"}",
-                )
-            }
-            items(localSeriesGroups, key = { "local_series:${it.key}" }) { series ->
-                LocalSeriesRow(
-                    series = series,
-                    onOpen = { onOpenLocalSeries(series) },
-                )
-            }
-        }
-
-        if (localMovies.isNotEmpty()) {
-            item(key = "header-local-movies") {
-                SectionHeader(
-                    title = "Local Movies",
-                    detail = "${localMovies.size} ${if (localMovies.size == 1) "movie" else "movies"}",
-                )
-            }
-            items(localMovies, key = { "local_movie:${it.id}" }) { movie ->
-                val progress = watchProgressState.progressForVideo(
-                    videoId = movie.syntheticVideoId,
-                    parentMetaId = movie.effectiveParentMetaId,
-                )
-                LocalMovieRow(
-                    movie = movie,
-                    progressFraction = progress?.progressFraction ?: 0f,
-                    isCompleted = progress?.isEffectivelyCompleted == true,
-                    onPlay = { onPlayLocalVideo(movie) },
-                )
-            }
-        }
-    } else if (localState.isSupported && viewFilter == "local" && !localState.isScanning) {
-        item(key = "local-empty") {
-            DownloadsEmptyState(
-                title = if (localState.folders.isEmpty()) "No Android folders added yet" else "No video files found",
-                message = if (localState.folders.isEmpty()) {
-                    "Tap '+ Add Folder' above to automatically organize phone videos into Movies & Series with posters, or 'Open Video' for a single file."
-                } else {
-                    "No playable video files (.mp4, .mkv, .avi, .webm, .mov, .ts) were found in the selected folder."
-                },
-            )
-        }
-    }
-
-    if (!showAppDownloads) return
-
-    if (items.isEmpty()) {
-        if (!showLocalFolders || (localSeriesGroups.isEmpty() && localMovies.isEmpty())) {
-            item(key = "empty") {
-                DownloadsEmptyState(
-                    title = stringResource(Res.string.downloads_empty_title),
-                    message = stringResource(Res.string.downloads_empty_message),
-                )
-            }
-        }
-        return
-    }
-
     val activeItems = items.filter { it.status != DownloadStatus.Completed }
     val entries = items.downloadedEntries()
-
-    item(key = "summary") {
-        val titleCount = items.distinctBy { it.parentMetaId }.size
-        SummaryText(
-            listOf(
-                pluralStringResource(Res.plurals.downloads_titles, titleCount, titleCount),
-                formatBytes(items.sumOf { it.sizeOnDiskBytes }),
-            ),
-        )
-    }
 
     if (activeItems.isNotEmpty()) {
         item(key = "active_header") {
             val hasDownloading = activeItems.any { it.status == DownloadStatus.Downloading }
             val hasPaused = activeItems.any { it.status == DownloadStatus.Paused }
             SectionHeader(
-                title = stringResource(Res.string.downloads_section_active),
+                title = "Download queue",
+                detail = "${activeItems.size} pending",
                 actionText = when {
                     activeItems.size < 2 -> null
                     hasDownloading -> stringResource(Res.string.downloads_pause_all)
@@ -504,6 +435,9 @@ private fun LazyListScope.downloadsRootContent(
         }
     }
 
+    if (activeItems.isEmpty()) {
+        item(key="queue_empty") { SectionHeader(title="Download queue",detail="No active transfers") }
+    }
     if (entries.isNotEmpty()) {
         item(key = "downloaded_header") {
             SectionHeader(title = stringResource(Res.string.downloads_section_downloaded))
@@ -522,17 +456,58 @@ private fun LazyListScope.downloadsRootContent(
                     sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
                     downloadingCount = entry.downloadingCount,
                     onOpen = { onOpenShow(entry.episodes.first()) },
+                    onOpenActions = { onOpenActions(entry.episodes.first()) },
                 )
             }
         }
     }
 
-    item(key = "downloads_device_storage_bar") {
-        DeviceStorageBar(
-            appDownloadsBytes = items.sumOf { it.storedBytes ?: it.downloadedBytes },
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-        )
+    if(localState.isSupported && localState.isScanning) item(key="local_scan") {
+        Text("Scanning local media…",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.nuvio.colors.textSecondary)
     }
+    if (localState.isSupported && (localSeriesGroups.isNotEmpty() || localMovies.isNotEmpty())) {
+        if (localSeriesGroups.isNotEmpty()) {
+            item(key = "header-local-series") {
+                SectionHeader(
+                    title = "Local Series",
+                    detail = "${localSeriesGroups.size} ${if (localSeriesGroups.size == 1) "show" else "shows"}",
+                )
+            }
+            items(localSeriesGroups, key = { "local_series:${it.key}" }) { series ->
+                LocalSeriesRow(
+                    series = series,
+                    onOpen = { onOpenLocalSeries(series) },
+                    onCorrect = { onCorrectLocal(series.episodes) },
+                )
+            }
+        }
+
+        if (localMovies.isNotEmpty()) {
+            item(key = "header-local-movies") {
+                SectionHeader(
+                    title = "Local Movies",
+                    detail = "${localMovies.size} ${if (localMovies.size == 1) "movie" else "movies"}",
+                )
+            }
+            items(localMovies, key = { "local_movie:${it.id}" }) { movie ->
+                val progress = watchProgressState.progressForVideo(
+                    videoId = movie.syntheticVideoId,
+                    parentMetaId = movie.effectiveParentMetaId,
+                )
+                LocalMovieRow(
+                    movie = movie,
+                    progressFraction = progress?.progressFraction ?: 0f,
+                    isCompleted = progress?.isEffectivelyCompleted == true,
+                    onPlay = { onPlayLocalVideo(movie) },
+                    onCorrect = { onCorrectLocal(listOf(movie)) },
+                )
+            }
+        }
+    }
+    if (items.isEmpty() && localSeriesGroups.isEmpty() && localMovies.isEmpty() && !localState.isScanning) {
+        item(key="empty") { DownloadsEmptyState(title="No saved videos",message="Downloaded titles appear here. Use the folder menu to add your own videos.") }
+    }
+
 }
 
 private fun LazyListScope.downloadsShowContent(
@@ -1055,8 +1030,9 @@ private fun LocalMovieRow(
     progressFraction: Float,
     isCompleted: Boolean,
     onPlay: () -> Unit,
+    onCorrect: () -> Unit,
 ) {
-    OriginalLocalMovieRow(movie = movie, progressFraction = progressFraction, isCompleted = isCompleted, onPlay = onPlay)
+    OriginalLocalMovieRow(movie = movie, progressFraction = progressFraction, isCompleted = isCompleted, onPlay = onPlay,onCorrect=onCorrect)
 }
 
 @Composable
@@ -1065,6 +1041,7 @@ private fun OriginalLocalMovieRow(
     progressFraction: Float,
     isCompleted: Boolean,
     onPlay: () -> Unit,
+    onCorrect: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val subtitle = listOfNotNull(
@@ -1087,13 +1064,7 @@ private fun OriginalLocalMovieRow(
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NuvioPosterCard(
-            title = movie.title,
-            imageUrl = movie.posterUrl,
-            fallbackImageUrl = movie.posterUrl,
-            modifier = Modifier.width(NuvioTokens.Space.s48),
-            showTitleBelow = false,
-        )
+        CompactMediaPoster(movie.posterUrl, movie.title)
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
@@ -1102,31 +1073,25 @@ private fun OriginalLocalMovieRow(
                 text = movie.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = tokens.colors.textSecondary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = statusLabel,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = if (isCompleted || progressFraction > 0.02f) tokens.colors.accent else tokens.colors.textMuted,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onPlay) {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = "Play ${movie.title}",
-                tint = tokens.colors.accent,
-            )
-        }
+        IconButton(onClick=onCorrect){Icon(Icons.Rounded.MoreVert,"Correct title or artwork")}
     }
 }
 
@@ -1134,14 +1099,16 @@ private fun OriginalLocalMovieRow(
 private fun LocalSeriesRow(
     series: LocalSeriesGroup,
     onOpen: () -> Unit,
+    onCorrect: () -> Unit,
 ) {
-    OriginalLocalSeriesRow(series = series, onOpen = onOpen)
+    OriginalLocalSeriesRow(series = series, onOpen = onOpen,onCorrect=onCorrect)
 }
 
 @Composable
 private fun OriginalLocalSeriesRow(
     series: LocalSeriesGroup,
     onOpen: () -> Unit,
+    onCorrect: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val seasonsLabel = "${series.seasonCount} ${if (series.seasonCount == 1) "Season" else "Seasons"}"
@@ -1160,13 +1127,7 @@ private fun OriginalLocalSeriesRow(
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NuvioPosterCard(
-            title = series.title,
-            imageUrl = series.posterUrl,
-            fallbackImageUrl = series.posterUrl,
-            modifier = Modifier.width(NuvioTokens.Space.s48),
-            showTitleBelow = false,
-        )
+        CompactMediaPoster(series.posterUrl, series.title)
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
@@ -1175,23 +1136,18 @@ private fun OriginalLocalSeriesRow(
                 text = series.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = tokens.colors.textSecondary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = tokens.colors.textMuted,
-            modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
-        )
+        IconButton(onClick=onCorrect){Icon(Icons.Rounded.MoreVert,"Correct title or artwork")}
     }
 }
 
@@ -1225,7 +1181,7 @@ private fun OriginalLocalSeriesEpisodeRow(
     val rowTitle = when {
         epCode.isNotBlank() && !episode.episodeTitle.isNullOrBlank() -> "$epCode • ${episode.episodeTitle}"
         epCode.isNotBlank() -> "$epCode • Episode ${episode.episodeNumber}"
-        else -> episode.filename
+        else -> episode.title
     }
     val subtitle = listOfNotNull(
         episode.extensionLabel,
@@ -1257,15 +1213,15 @@ private fun OriginalLocalSeriesEpisodeRow(
                 text = rowTitle,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = tokens.colors.textSecondary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         IconButton(onClick = onPlay) {

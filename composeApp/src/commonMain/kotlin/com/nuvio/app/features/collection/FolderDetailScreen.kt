@@ -2,6 +2,20 @@
 
 package com.nuvio.app.features.collection
 
+import androidx.compose.material.icons.rounded.MoreVert
+
+import androidx.compose.material.icons.Icons
+
+import androidx.compose.material3.IconButton
+
+import androidx.compose.material3.Icon
+
+import androidx.compose.material3.DropdownMenuItem
+
+import androidx.compose.material3.DropdownMenu
+
+import com.nuvio.app.core.ui.titleLineLimit
+
 import com.nuvio.app.features.library.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.horizontalScroll
@@ -97,15 +111,10 @@ fun FolderDetailScreen(
         WatchedRepository.uiState
     }.collectAsState()
     val folder = uiState.folder
-    var legacy by remember(uiState.collectionId,folder?.id) { mutableStateOf(false) }
-    if (folder != null && !legacy) {
-        CollectionDirectory(uiState, folder, watchedUiState.watchedKeys, onBack, onPosterClick) { legacy=true }
-        return
-    }
     val useNativeNavigation = LocalUseNativeNavigation.current
     val coverImageUrl = folder?.coverImageUrl?.takeIf { it.isNotBlank() }
     val density = LocalDensity.current
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = maxOf(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), platformPhysicalTopInset())
     val maxHeroHeightPx = with(density) { FolderCoverHeight.toPx() }
     var heroHeightPx by remember(coverImageUrl, maxHeroHeightPx) {
         mutableFloatStateOf(if (coverImageUrl != null) maxHeroHeightPx else 0f)
@@ -148,7 +157,7 @@ fun FolderDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 1f)),
     ) {
         if (coverImageUrl != null && heroHeight > 0.dp) {
             FolderCoverImage(
@@ -276,8 +285,8 @@ private fun TabbedGridContent(
                                     } else {
                                         tab.label
                                     },
-                                    maxLines = Int.MAX_VALUE,
-                                    overflow = TextOverflow.Clip,
+                                    maxLines = titleLineLimit(),
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             },
                         )
@@ -291,8 +300,33 @@ private fun TabbedGridContent(
         val selectedTab = uiState.tabs.getOrNull(uiState.selectedTabIndex)
         if (selectedTab == null) return
 
+        var type by remember(uiState.collectionId,uiState.folder?.id) { mutableStateOf("All titles") }
+        var genre by remember(uiState.collectionId,uiState.folder?.id) { mutableStateOf("All genres") }
+        var shuffle by remember { mutableStateOf(0) }
+        var view by remember { mutableStateOf("3") }
+        var menu by remember { mutableStateOf(false) }
+        val visible = remember(selectedTab.items,type,genre,shuffle) {
+            val filtered=selectedTab.items.filter { (genre=="All genres" || genre in it.genres) &&
+                when(type) { "Movies" -> it.type=="movie"; "Series" -> it.type=="series"; "Anime" -> it.type=="anime" || it.genres.any { g -> g.equals("Anime",true) }; else -> true } }
+            if(shuffle==0) filtered else filtered.shuffled(kotlin.random.Random(shuffle))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
+                FolderChoice(type,listOf("All titles","Movies","Series","Anime")){type=it}
+                FolderChoice(genre,listOf("All genres")+selectedTab.items.flatMap{it.genres}.distinct().sorted()){genre=it}
+                TextButton(onClick={shuffle++}){Text("Shuffle")}
+            }
+            Box {
+                IconButton(onClick={menu=true}){Icon(Icons.Rounded.MoreVert,"Grid options")}
+                DropdownMenu(menu,{menu=false}) {
+                    listOf("List","2","3","4").forEach { option ->
+                        DropdownMenuItem(text={Text(if(option=="List")option else "$option columns")},onClick={view=option;menu=false})
+                    }
+                }
+            }
+        }
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val columns = rememberPosterGridColumnCount(maxWidth)
+            val columns = view.toIntOrNull()?.coerceIn(2,4) ?: 1
 
             when {
                 selectedTab.isLoading && selectedTab.items.isEmpty() -> LoadingIndicator()
@@ -312,11 +346,12 @@ private fun TabbedGridContent(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(
-                            items = selectedTab.items.withDuplicateSafeLazyKeys { item -> item.stableKey() },
+                            items = visible.withDuplicateSafeLazyKeys { item -> item.stableKey() },
                             key = { item -> item.lazyKey },
                         ) { keyedItem ->
                             val item = keyedItem.value
-                            NuvioPosterCard(
+                            if(view=="List") TitleTile(item.name,item.poster ?: item.rawPosterUrl,item.releaseInfo.orEmpty(),true,false,{onPosterClick(item)},{onPosterClick(item)})
+                            else NuvioPosterCard(
                                 title = item.name,
                                 imageUrl = item.poster,
                                 fallbackImageUrl = item.rawPosterUrl,
@@ -330,6 +365,9 @@ private fun TabbedGridContent(
                             )
                         }
 
+                        if (uiState.selectedTabCanLoadMore && !uiState.selectedTabIsLoadingMore && visible.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) { TextButton(onClick={FolderDetailRepository.loadMoreSelectedTab()}){Text("Load more")} }
+                        }
                         if (uiState.selectedTabIsLoadingMore) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 PaginationLoadingFooter()

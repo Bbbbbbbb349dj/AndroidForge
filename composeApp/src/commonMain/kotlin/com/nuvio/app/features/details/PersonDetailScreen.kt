@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -550,8 +552,8 @@ private fun OriginalPersonIdentitySidebar(
                     lineHeight = 34.sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -721,8 +723,8 @@ private fun OriginalHeroSection(
                 letterSpacing = (-0.5).sp,
             ),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -906,8 +908,8 @@ private fun PersonDetailSkeleton(
                             text = personName,
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -1041,8 +1043,8 @@ private fun WidePersonDetailSkeleton(
                     lineHeight = 34.sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {

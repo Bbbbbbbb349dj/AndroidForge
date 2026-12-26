@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import com.nuvio.app.features.watchprogress.ContinueWatchingCardDisplayRepository
@@ -806,8 +808,8 @@ private fun ContinueWatchingCard(
                         fontWeight = FontWeight.SemiBold,
                     ),
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
@@ -817,8 +819,8 @@ private fun ContinueWatchingCard(
                     fontWeight = FontWeight.SemiBold,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             if (episodeTitle != null) {
                 Text(
@@ -828,8 +830,8 @@ private fun ContinueWatchingCard(
                         fontWeight = FontWeight.Medium,
                     ),
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -994,8 +996,8 @@ private fun OriginalContinueWatchingWideCard(
                             fontWeight = FontWeight.Bold,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = titleLineLimit(),
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (item.shufflePlayback) ShuffleBadge()
                     if (showReadyBadge) {
@@ -1026,8 +1028,8 @@ private fun OriginalContinueWatchingWideCard(
                         fontWeight = FontWeight.Medium,
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (episodeTitle != null) {
                     Text(
@@ -1037,8 +1039,8 @@ private fun OriginalContinueWatchingWideCard(
                             fontWeight = FontWeight.Medium,
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -1206,8 +1208,8 @@ private fun OriginalContinueWatchingPosterCard(
                         lineHeight = 18.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = titleLineLimit(),
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (item.seasonNumber != null && item.episodeNumber != null) {
@@ -1425,8 +1427,8 @@ private fun ContinueWatchingSmartSignalPill(
                 fontWeight = FontWeight.SemiBold,
             ),
             color = Color.White.copy(alpha = 0.92f),
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

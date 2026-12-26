@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -125,8 +127,8 @@ internal fun PlayerChapterLabel(
             fontWeight = FontWeight.Medium,
         ),
         color = Color.White.copy(alpha = 0.9f),
-        maxLines = Int.MAX_VALUE,
-        overflow = TextOverflow.Clip,
+        maxLines = titleLineLimit(),
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = PlayerTimelineContentInset, vertical = 2.dp),
@@ -229,8 +231,8 @@ private fun PlayerChapterRow(
             color = tokens.colors.textPrimary,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
         if (isCurrent) {
             Spacer(modifier = Modifier.width(NuvioTokens.Space.s10))

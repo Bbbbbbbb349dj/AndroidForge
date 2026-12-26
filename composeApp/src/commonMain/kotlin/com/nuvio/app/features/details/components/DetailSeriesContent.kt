@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -1118,8 +1120,8 @@ private fun OriginalEpisodeHorizontalCard(
                     lineHeight = metrics.titleLineHeight,
                 ),
                 color = Color.White,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
 
             if (!video.overview.isNullOrBlank()) {
@@ -1732,8 +1734,8 @@ private fun OriginalEpisodeListCard(
                         letterSpacing = 0.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 if (formattedDate != null || hasAnyRating) {

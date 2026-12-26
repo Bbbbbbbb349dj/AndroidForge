@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -338,8 +340,8 @@ private fun EntityIdentitySidebar(
                 letterSpacing = 1.6.sp,
             ),
             color = accentColor,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
 
         if (!header.logo.isNullOrBlank()) {
@@ -386,8 +388,8 @@ private fun EntityIdentitySidebar(
                         text = header.name.initials(),
                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = titleLineLimit(),
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -402,8 +404,8 @@ private fun EntityIdentitySidebar(
                     lineHeight = 34.sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             val metaLine = listOfNotNull(
                 header.secondaryLabel?.takeIf { it.isNotBlank() },
@@ -549,8 +551,8 @@ private fun EntityHeroSection(
                 letterSpacing = (-0.5).sp,
             ),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
+            maxLines = titleLineLimit(),
+            overflow = TextOverflow.Ellipsis,
         )
 
         val metaLine = listOfNotNull(

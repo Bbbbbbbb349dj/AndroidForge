@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -163,8 +165,8 @@ internal fun PlayerTimelineDetails(
                 text = if (displayEpisodeTitle.isNullOrBlank()) episodeCode else "$episodeCode • $displayEpisodeTitle",
                 style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize, shadow = titleShadow),
                 color = playerControlForeground.copy(alpha = 0.9f),
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (!releaseInfo.isNullOrBlank()) {
@@ -320,8 +322,8 @@ internal fun PlayerChapterTitle(
         text = title,
         style = MaterialTheme.nuvioTypeScale.bodyMd,
         color = playerControlForeground.copy(alpha = 0.9f),
-        maxLines = Int.MAX_VALUE,
-        overflow = TextOverflow.Clip,
+        maxLines = titleLineLimit(),
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier.padding(horizontal = PlayerTimelineContentInset),
     )
 }

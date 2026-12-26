@@ -726,7 +726,7 @@ private fun MobileSettingsScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
             listState = listState,
             autoHidesNativeTabBar = true,
-            topPadding = if (page == SettingsPage.Profile) 0.dp else null,
+            topPadding = if (profileDrawsOwnChrome) maxOf(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), com.nuvio.app.core.ui.platformPhysicalTopInset()) + 8.dp else null,
         ) {
             if (profileDrawsOwnChrome) {
             } else if (showInternalHeader) {

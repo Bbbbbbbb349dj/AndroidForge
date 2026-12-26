@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -171,8 +173,8 @@ fun DetailFloatingHeader(
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge,
                             textAlign = TextAlign.Center,
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = titleLineLimit(),
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
