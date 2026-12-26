@@ -724,8 +724,8 @@ private fun OriginalPlayerHeader(
                                 lineHeight = metrics.episodeInfoSize * 1.3f,
                             ),
                             color = playerControlForeground.copy(alpha = 0.9f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
                         )
                     }
                     Row(
@@ -739,8 +739,8 @@ private fun OriginalPlayerHeader(
                                 lineHeight = metrics.metadataSize * 1.25f,
                             ),
                             color = playerControlForeground.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
                         )
                         Text(
                             text = providerName,
@@ -750,8 +750,8 @@ private fun OriginalPlayerHeader(
                                 fontStyle = FontStyle.Italic,
                             ),
                             color = playerControlForeground.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
                         )
                     }
                 }
@@ -1499,8 +1499,8 @@ internal fun PlayerActionPillButton(
             text = label,
             style = MaterialTheme.nuvioTypeScale.labelSm,
             color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
             softWrap = false,
         )
     }

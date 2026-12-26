@@ -457,8 +457,8 @@ private fun GroupHeader(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -728,8 +728,8 @@ private fun QueueRowDetails(item: DownloadItem, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         val source = item.streamTitle.ifBlank { item.providerName }
         if (source.isNotBlank()) {
@@ -737,8 +737,8 @@ private fun QueueRowDetails(item: DownloadItem, modifier: Modifier = Modifier) {
                 text = source,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
         Row(
@@ -761,8 +761,8 @@ private fun QueueRowDetails(item: DownloadItem, modifier: Modifier = Modifier) {
                     DownloadStatus.Failed -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
     }

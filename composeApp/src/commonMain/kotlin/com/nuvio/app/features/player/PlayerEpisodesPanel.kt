@@ -424,8 +424,8 @@ private fun OriginalEpisodeRow(
                 text = localizedEpisodeTitle(episode.title, episode.episode) ?: episode.title,
                 color = tokens.colors.textPrimary,
                 style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             episode.released?.takeIf { it.isNotBlank() }?.let { released ->
                 Text(
@@ -439,8 +439,8 @@ private fun OriginalEpisodeRow(
                     text = overview,
                     color = tokens.colors.textSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
         }
@@ -500,8 +500,8 @@ private fun EpisodeStreamsPanelContent(
                 },
                 color = tokens.colors.textSecondary,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f),
             )
         }

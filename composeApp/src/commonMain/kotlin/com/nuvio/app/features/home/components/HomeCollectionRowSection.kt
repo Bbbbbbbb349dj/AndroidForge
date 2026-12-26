@@ -1,44 +1,27 @@
 package com.nuvio.app.features.home.components
 
-import com.nuvio.app.features.library.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nuvio.app.core.ui.NuvioAsyncImage
-import com.nuvio.app.core.ui.NuvioCardDepthSurface
-import com.nuvio.app.core.ui.LocalScreenActive
-import com.nuvio.app.core.ui.NuvioShelfSection
-import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
-import com.nuvio.app.core.ui.landscapePosterWidth
-import com.nuvio.app.core.ui.nuvioCardDepth
-import com.nuvio.app.core.ui.posterCardClickable
-import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.nuvio.app.features.collection.Collection
 import com.nuvio.app.features.collection.CollectionFolder
-import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.library.*
+import com.nuvio.app.features.profiles.ProfileRepository
+
+private val orders = listOf("Featured","Name A–Z","Name Z–A","Most titles","Most watched")
+private fun CollectionFolder.sourcesShown()=resolvedSources.map { it.addonId ?: it.provider }.distinct()
 
 @Composable
 fun HomeCollectionRowSection(
@@ -48,202 +31,118 @@ fun HomeCollectionRowSection(
     animateGifs: Boolean = true,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
 ) {
-    if (collection.folders.isEmpty()) return
-
-    if (sectionPadding != null) {
-        HomeCollectionRowSectionContent(
-            collection = collection,
-            modifier = modifier.fillMaxWidth(),
-            sectionPadding = sectionPadding,
-            animateGifs = animateGifs,
-            onFolderClick = onFolderClick,
-        )
-    } else {
-        BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-            HomeCollectionRowSectionContent(
-                collection = collection,
-                modifier = Modifier.fillMaxWidth(),
-                sectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value),
-                animateGifs = animateGifs,
-                onFolderClick = onFolderClick,
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeCollectionRowSectionContent(
-    collection: Collection,
-    modifier: Modifier,
-    sectionPadding: Dp,
-    animateGifs: Boolean,
-    onFolderClick: ((collectionId: String, folderId: String) -> Unit)?,
-) {
-    var expanded by browseOption("home.${collection.id}.open", "no")
+    if(collection.folders.isEmpty())return
+    val keyName="collections.${collection.id}"
+    val profile=ProfileRepository.activeProfileId
+    var layout by browseOption("$keyName.layout",if(collection.title.contains("universe",true))"2" else "Shelf")
+    var size by browseOption("$keyName.size","Regular")
+    var order by browseOption("$keyName.sort","Featured")
+    var source by browseOption("$keyName.source","All sources")
+    var savedOnly by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    Column(modifier) {
-        TextButton(onClick = { expanded = if (expanded == "yes") "no" else "yes" },
-            modifier = Modifier.padding(horizontal = sectionPadding)) {
-            Text(if (expanded == "yes") "Classic row" else "Browse ${collection.folders.size} folders  ↗")
+    var settings by remember { mutableStateOf(false) }
+    var browse by remember { mutableStateOf(false) }
+    var revision by remember { mutableStateOf(0) }
+    val sources=listOf("All sources")+collection.folders.flatMap { it.sourcesShown() }.distinct()
+    fun field(f:CollectionFolder,name:String)=LibraryStorage.option("$profile.$keyName.${f.id}.$name")
+    fun metric(f:CollectionFolder,name:String)=field(f,name)?.toIntOrNull()?:0
+    val shown=remember(collection,query,source,order,savedOnly,revision,browse) {
+        val a=collection.folders.distinctBy{it.id}.filter{f->
+            (source=="All sources"||source !in sources||source in f.sourcesShown())&&
+            (!savedOnly||field(f,"saved")=="yes")&&f.title.contains(query.trim(),true)
         }
-        if (expanded == "yes") {
-            androidx.compose.material3.OutlinedTextField(query, { query = it },
-                label = { Text("Find in ${collection.title}") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = sectionPadding))
-            val folders = collection.folders.filter { it.title.contains(query.trim(), true) }
-            if (folders.isEmpty()) Text("No matching folders", Modifier.padding(16.dp))
-            else Box(Modifier.fillMaxWidth().height(410.dp)) {
-                BrowseCanvas("home.${collection.id}.${query.isNotBlank()}", folders.size, true) { index ->
-                    val folder = folders[index]
-                    CollectionFolderCard(folder, Modifier.fillMaxWidth(), animateGifs, canvas = true,
-                        onClick = { onFolderClick?.invoke(collection.id, folder.id) })
-                }
+        when(order){
+            orders[1]->a.sortedBy{it.title.lowercase()}
+            orders[2]->a.sortedByDescending{it.title.lowercase()}
+            orders[3]->a.sortedByDescending{metric(it,"count")}
+            orders[4]->a.sortedByDescending{metric(it,"watched")}
+            else->a
+        }
+    }
+    val tile:@Composable (CollectionFolder,Modifier)->Unit={folder,mod->
+        val count=metric(folder,"count")
+        val watched=metric(folder,"watched")
+        val saved=field(folder,"saved")=="yes"
+        val note=if(count>0)"$count loaded · $watched watched" else "${folder.resolvedSources.size} sources"
+        Column(mod.clickable { browse=false;onFolderClick?.invoke(collection.id,folder.id) }) {
+            StackedCover(folder.title,field(folder,"cover")?.takeIf{it.isNotBlank()} ?:
+                (if(animateGifs&&folder.mobileFocusGifEnabled)folder.focusGifUrl else null) ?: folder.coverImageUrl ?: folder.heroBackdropUrl,
+                if(count>0)"$count" else "",Color(0xff88b9ae)){
+                if(saved)Icon(Icons.Rounded.Bookmark,"Saved",Modifier.align(Alignment.TopStart).padding(8.dp),tint=Color.White)
             }
-        } else NuvioShelfSection(
-        title = collection.title,
-        entries = collection.folders,
-        modifier = Modifier,
-        headerHorizontalPadding = sectionPadding,
-        rowContentPadding = PaddingValues(horizontal = sectionPadding),
-        key = { folder -> "collection_${collection.id}_folder_${folder.id}" },
-    ) { folder ->
-        CollectionFolderCard(
-            folder = folder,
-            animateGifs = animateGifs,
-            onClick = onFolderClick?.let { { it(collection.id, folder.id) } },
-        )
-    }
-    }
-}
-
-@Composable
-private fun CollectionFolderCard(
-    folder: CollectionFolder,
-    modifier: Modifier = Modifier,
-    animateGifs: Boolean = true,
-    canvas: Boolean = false,
-    onClick: (() -> Unit)? = null,
-) {
-    val posterCardStyle = rememberPosterCardStyleUiState()
-    val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
-    val shape = if (canvas || isLandscapeMode) PosterShape.Landscape else folder.posterShape
-    val cardWidth: Dp
-    val aspectRatio: Float
-
-    when (shape) {
-        PosterShape.Poster -> {
-            cardWidth = posterCardStyle.widthDp.dp
-            aspectRatio = 0.675f
-        }
-        PosterShape.Landscape -> {
-            cardWidth = landscapePosterWidth(posterCardStyle.widthDp)
-            aspectRatio = if (canvas) 16f / 9f else PosterLandscapeAspectRatio
-        }
-        PosterShape.Square -> {
-            cardWidth = posterCardStyle.widthDp.dp
-            aspectRatio = 1f
-        }
-    }
-
-    Column(
-        modifier = modifier.width(cardWidth),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val shapeCorner = RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp)
-        val imageUrl = collectionFolderCardImageUrl(folder)
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(aspectRatio)
-                .nuvioCardDepth(
-                    shape = shapeCorner,
-                    surface = NuvioCardDepthSurface.Posters,
-                ),
-            shape = shapeCorner,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 2.dp,
-            ),
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    !imageUrl.isNullOrBlank() -> {
-                        NuvioAsyncImage(
-                            imageUrl = imageUrl,
-                            contentDescription = folder.title,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                            animateIfPossible = animateGifs &&
-                                isAnimatedCollectionFolderImage(folder, imageUrl) &&
-                                LocalScreenActive.current,
-                            fallbackImageUrl = firstNonBlank(folder.coverImageUrl),
-                        )
-                    }
-                    !folder.coverEmoji.isNullOrBlank() -> {
-                        Text(
-                            text = folder.coverEmoji,
-                            fontSize = 36.sp,
-                        )
-                    }
-                    else -> {
-                        Text(
-                            text = folder.title.take(2).uppercase(),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f).padding(top=6.dp)){
+                    Text(folder.title,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=19.sp,color=MaterialTheme.colorScheme.onSurface)
+                    Text(note,fontSize=11.sp,lineHeight=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-
-                if (onClick != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .posterCardClickable(onClick = onClick, onLongClick = null),
-                    )
+                FolderIcon(if(saved)Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,"Save collection"){
+                    LibraryStorage.putOption("$profile.$keyName.${folder.id}.saved",if(saved)"no" else "yes")
+                    revision++
                 }
             }
         }
-
-        if (!folder.hideTitle) {
-            Text(
-                text = folder.title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    }
+    val filters:@Composable ()->Unit={
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.weight(1f)){FolderChoice(if(source in sources)source else "All sources",sources){source=it}}
+            FolderIcon(if(savedOnly)Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,"Saved collections"){savedOnly=!savedOnly}
+            FolderIcon(Icons.Rounded.Search,"Find collections"){search=!search;if(!search)query=""}
+            FolderIcon(Icons.Rounded.Tune,"Collection settings"){settings=true}
+        }
+        if(search)FolderSearch(query,"Find in ${collection.title}"){query=it}
+    }
+    val pad=sectionPadding?:17.dp
+    Column(modifier.fillMaxWidth().padding(horizontal=pad)) {
+        if(!browse) filters()
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text(if(savedOnly)"Saved collections" else collection.title,Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=23.sp,
+                color=MaterialTheme.colorScheme.onSurface)
+            TextButton(onClick={browse=true}){Text("Browse ${shown.size}  →")}
+        }
+        if(shown.isEmpty()) Text("No matching folders",Modifier.padding(vertical=12.dp))
+        else if(layout=="Shelf") BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val w=(maxWidth*when(size){"Compact"->.45f;"Large"->.84f;else->.57f}).coerceIn(135.dp,420.dp)
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                items(shown.size,key={shown[it].id}){tile(shown[it],Modifier.width(w))}
+            }
+        } else {
+            val n=layout.toIntOrNull()?:2
+            shown.take(n*3).chunked(n).forEach { row->
+                Row(Modifier.padding(bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(11.dp)){
+                    row.forEach{tile(it,Modifier.weight(1f))}
+                    repeat(n-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
         }
     }
-}
-
-private fun collectionFolderCardImageUrl(folder: CollectionFolder): String? {
-    return if (folder.mobileFocusGifEnabled) {
-        firstNonBlank(folder.focusGifUrl?.withPlayableGifExtension(), folder.coverImageUrl)
-    } else {
-        firstNonBlank(folder.coverImageUrl)
+    if(browse) Dialog({browse=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground){
+            Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)){
+                TextButton(onClick={browse=false}){Text("‹  Home")}
+                Text(collection.title,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+                filters()
+                var columns by browseOption("$keyName.directory","2")
+                Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
+                    Segments(listOf("1","2","3"),columns){columns=it}
+                    FolderChoice(order,orders){order=it}
+                }
+                if(shown.isEmpty())Text("No matching folders")
+                LazyVerticalGrid(GridCells.Fixed(columns.toInt()),Modifier.weight(1f),contentPadding=PaddingValues(vertical=14.dp),
+                    horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
+                    items(shown.size,key={shown[it].id}){tile(shown[it],Modifier.fillMaxWidth())}
+                }
+            }
+        }
     }
-}
-
-private fun String.withPlayableGifExtension(): String {
-    val path = substringBefore('?').substringBefore('#')
-    if (!path.endsWith(".gifv", ignoreCase = true)) return this
-    return path.dropLast(1) + removePrefix(path)
-}
-
-private fun firstNonBlank(vararg candidates: String?): String? {
-    return candidates.firstOrNull { !it.isNullOrBlank() }?.trim()
-}
-
-private fun isAnimatedCollectionFolderImage(
-    folder: CollectionFolder,
-    imageUrl: String,
-): Boolean {
-    val gifUrl = firstNonBlank(folder.focusGifUrl?.withPlayableGifExtension()) ?: return false
-    return folder.mobileFocusGifEnabled && imageUrl == gifUrl
+    if(settings)FolderSheet("${collection.title} layout",{settings=false}){
+        Text("Folder layout")
+        Segments(listOf("Shelf","1","2","3"),layout){layout=it}
+        if(layout=="Shelf"){
+            Text("Cover size")
+            Segments(listOf("Compact","Regular","Large"),size){size=it}
+        }
+        Text("Order")
+        orders.forEach { value-> TextButton(onClick={order=value}){Text((if(order==value)"✓  " else "")+value)} }
+    }
 }

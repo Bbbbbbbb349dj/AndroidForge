@@ -179,8 +179,8 @@ internal fun OriginalPlayerPanelHeader(
                 .padding(end = 12.dp),
             color = tokens.colors.textPrimary,
             style = MaterialTheme.typography.headlineSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

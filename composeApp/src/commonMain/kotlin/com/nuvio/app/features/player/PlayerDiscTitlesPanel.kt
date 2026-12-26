@@ -198,8 +198,8 @@ private fun DiscTitleRow(
                 text = title.name.substringBeforeLast('.'),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isCurrent) accent else tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = "$kind · $clips",

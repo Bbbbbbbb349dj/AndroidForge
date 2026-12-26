@@ -338,8 +338,8 @@ private fun EntityIdentitySidebar(
                 letterSpacing = 1.6.sp,
             ),
             color = accentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
 
         if (!header.logo.isNullOrBlank()) {
@@ -386,8 +386,8 @@ private fun EntityIdentitySidebar(
                         text = header.name.initials(),
                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
                     )
                 }
             }
@@ -402,8 +402,8 @@ private fun EntityIdentitySidebar(
                     lineHeight = 34.sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             val metaLine = listOfNotNull(
                 header.secondaryLabel?.takeIf { it.isNotBlank() },
@@ -549,8 +549,8 @@ private fun EntityHeroSection(
                 letterSpacing = (-0.5).sp,
             ),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
 
         val metaLine = listOfNotNull(

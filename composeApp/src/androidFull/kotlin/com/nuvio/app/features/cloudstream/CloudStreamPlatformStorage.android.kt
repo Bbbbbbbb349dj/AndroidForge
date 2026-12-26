@@ -1,5 +1,8 @@
 package com.nuvio.app.features.cloudstream
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
 import android.content.Context
 import android.content.SharedPreferences
 import java.io.File
@@ -46,11 +49,59 @@ internal actual object CloudStreamPlatformStorage {
         activeProfileId = com.nuvio.app.features.library.spaceOwner(profileId, "CloudStream")?.profileIndex ?: profileId.coerceAtLeast(1)
     }
 
-    actual fun loadState(profileId: Int): String? =
-        getPreferences()?.getString("${stateKey}_$activeProfileId", null)
+    private val codec = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private fun stateAt(id: Int): StoredCloudStreamState =
+        getPreferences()?.getString("${stateKey}_$id", null)?.let { codec.decodeFromString<StoredCloudStreamState>(it) }
+            ?: StoredCloudStreamState()
+
+    // Installed packages and repository membership belong to the space.
+    // Enable flags and acceptance of the extension warning belong to the viewer.
+    private fun StoredCloudStreamPlugin.identity() = CloudStreamPluginId(repositoryManifestUrl, internalName).value
+    private fun overlay(profile: Int) = "switches_${activeProfileId}_$profile"
+
+    actual fun loadState(profileId: Int): String? {
+        if (profileId == activeProfileId) return getPreferences()?.getString("${stateKey}_$profileId", null)
+        val shared = runCatching { stateAt(activeProfileId) }.getOrNull() ?: return null
+        val prefs = getPreferences() ?: return null
+        val prefix = overlay(profileId)
+        val accepted = prefs.getBoolean("$prefix.accept", false)
+        return codec.encodeToString(shared.copy(
+            securityWarningAccepted = accepted,
+            repositories = shared.repositories.distinctBy { it.manifestUrl }.map {
+                it.copy(enabled = prefs.getBoolean("$prefix.repo.${it.manifestUrl}", it.enabled))
+            },
+            plugins = shared.plugins.distinctBy { it.identity() }.map {
+                it.copy(enabled = accepted && prefs.getBoolean("$prefix.ext.${it.identity()}", it.enabled))
+            }
+        ))
+    }
 
     actual fun saveState(profileId: Int, payload: String) {
-        getPreferences()?.edit()?.putString("${stateKey}_$activeProfileId", payload)?.apply()
+        if (profileId != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) return
+        val prefs = getPreferences() ?: return
+        val key = "${stateKey}_$activeProfileId"
+        if (profileId == activeProfileId) {
+            prefs.edit().putString(key, payload).apply()
+            return
+        }
+        if (com.nuvio.app.features.library.spaceOwner(profileId, "CloudStream")?.profileIndex != activeProfileId) return
+        val owner = stateAt(activeProfileId)
+        val viewer = codec.decodeFromString<StoredCloudStreamState>(payload)
+        val prefix = overlay(profileId)
+        val changes = prefs.edit().putBoolean("$prefix.accept", viewer.securityWarningAccepted)
+        val oldRepos = owner.repositories.associateBy { it.manifestUrl }
+        val oldPlugins = owner.plugins.associateBy { it.identity() }
+        val merged = owner.copy(
+            repositories = viewer.repositories.distinctBy { it.manifestUrl }.map {
+                changes.putBoolean("$prefix.repo.${it.manifestUrl}", it.enabled)
+                it.copy(enabled = oldRepos[it.manifestUrl]?.enabled ?: false)
+            },
+            plugins = viewer.plugins.distinctBy { it.identity() }.map {
+                changes.putBoolean("$prefix.ext.${it.identity()}", it.enabled)
+                it.copy(enabled = oldPlugins[it.identity()]?.enabled ?: false)
+            }
+        )
+        changes.putString(key, codec.encodeToString(merged)).apply()
     }
 
     actual fun savePackageAtomically(storageKey: String, bytes: ByteArray) {

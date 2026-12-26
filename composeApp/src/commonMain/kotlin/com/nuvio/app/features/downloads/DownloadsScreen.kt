@@ -105,10 +105,46 @@ fun DownloadsScreen(
     onOpenSettings: (() -> Unit)? = null,
     nativeToolbarOwner: Any? = null,
 ) {
-    val uiState by remember {
+    val storedDownloads by remember {
         DownloadsRepository.ensureLoaded()
         DownloadsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+    var artworkRevision by remember(profile) { mutableStateOf(0) }
+    val shows = remember(storedDownloads.items) { storedDownloads.items.distinctBy { it.parentMetaType to it.parentMetaId } }
+    LaunchedEffect(profile, shows.map { it.parentMetaType to it.parentMetaId }) {
+        if (com.nuvio.app.features.player.isNetworkOffline()) return@LaunchedEffect
+        for (show in shows) {
+            val id = show.parentMetaId
+            val marker = "art369.$profile.${show.parentMetaType}.$id"
+            if (com.nuvio.app.features.library.LibraryStorage.option(marker) == "ok") continue
+            if (profile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) break
+            val details = try {
+                kotlinx.coroutines.withTimeoutOrNull(12000L) {
+                    com.nuvio.app.features.details.MetaDetailsRepository.fetch(show.parentMetaType, id, cacheResult=false, useCache=false)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            if (details == null || details.id != id || !details.type.equals(show.parentMetaType,true)) continue
+            if (profile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) break
+            if (details.poster.isNullOrBlank()) continue
+            OfflineMetadataRepository.merge(details)
+            com.nuvio.app.features.library.LibraryStorage.putOption(marker,"ok")
+            artworkRevision++
+        }
+    }
+    val uiState = remember(storedDownloads,profile,artworkRevision) {
+        storedDownloads.copy(items=storedDownloads.items.map { item ->
+            val meta = OfflineMetadataRepository[item.parentMetaId]?.takeIf {
+                it.showId == item.parentMetaId && it.type.equals(item.parentMetaType,true)
+            } ?: return@map item
+            val episode = if (!item.isEpisode) null else meta.videos.firstOrNull {
+                it.id == item.videoId && it.season == item.seasonNumber && it.episode == item.episodeNumber
+            } ?: meta.videos.singleOrNull { it.season == item.seasonNumber && it.episode == item.episodeNumber }
+            item.copy(poster=meta.poster ?: item.poster,background=meta.background ?: item.background,
+                episodeThumbnail=episode?.thumbnail ?: meta.seasonPosters[item.seasonNumber ?: -1] ?:
+                    (if(episode==null) item.episodeThumbnail else null) ?: meta.background ?: meta.poster)
+        })
+    }
     val watchProgressState by remember {
         WatchProgressRepository.ensureLoaded()
         WatchProgressRepository.uiState
@@ -1066,22 +1102,22 @@ private fun OriginalLocalMovieRow(
                 text = movie.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = tokens.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = statusLabel,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = if (isCompleted || progressFraction > 0.02f) tokens.colors.accent else tokens.colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
         IconButton(onClick = onPlay) {
@@ -1139,15 +1175,15 @@ private fun OriginalLocalSeriesRow(
                 text = series.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = tokens.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
         Icon(
@@ -1221,15 +1257,15 @@ private fun OriginalLocalSeriesEpisodeRow(
                 text = rowTitle,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = tokens.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
         IconButton(onClick = onPlay) {

@@ -534,8 +534,8 @@ private fun InstalledAddonCard(
                     text = addon.displayTitle,
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
                 manifest?.version?.let { version ->
                     Spacer(modifier = Modifier.height(8.dp))

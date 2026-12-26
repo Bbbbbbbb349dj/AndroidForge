@@ -556,8 +556,8 @@ internal fun OriginalHomescreenCatalogRow(
                     style = MaterialTheme.typography.bodyLarge,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
                 Text(
                     text = if (item.isCollection) {

@@ -61,6 +61,7 @@ data class FolderTab(
 data class FolderDetailUiState(
     val folder: CollectionFolder? = null,
     val collectionTitle: String = "",
+    val collectionId: String = "",
     val viewMode: FolderViewMode = FolderViewMode.TABBED_GRID,
     val tabs: List<FolderTab> = emptyList(),
     val selectedTabIndex: Int = 0,
@@ -226,6 +227,7 @@ object FolderDetailRepository {
         _uiState.value = FolderDetailUiState(
             folder = folder,
             collectionTitle = collection.title,
+            collectionId = collectionId,
             viewMode = collection.folderViewMode,
             tabs = tabs,
             selectedTabIndex = 0,

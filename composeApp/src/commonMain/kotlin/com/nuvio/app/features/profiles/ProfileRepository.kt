@@ -204,6 +204,9 @@ object ProfileRepository {
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.onProfileChanged()
         LibraryRepository.onProfileChanged(profileIndex)
+        if (com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) {
+            com.nuvio.app.features.cloudstream.CloudStreamRepository.onProfileChanged(profileIndex)
+        }
         LibraryDisplaySettingsRepository.onProfileChanged()
         WatchProgressRepository.onProfileChanged(profileIndex, forceReload = true)
         AddonRepository.onProfileChanged(profileIndex)

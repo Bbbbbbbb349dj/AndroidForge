@@ -171,8 +171,8 @@ fun DetailFloatingHeader(
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
                         )
                     }
                 }

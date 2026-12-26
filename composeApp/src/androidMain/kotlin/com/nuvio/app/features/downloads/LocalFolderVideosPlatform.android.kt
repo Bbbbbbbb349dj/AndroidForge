@@ -449,10 +449,12 @@ internal actual object LocalFolderVideosPlatform {
         val prefs = ctx.getSharedPreferences(META_CACHE_PREFS, Context.MODE_PRIVATE)
         val gate = Semaphore(4)
 
-        val uniqueQueries = items.map { item ->
+        val managed = DownloadsRepository.uiState.value.items.filter { !it.localFileUri.isNullOrBlank() }.associateBy { it.localFileUri }
+        fun identity(item: LocalVideoFileItem) = (item.seriesKey ?: LocalMediaParser.canonicalSeriesKey(item.title)) + "::" + (item.year ?: 0)
+        val uniqueQueries = items.filter { it.uri !in managed }.map { item ->
             Triple(
                 if (item.isSeries) "series" else "movie",
-                item.seriesKey ?: LocalMediaParser.canonicalSeriesKey(item.title),
+                identity(item),
                 item.title to item.year,
             )
         }.distinctBy { "${it.first}::${it.second}" }
@@ -469,7 +471,17 @@ internal actual object LocalFolderVideosPlatform {
 
         items.map { item ->
             val mediaType = if (item.isSeries) "series" else "movie"
-            val keySlug = item.seriesKey ?: LocalMediaParser.canonicalSeriesKey(item.title)
+            managed[item.uri]?.let { original ->
+                val record = OfflineMetadataRepository[original.parentMetaId]
+                val video = record?.videos?.singleOrNull { it.season == original.seasonNumber && it.episode == original.episodeNumber }
+                return@map item.copy(title=original.title, resolvedMetaId=original.parentMetaId,
+                    isSeries=original.isEpisode, seasonNumber=original.seasonNumber,episodeNumber=original.episodeNumber,
+                    seriesKey=if(original.isEpisode)original.parentMetaId else null,
+                    episodeTitle=original.episodeTitle,posterUrl=record?.poster ?: original.poster,
+                    backgroundUrl=record?.background ?: original.background,
+                    episodeThumbnailUrl=video?.thumbnail ?: original.episodeThumbnail ?: record?.background ?: original.poster)
+            }
+            val keySlug = identity(item)
             val meta = resolvedMap["$mediaType::$keySlug"] ?: return@map item
             val epInfo = if (item.isSeries && item.seasonNumber != null && item.episodeNumber != null) {
                 meta.episodes["${item.seasonNumber}:${item.episodeNumber}"]
@@ -496,7 +508,7 @@ internal actual object LocalFolderVideosPlatform {
         queryYear: Int?,
     ): CachedCinemetaEntry? {
         if (queryTitle.length < 2) return null
-        val cacheKey = "v1::$mediaType::$keySlug::${queryYear ?: 0}"
+        val cacheKey = "v369::$mediaType::$keySlug::${queryYear ?: 0}"
         val cachedJson = prefs.getString(cacheKey, null)
         if (cachedJson != null) {
             if (cachedJson == "NONE") return null
@@ -525,19 +537,14 @@ internal actual object LocalFolderVideosPlatform {
                 val releaseInfo = obj.optString("releaseInfo")
                 val candYear = Regex("""\b(19\d{2}|20\d{2})\b""").find(releaseInfo)?.value?.toIntOrNull()
 
-                var score = 0
-                if (candCanon == targetCanon) score += 100
-                else if (candCanon.startsWith(targetCanon) || targetCanon.startsWith(candCanon)) score += 60
-                else if (i == 0) score += 25
-
-                if (queryYear != null && candYear != null) {
-                    val diff = abs(queryYear - candYear)
-                    score += when {
-                        diff == 0 -> 40
-                        diff == 1 -> 20
-                        else -> -35
-                    }
-                }
+                val exact = candCanon == targetCanon
+                val extended = candCanon.startsWith(targetCanon + "_") && targetCanon.length >= 5
+                if (!exact && !extended) continue
+                if (queryYear != null && candYear != queryYear) continue
+                val numbers = Regex("""\d+""")
+                if (numbers.findAll(targetCanon).map { it.value }.toList() !=
+                    numbers.findAll(candCanon).map { it.value }.toList()) continue
+                var score = if (exact) 100 else 60
                 score -= i * 3
                 if (score > bestScore) {
                     bestScore = score

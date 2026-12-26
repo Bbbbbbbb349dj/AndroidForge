@@ -262,6 +262,7 @@ fun NuvioTheme(
             density = density.density,
             fontScale = density.fontScale,
         ),
+        androidx.compose.material3.LocalContentColor provides colorScheme.onSurface,
         LocalNuvioThemeTokens provides tokens,
         LocalNuvioTypeScale provides NuvioTypeTokens,
         LocalRippleConfiguration provides rippleConfig,

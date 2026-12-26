@@ -97,6 +97,11 @@ fun FolderDetailScreen(
         WatchedRepository.uiState
     }.collectAsState()
     val folder = uiState.folder
+    var legacy by remember(uiState.collectionId,folder?.id) { mutableStateOf(false) }
+    if (folder != null && !legacy) {
+        CollectionDirectory(uiState, folder, watchedUiState.watchedKeys, onBack, onPosterClick) { legacy=true }
+        return
+    }
     val useNativeNavigation = LocalUseNativeNavigation.current
     val coverImageUrl = folder?.coverImageUrl?.takeIf { it.isNotBlank() }
     val density = LocalDensity.current
@@ -182,35 +187,7 @@ fun FolderDetailScreen(
             return@Column
         }
 
-        var view by browseOption("folder.${folder?.id}.view", "Classic")
-        TextButton(onClick = { view = if (view == "Classic") "Canvas" else "Classic" }) {
-            Text(if (view == "Classic") "Canvas  ↗" else "Classic layout")
-        }
-        if (view == "Canvas") {
-            val tab = uiState.tabs.getOrNull(uiState.selectedTabIndex)
-            val posters = tab?.items ?: FolderDetailRepository.getCatalogSectionsForRows().flatMap { it.items }
-            Column(Modifier.weight(1f).padding(bottom = nuvioSafeBottomPadding(12.dp))) {
-                if (uiState.tabs.size > 1) Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    uiState.tabs.forEachIndexed { i, entry ->
-                        TextButton(onClick = { FolderDetailRepository.selectTab(i) }) {
-                            Text((if (i == uiState.selectedTabIndex) "• " else "") + entry.label)
-                        }
-                    }
-                }
-                if (posters.isEmpty()) {
-                    if (uiState.isLoading || tab?.isLoading == true) LoadingIndicator() else EmptyMessage()
-                } else BrowseCanvas("folder.${folder?.id}.${uiState.selectedTabIndex}", posters.size,
-                    more = if (uiState.selectedTabCanLoadMore && !uiState.selectedTabIsLoadingMore)
-                        ({ FolderDetailRepository.loadMoreSelectedTab() }) else null) { i ->
-                    val item = posters[i]
-                    NuvioPosterCard(title = item.name, imageUrl = item.poster,
-                        fallbackImageUrl = item.rawPosterUrl, shape = NuvioPosterShape.Poster,
-                        detailLine = item.releaseInfo,
-                        isWatched = WatchingState.isPosterWatched(watchedKeys = watchedUiState.watchedKeys, item = item),
-                        onClick = { onPosterClick(item) })
-                }
-            }
-        } else when (uiState.viewMode) {
+        when (uiState.viewMode) {
             FolderViewMode.TABBED_GRID -> TabbedGridContent(
                 uiState = uiState,
                 watchedKeys = watchedUiState.watchedKeys,
@@ -299,8 +276,8 @@ private fun TabbedGridContent(
                                     } else {
                                         tab.label
                                     },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    maxLines = Int.MAX_VALUE,
+                                    overflow = TextOverflow.Clip,
                                 )
                             },
                         )

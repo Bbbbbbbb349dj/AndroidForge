@@ -256,7 +256,9 @@ internal actual object CloudStreamPlatformRuntime {
         val extractors: List<com.lagradost.cloudstream3.utils.ExtractorApi>,
     )
 
-    internal fun currentAppContext(): Context? = getContext()
+    internal fun currentAppContext(): Context? = getContext()?.let { if (sharedViewer()) CloudStreamIdentityContext(it) else it }
+    private fun sharedViewer() = com.nuvio.app.features.library.spaceOwner(
+        com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,"CloudStream") != null
 
     internal fun unloadByFilePath(filePath: String) {
         val targetName = File(filePath).name
@@ -389,7 +391,7 @@ internal actual object CloudStreamPlatformRuntime {
         val identityContext = CloudStreamIdentityContext(context)
         val liveActivity = activityReference?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
             ?: CommonActivity.activity?.takeUnless { it.isFinishing || it.isDestroyed }
-        val pluginHostContext: Context = liveActivity ?: identityContext
+        val pluginHostContext: Context = if (sharedViewer()) identityContext else liveActivity ?: identityContext
         CloudStreamApp.context = pluginHostContext
         setContext(WeakReference(pluginHostContext))
         applyHostCompatibilityDefaults(pluginClassName)
@@ -664,6 +666,10 @@ internal actual object CloudStreamPlatformRuntime {
 }
 
 private class CloudStreamIdentityContext(base: Context) : ContextWrapper(base) {
+    private val viewer = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+    private val scoped = com.nuvio.app.features.library.spaceOwner(viewer,"CloudStream") != null
+    override fun getSharedPreferences(name: String?, mode: Int): android.content.SharedPreferences =
+        super.getSharedPreferences(if (scoped && name?.startsWith("nuvio_cloudstream_ext_overrides") != true) "cs_viewer_${viewer}_$name" else name,mode)
     override fun getPackageName(): String = CLOUDSTREAM_PACKAGE_NAME
     override fun getApplicationContext(): Context = this
 

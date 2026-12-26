@@ -116,6 +116,14 @@ object LibraryRepository {
         }
     }
 
+    private var backingProfile = -1
+    private fun backingFor(profile: Int) = spaceOwner(profile, "library")?.profileIndex ?: profile
+
+    internal fun removeFolderTitle(item: LibraryItem) {
+        ensureLoaded()
+        remove(item.id, item.type)
+    }
+
     fun ensureLoaded() {
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.ensureLoaded()
@@ -124,7 +132,7 @@ object LibraryRepository {
         while (true) {
             val activeProfileId = ProfileRepository.activeProfileId
             val snapshot = localState.snapshot()
-            if (snapshot.hasLoaded && snapshot.token.profileId == activeProfileId) break
+            if (snapshot.hasLoaded && snapshot.token.profileId == activeProfileId && backingProfile == backingFor(activeProfileId)) break
             loadFromDisk(activeProfileId)
         }
         TrackingProviderRegistry.connectedLibraryProviders().forEach(TrackingLibraryProvider::prepare)
@@ -133,7 +141,7 @@ object LibraryRepository {
 
     fun onProfileChanged(profileId: Int) {
         val current = localState.snapshot()
-        if (profileId == current.token.profileId && current.hasLoaded) return
+        if (profileId == current.token.profileId && current.hasLoaded && backingProfile == backingFor(profileId)) return
 
         if (!loadFromDisk(profileId)) return
         TrackingProviderRegistry.libraryProviders().forEach(TrackingLibraryProvider::onProfileChanged)
@@ -167,7 +175,7 @@ object LibraryRepository {
         val loaded = synchronized(loadLock) {
             if (ProfileRepository.activeProfileId != profileId) return@synchronized false
             val current = localState.snapshot()
-            if (current.hasLoaded && current.token.profileId == profileId) {
+            if (current.hasLoaded && current.token.profileId == profileId && backingProfile == backingFor(profileId)) {
                 return@synchronized true
             }
 
@@ -181,7 +189,8 @@ object LibraryRepository {
     }
 
     private fun completeLoadFromDisk(token: LibraryProfileToken): Boolean {
-        val payload = LibraryStorage.loadPayload(token.profileId).orEmpty().trim()
+        backingProfile = backingFor(token.profileId)
+        val payload = LibraryStorage.loadPayload(backingProfile).orEmpty().trim()
         val storedPayload = if (payload.isNotEmpty()) {
             LibraryStoragePayloadCodec.decode(payload)
         } else {
@@ -204,6 +213,7 @@ object LibraryRepository {
         profileId: Int,
         refreshIntent: TrackingRefreshIntent = TrackingRefreshIntent.AUTOMATIC,
     ) {
+        if (backingFor(profileId) != profileId) return
         val operationToken = activeOperationToken(profileId) ?: run {
             log.d { "Skipping library pull for inactive profile $profileId" }
             return
@@ -697,7 +707,7 @@ object LibraryRepository {
         snapshot: LibraryLocalSnapshot,
         delayMs: Long = pushDebounceMs,
     ) {
-        if (!snapshot.hasPendingPush) return
+        if (!snapshot.hasPendingPush || backingProfile != snapshot.token.profileId) return
         val authState = AuthRepository.state.value
         val profileId = snapshot.token.profileId
         if (authState !is AuthState.Authenticated) {
@@ -830,7 +840,7 @@ object LibraryRepository {
             val lastPersistedRevision = lastPersistedRevisionByProfile[profileId] ?: Long.MIN_VALUE
             if (snapshot.revision <= lastPersistedRevision) return@synchronized
             localState.runIfCurrent(snapshot) {
-                LibraryStorage.savePayload(profileId, payload)
+                if (backingProfile == backingFor(profileId)) LibraryStorage.savePayload(backingProfile, payload)
                 lastPersistedRevisionByProfile[profileId] = snapshot.revision
             }
         }

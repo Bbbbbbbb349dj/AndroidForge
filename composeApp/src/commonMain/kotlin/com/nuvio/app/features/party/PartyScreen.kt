@@ -502,8 +502,8 @@ private fun PreviewCard(preview: PartyPreview) {
                     modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
             Text(
@@ -565,8 +565,8 @@ private fun MediaTitle(media: PartyMedia, centered: Boolean) {
                 fontWeight = FontWeight.SemiBold,
                 color = tokens.colors.textPrimary,
                 textAlign = textAlign,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
         media.episodeLabel()?.let { label ->
@@ -575,8 +575,8 @@ private fun MediaTitle(media: PartyMedia, centered: Boolean) {
                 style = MaterialTheme.typography.titleSmall,
                 color = tokens.colors.textSecondary,
                 textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
     }

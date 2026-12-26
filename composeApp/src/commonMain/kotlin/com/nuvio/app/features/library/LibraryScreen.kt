@@ -532,6 +532,12 @@ fun LibraryScreen(
         emptyList()
     }
 
+    var studio by browseOption("folders369", "yes")
+    val localSaved = sourceMode == LibraryViewMode.Saved && uiState.sourceMode == LibrarySourceMode.LOCAL
+    if (localSaved && studio == "yes") {
+        LibrarySpace(uiState.items, { studio = "no" }, onPosterClick, onPosterLongClick, onDownloadsClick, modifier)
+        return
+    }
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxWidth().appBackgroundCover(Color.Transparent)) {
             androidx.compose.foundation.layout.Column(
@@ -712,14 +718,8 @@ fun LibraryScreen(
             }
         }
 
-        var studio by browseOption("studio", "yes")
-        val localSaved = sourceMode == LibraryViewMode.Saved && uiState.sourceMode == LibrarySourceMode.LOCAL
-        if (localSaved && studio == "yes") {
-            LibrarySpace(uiState.items, savedSearchQuery, { studio = "no" }, onPosterClick, onPosterLongClick)
-        } else {
-            if (localSaved) androidx.compose.material3.TextButton(onClick = { studio = "yes" }) { Text("Open library spaces") }
-        }
-        if (!localSaved || studio != "yes") BoxWithConstraints(modifier = Modifier.weight(1f)) {
+        if (localSaved) TextButton(onClick = { studio = "yes" }) { Text("Open folders") }
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val windowSize = LocalWindowInfo.current.containerSize
             val density = LocalDensity.current
             val windowShortSide = with(density) { minOf(windowSize.width, windowSize.height).toDp() }
@@ -1344,7 +1344,7 @@ private fun LibrarySourceSwitch(
                 Column(Modifier.weight(1f).selectable(selected = selected, role = Role.Tab,
                     onClick = { onModeSelected(mode) }), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(label, style = MaterialTheme.typography.titleSmall, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip,
                             color = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted)
                     }
                     Box(Modifier.fillMaxWidth().height(2.dp)
@@ -1358,7 +1358,7 @@ private fun LibrarySourceSwitch(
                 horizontalArrangement = Arrangement.End) {
                 Text(if (selectedMode == LibraryViewMode.Saved) "Your titles" else "Cloud files",
                     modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                    color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    color = tokens.colors.textMuted, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
                     content = trailingActions)
             }
@@ -1548,15 +1548,15 @@ private fun OriginalCloudLibraryRow(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
                     )
                     Text(
                         text = cloudLibrarySubtitle(item),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
                     )
                     Text(
                         text = cloudLibraryStatusLine(item),
@@ -1624,8 +1624,8 @@ private fun CloudLibraryFilePicker(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
                     )
                     Text(
                         text = stringResource(Res.string.cloud_library_file_picker_title),
@@ -2196,15 +2196,15 @@ private fun LibraryCalendarTopBar(
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
         if (onRefresh != null) {
@@ -2268,8 +2268,8 @@ private fun LibraryCalendarFailureBanner(
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onRetry) {
@@ -2849,16 +2849,16 @@ private fun LibraryCalendarEventRow(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
                 event.subtitle?.let { subtitle ->
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
                     )
                 }
                 Text(
@@ -3806,7 +3806,7 @@ private fun LibraryCollectionOverview(sections: List<LibrarySection>, onOpen: (L
                         }
                     }
                     Text(localizedLibrarySectionTitle(section.type, section.displayTitle), style = MaterialTheme.typography.titleSmall,
-                        color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        color = colors.textPrimary, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                     Text("${section.items.size} titles", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                 }
             }

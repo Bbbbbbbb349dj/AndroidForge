@@ -18,7 +18,7 @@ internal object CloudStreamExtensionConfigStore {
     private val defaultMainUrls = ConcurrentHashMap<String, String>()
 
     private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(CONFIG_PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(CONFIG_PREFS + "_p" + com.nuvio.app.features.profiles.ProfileRepository.activeProfileId, Context.MODE_PRIVATE)
 
     private fun enabledKey(pluginId: String, apiClassName: String) =
         "enabled::$pluginId::$apiClassName"

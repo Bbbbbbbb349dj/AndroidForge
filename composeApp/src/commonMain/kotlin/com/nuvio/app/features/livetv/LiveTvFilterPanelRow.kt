@@ -458,8 +458,8 @@ private fun OriginalLiveTvFilterSheetRow(
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
             color = tokens.colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         if (selected) {
             Icon(

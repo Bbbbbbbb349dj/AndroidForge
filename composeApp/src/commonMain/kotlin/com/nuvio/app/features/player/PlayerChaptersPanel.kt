@@ -224,8 +224,8 @@ private fun OriginalChapterRow(
                 text = chapter.title ?: stringResource(Res.string.compose_player_chapter_number, number),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isCurrent) accent else tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f),
             )
             Text(

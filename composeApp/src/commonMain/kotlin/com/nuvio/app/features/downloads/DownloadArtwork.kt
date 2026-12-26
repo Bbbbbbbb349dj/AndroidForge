@@ -42,8 +42,8 @@ internal fun DownloadPoster(
     }
     NuvioPosterCard(
         title = item.title,
-        imageUrl = customPoster ?: originalPoster,
-        fallbackImageUrl = originalPoster,
+        imageUrl = originalPoster ?: customPoster,
+        fallbackImageUrl = customPoster,
         modifier = modifier.width(NuvioTokens.Space.s48),
         showTitleBelow = false,
     )

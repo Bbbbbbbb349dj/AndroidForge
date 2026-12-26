@@ -227,8 +227,8 @@ fun PlayerLiveChannelsPanel(
                                     text = "${visibleChannels.size}/${channels.size}",
                                     color = colorScheme.onSurfaceVariant,
                                     fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    maxLines = Int.MAX_VALUE,
+                                    overflow = TextOverflow.Clip,
                                 )
                             }
                             PlayerDialogButton(
@@ -601,8 +601,8 @@ private fun LiveChannelRow(
                     color = colorScheme.onSurface,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                     modifier = Modifier.weight(1f),
                 )
                 if (isCurrent) {
@@ -626,8 +626,8 @@ private fun LiveChannelRow(
                     text = channel.group,
                     color = colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
             if (currentProgram != null) {
@@ -636,8 +636,8 @@ private fun LiveChannelRow(
                     color = colorScheme.onSurface.copy(alpha = 0.85f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
                 LiveTvEpgProgressBar(
                     progress = currentProgram.progressAt(nowMillis),
@@ -653,8 +653,8 @@ private fun LiveChannelRow(
                     text = "${stringResource(Res.string.live_tv_epg_next)} ${formatLiveTvEpgTime(nextProgram.startMillis)} · ${nextProgram.title}",
                     color = colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
         }

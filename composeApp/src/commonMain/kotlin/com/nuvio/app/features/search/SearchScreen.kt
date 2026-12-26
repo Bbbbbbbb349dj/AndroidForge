@@ -688,8 +688,8 @@ internal fun SearchRecentRow(
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         IconButton(onClick = onRemovePress) {
             Icon(

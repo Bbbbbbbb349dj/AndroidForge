@@ -137,16 +137,16 @@ private fun DownloadSheetHeader(
                 text = item.title,
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             item.episodeLabel()?.let { label ->
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
             Text(
@@ -156,8 +156,8 @@ private fun DownloadSheetHeader(
                 ).joinToString(DownloadTextSeparator),
                 style = MaterialTheme.nuvioTypeScale.bodySm,
                 color = tokens.colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
     }

@@ -1893,8 +1893,8 @@ fun HomeScreen(
                                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                                 fontSize = 12.sp,
                                                 modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
+                                                maxLines = Int.MAX_VALUE,
+                                                overflow = TextOverflow.Clip,
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             if (isSelected) {

@@ -550,8 +550,8 @@ private fun OriginalPersonIdentitySidebar(
                     lineHeight = 34.sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
 
@@ -721,8 +721,8 @@ private fun OriginalHeroSection(
                 letterSpacing = (-0.5).sp,
             ),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -906,8 +906,8 @@ private fun PersonDetailSkeleton(
                             text = personName,
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -1041,8 +1041,8 @@ private fun WidePersonDetailSkeleton(
                     lineHeight = 34.sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {

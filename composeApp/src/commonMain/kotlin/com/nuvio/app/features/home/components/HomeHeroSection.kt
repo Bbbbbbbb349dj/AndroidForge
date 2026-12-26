@@ -912,8 +912,8 @@ private fun OriginalHeroContentBlock(
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Black,
                 textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
 
@@ -979,7 +979,7 @@ private fun OriginalHeroContentBlock(
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
                     textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
                     maxLines = if (heroSynopsisExpanded) Int.MAX_VALUE else maxOverviewLines,
-                    overflow = if (heroSynopsisExpanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+                    overflow = if (heroSynopsisExpanded) TextOverflow.Clip else TextOverflow.Clip,
                     onTextLayout = { result ->
                         if (!heroSynopsisExpanded && result.hasVisualOverflow) {
                             heroSynopsisOverflow = true

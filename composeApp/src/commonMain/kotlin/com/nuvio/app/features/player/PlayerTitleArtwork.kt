@@ -128,8 +128,8 @@ private fun PlayerTitleText(
         text = title,
         style = textStyle,
         color = textColor,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
+        maxLines = Int.MAX_VALUE,
+        overflow = TextOverflow.Clip,
         modifier = modifier,
     )
 }

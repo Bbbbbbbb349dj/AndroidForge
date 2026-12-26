@@ -250,7 +250,8 @@ object LocalMediaParser {
             .sortedWith(compareByDescending<LocalVideoFileItem> { it.lastModifiedMs }.thenBy { it.title.lowercase() })
 
         val seriesGroups = seriesItems
-            .groupBy { it.seriesKey ?: canonicalSeriesKey(it.title) }
+            .groupBy { it.resolvedMetaId?.takeIf { id -> id.isNotBlank() }
+                ?: (it.seriesKey ?: canonicalSeriesKey(it.title)) + (it.year?.let { year -> "_$year" } ?: "") }
             .map { (key, eps) ->
                 val sortedEps = eps.sortedWith(
                     compareBy<LocalVideoFileItem> { it.seasonNumber ?: 1 }
@@ -287,6 +288,11 @@ object LocalMediaParser {
         val yearMatches = YEAR_TOKEN_REGEX.findAll(spaced).toList()
         val yearMatch = yearMatches.lastOrNull { m ->
             m.range.first > 1
+        }
+        // Numerals in a series name (e.g. Scam 1992 or Scam 2010) identify the title.
+        if (yearMatch != null && (spaced.substring(0,yearMatch.range.first).trim().equals("Scam",true)
+                || spaced.substring(yearMatch.range.last+1).trim(' ',']',')','-').any { it.isLetter() })) {
+            return cleanName(spaced) to null
         }
         val year = yearMatch?.groupValues?.getOrNull(1)?.toIntOrNull()
         val beforeYear = if (yearMatch != null) {

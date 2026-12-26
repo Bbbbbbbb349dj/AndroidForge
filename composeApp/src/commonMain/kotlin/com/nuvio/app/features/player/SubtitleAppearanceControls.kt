@@ -127,7 +127,7 @@ internal fun SubtitleAppearanceControls(
                 Text(stringResource(Res.string.subtitle_font), modifier = Modifier.weight(1f),
                     color = MaterialTheme.nuvio.colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                 Text(subtitleFontLabel(style.appearance.fontId), color = MaterialTheme.nuvio.colors.textMuted,
-                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    style = MaterialTheme.typography.bodyMedium, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.nuvio.colors.textMuted)
             }
         }

@@ -101,8 +101,8 @@ internal fun TrailerPlayerControls(
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
                         )
                         PlayerHeaderIconButton(
                             icon = Icons.Rounded.FullscreenExit,

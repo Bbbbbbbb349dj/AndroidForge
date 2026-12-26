@@ -57,7 +57,7 @@ internal fun LibraryListRows(
                     Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, tint = tokens.colors.textMuted)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(tab.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                         tab.privacy?.let { Text(privacyLabel(it), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted) }
                     }
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null,

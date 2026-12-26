@@ -277,8 +277,8 @@ private fun OriginalNuvioScreenHeader(
                         style = MaterialTheme.typography.displayLarge,
                         color = tokens.colors.textPrimary,
                         textAlign = TextAlign.Start,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
                         autoSize = TextAutoSize.StepBased(
                             minFontSize = MaterialTheme.typography.displayLarge.fontSize * 0.6f,
                             maxFontSize = MaterialTheme.typography.displayLarge.fontSize,

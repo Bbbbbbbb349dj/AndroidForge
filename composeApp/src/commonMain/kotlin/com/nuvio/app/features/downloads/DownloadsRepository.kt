@@ -241,25 +241,29 @@ object DownloadsRepository {
             return DownloadEnqueueResult.RequiresWifi
         }
 
+        val matched = showMeta?.takeIf { it.id == parentMetaId && it.type.equals(parentMetaType,true) }
+        val artwork = matched?.poster ?: poster
+        val backdrop = matched?.background ?: background
+        val resolvedEpisodeThumbnail = matched?.videos?.firstOrNull {
+            it.id == videoId && it.season == seasonNumber && it.episode == episodeNumber
+        }?.thumbnail ?: matched?.videos?.singleOrNull {
+            seasonNumber != null && episodeNumber != null && it.season == seasonNumber && it.episode == episodeNumber
+        }?.thumbnail ?: episodeThumbnail
         updateOfflineMetadata(
-            meta = showMeta,
+            meta = matched,
             parentMetaId = parentMetaId,
             parentMetaType = parentMetaType,
             title = title,
             logo = logo,
-            poster = poster,
-            background = background,
+            poster = artwork,
+            background = backdrop,
             videoId = videoId,
             episodeTitle = episodeTitle,
-            episodeThumbnail = episodeThumbnail,
+            episodeThumbnail = resolvedEpisodeThumbnail,
             episodeOverview = episodeOverview,
             seasonNumber = seasonNumber,
             episodeNumber = episodeNumber,
         )
-        val resolvedEpisodeThumbnail = episodeThumbnail ?: showMeta?.videos
-            ?.firstOrNull { it.season == seasonNumber && it.episode == episodeNumber }
-            ?.thumbnail
-
         val replacement = replaceExistingDownload(logicalKey)
         val replacedExisting = replacement != null
         val currentItems = _uiState.value.items.toMutableList()
@@ -285,8 +289,8 @@ object DownloadsRepository {
             videoId = videoId,
             title = title,
             logo = logo,
-            poster = poster,
-            background = background,
+            poster = artwork,
+            background = backdrop,
             seasonNumber = seasonNumber,
             episodeNumber = episodeNumber,
             episodeTitle = episodeTitle,
