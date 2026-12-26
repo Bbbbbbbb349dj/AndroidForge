@@ -205,8 +205,8 @@ fun NextEpisodeCard(
                     ),
                     color = Color.White,
                     fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                     fontWeight = FontWeight.SemiBold,
                 )
                 val autoPlayStatus = when {
@@ -226,8 +226,8 @@ fun NextEpisodeCard(
                         text = autoPlayStatus,
                         color = Color.White.copy(alpha = 0.78f),
                         fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
                     )
                 }
             }

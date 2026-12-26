@@ -514,8 +514,8 @@ private fun RatingMapSelectionPanel(
                 text = if (title != null) "$code · $title" else code,
                 style = MaterialTheme.typography.titleSmall,
                 color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(

@@ -163,8 +163,8 @@ internal fun PlayerTimelineDetails(
                 text = if (displayEpisodeTitle.isNullOrBlank()) episodeCode else "$episodeCode • $displayEpisodeTitle",
                 style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize, shadow = titleShadow),
                 color = playerControlForeground.copy(alpha = 0.9f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
         if (!releaseInfo.isNullOrBlank()) {
@@ -320,8 +320,8 @@ internal fun PlayerChapterTitle(
         text = title,
         style = MaterialTheme.nuvioTypeScale.bodyMd,
         color = playerControlForeground.copy(alpha = 0.9f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        maxLines = Int.MAX_VALUE,
+        overflow = TextOverflow.Clip,
         modifier = modifier.padding(horizontal = PlayerTimelineContentInset),
     )
 }

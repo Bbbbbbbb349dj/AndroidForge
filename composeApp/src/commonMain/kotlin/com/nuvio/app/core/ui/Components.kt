@@ -277,8 +277,8 @@ private fun OriginalNuvioScreenHeader(
                         style = MaterialTheme.typography.displayLarge,
                         color = tokens.colors.textPrimary,
                         textAlign = TextAlign.Start,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         autoSize = TextAutoSize.StepBased(
                             minFontSize = MaterialTheme.typography.displayLarge.fontSize * 0.6f,
                             maxFontSize = MaterialTheme.typography.displayLarge.fontSize,
@@ -680,7 +680,92 @@ fun NuvioSurfaceCard(modifier: Modifier = Modifier, tonalElevation: Int = 0, con
 fun NuvioScreenHeader(title: String, modifier: Modifier = Modifier, includeStatusBarPadding: Boolean = true,
     topPadding: Dp? = null, onBack: (() -> Unit)? = null, coverAbove: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {}) {
-    OriginalNuvioScreenHeader(title, modifier, includeStatusBarPadding, topPadding, onBack, coverAbove, actions)
+    val tokens = MaterialTheme.nuvio
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val nativeDetailNavigation = LocalUseNativeNavigation.current &&
+        !LocalNativeNavigationBarHidden.current &&
+        onBack != null
+    if (nativeDetailNavigation) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(bottom = NuvioTokens.Space.s4),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
+        return
+    }
+    val resolvedTopPadding = topPadding ?: if (includeStatusBarPadding) statusBarTop else NuvioTokens.Space.none
+    val screenMetrics = LocalNuvioScreenMetrics.current
+    if (screenMetrics != null && includeStatusBarPadding && topPadding == null) {
+        DisposableEffect(screenMetrics) {
+            screenMetrics.hasPinnedHeader = true
+            onDispose { screenMetrics.hasPinnedHeader = false }
+        }
+    }
+    val sideBleed = screenMetrics?.horizontalPadding ?: NuvioTokens.Space.none
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .nuvioScreenSideBleed(),
+    ) {
+        Row(
+            modifier = Modifier
+                .matchParentSize()
+                .appBackgroundCover(tokens.colors.background, coverAbove = coverAbove)
+                .nuvioConsumePointerEvents(),
+        ) {}
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = sideBleed)
+                .padding(top = resolvedTopPadding, bottom = NuvioTokens.Space.s4),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(Res.string.action_back),
+                            tint = tokens.colors.textPrimary,
+                        )
+                    }
+                }
+                AnimatedContent(
+                    targetState = title,
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "screen_header_title",
+                ) { currentTitle ->
+                    Text(
+                        text = currentTitle,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = tokens.colors.textPrimary,
+                        textAlign = TextAlign.Start,
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = MaterialTheme.typography.displayLarge.fontSize * 0.6f,
+                            maxFontSize = MaterialTheme.typography.displayLarge.fontSize,
+                        ),
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
+        }
+    }
 }
 
 @Composable

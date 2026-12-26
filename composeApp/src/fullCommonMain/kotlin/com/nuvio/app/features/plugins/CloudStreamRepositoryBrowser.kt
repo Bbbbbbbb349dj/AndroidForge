@@ -57,6 +57,10 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
     var adding by remember { mutableStateOf(false) }
     var addError by remember { mutableStateOf<String?>(null) }
     var removeUrl by remember { mutableStateOf<String?>(null) }
+    var sharing by remember { mutableStateOf(false) }
+    if (sharing) com.nuvio.app.features.library.FolderSheet("Profile sharing", { sharing = false }) {
+        com.nuvio.app.features.library.SpaceSettings()
+    }
     var showMenu by remember { mutableStateOf(false) }
     var installedOnly by rememberSaveable { mutableStateOf(false) }
     var advanced by rememberSaveable { mutableStateOf(false) }
@@ -104,7 +108,7 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to repositories")
             }
             Text(if (advanced) "Advanced management" else if (installedOnly) "Installed extensions" else selectedRepository?.manifest?.name ?: "Extensions",
-                style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleLarge, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f))
             if (!advanced) {
                 if (selectedRepository != null) IconButton(onClick = { showLanguages = true }) {
@@ -117,6 +121,7 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                             showMenu = false; installedOnly = !installedOnly; repositoryUrl = null
                             extensionQuery = ""; type = null; language = null; status = "all"
                         })
+                        DropdownMenuItem(text = { Text("Profile sharing") }, onClick = { showMenu = false; sharing = true })
                         DropdownMenuItem(text = { Text("Refresh repositories") }, onClick = {
                             showMenu = false
                             repositoryUrl?.let(CloudStreamRepository::refreshRepository) ?: CloudStreamRepository.refreshAll()

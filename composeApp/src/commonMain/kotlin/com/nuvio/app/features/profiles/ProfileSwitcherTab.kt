@@ -814,8 +814,8 @@ private fun PopupProfileBubble(
             color = if (isSelected) tokens.colors.accent else tokens.colors.textMuted,
             fontWeight = if (isActive || isSelected) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
             modifier = Modifier.width(56.dp),
         )
     }

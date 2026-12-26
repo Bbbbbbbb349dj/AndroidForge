@@ -336,8 +336,8 @@ private fun TabletMovieInfoPanel(
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         } else {
             Text(
@@ -396,8 +396,8 @@ private fun TabletEpisodeInfoPanel(
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
 
@@ -419,8 +419,8 @@ private fun TabletEpisodeInfoPanel(
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.95f),
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
     }
 }

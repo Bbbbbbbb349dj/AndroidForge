@@ -327,8 +327,8 @@ private fun EpisodeSelectionDialog(
                                     text = localizedEpisodeLabel(plan.visibleSeason, episodeNumber, episodeTitle),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = if (unavailable) tokens.colors.textMuted else tokens.colors.textPrimary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
+                                    maxLines = Int.MAX_VALUE,
+                                    overflow = TextOverflow.Clip,
                                 )
                                 val tags = mutableListOf<String>()
                                 if (completed) tags.add(stringResource(Res.string.season_download_already_downloaded))
@@ -1011,8 +1011,8 @@ private fun StreamOverrideDialog(
                                     text = titleText,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     color = tokens.colors.textPrimary,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
+                                    maxLines = Int.MAX_VALUE,
+                                    overflow = TextOverflow.Clip,
                                 )
                                 val extraDesc = stream.description?.trim()?.takeIf {
                                     it.isNotBlank() && !titleText.contains(it, ignoreCase = true)

@@ -244,8 +244,8 @@ private fun OriginalTrailerCard(
 
         Text(
             text = trailer.displayName ?: trailer.name,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = titleFontSize,

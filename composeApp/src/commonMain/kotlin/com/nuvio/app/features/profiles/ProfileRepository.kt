@@ -360,6 +360,7 @@ object ProfileRepository {
             if (!localLockCleanupSucceeded) {
                 log.w { "Profile $profileIndex was deleted, but local profile-lock cleanup could not be confirmed" }
             }
+            deletedProfile?.let { com.nuvio.app.features.library.clearSpaceGrants(it) }
             ServerRepository.removeProfile(profileIndex)
             SubtitleDevicePreferencesRepository.removeProfile(profileIndex)
             UsenetRepository.removeProfile(profileIndex)
@@ -383,6 +384,7 @@ object ProfileRepository {
                 putSyncOriginClientId()
             }
             SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
+            deletedProfile?.let { com.nuvio.app.features.library.clearSpaceGrants(it) }
             ServerRepository.removeProfile(profileIndex)
             SubtitleDevicePreferencesRepository.removeProfile(profileIndex)
             // Remote deletion succeeded; remove device-local authentication artifacts even if

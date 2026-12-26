@@ -526,8 +526,8 @@ private fun SubtitleRail(
             text = title,
             color = tokens.colors.textMuted,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         content()
     }
@@ -616,7 +616,7 @@ private fun OriginalSubtitleOptionRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = tokens.colors.textPrimary, style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
             Text(listOfNotNull(sourceLabel, formatBadge?.label, metadata).joinToString(" · "),
                 color = tokens.colors.textMuted, style = MaterialTheme.typography.bodySmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -418,8 +418,8 @@ private fun PosterCaption(item: ActiveDownloadCard, progress: Float) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -437,8 +437,8 @@ private fun PosterCaption(item: ActiveDownloadCard, progress: Float) {
                 text = item.captionText(),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 color = captionColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
     }

@@ -239,15 +239,15 @@ private fun HomeConciergeHeader(state: HomeConciergeUiState) {
             text = state.headlineType.localizedHeadline(),
             style = MaterialTheme.typography.headlineSmall,
             color = tokens.colors.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         Text(
             text = stringResource(Res.string.home_concierge_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.colors.textMuted,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
     }
 }
@@ -330,8 +330,8 @@ private fun HomeConciergePrimaryCard(
                 text = card.title,
                 style = MaterialTheme.typography.titleLarge,
                 color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             card.subtitle?.let { subtitle ->
                 Text(
@@ -422,8 +422,8 @@ private fun HomeConciergeMiniCard(
                 text = card.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = tokens.colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             card.subtitle?.let { subtitle ->
                 Text(
@@ -472,8 +472,8 @@ private fun HomeConciergeStatPill(stat: HomeConciergeStat) {
             text = stat.type.localizedStat(),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.colors.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
     }
 }
@@ -665,15 +665,15 @@ private fun HomeSmartShelfComposerContent(
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = "Progress, library, catalog quality and taste clusters are composed into opt-in discovery rails.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
         LazyRow(
@@ -760,8 +760,8 @@ private fun HomeSmartShelfCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = shelf.subtitle,
@@ -777,8 +777,8 @@ private fun HomeSmartShelfCard(
                     text = item.name,
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.84f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
         }
@@ -848,8 +848,8 @@ private fun HomeReleaseRadarSectionContent(
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
                 Box(
                     modifier = Modifier
@@ -880,8 +880,8 @@ private fun HomeReleaseRadarSectionContent(
                 text = stringResource(Res.string.home_release_radar_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             if (showDigest) {
                 HomeReleaseRadarDigestRow(digest = digest)
@@ -979,8 +979,8 @@ private fun HomeReleaseRadarCard(
             text = item.title,
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         HomeReleaseSignalBadge(item = item)
         item.subtitle?.let { subtitle ->
@@ -1047,8 +1047,8 @@ private fun HomeReleaseRadarDigestPill(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = tokens.colors.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
     }
 }
@@ -1093,8 +1093,8 @@ private fun HomeReleaseSignalBadge(
             style = MaterialTheme.typography.labelSmall,
             color = tokens.colors.textMuted,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
     }
 }

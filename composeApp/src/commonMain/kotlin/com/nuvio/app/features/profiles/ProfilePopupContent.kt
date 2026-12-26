@@ -222,8 +222,8 @@ private fun ProfilePopupItem(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
             color = if (isActive || isHovered) tokens.colors.textPrimary else tokens.colors.textMuted,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )

@@ -201,8 +201,8 @@ private fun OriginalCastItem(
             ),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         if (!person.role.isNullOrBlank()) {
             Text(

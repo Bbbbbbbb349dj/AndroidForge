@@ -196,8 +196,8 @@ private fun OriginalNuvioPosterCard(
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textMuted,
                     textAlign = TextAlign.Center,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -237,8 +237,8 @@ private fun OriginalNuvioPosterCard(
                             text = bottomLeftText.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
                             color = tokens.colors.textPrimary,
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.widthIn(max = catalogLogoOverlaySize.textMaxWidth),
                         )
                     }
@@ -252,16 +252,16 @@ private fun OriginalNuvioPosterCard(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (!detailLine.isNullOrBlank()) {
                 Text(
                     text = detailLine,
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.colors.textMuted,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             } else {
                 Box(modifier = Modifier.height(NuvioTokens.Space.none))
@@ -411,39 +411,17 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
     bottomLeftText: String? = null, isWatched: Boolean = false, onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null, posterCardStyle: PosterCardStyleUiState = rememberPosterCardStyleUiState()) {
 
-        OriginalNuvioPosterCard(title, imageUrl, modifier, fallbackImageUrl, shape, detailLine, showTitleBelow,
-            bottomLeftLogoUrl, bottomLeftText, isWatched, onClick, onLongClick, posterCardStyle)
+    if (!showTitleBelow || posterCardStyle.hideLabelsEnabled) {
+        OriginalNuvioPosterCard(title,imageUrl,modifier,fallbackImageUrl,shape,detailLine,false,
+            bottomLeftLogoUrl,bottomLeftText,isWatched,onClick,onLongClick,posterCardStyle)
         return
-
-    val tokens = MaterialTheme.nuvio
-    val cardShape = RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp)
-    val context = coil3.compose.LocalPlatformContext.current
-    val model = remember(imageUrl, fallbackImageUrl, context) {
-        imageUrl?.let { posterImageModel(context, it, fallbackImageUrl) }
     }
-    Column(modifier.width(shape.cardWidth(posterCardStyle.widthDp)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(shape.aspectRatio).clip(cardShape)
-            .background(tokens.colors.surface)
-            .posterCardClickable(onClick = onClick, onLongClick = onLongClick, zoomImageUrl = imageUrl,
-                zoomCornerRadius = posterCardStyle.cornerRadiusDp.dp)) {
-            if (model != null) AsyncImage(model, title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-            else Text(title, Modifier.padding(12.dp), color = tokens.colors.textMuted, maxLines = 3)
-            if (!bottomLeftLogoUrl.isNullOrBlank() || !bottomLeftText.isNullOrBlank()) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .85f))))
-                    .padding(12.dp)) {
-                    if (!bottomLeftLogoUrl.isNullOrBlank()) AsyncImage(bottomLeftLogoUrl, null,
-                        Modifier.fillMaxWidth().height(32.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart)
-                    else Text(bottomLeftText.orEmpty(), color = Color.White, maxLines = 2, style = MaterialTheme.typography.labelMedium)
-                }
-            }
-            NuvioPosterWatchedOverlay(isWatched)
-        }
-        if (showTitleBelow && !posterCardStyle.hideLabelsEnabled) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                color = tokens.colors.textPrimary, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
-            if (!detailLine.isNullOrBlank()) Text(detailLine, style = MaterialTheme.typography.labelSmall,
-                color = tokens.colors.textMuted, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
-        }
+    val tokens = MaterialTheme.nuvio
+    Column(modifier.width(shape.cardWidth(posterCardStyle.widthDp)),
+        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
+        OriginalNuvioPosterCard(title,imageUrl,Modifier.fillMaxWidth(),fallbackImageUrl,shape,detailLine,false,
+            bottomLeftLogoUrl,bottomLeftText,isWatched,onClick,onLongClick,posterCardStyle)
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary,softWrap=true)
+        if (!detailLine.isNullOrBlank()) Text(detailLine,style=MaterialTheme.typography.labelSmall,color=tokens.colors.textMuted)
     }
 }

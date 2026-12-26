@@ -1096,8 +1096,8 @@ private fun ProfileInsightCollectionSheet(
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
                 Text(
                     text = stringResource(Res.string.profile_insights_collection_count, collection.items.size),
@@ -1236,8 +1236,8 @@ private fun ProfileInsightPosterTile(
             style = MaterialTheme.typography.labelLarge,
             color = tokens.colors.textPrimary,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         Text(
             text = detailLine,

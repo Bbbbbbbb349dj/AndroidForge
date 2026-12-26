@@ -1118,8 +1118,8 @@ private fun OriginalEpisodeHorizontalCard(
                     lineHeight = metrics.titleLineHeight,
                 ),
                 color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
 
             if (!video.overview.isNullOrBlank()) {
@@ -1732,8 +1732,8 @@ private fun OriginalEpisodeListCard(
                         letterSpacing = 0.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = sizing.titleMaxLines,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
 
                 if (formattedDate != null || hasAnyRating) {

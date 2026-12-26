@@ -152,8 +152,8 @@ private fun ContinueWatchingSheetHeader(
                     modifier = Modifier.padding(tokens.spacing.listGap),
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textMuted,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
         }
@@ -167,8 +167,8 @@ private fun ContinueWatchingSheetHeader(
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             Text(
                 text = localizedContinueWatchingSubtitle(item),

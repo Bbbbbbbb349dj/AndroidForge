@@ -118,7 +118,7 @@ internal fun OriginalPlayerRecommendationsDialog(
                                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(preview.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(preview.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                             Text(listOfNotNull(preview.releaseInfo?.takeIf { it.isNotBlank() }, preview.imdbRating?.let { "★ $it" }, preview.runtime)
                                 .joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             if (preview.genres.isNotEmpty()) Text(preview.genres.take(3).joinToString(" · "),

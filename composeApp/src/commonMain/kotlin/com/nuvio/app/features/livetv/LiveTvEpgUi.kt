@@ -156,8 +156,8 @@ internal fun LiveTvEpgNowNext(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textSecondary,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
             LiveTvEpgProgressBar(
@@ -172,8 +172,8 @@ internal fun LiveTvEpgNowNext(
                 text = "${stringResource(Res.string.live_tv_epg_next)} ${formatLiveTvEpgTime(next.startMillis)} · ${next.title}",
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
         }
     }
@@ -247,8 +247,8 @@ fun LiveTvEpgGuideSheet(
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
             }
             Surface(
@@ -384,8 +384,8 @@ private fun OriginalLiveTvEpgProgramRow(
                 style = MaterialTheme.typography.titleSmall,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
             )
             if (isLive) {
                 val minutesLeft = ((program.endMillis - nowMillis) / 60_000L).coerceAtLeast(1L).toInt()

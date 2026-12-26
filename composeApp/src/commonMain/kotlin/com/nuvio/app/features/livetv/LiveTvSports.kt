@@ -672,8 +672,8 @@ private fun LiveTvSportsCompetitorRow(
             color = textColor,
             fontWeight = if (competitor.isWinner) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         if (showScore && !competitor.score.isNullOrBlank()) {
             Text(

@@ -163,8 +163,8 @@ fun MovieRecommendationCard(
                             text = preview.name,
                             color = Color.White,
                             fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
                             fontWeight = FontWeight.Medium,
                         )
                     }

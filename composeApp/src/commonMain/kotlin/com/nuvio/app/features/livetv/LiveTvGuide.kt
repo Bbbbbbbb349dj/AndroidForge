@@ -207,8 +207,8 @@ private fun OriginalLiveTvGuideRow(
                 text = channel.name,
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
@@ -251,8 +251,8 @@ private fun OriginalLiveTvGuideRow(
                                 else -> tokens.colors.textPrimary
                             },
                             fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
                         )
                         Text(
                             text = liveTvEpgTimeRange(program),

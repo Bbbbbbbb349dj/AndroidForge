@@ -125,8 +125,8 @@ internal fun PlayerChapterLabel(
             fontWeight = FontWeight.Medium,
         ),
         color = Color.White.copy(alpha = 0.9f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        maxLines = Int.MAX_VALUE,
+        overflow = TextOverflow.Clip,
         modifier = modifier
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = PlayerTimelineContentInset, vertical = 2.dp),
@@ -229,8 +229,8 @@ private fun PlayerChapterRow(
             color = tokens.colors.textPrimary,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         if (isCurrent) {
             Spacer(modifier = Modifier.width(NuvioTokens.Space.s10))

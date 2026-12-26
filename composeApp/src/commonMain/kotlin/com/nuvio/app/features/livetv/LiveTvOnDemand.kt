@@ -461,8 +461,8 @@ private fun OriginalLiveTvVodPosterCell(
             style = MaterialTheme.typography.labelLarge,
             color = tokens.colors.textPrimary,
             fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
         )
         item.year?.let { year ->
             Text(
@@ -680,8 +680,8 @@ private fun OriginalLiveTvEpisodeRow(
                     style = MaterialTheme.typography.labelLarge,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
                 )
                 episode.durationText?.let {
                     Text(text = it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)

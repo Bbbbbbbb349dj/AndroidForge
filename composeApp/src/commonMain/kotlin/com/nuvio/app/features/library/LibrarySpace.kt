@@ -31,6 +31,16 @@ import kotlinx.serialization.encodeToString
 
 private fun NuvioProfile.identity() = id.ifBlank { "slot-$profileIndex-${createdAt.ifBlank { name }}" }
 private fun grantKey(p: NuvioProfile, kind: String) = "share.${p.userId}.${p.identity()}.$kind"
+internal fun clearSpaceGrants(profile: NuvioProfile) {
+    for (kind in listOf("library", "CloudStream")) {
+        LibraryStorage.putOption(grantKey(profile,kind),"")
+        ProfileRepository.state.value.profiles.filter { it.userId == profile.userId }.forEach {
+            val key = grantKey(it,kind)
+            if (LibraryStorage.option(key) == profile.identity()) LibraryStorage.putOption(key,"")
+        }
+    }
+}
+
 internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
     val profiles = ProfileRepository.state.value.profiles
     val to = profiles.firstOrNull { it.profileIndex == target } ?: return null
@@ -192,6 +202,12 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
 
 @Composable private fun ShelfBrowser(root:String,items:List<LibraryItem>,classic:()->Unit,open:((LibraryItem)->Unit)?,
     edit:((LibraryItem,LibrarySection)->Unit)?,downloads:(()->Unit)?) {
+    val playback by com.nuvio.app.features.watchprogress.WatchProgressRepository.uiState.collectAsState()
+    val fractions = remember(playback.entries) {
+        playback.entries.sortedBy { it.lastUpdatedEpochMs }.associate {
+            libraryItemKey(it.parentMetaId,it.parentMetaType) to it.progressFraction
+        }
+    }
     val defaults=LocalLibraryCategory.entries.mapIndexed { index,c -> Shelf(c.key,c.label,color=index % hues.size) }
     var shelves by remember(root) { mutableStateOf(runCatching {
         Json.decodeFromString<List<Shelf>>(LibraryStorage.option(root).orEmpty())
@@ -306,7 +322,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
             var order by browseOption("order.${folder.id}",orders.first())
             var view by browseOption("view.${folder.id}","List")
             var shuffle by remember { mutableStateOf(0) }
-            val visible=remember(titles,query,type,genre,order,shuffle) {
+            val visible=remember(titles,query,type,genre,order,shuffle,fractions) {
                 val rows=titles.filter { it.name.contains(query,true) && (genre=="All genres"||genre in it.genres) &&
                     when(type){"Movies"->it.type=="movie";"Series"->it.type=="series";"Anime"->it.mediaCategory=="anime"||it.type=="anime"||it.genres.any{g->g.equals("Anime",true)};else->true} }
                 if(shuffle!=0)rows.shuffled(kotlin.random.Random(shuffle)) else when(order){
@@ -316,10 +332,11 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                     orders[4]->rows.sortedByDescending{it.releaseInfo}
                     orders[5]->rows.sortedBy{it.releaseInfo}
                     orders[6]->rows.sortedByDescending{it.imdbRating?.toDoubleOrNull()}
-                    orders[7]->rows.sortedByDescending{it.effectiveLocalCategoryKeys().contains(LocalLibraryCategory.COMPLETED.key)}
+                    orders[7]->rows.sortedByDescending{fractions[it.ref()]?:0f}
                     else->rows.sortedByDescending{it.savedAtEpochMs}
                 }
             }
+            LaunchedEffect(visible) { selected = selected.intersect(visible.map { it.ref() }.toSet()) }
             Row(verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick=::exit){Text("‹  Library")}
                 Spacer(Modifier.weight(1f))

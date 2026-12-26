@@ -121,7 +121,7 @@ internal fun EpisodeShuffleSheet(
                 Column {
                     Text(stringResource(Res.string.random_episode_title), style = MaterialTheme.typography.titleLarge)
                     Text(meta.name, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                 }
             }
             if (preview == null) {
@@ -175,7 +175,7 @@ internal fun EpisodeShuffleSheet(
                     color = MaterialTheme.colorScheme.primary)
                 Text(localizedSeasonEpisodeCode(preview.season, preview.episode).orEmpty(),
                     style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(preview.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(preview.title, style = MaterialTheme.typography.headlineSmall, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                 preview.overview?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
