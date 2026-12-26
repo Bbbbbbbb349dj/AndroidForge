@@ -81,6 +81,7 @@ internal object ChapterSkipIntervals {
         if (ENDING_PATTERN.matches(title)) return ChapterType.ENDING
         if (CREDITS_PATTERN.matches(title)) return ChapterType.ENDING
         if (RECAP_PATTERN.matches(title)) return ChapterType.RECAP
+        if (title.trim().lowercase() in setOf("preview", "next episode preview", "next time", "次回予告")) return ChapterType.PREVIEW
         if (INTRO_PATTERN.matches(title)) return ChapterType.INTRO
         return null
     }
@@ -89,6 +90,7 @@ internal object ChapterSkipIntervals {
         OPENING("intro"),
         ENDING("outro"),
         RECAP("recap"),
+        PREVIEW("preview"),
         INTRO("intro"),
         POST_CREDITS("post-credits"),
     }

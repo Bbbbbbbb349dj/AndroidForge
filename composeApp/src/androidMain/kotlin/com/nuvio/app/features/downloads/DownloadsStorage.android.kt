@@ -11,9 +11,11 @@ internal actual object DownloadsStorage {
     private const val offlineMetadataKey = "downloads_offline_metadata"
     private const val downloadLocationUriKey = "download_location_uri"
 
+    private var application: Context? = null
     private var preferences: SharedPreferences? = null
 
     fun initialize(context: Context) {
+        application = context.applicationContext
         preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     }
 
@@ -48,6 +50,9 @@ internal actual object DownloadsStorage {
                 }
             }
             ?.apply()
+        preferences?.edit()?.putString(ProfileScopedKey.of("migrationDestination"), uri)?.apply()
+        DownloadsRepository.moveStatus.value = ""
+        if (uri != null) application?.let { PrivateMoves.schedule(it) }
     }
 
     actual fun clearUnfinishedDownloads() {
@@ -65,6 +70,7 @@ internal actual object DownloadsStorage {
         }
     }
 
+    fun migrationDestination(): String? = preferences?.getString(ProfileScopedKey.of("migrationDestination"), null)
     fun loadExternalFolderUri(): String? = getDownloadLocationUri()
     fun saveExternalFolderUri(uri: String?) {
         setDownloadLocationUri(uri)

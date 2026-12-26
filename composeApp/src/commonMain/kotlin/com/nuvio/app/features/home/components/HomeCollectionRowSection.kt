@@ -1,5 +1,9 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.features.library.*
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -75,10 +79,30 @@ private fun HomeCollectionRowSectionContent(
     animateGifs: Boolean,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)?,
 ) {
-    NuvioShelfSection(
+    var expanded by browseOption("home.${collection.id}.open", "no")
+    var query by remember { mutableStateOf("") }
+    Column(modifier) {
+        TextButton(onClick = { expanded = if (expanded == "yes") "no" else "yes" },
+            modifier = Modifier.padding(horizontal = sectionPadding)) {
+            Text(if (expanded == "yes") "Classic row" else "Browse ${collection.folders.size} folders  ↗")
+        }
+        if (expanded == "yes") {
+            androidx.compose.material3.OutlinedTextField(query, { query = it },
+                label = { Text("Find in ${collection.title}") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = sectionPadding))
+            val folders = collection.folders.filter { it.title.contains(query.trim(), true) }
+            if (folders.isEmpty()) Text("No matching folders", Modifier.padding(16.dp))
+            else Box(Modifier.fillMaxWidth().height(410.dp)) {
+                BrowseCanvas("home.${collection.id}.${query.isNotBlank()}", folders.size, true) { index ->
+                    val folder = folders[index]
+                    CollectionFolderCard(folder, Modifier.fillMaxWidth(), animateGifs, canvas = true,
+                        onClick = { onFolderClick?.invoke(collection.id, folder.id) })
+                }
+            }
+        } else NuvioShelfSection(
         title = collection.title,
         entries = collection.folders,
-        modifier = modifier,
+        modifier = Modifier,
         headerHorizontalPadding = sectionPadding,
         rowContentPadding = PaddingValues(horizontal = sectionPadding),
         key = { folder -> "collection_${collection.id}_folder_${folder.id}" },
@@ -89,6 +113,7 @@ private fun HomeCollectionRowSectionContent(
             onClick = onFolderClick?.let { { it(collection.id, folder.id) } },
         )
     }
+    }
 }
 
 @Composable
@@ -96,11 +121,12 @@ private fun CollectionFolderCard(
     folder: CollectionFolder,
     modifier: Modifier = Modifier,
     animateGifs: Boolean = true,
+    canvas: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
-    val shape = if (isLandscapeMode) PosterShape.Landscape else folder.posterShape
+    val shape = if (canvas || isLandscapeMode) PosterShape.Landscape else folder.posterShape
     val cardWidth: Dp
     val aspectRatio: Float
 
@@ -111,7 +137,7 @@ private fun CollectionFolderCard(
         }
         PosterShape.Landscape -> {
             cardWidth = landscapePosterWidth(posterCardStyle.widthDp)
-            aspectRatio = PosterLandscapeAspectRatio
+            aspectRatio = if (canvas) 16f / 9f else PosterLandscapeAspectRatio
         }
         PosterShape.Square -> {
             cardWidth = posterCardStyle.widthDp.dp

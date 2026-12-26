@@ -190,6 +190,19 @@ internal fun LazyListScope.downloadsSettingsContent(
                     isTablet = isTablet,
                     onClick = { showPicker = true },
                 )
+                var autoMove by com.nuvio.app.features.library.browseOption("moveDownloads", "yes")
+                val moveStatus by com.nuvio.app.features.downloads.DownloadsRepository.moveStatus.collectAsStateWithLifecycle()
+                SettingsSwitchRow(
+                    title = "Move private downloads automatically",
+                    description = moveStatus.ifBlank { "Choose a folder in Internal storage, such as Movies/Nuvio. Completed videos move after verification." },
+                    checked = autoMove == "yes", isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        autoMove = if (enabled) "yes" else "no"
+                        com.nuvio.app.features.library.LibraryStorage.putOption(
+                            "${com.nuvio.app.features.profiles.ProfileRepository.activeProfileId}.moveDownloads", autoMove)
+                        if (enabled) DownloadsSettingsRepository.setDownloadLocationUri(downloadLocationUri)
+                    },
+                )
                 if (downloadLocationUri != null) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsClickableRow(

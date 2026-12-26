@@ -203,5 +203,8 @@ object DownloadsSettingsRepository {
     // No-op: called from DownloadsRepository.onProfileChanged() for symmetry with the other
     // per-profile repositories it resets, but these settings are device-level (see class doc)
     // and already loaded once for the whole process lifetime, so there's nothing to reload.
-    fun onProfileChanged() = Unit
+    fun onProfileChanged() {
+        _downloadLocationUri.value = DownloadsStorage.getDownloadLocationUri()
+        DownloadsRepository.moveStatus.value = ""
+    }
 }

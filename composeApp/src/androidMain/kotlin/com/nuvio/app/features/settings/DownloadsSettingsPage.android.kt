@@ -29,7 +29,9 @@ internal actual fun DownloadLocationPicker(
     }
 
     LaunchedEffect(Unit) {
-        launcher.launch(null)
+        launcher.launch(android.provider.DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents", "primary:Movies"
+        ))
     }
 }
 

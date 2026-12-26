@@ -28,6 +28,7 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
 object DownloadsRepository {
+    internal val moveStatus = MutableStateFlow("")
     private val _uiState = MutableStateFlow(DownloadsUiState())
     val uiState: StateFlow<DownloadsUiState> = _uiState.asStateFlow()
 
@@ -359,7 +360,8 @@ object DownloadsRepository {
                 val duration = item.localFileUri?.let { uri -> runCatching { offlineVideoDuration(uri) }.getOrNull() } ?: item.offlineSkip?.durationMs ?: 0L
                 if (com.nuvio.app.features.profiles.ProfileRepository.activeProfileId != refreshProfile) return@launch
                 mutateItem(downloadId) { current ->
-                    if (current.fileName == item.fileName) current.copy(offlineSkip = metadata.copy(durationMs = duration, segments = if (duration > 0) metadata.segments.validOfflineSegments(duration) else metadata.segments)) else current
+                    if (current.offlineSkip?.observedOnSameRelease == true && current.offlineSkip.segments.isNotEmpty()) current
+                    else if (current.fileName == item.fileName) current.copy(offlineSkip = metadata.copy(durationMs = duration, segments = if (duration > 0) metadata.segments.validOfflineSegments(duration) else metadata.segments)) else current
                 }
                 _uiState.value.items.firstOrNull { it.id == downloadId }?.saveOfflineSkipCompanion()
                 persist()
@@ -812,7 +814,7 @@ object DownloadsRepository {
         val indexed = items.associateBy { it.id }
         val updated = _uiState.value.items.map { old -> indexed[old.id]?.takeIf { it.fileName == old.fileName } ?: old }
         if (updated != _uiState.value.items) {
-            val statesChanged = updated.zip(_uiState.value.items).any { (next, old) -> next.status != old.status }
+            val statesChanged = updated.zip(_uiState.value.items).any { (next, old) -> next.status != old.status || next.localFileUri != old.localFileUri }
             publish(updated, synchronize = false)
             if (statesChanged) persist()
         }

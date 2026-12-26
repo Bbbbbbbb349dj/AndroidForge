@@ -13,6 +13,10 @@ actual object LibraryStorage {
         preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     }
 
+    actual fun option(key: String) = preferences?.getString("canvas." + key, null)
+    actual fun putOption(key: String, value: String) {
+        preferences?.edit()?.putString("canvas." + key, value)?.apply()
+    }
     actual fun loadPayload(profileId: Int): String? =
         preferences?.getString(payloadKey(profileId), null)
 

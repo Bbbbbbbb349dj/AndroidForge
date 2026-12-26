@@ -2,6 +2,12 @@
 
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.features.library.*
+import androidx.compose.runtime.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -176,7 +182,35 @@ fun FolderDetailScreen(
             return@Column
         }
 
-        when (uiState.viewMode) {
+        var view by browseOption("folder.${folder?.id}.view", "Classic")
+        TextButton(onClick = { view = if (view == "Classic") "Canvas" else "Classic" }) {
+            Text(if (view == "Classic") "Canvas  ↗" else "Classic layout")
+        }
+        if (view == "Canvas") {
+            val tab = uiState.tabs.getOrNull(uiState.selectedTabIndex)
+            val posters = tab?.items ?: FolderDetailRepository.getCatalogSectionsForRows().flatMap { it.items }
+            Column(Modifier.weight(1f).padding(bottom = nuvioSafeBottomPadding(12.dp))) {
+                if (uiState.tabs.size > 1) Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    uiState.tabs.forEachIndexed { i, entry ->
+                        TextButton(onClick = { FolderDetailRepository.selectTab(i) }) {
+                            Text((if (i == uiState.selectedTabIndex) "• " else "") + entry.label)
+                        }
+                    }
+                }
+                if (posters.isEmpty()) {
+                    if (uiState.isLoading || tab?.isLoading == true) LoadingIndicator() else EmptyMessage()
+                } else BrowseCanvas("folder.${folder?.id}.${uiState.selectedTabIndex}", posters.size,
+                    more = if (uiState.selectedTabCanLoadMore && !uiState.selectedTabIsLoadingMore)
+                        ({ FolderDetailRepository.loadMoreSelectedTab() }) else null) { i ->
+                    val item = posters[i]
+                    NuvioPosterCard(title = item.name, imageUrl = item.poster,
+                        fallbackImageUrl = item.rawPosterUrl, shape = NuvioPosterShape.Poster,
+                        detailLine = item.releaseInfo,
+                        isWatched = WatchingState.isPosterWatched(watchedKeys = watchedUiState.watchedKeys, item = item),
+                        onClick = { onPosterClick(item) })
+                }
+            }
+        } else when (uiState.viewMode) {
             FolderViewMode.TABBED_GRID -> TabbedGridContent(
                 uiState = uiState,
                 watchedKeys = watchedUiState.watchedKeys,

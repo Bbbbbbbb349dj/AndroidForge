@@ -43,14 +43,14 @@ internal actual object CloudStreamPlatformStorage {
     }
 
     actual fun setActiveProfile(profileId: Int) {
-        activeProfileId = profileId.coerceAtLeast(1)
+        activeProfileId = com.nuvio.app.features.library.spaceOwner(profileId, "CloudStream")?.profileIndex ?: profileId.coerceAtLeast(1)
     }
 
     actual fun loadState(profileId: Int): String? =
-        getPreferences()?.getString("${stateKey}_$profileId", null)
+        getPreferences()?.getString("${stateKey}_$activeProfileId", null)
 
     actual fun saveState(profileId: Int, payload: String) {
-        getPreferences()?.edit()?.putString("${stateKey}_$profileId", payload)?.apply()
+        getPreferences()?.edit()?.putString("${stateKey}_$activeProfileId", payload)?.apply()
     }
 
     actual fun savePackageAtomically(storageKey: String, bytes: ByteArray) {

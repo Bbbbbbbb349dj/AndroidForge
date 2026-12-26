@@ -36,6 +36,7 @@ internal object DownloadQueueCoordinator {
                 withContext(Dispatchers.Main.immediate) {
                     DownloadsRepository.onPersistentTransfers(values.values.filter { it.ownerProfileId == ProfileRepository.activeProfileId }.map { it.item })
                 }
+                PrivateMoves.completed(context.applicationContext, values.values)
                 signals.trySend(Unit)
             }
         }

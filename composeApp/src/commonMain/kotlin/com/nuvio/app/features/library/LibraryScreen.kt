@@ -712,7 +712,14 @@ fun LibraryScreen(
             }
         }
 
-        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+        var studio by browseOption("studio", "yes")
+        val localSaved = sourceMode == LibraryViewMode.Saved && uiState.sourceMode == LibrarySourceMode.LOCAL
+        if (localSaved && studio == "yes") {
+            LibrarySpace(uiState.items, savedSearchQuery, { studio = "no" }, onPosterClick, onPosterLongClick)
+        } else {
+            if (localSaved) androidx.compose.material3.TextButton(onClick = { studio = "yes" }) { Text("Open library spaces") }
+        }
+        if (!localSaved || studio != "yes") BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val windowSize = LocalWindowInfo.current.containerSize
             val density = LocalDensity.current
             val windowShortSide = with(density) { minOf(windowSize.width, windowSize.height).toDp() }
