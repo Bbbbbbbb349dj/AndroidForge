@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   apk:
-    name: Sign and verify Player330 369 ARM64 ae170e4
+    name: Sign and verify Player330 369 ARM64 7a3cee3
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ae170e43489ca71174f8970891311b099dbcc79b
+          ref: 7a3cee32df91bd3428e9a550a74d86e5ae2206f3
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
