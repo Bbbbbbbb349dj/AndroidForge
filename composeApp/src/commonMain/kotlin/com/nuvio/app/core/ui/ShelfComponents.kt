@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,6 +78,7 @@ fun <T> NuvioShelfSection(
     key: ((T) -> Any)? = null,
     animatePlacement: Boolean = false,
     state: LazyListState = rememberLazyListState(),
+    onTitleArrowClick: (() -> Unit)? = null,
     itemContent: @Composable (T) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -93,6 +95,7 @@ fun <T> NuvioShelfSection(
                 modifier = Modifier.padding(horizontal = headerHorizontalPadding),
                 onViewAllClick = onViewAllClick,
                 viewAllPillSize = viewAllPillSize,
+                onTitleArrowClick = onTitleArrowClick,
             )
         }
         LazyRow(
@@ -278,8 +281,44 @@ private fun NuvioShelfSectionHeader(
     modifier: Modifier = Modifier,
     onViewAllClick: (() -> Unit)? = null,
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
+    onTitleArrowClick: (() -> Unit)? = null,
 ) {
-    OriginalNuvioShelfSectionHeader(title = title, modifier = modifier, onViewAllClick = onViewAllClick, viewAllPillSize = viewAllPillSize)
+    if (onTitleArrowClick == null) {
+        OriginalNuvioShelfSectionHeader(title = title, modifier = modifier, onViewAllClick = onViewAllClick, viewAllPillSize = viewAllPillSize)
+        return
+    }
+    val tokens = MaterialTheme.nuvio
+    val showAccent = rememberShowCatalogAccentEnabled()
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onTitleArrowClick),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.colors.textPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = stringResource(Res.string.home_view_all),
+                tint = tokens.colors.textMuted,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        if (showAccent) {
+            Box(
+                modifier = Modifier
+                    .padding(top = NuvioTokens.Space.s6)
+                    .width(NuvioTokens.Space.s64 - NuvioTokens.Space.s4)
+                    .height(NuvioTokens.Space.s4)
+                    .background(brush = MaterialTheme.themePalette.accentBrush(), shape = tokens.shapes.chip),
+            )
+        }
+    }
 }
 
 @Composable
