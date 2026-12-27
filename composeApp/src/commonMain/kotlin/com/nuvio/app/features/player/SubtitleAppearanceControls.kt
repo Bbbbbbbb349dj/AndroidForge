@@ -83,7 +83,7 @@ internal fun SubtitleAppearanceControls(
             sections.forEach { name ->
                 Text(name, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { localSection = name }
                     .padding(horizontal = 4.dp, vertical = 10.dp),
-                    color = if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent else MaterialTheme.nuvio.colors.textMuted,
+                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (section == name || sections.size == 1) MaterialTheme.nuvio.colors.accent else MaterialTheme.nuvio.colors.textMuted),
                     style = MaterialTheme.typography.labelSmall)
             }
         }

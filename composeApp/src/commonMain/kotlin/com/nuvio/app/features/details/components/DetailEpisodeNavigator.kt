@@ -566,7 +566,7 @@ internal fun EpisodeSortSheet(
 
 @Composable
 internal fun episodeMatchStyle(): SpanStyle =
-    SpanStyle(color = MaterialTheme.nuvio.colors.accent, fontWeight = FontWeight.SemiBold, background = Color.Transparent)
+    SpanStyle(color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent), fontWeight = FontWeight.SemiBold, background = Color.Transparent)
 
 
 @OptIn(ExperimentalFoundationApi::class)

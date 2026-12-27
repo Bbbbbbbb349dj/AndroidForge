@@ -881,7 +881,7 @@ private fun LocalFoldersToolbar(
                         text = label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) tokens.colors.accent else tokens.colors.textSecondary,
+                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent else tokens.colors.textSecondary),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
@@ -1001,7 +1001,7 @@ private fun LocalFoldersToolbar(
                         Text(
                             text = "All Folders",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (allSelected) tokens.colors.accent else tokens.colors.textPrimary,
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (allSelected) tokens.colors.accent else tokens.colors.textPrimary),
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         )
                     }
@@ -1111,7 +1111,7 @@ private fun OriginalLocalMovieRow(
             Text(
                 text = statusLabel,
                 style = MaterialTheme.nuvioTypeScale.bodySm,
-                color = if (isCompleted || progressFraction > 0.02f) tokens.colors.accent else tokens.colors.textMuted,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isCompleted || progressFraction > 0.02f) tokens.colors.accent else tokens.colors.textMuted),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

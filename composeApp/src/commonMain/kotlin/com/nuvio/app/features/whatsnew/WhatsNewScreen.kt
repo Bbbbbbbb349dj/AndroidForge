@@ -179,7 +179,7 @@ private fun UnifiedWhatsNewBox(
                 text = "✨ Nuvio Enhanced (Features & Fixes)",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.nuvio.colors.accent,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
             )
 
             UnifiedFeatureItem(
@@ -235,7 +235,7 @@ private fun UnifiedWhatsNewBox(
                 text = "🚀 Official Core Features (by Luqman)",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.nuvio.colors.accent,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
             )
 
             UnifiedFeatureItem(
@@ -315,7 +315,7 @@ private fun UnifiedFeatureItem(
             text = "•",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.nuvio.colors.accent,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
         )
         Column(
             modifier = Modifier.weight(1f),

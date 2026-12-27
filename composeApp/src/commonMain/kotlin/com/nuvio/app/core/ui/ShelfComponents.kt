@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.home_view_all
@@ -330,6 +331,28 @@ private fun OriginalNuvioShelfSectionHeader(
 ) {
     val tokens = MaterialTheme.nuvio
     val showAccent = rememberShowCatalogAccentEnabled()
+    if (!com.nuvio.app.isIos) {
+        Row(
+            modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                color = tokens.colors.textPrimary, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
+            if (onViewAllClick != null) {
+                Row(
+                    Modifier.heightIn(min = 48.dp).clickable(onClick = onViewAllClick),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(Res.string.home_view_all), fontSize = 12.sp, color = tokens.colors.textPrimary)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(16.dp),
+                        tint = tokens.colors.textPrimary)
+                }
+            }
+        }
+        return
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -460,7 +483,7 @@ fun NuvioPosterCard(title: String, imageUrl: String?, modifier: Modifier = Modif
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
         OriginalNuvioPosterCard(title,imageUrl,Modifier.fillMaxWidth(),fallbackImageUrl,shape,detailLine,false,
             bottomLeftLogoUrl,bottomLeftText,isWatched,onClick,onLongClick,posterCardStyle)
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary,softWrap=true)
-        if (!detailLine.isNullOrBlank()) Text(detailLine,style=MaterialTheme.typography.labelSmall,color=tokens.colors.textMuted)
+        Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tokens.colors.textPrimary, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
+        if (!detailLine.isNullOrBlank()) Text(detailLine,fontSize=12.sp,color=tokens.colors.textMuted,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }

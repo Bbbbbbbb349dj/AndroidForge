@@ -197,7 +197,7 @@ private fun DiscTitleRow(
             Text(
                 text = title.name.substringBeforeLast('.'),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrent) accent else tokens.colors.textPrimary,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isCurrent) accent else tokens.colors.textPrimary),
                 maxLines = Int.MAX_VALUE,
                 overflow = TextOverflow.Clip,
             )

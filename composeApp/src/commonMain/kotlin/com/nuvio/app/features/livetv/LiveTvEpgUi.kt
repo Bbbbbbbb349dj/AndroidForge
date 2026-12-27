@@ -147,7 +147,7 @@ internal fun LiveTvEpgNowNext(
                 Text(
                     text = stringResource(Res.string.live_tv_epg_now),
                     style = MaterialTheme.typography.labelSmall,
-                    color = tokens.colors.accent,
+                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
@@ -348,7 +348,7 @@ private fun OriginalLiveTvEpgProgramRow(
                 Text(
                     text = liveTvEpgTimeRange(program),
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isLive) tokens.colors.accent else tokens.colors.textMuted,
+                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isLive) tokens.colors.accent else tokens.colors.textMuted),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
@@ -362,7 +362,7 @@ private fun OriginalLiveTvEpgProgramRow(
                         Text(
                             text = stringResource(Res.string.live_tv_epg_on_now),
                             style = MaterialTheme.typography.labelSmall,
-                            color = tokens.colors.accent,
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )

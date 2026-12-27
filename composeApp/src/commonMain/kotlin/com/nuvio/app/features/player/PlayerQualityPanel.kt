@@ -258,7 +258,7 @@ private fun OriginalQualityOptionRow(
             Spacer(modifier = Modifier.width(NuvioTokens.Space.s10))
             Text(
                 text = "Selected",
-                color = tokens.colors.accent,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
             )

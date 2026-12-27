@@ -7,6 +7,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.titleLineLimit
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -61,17 +65,19 @@ internal fun CollectionDirectory(state:FolderDetailUiState,folder:CollectionFold
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground){
         Column(Modifier.statusBarsPadding().padding(horizontal=17.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
-                TextButton(onClick=back,modifier=Modifier.weight(1f)){Text("‹  ${state.collectionTitle}")}
+                FolderIcon(Icons.AutoMirrored.Rounded.ArrowBack,"Back",back)
+                Text(folder.title, Modifier.weight(1f), fontSize=22.sp, fontWeight=FontWeight.Bold,
+                    maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
                 FolderIcon(Icons.Rounded.MoreVert,"Collection options"){controls=true}
             }
             LazyVerticalGrid(GridCells.Fixed(layout.toIntOrNull()?.coerceIn(2,4)?:1),Modifier.weight(1f),contentPadding=PaddingValues(bottom=bottom),
                 horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        Text(folder.title,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-                        Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
-                            FolderChoice(type,listOf("All titles","Movies","Series")){type=it}
-                            FolderChoice(genre,listOf("All genres")+(tab?.items?:all).flatMap{it.genres}.distinct().sorted()){genre=it}
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                            BrowseFilterPill(type,listOf("All titles","Movies","Series"),Modifier.weight(1f)){type=it}
+                            BrowseFilterPill(genre,listOf("All genres")+(tab?.items?:all).flatMap{it.genres}.distinct().sorted(),
+                                Modifier.weight(1f),if(genre=="All genres")"Genre" else genre){genre=it}
                             TextButton(onClick={shuffle++}){Text("Shuffle")}
                         }
                         if(titles.isEmpty()) Text(if(state.isLoading||tab?.isLoading==true)"Loading…" else tab?.error?:"No matches in loaded titles")
@@ -104,6 +110,7 @@ internal fun CollectionDirectory(state:FolderDetailUiState,folder:CollectionFold
         if(all.isNotEmpty()) LinearProgressIndicator(progress={watched.size.toFloat()/all.size},modifier=Modifier.fillMaxWidth())
         TextButton(onClick={saved=if(saved=="yes")"no" else "yes"}){Text(if(saved=="yes")"Remove saved collection" else "Save collection")}
         TextButton(onClick={controls=false;editing=true}){Text("Edit cover")}
+        if (cover.isNotBlank()) StackedCover(folder.title,cover,"",MaterialTheme.colorScheme.surfaceVariant,false)
         TextButton(onClick={controls=false;classic()}){Text("Classic collection view")}
     }
     if(editing)FolderSheet("Edit cover",{editing=false}){

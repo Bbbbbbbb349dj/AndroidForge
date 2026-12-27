@@ -415,7 +415,7 @@ private fun HomeConciergeMiniCard(
             Text(
                 text = card.smartSignal?.localizedSmartSignal() ?: card.reason.localizedReason(),
                 style = MaterialTheme.typography.labelSmall,
-                color = tokens.colors.accent,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                 maxLines = 1,
             )
             Text(
@@ -491,7 +491,7 @@ private fun HomeConciergeReasonPill(reason: HomeConciergeReason) {
         Text(
             text = reason.localizedReason(),
             style = MaterialTheme.typography.labelMedium,
-            color = tokens.colors.accent,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
             fontWeight = FontWeight.SemiBold,
         )
     }

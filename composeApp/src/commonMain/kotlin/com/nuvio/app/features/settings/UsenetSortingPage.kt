@@ -230,7 +230,7 @@ internal fun LazyListScope.usenetSortingContent(isTablet: Boolean) {
                         dirty -> Text(
                             stringResource(Res.string.usenet_ranking_draft),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.nuvio.colors.accent,
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
                         )
                     }
                     NuvioPrimaryButton(text = stringResource(Res.string.usenet_save), enabled = uiState.loaded, onClick = ::save)
@@ -621,7 +621,7 @@ private fun ConditionEditor(
                 stringResource(Res.string.usenet_ranking_condition, (position + 1).toString()) + " · " + fieldLabel(condition.field),
                 modifier = Modifier.weight(1f).clickable(onClick = onField).padding(vertical = 8.dp),
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.nuvio.colors.accent,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
                 fontWeight = FontWeight.Medium,
             )
             ActionIcon(Icons.Rounded.Close, stringResource(Res.string.usenet_ranking_remove), onClick = onRemove)

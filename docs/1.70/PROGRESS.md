@@ -28,3 +28,6 @@ The previous debug workflow requested ARM64 for Cargo but ABI splits only applie
 
 ## Performance and design recovery checkpoint
 User reported app-wide lag and v4 mismatch. Source-level mitigations and targeted library/navigation fidelity corrections are documented in PERFORMANCE_AUDIT.md; no APK compilation or workflow dispatch authorized. Added opt-in isolated non-debug persistent-signing configuration. Full visual fidelity and runtime performance still unverified.
+
+## Follow-up v4 and CloudStream recovery
+User reported theme-colored labels, changed classic collections, gray empty folders and Compose cancellation during extension installation. Applied native theme/collection/library corrections and repository-owned CloudStream installation jobs; read SKILL (2).md and v4 reference. See V4_FIDELITY_AND_EXTENSION_RECOVERY.md. New unit test source is present, not executed. Build hold remains active; actual visual parity and extension download/runtime behavior remain unverified.

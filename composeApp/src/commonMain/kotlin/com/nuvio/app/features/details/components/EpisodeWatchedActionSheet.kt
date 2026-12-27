@@ -240,7 +240,7 @@ private fun UserRatingActionRow(
                 Text(
                     text = stringResource(Res.string.user_rating_value, userRating),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.nuvio.colors.accent,
+                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
                     fontWeight = FontWeight.SemiBold,
                 )
             }

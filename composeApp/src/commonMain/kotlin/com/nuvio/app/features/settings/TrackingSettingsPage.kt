@@ -515,7 +515,7 @@ private fun TrackingPreferenceActionRow(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.accent,
+                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                     fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

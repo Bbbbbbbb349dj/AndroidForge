@@ -258,7 +258,7 @@ internal fun UsenetProviderSheet(
                 Text(
                     text = providerTestMessage(result, anonymous),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (result == UsenetProviderTestResult.SUCCESS) tokens.colors.accent else tokens.colors.danger,
+                    color = if (result == UsenetProviderTestResult.SUCCESS) com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent) else tokens.colors.danger,
                 )
             }
             if (invalid) {
@@ -445,7 +445,7 @@ internal fun UsenetIndexerSheet(
                 Text(
                     text = stringResource(if (passed) Res.string.usenet_test_success else Res.string.usenet_test_failed),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (passed) tokens.colors.accent else tokens.colors.danger,
+                    color = if (passed) com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent) else tokens.colors.danger,
                 )
             }
             if (invalid) {

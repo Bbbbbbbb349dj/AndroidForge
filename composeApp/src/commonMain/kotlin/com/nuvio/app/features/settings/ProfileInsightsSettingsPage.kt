@@ -1062,7 +1062,7 @@ private fun ProfileWatchTimeRow(stats: ProfileInsightsStats) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Last 7 days", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Text(stats.recentActivityCount.toString(), style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold, color = colors.accent)
+                    fontWeight = FontWeight.Bold, color = com.nuvio.app.core.ui.neutralAndroidTextColor(colors.accent))
                 Text("titles active", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
             }
         }

@@ -1599,7 +1599,7 @@ private fun StreamQuickFilterChipsRow(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) tokens.colors.accent else tokens.colors.textSecondary,
+                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent else tokens.colors.textSecondary),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }

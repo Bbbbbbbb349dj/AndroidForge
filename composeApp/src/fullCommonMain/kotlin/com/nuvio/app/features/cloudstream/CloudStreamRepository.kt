@@ -8,6 +8,9 @@ import com.nuvio.app.features.plugins.currentEpochMillis
 import com.nuvio.app.core.diagnostics.RuntimeDiagnostics
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineStart
@@ -42,6 +45,16 @@ actual object CloudStreamRepository {
     private var initialized = false
     private var currentProfileId = 1
     private val refreshJobs = mutableMapOf<String, Job>()
+    private data class InstallKey(val profile: Int, val generation: Long, val plugin: String)
+    private val installGeneration = MutableStateFlow(0L)
+    private val installTasks = CloudStreamInstallTasks<InstallKey, CloudStreamInstallResult>(scope)
+
+    private fun activeInstall(key: InstallKey): Boolean =
+        key.generation == installGeneration.value && key.profile == currentProfileId &&
+            key.profile == ProfileRepository.activeProfileId.coerceAtLeast(1)
+
+    private fun cancelInstalls(predicate: (InstallKey) -> Boolean = { true }) = installTasks.cancelWhere(predicate)
+
     // Mutex, not synchronized(): the JVM synchronized() function does not
     // exist on Kotlin/Native. Suspend call sites use withLock(); the
     // non-suspend cleanup paths use tryLock(), matching the cache clears.
@@ -100,6 +113,8 @@ actual object CloudStreamRepository {
     }
 
     actual fun onProfileChanged(profileId: Int) {
+        installGeneration.update { it + 1 }
+        cancelInstalls()
         refreshJobs.values.forEach { it.cancel() }
         refreshJobs.clear()
         cancelInFlightMainPageRequests()
@@ -123,6 +138,8 @@ actual object CloudStreamRepository {
     }
 
     actual fun clearLocalState() {
+        installGeneration.update { it + 1 }
+        cancelInstalls()
         refreshJobs.values.forEach { it.cancel() }
         refreshJobs.clear()
         initialized = false
@@ -288,6 +305,8 @@ actual object CloudStreamRepository {
         initialize()
         val normalizedUrl = runCatching { normalizeCloudStreamRepositoryUrl(manifestUrl) }.getOrNull() ?: return
         val removedPlugins = _uiState.value.plugins.filter { it.metadata.repositoryManifestUrl == normalizedUrl }
+        val removedIds = removedPlugins.map { it.metadata.id.value }.toSet()
+        cancelInstalls { it.plugin in removedIds }
         removedPlugins.forEach {
             CloudStreamPlatformRuntime.unload(it.metadata.id.value)
             CloudStreamPlatformStorage.deletePackage(it.metadata.id.storageKey)
@@ -352,6 +371,15 @@ actual object CloudStreamRepository {
 
     actual suspend fun installAndEnablePlugins(pluginIds: List<String>): CloudStreamBulkInstallResult {
         initialize()
+        val profile = currentProfileId
+        val generation = installGeneration.value
+        // Bulk installs also outlive a closing settings sheet. Never enable in a new profile.
+        return scope.async { installAndEnableForProfile(pluginIds, profile, generation) }.await()
+    }
+
+    private suspend fun installAndEnableForProfile(pluginIds: List<String>, profile: Int, generation: Long): CloudStreamBulkInstallResult {
+        val key = InstallKey(profile, generation, "")
+        if (!activeInstall(key)) throw CancellationException("Profile changed")
         val requestedIds = pluginIds.distinct()
         if (requestedIds.isEmpty()) {
             return CloudStreamBulkInstallResult(
@@ -382,6 +410,8 @@ actual object CloudStreamRepository {
         val failures = mutableListOf<CloudStreamBulkInstallFailure>()
 
         requestedIds.forEach { pluginId ->
+            currentCoroutineContext().ensureActive()
+            if (!activeInstall(key)) throw CancellationException("Profile changed")
             val before = _uiState.value.plugins.firstOrNull { it.metadata.id.value == pluginId }
             if (before == null) {
                 failures += CloudStreamBulkInstallFailure(pluginName = pluginId, message = "CloudStream plugin was not found")
@@ -408,6 +438,7 @@ actual object CloudStreamRepository {
 
             val needsInstall = !before.isInstalled || before.hasUpdate || !before.verified
             val installResult = if (needsInstall) installOrUpdate(pluginId) else CloudStreamInstallResult.Success(before)
+            if (!activeInstall(key)) throw CancellationException("Profile changed")
             when (installResult) {
                 is CloudStreamInstallResult.Success -> {
                     if (needsInstall) installedCount += 1
@@ -473,6 +504,7 @@ actual object CloudStreamRepository {
     actual fun removePlugin(pluginId: String) {
         initialize()
         val plugin = _uiState.value.plugins.firstOrNull { it.metadata.id.value == pluginId } ?: return
+        cancelInstalls { it.plugin == pluginId }
         CloudStreamPlatformRuntime.unload(pluginId)
         CloudStreamPlatformStorage.deletePackage(plugin.metadata.id.storageKey)
         _uiState.update { current ->
@@ -483,6 +515,7 @@ actual object CloudStreamRepository {
                             installedVersion = null,
                             installedFileHash = null,
                             installedAtEpochMs = 0L,
+                            isInstalling = false,
                             enabled = false,
                             verified = false,
                             errorMessage = null,
@@ -746,6 +779,16 @@ actual object CloudStreamRepository {
 
     private suspend fun installOrUpdate(pluginId: String): CloudStreamInstallResult {
         initialize()
+        val key = InstallKey(currentProfileId, installGeneration.value, pluginId)
+        if (!activeInstall(key)) throw CancellationException("Profile changed")
+        // The caller only awaits the repository-owned operation. Removing a LazyColumn
+        // row, changing an extension filter or closing a modal cannot cancel its download.
+        return installTasks.await(key, canStart = { activeInstall(key) }) { performInstall(key) }
+    }
+
+    private suspend fun performInstall(key: InstallKey): CloudStreamInstallResult {
+        val pluginId = key.plugin
+        if (!activeInstall(key)) throw CancellationException("Profile changed")
         if (!_uiState.value.securityWarningAccepted) {
             return CloudStreamInstallResult.Error("Accept the third-party plugin security warning before installation")
         }
@@ -779,8 +822,18 @@ actual object CloudStreamRepository {
             CloudStreamPackageInspector.inspect(bytes)
             val verified = item.metadata.fileHash?.matches(bytes) ?: true
             require(verified) { ".cs3 SHA-256 hash mismatch; package was not installed" }
+            currentCoroutineContext().ensureActive()
+            if (!activeInstall(key) || _uiState.value.plugins.none { it.metadata.id.value == pluginId }) {
+                throw CancellationException("Extension or profile changed")
+            }
+            // Capture the installation's owner; never use whichever profile happens
+            // to be selected when the network request finishes.
+            val owner = if (com.nuvio.app.isIos) key.profile else
+                com.nuvio.app.features.library.spaceOwner(key.profile, "CloudStream")?.profileIndex ?: key.profile
             CloudStreamPlatformRuntime.unload(pluginId)
-            CloudStreamPlatformStorage.savePackageAtomically(item.metadata.id.storageKey, bytes)
+            CloudStreamPlatformStorage.savePackageAtomically(item.metadata.id.storageKey, bytes, owner)
+            currentCoroutineContext().ensureActive()
+            if (!activeInstall(key)) throw CancellationException("Profile changed")
             val installed = item.copy(
                 installedVersion = item.metadata.version,
                 installedFileHash = CloudStreamFileHash("sha256", sha256Hex(bytes)),
@@ -801,7 +854,15 @@ actual object CloudStreamRepository {
         }.fold(
             onSuccess = { CloudStreamInstallResult.Success(it) },
             onFailure = { error ->
+                if (error is CancellationException) {
+                    // Expected lifecycle/profile/removal cancellation is not a download error.
+                    if (activeInstall(key) && installTasks.isCurrent(key, currentCoroutineContext()[Job])) {
+                        markInstalling(pluginId, false, null)
+                    }
+                    throw error
+                }
                 log.w(error) { "CloudStream plugin installation failed id=$pluginId" }
+                if (!activeInstall(key)) throw CancellationException("Profile changed")
                 markInstalling(pluginId, false, error.message ?: "Plugin installation failed")
                 CloudStreamInstallResult.Error(error.message ?: "Plugin installation failed")
             },

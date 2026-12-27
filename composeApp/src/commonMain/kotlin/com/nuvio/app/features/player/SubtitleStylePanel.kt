@@ -409,7 +409,7 @@ private fun SubtitleAutoSyncSection(
                     ) {
                         Text(
                             text = formatCueTimestamp(cue.startTimeMs),
-                            color = if (isHighlighted) Color.White else tokens.colors.accent,
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isHighlighted) Color.White else tokens.colors.accent),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                         )

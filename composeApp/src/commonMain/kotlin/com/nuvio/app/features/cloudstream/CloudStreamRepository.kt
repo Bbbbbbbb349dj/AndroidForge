@@ -99,7 +99,7 @@ internal expect object CloudStreamPlatformStorage {
     fun setActiveProfile(profileId: Int)
     fun loadState(profileId: Int): String?
     fun saveState(profileId: Int, payload: String)
-    fun savePackageAtomically(storageKey: String, bytes: ByteArray)
+    fun savePackageAtomically(storageKey: String, bytes: ByteArray, ownerProfileId: Int)
     fun packageExists(storageKey: String): Boolean
     fun migratePackage(oldStorageKey: String, newStorageKey: String): Boolean
     fun packagePath(storageKey: String): String?

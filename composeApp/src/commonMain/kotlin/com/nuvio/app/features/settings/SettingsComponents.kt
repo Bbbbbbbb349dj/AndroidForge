@@ -296,7 +296,7 @@ internal fun SettingsClickableRow(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
-            color = tokens.colors.accent,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
             fontWeight = FontWeight.Medium,
         )
     }

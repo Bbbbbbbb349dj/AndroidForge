@@ -223,7 +223,7 @@ private fun OriginalChapterRow(
             Text(
                 text = chapter.title ?: stringResource(Res.string.compose_player_chapter_number, number),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrent) accent else tokens.colors.textPrimary,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isCurrent) accent else tokens.colors.textPrimary),
                 maxLines = Int.MAX_VALUE,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f),

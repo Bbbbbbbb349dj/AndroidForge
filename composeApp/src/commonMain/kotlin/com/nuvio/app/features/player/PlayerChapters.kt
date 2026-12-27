@@ -217,7 +217,7 @@ private fun PlayerChapterRow(
     ) {
         Text(
             text = formatPlaybackTime(startMs),
-            color = if (isCurrent) tokens.colors.accent else tokens.colors.textMuted,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isCurrent) tokens.colors.accent else tokens.colors.textMuted),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -236,7 +236,7 @@ private fun PlayerChapterRow(
             Spacer(modifier = Modifier.width(NuvioTokens.Space.s10))
             Text(
                 text = stringResource(Res.string.compose_player_playing),
-                color = tokens.colors.accent,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

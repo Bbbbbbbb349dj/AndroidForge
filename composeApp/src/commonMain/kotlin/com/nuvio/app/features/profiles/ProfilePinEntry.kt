@@ -164,7 +164,7 @@ internal fun InlinePinEntry(
         Text(
             text = stringResource(Res.string.pin_cancel),
             style = MaterialTheme.typography.labelMedium,
-            color = tokens.colors.accent,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .clip(tokens.shapes.compactCard)

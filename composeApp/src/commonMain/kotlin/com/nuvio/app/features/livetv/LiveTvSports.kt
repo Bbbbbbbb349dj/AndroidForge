@@ -610,7 +610,7 @@ private fun LiveTvSportsStatus(event: LiveTvSportsEvent, nowMillis: Long) {
         LiveTvSportsState.Upcoming -> Text(
             text = formatSportsStart(event.startMillis, nowMillis),
             style = MaterialTheme.typography.labelMedium,
-            color = tokens.colors.accent,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
             fontWeight = FontWeight.SemiBold,
         )
 
@@ -729,7 +729,7 @@ private fun LiveTvSportsChannelChip(
         Text(
             text = channel.name,
             style = MaterialTheme.typography.labelLarge,
-            color = tokens.colors.accent,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
             fontWeight = FontWeight.Medium,
             maxLines = 1,
         )

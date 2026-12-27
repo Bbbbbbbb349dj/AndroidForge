@@ -179,7 +179,7 @@ private fun CodeSection(
                         Text(
                             text = stringResource(Res.string.party_reconnecting),
                             style = MaterialTheme.typography.labelLarge,
-                            color = tokens.colors.accent,
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                         )
                     }
                 }
@@ -306,7 +306,7 @@ private fun MemberRow(
                         text = stringResource(Res.string.party_host),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = tokens.colors.accent,
+                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                     )
                 }
             }

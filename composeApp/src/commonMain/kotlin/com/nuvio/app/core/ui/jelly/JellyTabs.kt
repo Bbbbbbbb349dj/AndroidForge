@@ -59,7 +59,7 @@ internal fun JellyTabRow(
 ) {
     val tokens = MaterialTheme.nuvio
     val palette = MaterialTheme.themePalette
-    // The override applies to both inactive icon glyphs and their labels; selected styling stays themed.
+    // Theme and preference can tint icons; Android labels remain neutral white.
     val color = if (active) tokens.colors.accent else inactiveColorOverride ?: tokens.colors.textMuted
     val iconSize = if (compactSize) 24.dp else 28.dp
     val labelHeight = if (compactSize) 14.dp else 16.dp
@@ -101,7 +101,7 @@ internal fun JellyTabRow(
                     Box(Modifier.height(labelHeight * labelFraction).fillMaxWidth().clipToBounds().alpha(labelFraction)) {
                         Text(
                             text = item.label,
-                            color = color,
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(color),
                             style = TextStyle(
                                 fontSize = if (compactSize) 12.sp else 13.sp,
                                 lineHeight = if (compactSize) 14.sp else 16.sp,
@@ -203,7 +203,7 @@ internal fun JellyTabTargets(
 private fun InlineJellyLabel(label: String, labelFraction: Float, color: Color, active: Boolean) {
     Text(
         text = label,
-        color = color,
+        color = com.nuvio.app.core.ui.neutralAndroidTextColor(color),
         style = TextStyle(
             fontSize = 14.sp,
             lineHeight = 16.sp,

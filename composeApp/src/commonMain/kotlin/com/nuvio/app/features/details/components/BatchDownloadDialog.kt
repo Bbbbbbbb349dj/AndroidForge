@@ -281,7 +281,7 @@ private fun EpisodeSelectionDialog(
                                 Text(
                                     text = "Next $packCount",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = tokens.colors.accent,
+                                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                                 )
                             }
                         }
@@ -358,7 +358,7 @@ private fun EpisodeSelectionDialog(
                                     Text(
                                         text = tags.joinToString(" • "),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (completed) tokens.colors.accent else tokens.colors.textSecondary,
+                                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (completed) tokens.colors.accent else tokens.colors.textSecondary),
                                     )
                                 }
                             }
@@ -602,7 +602,7 @@ private fun BatchSearchAndQualityBar(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) tokens.colors.accent else tokens.colors.textSecondary,
+                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent else tokens.colors.textSecondary),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
@@ -644,7 +644,7 @@ private fun BatchSourceFilterBar(
                         text = label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) tokens.colors.accent else tokens.colors.textSecondary,
+                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isSelected) tokens.colors.accent else tokens.colors.textSecondary),
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
@@ -793,7 +793,7 @@ private fun EpisodeSourcePlanRow(
                     Text(
                         text = stringResource(Res.string.season_download_already_downloaded),
                         style = MaterialTheme.typography.bodySmall,
-                        color = tokens.colors.accent,
+                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                     )
                 }
                 item.status == EpisodePlanStatus.AlreadyInProgress -> {
@@ -824,7 +824,7 @@ private fun EpisodeSourcePlanRow(
                             Text(
                                 text = metaSummary,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = tokens.colors.accent,
+                                color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                             )
                         }
                         if (item.allAvailableStreams.size > 1) {
@@ -1109,7 +1109,7 @@ private fun SelectionTextButton(label: StringResource, onClick: () -> Unit) {
         Text(
             text = stringResource(label),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.nuvio.colors.accent,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
             maxLines = 1,
         )
     }
@@ -1130,7 +1130,7 @@ private fun FindingSourceIndicator(compact: Boolean) {
         Text(
             text = stringResource(Res.string.season_download_finding_source),
             style = MaterialTheme.typography.bodySmall,
-            color = if (compact) tokens.colors.textSecondary else tokens.colors.accent,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (compact) tokens.colors.textSecondary else tokens.colors.accent),
         )
     }
 }

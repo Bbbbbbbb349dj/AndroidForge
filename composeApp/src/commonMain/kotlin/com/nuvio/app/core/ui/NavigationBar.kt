@@ -387,7 +387,7 @@ private fun NavItemLabel(
                 lineHeight = NuvioTokens.LineHeight.labelXs,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             ),
-            color = iconColor,
+            color = neutralAndroidTextColor(iconColor),
             maxLines = 1,
             overflow = TextOverflow.Clip,
         )

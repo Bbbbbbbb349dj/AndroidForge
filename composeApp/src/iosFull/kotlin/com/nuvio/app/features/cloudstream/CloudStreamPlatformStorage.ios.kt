@@ -30,8 +30,8 @@ internal actual object CloudStreamPlatformStorage {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = "${stateKey}_$profileId")
     }
 
-    actual fun savePackageAtomically(storageKey: String, bytes: ByteArray) {
-        val directory = packagesDirectory()
+    actual fun savePackageAtomically(storageKey: String, bytes: ByteArray, ownerProfileId: Int) {
+        val directory = packagesDirectory(ownerProfileId)
         val destination = "$directory/$storageKey.cs3"
         val temporary = "$directory/$storageKey-${NSUUID().UUIDString}.tmp"
         val backup = "$directory/$storageKey.backup"
@@ -96,8 +96,8 @@ internal actual object CloudStreamPlatformStorage {
         }
     }
 
-    private fun packagesDirectory(): String {
-        val directory = "${packagesRootDirectory()}/profile-$activeProfileId"
+    private fun packagesDirectory(profileId: Int = activeProfileId): String {
+        val directory = "${packagesRootDirectory()}/profile-$profileId"
         NSFileManager.defaultManager.createDirectoryAtPath(
             path = directory,
             withIntermediateDirectories = true,

@@ -428,7 +428,7 @@ fun LibraryDuplicateAlertDialog(
                             text = "Selected: $targetCategoriesLabel",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = tokens.colors.accent,
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )

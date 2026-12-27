@@ -159,7 +159,7 @@ fun SubtitleSyncByEarCard(
             Text(
                 modifier = Modifier.padding(end = 6.dp),
                 text = statusText,
-                color = if (heardCaptured || sawCaptured) tokens.colors.accent else Color.White.copy(alpha = 0.6f),
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (heardCaptured || sawCaptured) tokens.colors.accent else Color.White.copy(alpha = 0.6f)),
                 style = MaterialTheme.typography.labelMedium,
             )
         }

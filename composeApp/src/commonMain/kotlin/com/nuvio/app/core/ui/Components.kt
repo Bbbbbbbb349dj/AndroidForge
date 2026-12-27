@@ -325,7 +325,7 @@ fun NuvioActionLabel(
             }
         ),
         style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.nuvio.colors.accent,
+        color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
     )
 }
 

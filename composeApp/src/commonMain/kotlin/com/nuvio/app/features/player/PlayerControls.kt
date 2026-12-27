@@ -42,7 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.filled.Speed
@@ -1028,7 +1027,7 @@ private fun SkipStepIcon(seconds: Int, forward: Boolean, size: Dp) {
         val density = LocalDensity.current
         Text(
             text = seconds.toString(),
-            color = LocalPlayerControlAccent.current,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(LocalPlayerControlAccent.current),
             style = MaterialTheme.nuvioTypeScale.labelSm.copy(
                 fontSize = with(density) { (size * 0.26f).toSp() },
                 lineHeight = with(density) { (size * 0.26f).toSp() },

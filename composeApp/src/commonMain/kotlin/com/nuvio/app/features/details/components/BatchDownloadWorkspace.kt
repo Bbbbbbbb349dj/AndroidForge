@@ -42,7 +42,7 @@ internal fun BatchDownloadWorkspace(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(step.uppercase(), style = MaterialTheme.typography.labelSmall, color = tokens.colors.accent, fontWeight = FontWeight.Bold)
+                        Text(step.uppercase(), style = MaterialTheme.typography.labelSmall, color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent), fontWeight = FontWeight.Bold)
                         Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close batch downloads") }

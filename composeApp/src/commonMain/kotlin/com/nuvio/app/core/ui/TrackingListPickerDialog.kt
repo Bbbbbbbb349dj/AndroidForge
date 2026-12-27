@@ -130,7 +130,7 @@ fun TrackingListPickerDialog(
                         text = statusBannerText,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = tokens.colors.accent,
+                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
                         modifier = Modifier.weight(1f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

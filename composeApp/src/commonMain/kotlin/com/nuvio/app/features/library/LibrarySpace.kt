@@ -132,6 +132,28 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
     }
 }
 
+/** The approved v4 primary filter: a full-width, flat, outlined pill. */
+@Composable internal fun BrowseFilterPill(value: String, options: List<String>, modifier: Modifier = Modifier,
+    placeholder: String = value, choose: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(28.dp))
+            .clickable { expanded = true }.padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(placeholder, Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+            Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+        }
+        DropdownMenu(expanded, { expanded = false }) {
+            options.forEach { name ->
+                DropdownMenuItem(text = { Text(name) }, onClick = { choose(name); expanded = false })
+            }
+        }
+    }
+}
+
 @Composable internal fun FolderSearch(query: String, hint: String, change: (String) -> Unit) {
     OutlinedTextField(query, change, Modifier.fillMaxWidth(), placeholder = { Text(hint) }, singleLine = true,
         leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(16.dp),
@@ -142,10 +164,10 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
     stacked: Boolean = true, badge: @Composable BoxScope.() -> Unit = {}) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f/9f)
-            .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))) {
+            .clip(RoundedCornerShape(12.dp)).background(if (url.isNullOrBlank()) tint else MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))) {
             if (!url.isNullOrBlank()) AsyncImage(model = url, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Icon(Icons.Rounded.Folder, title, Modifier.size(48.dp).align(Alignment.Center), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            else Icon(Icons.Rounded.Folder, title, Modifier.size(36.dp).align(Alignment.Center), tint = Color.White)
 
             if (count.isNotBlank()) Row(Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0xd9111619),RoundedCornerShape(9.dp))
                 .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -159,8 +181,8 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
 @Composable internal fun TitleTile(name:String, image:String?, detail:String, list:Boolean, selected:Boolean,
     click:()->Unit, hold:()->Unit, synopsis:String? = null) {
     val content: @Composable ()->Unit = {
-        Box((if(list) Modifier.width(65.dp) else Modifier.fillMaxWidth()).aspectRatio(2f/3f)
-            .clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        Box((if(list) Modifier.width(76.dp) else Modifier.fillMaxWidth()).aspectRatio(2f/3f)
+            .clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             AsyncImage(image, name, Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             if(selected) Icon(Icons.Rounded.Check, "Selected",Modifier.align(Alignment.TopEnd).padding(5.dp)
                 .background(MaterialTheme.colorScheme.primary,RoundedCornerShape(50)).padding(4.dp),tint=MaterialTheme.colorScheme.onPrimary)
@@ -168,19 +190,21 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
     }
     val label: @Composable ()->Unit = {
         Column {
-            Text(name,fontWeight=FontWeight.SemiBold, fontSize=if(list) 16.sp else 13.sp, lineHeight=18.sp,maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
+            Text(name,fontWeight=FontWeight.SemiBold, fontSize=if(list) 16.sp else 12.sp, lineHeight=18.sp,maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
             if(detail.isNotBlank()) Text(detail,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(list && !synopsis.isNullOrBlank()) Text(synopsis,Modifier.padding(top=5.dp),fontSize=13.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     val target = Modifier.fillMaxWidth().combinedClickable(onClick=click,onLongClick=hold)
-    if(list) Row(target,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){content();label()}
+    if(list) Row(target.padding(vertical=8.dp),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(14.dp)){content();label()}
     else Column(target,verticalArrangement=Arrangement.spacedBy(6.dp)){content();label()}
 }
 
 @Serializable private data class Shelf(val id:String,val name:String,val cover:String?=null,val ids:Set<String> = emptySet(),val color:Int=0)
 private fun LibraryItem.ref() = libraryItemKey(id,type)
 private val hues = listOf(0xff73bea5,0xffc49a67,0xff889fe1,0xffad8ec0,0xffcb767a,0xff90b968).map { Color(it) }
+// Preserve the saved per-folder hue: dark enough for the white folder glyph.
+private fun shelfCoverTint(index: Int): Color = lerp(Color(0xFF202126), hues.getOrElse(index) { hues.first() }, 0.46f)
 private val orders = listOf("Recently added","Oldest added","Title A–Z","Title Z–A","Release year ↓","Release year ↑","Highest rated","Watch progress")
 
 @Composable
@@ -282,7 +306,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 items(shown.size,key={shown[it].id},contentType={"folder-cover"}) { i ->
                     val s=shown[i];val titles=grouped.getValue(s)
                     Column(Modifier.clickable {current=s.id;target=s.id}) {
-                        StackedCover(s.name,artwork(s,titles),titles.size.toString(),MaterialTheme.colorScheme.surfaceVariant,stacked=false)
+                        StackedCover(s.name,artwork(s,titles),titles.size.toString(),shelfCoverTint(s.color),stacked=false)
                         Row(Modifier.padding(top=7.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)){
                                 Text(s.name,fontWeight=FontWeight.Bold,fontSize=if(layout=="One")20.sp else 16.sp)
@@ -301,7 +325,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
             var type by rememberSaveable {mutableStateOf("All titles")}
             var genre by rememberSaveable {mutableStateOf("All genres")}
             var order by browseOption("order.${folder.id}",orders.first())
-            var storedView by browseOption("view.${folder.id}","List")
+            var storedView by browseOption("view.${folder.id}","3")
             val view = if (storedView in listOf("List","2","3","4")) storedView else "4"
             var controls by remember { mutableStateOf(false) }
             var searchTitles by rememberSaveable { mutableStateOf(false) }
@@ -340,10 +364,10 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 horizontalArrangement=Arrangement.spacedBy(10.dp), verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                        StackedCover(folder.name,folderCover,"",MaterialTheme.colorScheme.surfaceVariant,stacked=false)
-                        Row(Modifier.horizontalScroll(rememberScrollState())){
-                            FolderChoice(type,listOf("All titles","Movies","Series","Anime")){type=it}
-                            FolderChoice(genre,genres){genre=it}
+                        StackedCover(folder.name,folderCover,"",shelfCoverTint(folder.color),stacked=false)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BrowseFilterPill(type,listOf("All titles","Movies","Series","Anime"), Modifier.weight(1f)){type=it}
+                            BrowseFilterPill(genre,genres, Modifier.weight(1f), if (genre == "All genres") "Genre" else genre){genre=it}
                         }
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Text("${visible.size} titles",Modifier.weight(1f),color=muted,fontSize=13.sp)

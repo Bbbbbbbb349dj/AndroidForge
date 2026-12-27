@@ -1,6 +1,7 @@
 package com.nuvio.app.core.ui
 
 import com.nuvio.app.features.settings.ThemeSettingsStorage
+import com.nuvio.app.isIos
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalRippleConfiguration
@@ -89,9 +90,39 @@ internal fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = fals
         )
     }
 
+
+// Keep theme hues on surfaces and decorative accents, not on readable Android text.
+// White labels need dark surfaces, including formerly light custom palettes.
+internal fun neutralAndroidTextColor(requested: Color): Color =
+    if (isIos) requested else Color.White.copy(alpha = if (requested == Color.Unspecified) 1f else requested.alpha)
+
+private fun Color.darkForWhiteText(): Color {
+    var result = this
+    while (result.luminance() > 0.16f) {
+        result = Color(result.red * 0.8f, result.green * 0.8f, result.blue * 0.8f, result.alpha)
+    }
+    return result
+}
+
+internal fun ThemeColorPalette.androidV4Palette(theme: AppTheme): ThemeColorPalette {
+    val classic = theme == AppTheme.WHITE
+    return copy(
+        isLight = false,
+        background = if (classic) Color(0xFF202126) else background.darkForWhiteText(),
+        backgroundElevated = if (classic) Color(0xFF292B31) else backgroundElevated.darkForWhiteText(),
+        backgroundCard = if (classic) Color(0xFF33353D) else backgroundCard.darkForWhiteText(),
+        focusBackground = focusBackground.darkForWhiteText(),
+        borderDefault = if (classic) Color(0xFF44464E) else borderDefault,
+        borderStrong = if (classic) Color(0xFF44464E) else borderStrong,
+        textPrimary = Color.White,
+        textSecondary = Color.White,
+        textMuted = Color.White,
+    )
+}
+
 private val JetBrainsSans: FontFamily
     @Composable
-    get() = FontFamily(
+    get() = if (!isIos) FontFamily.Default else FontFamily(
         Font(Res.font.jetbrains_sans_bold, FontWeight.Bold, FontStyle.Normal),
         Font(Res.font.jetbrains_sans_semibold, FontWeight.SemiBold, FontStyle.Normal),
         Font(Res.font.jetbrains_sans_regular, FontWeight.Normal, FontStyle.Normal),
@@ -241,11 +272,26 @@ fun NuvioTheme(
             customFirst = customFirst,
             customSecond = customSecond,
             catppuccinAccent = catppuccinAccent,
-        )
+        ).let { if (isIos) it else it.androidV4Palette(effectiveAppTheme) }
     }
     val animatedVisuals = rememberAnimatedThemeVisuals(effectiveAppTheme, customFirst, customSecond)
     val originalColorScheme = buildColorScheme(palette, amoled = amoled)
-    val colorScheme = originalColorScheme
+    // Material TextButton/OutlinedButton and links default to primary. Make those
+    // neutral too; the independent palette still supplies the selected theme accents.
+    val colorScheme = if (isIos) originalColorScheme else originalColorScheme.copy(
+        primary = Color.White, secondary = Color.White, tertiary = Color.White,
+        onPrimary = Color(0xFF202126), onSecondary = Color(0xFF202126), onTertiary = Color(0xFF202126),
+        onPrimaryContainer = Color.White, onSecondaryContainer = Color.White, onTertiaryContainer = Color.White,
+        primaryContainer = palette.focusBackground,
+        secondaryContainer = palette.backgroundCard, tertiaryContainer = palette.backgroundCard,
+        onBackground = Color.White, onSurface = Color.White, onSurfaceVariant = Color.White,
+        surfaceContainerLowest = palette.background,
+        surfaceContainerLow = palette.backgroundElevated,
+        surfaceContainer = palette.backgroundElevated,
+        surfaceContainerHigh = palette.backgroundCard,
+        surfaceContainerHighest = palette.backgroundCard,
+        inverseSurface = palette.backgroundCard, inverseOnSurface = Color.White,
+    )
     val originalTokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = originalColorScheme)
     val tokens = originalTokens
     val rippleConfig = remember(palette.isLight, palette.textPrimary) {

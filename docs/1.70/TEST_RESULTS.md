@@ -12,3 +12,5 @@ Run 52083395608 passed the local media, variant and audio suites. Gradle succeed
 Run 52086021208 was already executing when the build hold began. It failed on an unresolved isTablet in TabletDetailHeroActions. The tablet-specific radius was corrected in source in bee9d79. No subsequent build or test was run for this checkpoint. Historical results above do not cover later edits.
 
 Performance recovery checkpoint: git diff --check passed; workflow parsed via PyYAML, all run scripts passed bash -n. DownloadArtworkProjectionTest added but not executed. No Gradle compilation, emulator, benchmark or live extension tests. See PERFORMANCE_AUDIT.md for boundaries.
+
+V4/extension recovery checkpoint: static git diff --check only. Added AndroidV4PaletteTest and CloudStreamInstallTasksTest; not executed. No APK compilation, real-device or workflow tests. UI thread/cancellation root cause inferred from direct source path, not reproduced on device in this checkpoint.

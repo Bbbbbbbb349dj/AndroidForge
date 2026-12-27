@@ -207,6 +207,8 @@ internal fun CloudStreamSettingsSection(modifier: Modifier = Modifier) {
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     plugin.metadata.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                    if (plugin.isInstalling) Text("Installing extension…", style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface)
                                     if (plugin.isInstalled && !plugin.enabled) Text("Disabled", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
                                     plugin.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                                 }

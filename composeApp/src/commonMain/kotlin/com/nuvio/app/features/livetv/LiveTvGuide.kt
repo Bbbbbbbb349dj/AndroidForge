@@ -245,11 +245,11 @@ private fun OriginalLiveTvGuideRow(
                         Text(
                             text = program.title,
                             style = MaterialTheme.typography.labelLarge,
-                            color = when {
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(when {
                                 airing -> tokens.colors.accent
                                 past -> tokens.colors.textMuted
                                 else -> tokens.colors.textPrimary
-                            },
+                            }),
                             fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = Int.MAX_VALUE,
                             overflow = TextOverflow.Clip,

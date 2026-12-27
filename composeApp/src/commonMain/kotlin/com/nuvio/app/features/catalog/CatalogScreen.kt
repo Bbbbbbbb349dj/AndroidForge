@@ -4,6 +4,23 @@ package com.nuvio.app.features.catalog
 
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.nuvio.app.features.library.BrowseFilterPill
+import com.nuvio.app.features.library.FolderIcon
+import com.nuvio.app.features.library.browseOption
+import com.nuvio.app.core.ui.titleLineLimit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -106,8 +123,27 @@ fun CatalogScreen(
         initialFirstVisibleItemIndex = initialScrollPosition.firstVisibleItemIndex,
         initialFirstVisibleItemScrollOffset = initialScrollPosition.firstVisibleItemScrollOffset,
     )
-    var headerHeightPx by remember { mutableIntStateOf(0) }
     var observedOfflineState by remember { mutableStateOf(false) }
+    var rememberedLayout by browseOption("home.catalog.layout.v4", "3")
+    val layout = rememberedLayout.takeIf { it in listOf("List", "2", "3", "4") } ?: "3"
+    var type by rememberSaveable(target.toString()) { mutableStateOf("All titles") }
+    var genre by rememberSaveable(target.toString()) { mutableStateOf("All genres") }
+    var shuffleSeed by rememberSaveable(target.toString()) { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    val genres = remember(uiState.items) { listOf("All genres") + uiState.items.flatMap { it.genres }.distinct().sorted() }
+    val filterActive = type != "All titles" || genre != "All genres" || shuffleSeed != 0
+    val visibleItems = remember(uiState.items, type, genre, shuffleSeed) {
+        val filtered = uiState.items.filter { item ->
+            (type == "All titles" || when (type) {
+                "Movies" -> item.type.equals("movie", true)
+                "Series" -> item.type.equals("series", true)
+                "Anime" -> item.type.equals("anime", true) || item.genres.any { it.equals("anime", true) }
+                else -> true
+            }) && (genre == "All genres" || genre in item.genres)
+        }
+        if (shuffleSeed != 0) filtered.shuffled(kotlin.random.Random(shuffleSeed)) else filtered
+    }
+
 
     LaunchedEffect(target, homeCatalogSettingsUiState.hideUnreleasedContent) {
         CatalogRepository.load(
@@ -127,7 +163,8 @@ fun CatalogScreen(
             }
     }
 
-    LaunchedEffect(gridState, uiState.canLoadMore, uiState.isLoading) {
+    LaunchedEffect(gridState, uiState.canLoadMore, uiState.isLoading, filterActive) {
+        if (filterActive) return@LaunchedEffect
         snapshotFlow { gridState.layoutInfo }
             .map { layoutInfo ->
                 val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
@@ -163,235 +200,153 @@ fun CatalogScreen(
         }
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+    Column(
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) {
-        val columns = remember(maxWidth) { catalogGridColumnsForWidth(maxWidth) }
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                state = gridState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() } + 12.dp,
-                    end = 16.dp,
-                    bottom = nuvioSafeBottomPadding(28.dp),
-                ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                if (uiState.items.isEmpty() && uiState.isLoading) {
-                    items(columns * 3) {
-                        SkeletonPoster(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = posterCardStyle.cornerRadiusDp.dp,
-                            showLabels = !posterCardStyle.hideLabelsEnabled,
+        val columns = layout.toIntOrNull()?.coerceIn(2, 4) ?: 1
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FolderIcon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.action_back), onBack)
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
+            }
+            Box {
+                FolderIcon(Icons.Rounded.MoreVert, "Display options") { menu = true }
+                DropdownMenu(menu, { menu = false }) {
+                    listOf("List", "2", "3", "4").forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text((if (option == "List") "List" else "$option columns") + if (layout == option) " ✓" else "") },
+                            onClick = { rememberedLayout = option; menu = false },
                         )
                     }
-                } else if (uiState.items.isEmpty()) {
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BrowseFilterPill(type, listOf("All titles", "Movies", "Series", "Anime"), Modifier.weight(1f)) { type = it }
+            BrowseFilterPill(genre, genres, Modifier.weight(1f), if (genre == "All genres") "Genre" else genre) { genre = it }
+            FolderIcon(Icons.Rounded.Shuffle, "Shuffle titles") { shuffleSeed = if (shuffleSeed == Int.MAX_VALUE) 1 else shuffleSeed + 1 }
+        }
+        Text("${visibleItems.size} titles", Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            state = gridState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = nuvioSafeBottomPadding(28.dp)),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (uiState.items.isEmpty() && uiState.isLoading) {
+                items(if (layout == "List") 3 else columns * 3) {
+                    if (layout == "List") CatalogLoadingFooter()
+                    else SkeletonPoster(Modifier.fillMaxWidth(), cornerRadius = 8.dp, showLabels = true)
+                }
+            } else if (uiState.items.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    CatalogEmptyState(uiState.errorMessage, networkStatusUiState.condition) {
+                        NetworkStatusRepository.requestRefresh(force = true)
+                        CatalogRepository.load(target = target, force = true)
+                    }
+                }
+            } else {
+                if (visibleItems.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        CatalogEmptyState(
-                            errorMessage = uiState.errorMessage,
-                            networkCondition = networkStatusUiState.condition,
-                            onRetry = {
-                                NetworkStatusRepository.requestRefresh(force = true)
-                                CatalogRepository.load(
-                                    target = target,
-                                    force = true,
-                                )
-                            },
-                        )
-                    }
-                } else {
-                    items(
-                        items = uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() },
-                        key = { item -> item.lazyKey },
-                    ) { keyedItem ->
-                        val item = keyedItem.value
-                        CatalogPosterTile(
-                            item = item,
-                            cornerRadiusDp = posterCardStyle.cornerRadiusDp,
-                            hideLabels = posterCardStyle.hideLabelsEnabled,
-                            isWatched = WatchingState.isPosterWatched(
-                                watchedKeys = watchedUiState.watchedKeys,
-                                item = item,
-                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                            ),
-                            onClick = onPosterClick?.let { { it(item) } },
-                            onLongClick = onPosterLongClick?.let { { it(item) } },
-                        )
-                    }
-                    if (uiState.isLoading) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            CatalogLoadingFooter()
+                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("No matching titles")
+                            TextButton(onClick = { type = "All titles"; genre = "All genres"; shuffleSeed = 0 }) { Text("Clear filters") }
                         }
                     }
                 }
-            }
-
-            CatalogHeader(
-                title = title,
-                subtitle = subtitle,
-                modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
-                onBack = onBack,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CatalogHeader(
-    title: String,
-    subtitle: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    OriginalCatalogHeader(title = title, subtitle = subtitle, onBack = onBack, modifier = modifier)
-}
-
-@Composable
-private fun OriginalCatalogHeader(
-    title: String,
-    subtitle: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (LocalUseNativeNavigation.current) {
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .height(44.dp),
-        )
-        return
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .appBackgroundCover(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp)
-            .padding(top = 52.dp, bottom = 12.dp),
-    ) {
-        NuvioBackButton(
-            onClick = onBack,
-            modifier = Modifier
-                .size(40.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            iconSize = 24.dp,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Clip,
-        )
-        if (subtitle.isNotBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CatalogPosterTile(
-    item: MetaPreview,
-    cornerRadiusDp: Int,
-    hideLabels: Boolean,
-    isWatched: Boolean,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    OriginalCatalogPosterTile(item = item, cornerRadiusDp = cornerRadiusDp, hideLabels = hideLabels, isWatched = isWatched, onClick = onClick, onLongClick = onLongClick)
-}
-
-@Composable
-private fun OriginalCatalogPosterTile(
-    item: MetaPreview,
-    cornerRadiusDp: Int,
-    hideLabels: Boolean,
-    isWatched: Boolean,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(item.posterShape.catalogAspectRatio())
-                .clip(RoundedCornerShape(cornerRadiusDp.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .nuvioCardDepth(
-                    shape = RoundedCornerShape(cornerRadiusDp.dp),
-                    surface = NuvioCardDepthSurface.Posters,
-                )
-                .posterCardClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    zoomImageUrl = item.poster,
-                    zoomCornerRadius = cornerRadiusDp.dp,
-                ),
-        ) {
-            if (item.poster != null) {
-                val platformContext = coil3.compose.LocalPlatformContext.current
-                val hasFallback = !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster
-                val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
-                    if (hasFallback) {
-                        coil3.request.ImageRequest.Builder(platformContext)
-                            .data(item.poster)
-                            .memoryCacheKeyExtras(
-                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!)
-                            )
-                            .build()
-                    } else {
-                        item.poster
+                items(
+                    items = visibleItems.withDuplicateSafeLazyKeys { it.stableKey() },
+                    key = { it.lazyKey },
+                    contentType = { layout },
+                ) { keyedItem ->
+                    val item = keyedItem.value
+                    CatalogPosterTile(
+                        item = item,
+                        cornerRadiusDp = posterCardStyle.cornerRadiusDp,
+                        hideLabels = posterCardStyle.hideLabelsEnabled,
+                        isWatched = WatchingState.isPosterWatched(
+                            watchedKeys = watchedUiState.watchedKeys, item = item,
+                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        ),
+                        list = layout == "List",
+                        onClick = onPosterClick?.let { { it(item) } },
+                        onLongClick = onPosterLongClick?.let { { it(item) } },
+                    )
+                }
+                if (uiState.isLoading || uiState.canLoadMore) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        if (uiState.isLoading) CatalogLoadingFooter()
+                        else TextButton(onClick = { CatalogRepository.loadMore() }) { Text("Load more titles") }
                     }
                 }
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = item.name,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
             }
+        }
+    }
+}
+
+@Composable
+internal fun CatalogPosterTile(
+    item: MetaPreview,
+    cornerRadiusDp: Int = 8,
+    hideLabels: Boolean = false,
+    isWatched: Boolean,
+    list: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val image: @Composable (Modifier) -> Unit = { modifier ->
+        Box(
+            modifier.aspectRatio(if (list) 2f / 3f else item.posterShape.catalogAspectRatio())
+                .clip(RoundedCornerShape(cornerRadiusDp.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .posterCardClickable(onClick = onClick, onLongClick = onLongClick,
+                    zoomImageUrl = item.poster, zoomCornerRadius = cornerRadiusDp.dp),
+        ) {
+            val platformContext = coil3.compose.LocalPlatformContext.current
+            val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
+                if (item.poster != null && !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster) {
+                    coil3.request.ImageRequest.Builder(platformContext)
+                        .data(item.poster)
+                        .memoryCacheKeyExtras(mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!))
+                        .build()
+                } else item.poster ?: item.rawPosterUrl
+            }
+            AsyncImage(imageModel, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
-        if (!hideLabels) {
-            Text(
-                text = item.name,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
-            )
-            val detail = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
-            if (detail != null) {
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
-                )
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
+    }
+    val copy: @Composable () -> Unit = {
+        if (!hideLabels || list) {
+            Text(item.name, fontSize = if (list) 16.sp else 12.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
+            val kind = when (item.type.lowercase()) { "movie" -> "Movie"; "series" -> "Series"; "anime" -> "Anime"; else -> item.type }
+            val details = listOfNotNull(item.releaseInfo?.let { formatReleaseDateForDisplay(it) }, kind.takeIf { it.isNotBlank() })
+            if (details.isNotEmpty()) Text(details.joinToString(" · "), fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (list && !item.description.isNullOrBlank()) Text(item.description, Modifier.padding(top = 4.dp),
+                fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    if (list) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+            image(Modifier.width(76.dp))
+            Column(Modifier.weight(1f).combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) { copy() }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            image(Modifier.fillMaxWidth())
+            copy()
         }
     }
 }
@@ -443,13 +398,4 @@ private fun PosterShape.catalogAspectRatio(): Float =
         PosterShape.Poster -> 0.68f
         PosterShape.Square -> 1f
         PosterShape.Landscape -> 1.78f
-    }
-
-private fun catalogGridColumnsForWidth(screenWidth: Dp): Int =
-    when {
-        screenWidth >= 1400.dp -> 7
-        screenWidth >= 1200.dp -> 6
-        screenWidth >= 1000.dp -> 5
-        screenWidth >= 840.dp -> 4
-        else -> 3
     }

@@ -187,6 +187,6 @@ internal fun SignInPrimaryButton(text: String, enabled: Boolean = true, loading:
 internal fun SignInTextButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s8))
     TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Text(text = text, color = MaterialTheme.nuvio.colors.accent)
+        Text(text = text, color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent))
     }
 }

@@ -241,7 +241,9 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             ) ({ PlayerSettingsRepository.setNightModeEnabled(!playerSettingsUiState.nightModeEnabled) }) else null,
         ) {
             androidx.compose.material3.MaterialTheme(
-                colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(primary = controlAccent),
+                colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(
+                    primary = if (com.nuvio.app.isIos) controlAccent else Color.White,
+                ),
             ) {
                 CompositionLocalProvider(LocalPlayerControlAccent provides controlAccent) {
                     runtime.RenderPlayerRuntimeUi(

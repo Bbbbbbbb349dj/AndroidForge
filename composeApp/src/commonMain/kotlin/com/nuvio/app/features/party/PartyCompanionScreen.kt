@@ -89,7 +89,7 @@ private fun OriginalLinkedChat(link: PartyCompanionLink) {
                 Text(
                     text = if (link.reconnecting) stringResource(Res.string.party_reconnecting) else link.media.displayTitle(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (link.reconnecting) tokens.colors.accent else tokens.colors.textMuted,
+                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (link.reconnecting) tokens.colors.accent else tokens.colors.textMuted),
                     maxLines = Int.MAX_VALUE,
                     overflow = TextOverflow.Clip,
                 )

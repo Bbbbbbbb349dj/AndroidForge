@@ -68,7 +68,7 @@ internal fun PlayerSpeedPopup(
                 val selected = abs(currentSpeed - speed) < 0.01f
                 Text(
                     text = formatPlaybackSpeedLabel(speed),
-                    color = if (selected) accent else Color.White,
+                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) accent else Color.White),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center,

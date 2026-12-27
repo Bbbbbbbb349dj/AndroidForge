@@ -1416,7 +1416,7 @@ private fun OriginalEnhancedSettingsCategoryBar(
                         text = label,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (isSelected) tokens.colors.accent else tokens.colors.textMuted,
+                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isSelected) tokens.colors.accent else tokens.colors.textMuted),
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                     )

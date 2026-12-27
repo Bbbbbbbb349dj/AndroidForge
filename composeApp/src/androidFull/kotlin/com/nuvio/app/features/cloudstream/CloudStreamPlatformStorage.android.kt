@@ -104,8 +104,8 @@ internal actual object CloudStreamPlatformStorage {
         changes.putString(key, codec.encodeToString(merged)).apply()
     }
 
-    actual fun savePackageAtomically(storageKey: String, bytes: ByteArray) {
-        val directory = packagesDirectory()
+    actual fun savePackageAtomically(storageKey: String, bytes: ByteArray, ownerProfileId: Int) {
+        val directory = packagesDirectory(ownerProfileId)
         val destination = File(directory, "$storageKey.cs3")
         val temporary = File.createTempFile(storageKey, ".tmp", directory)
         val backup = File(directory, "$storageKey.backup")
@@ -185,8 +185,8 @@ internal actual object CloudStreamPlatformStorage {
         getPreferences()?.edit()?.clear()?.apply()
     }
 
-    private fun packagesDirectory(): File {
-        return File(packagesRootDirectory(), "profile-$activeProfileId").apply { mkdirs() }
+    private fun packagesDirectory(profileId: Int = activeProfileId): File {
+        return File(packagesRootDirectory(), "profile-$profileId").apply { mkdirs() }
     }
 
     private fun legacyPackage(storageKey: String): File {

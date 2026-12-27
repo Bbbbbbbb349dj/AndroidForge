@@ -337,7 +337,7 @@ private fun EntityIdentitySidebar(
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.6.sp,
             ),
-            color = accentColor,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(accentColor),
             maxLines = Int.MAX_VALUE,
             overflow = TextOverflow.Clip,
         )

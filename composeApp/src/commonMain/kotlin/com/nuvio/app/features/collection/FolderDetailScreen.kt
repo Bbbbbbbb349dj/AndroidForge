@@ -8,6 +8,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.titleLineLimit
+import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.features.catalog.CatalogPosterTile
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,9 +108,12 @@ fun FolderDetailScreen(
         WatchedRepository.uiState
     }.collectAsState()
     val folder = uiState.folder
-    var legacy by remember(uiState.collectionId,folder?.id) { mutableStateOf(false) }
-    if (folder != null && !legacy) {
-        CollectionDirectory(uiState, folder, watchedUiState.watchedKeys, onBack, onPosterClick) { legacy=true }
+    var directoryMode by remember(uiState.collectionId, folder?.id) { mutableStateOf(false) }
+    var collectionMenu by remember { mutableStateOf(false) }
+    var storedLayout by browseOption("home.catalog.layout.v4", "3")
+    val layout = storedLayout.takeIf { it in listOf("List", "2", "3", "4") } ?: "3"
+    if (folder != null && directoryMode) {
+        CollectionDirectory(uiState, folder, watchedUiState.watchedKeys, onBack, onPosterClick) { directoryMode = false }
         return
     }
     val useNativeNavigation = LocalUseNativeNavigation.current
@@ -163,14 +177,32 @@ fun FolderDetailScreen(
                 if (coverImageUrl != null) heroCollapseFraction else 1f
             if (nativeBarSpace > 0.dp) Spacer(modifier = Modifier.height(nativeBarSpace))
         } else {
-            NuvioScreenHeader(
-                title = folder?.title ?: uiState.collectionTitle,
-                modifier = Modifier.padding(horizontal = 16.dp),
-                includeStatusBarPadding = coverImageUrl == null,
-                topPadding = if (coverImageUrl != null) statusBarTop * heroCollapseFraction else null,
-                onBack = onBack,
-                coverAbove = coverImageUrl == null,
-            )
+            Row(Modifier.fillMaxWidth().padding(
+                top = if (coverImageUrl != null) statusBarTop * heroCollapseFraction else statusBarTop,
+            ).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FolderIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
+                Text(folder?.title ?: uiState.collectionTitle, Modifier.weight(1f), fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
+                Box {
+                    FolderIcon(Icons.Rounded.MoreVert, "Collection options") { collectionMenu = true }
+                    DropdownMenu(collectionMenu, { collectionMenu = false }) {
+                        if (uiState.viewMode == FolderViewMode.TABBED_GRID) {
+                            listOf("List", "2", "3", "4").forEach { option ->
+                                DropdownMenuItem(text = { Text((if (option == "List") "List" else "$option columns") + if (layout == option) " ✓" else "") },
+                                    onClick = { storedLayout = option; collectionMenu = false })
+                            }
+                            uiState.tabs.takeIf { it.size > 1 }?.forEachIndexed { index, tab ->
+                                DropdownMenuItem(text = { Text(tab.label + if (uiState.selectedTabIndex == index) " ✓" else "") },
+                                    onClick = { FolderDetailRepository.selectTab(index); collectionMenu = false })
+                            }
+                        }
+                        DropdownMenuItem(text = { Text("Advanced collection options") }, onClick = {
+                            collectionMenu = false
+                            directoryMode = true
+                        })
+                    }
+                }
+            }
         }
 
         if (folder == null && !uiState.isLoading) {
@@ -192,7 +224,7 @@ fun FolderDetailScreen(
                 uiState = uiState,
                 watchedKeys = watchedUiState.watchedKeys,
                 modifier = Modifier.weight(1f).then(contentModifier),
-                onTabSelected = { FolderDetailRepository.selectTab(it) },
+                layout = layout,
                 onPosterClick = onPosterClick,
             )
             FolderViewMode.ROWS -> RowsContent(
@@ -236,12 +268,32 @@ private fun TabbedGridContent(
     uiState: FolderDetailUiState,
     watchedKeys: Set<String>,
     modifier: Modifier = Modifier,
-    onTabSelected: (Int) -> Unit,
+    layout: String,
     onPosterClick: (MetaPreview) -> Unit,
 ) {
     val gridState = rememberLazyGridState()
+    var type by remember(uiState.collectionId, uiState.folder?.id) { mutableStateOf("All titles") }
+    var genre by remember(uiState.collectionId, uiState.folder?.id, uiState.selectedTabIndex) { mutableStateOf("All genres") }
+    var shuffle by remember(uiState.collectionId, uiState.folder?.id) { mutableIntStateOf(0) }
+    val selectedTab = uiState.selectedTab
+    val entries = selectedTab?.items.orEmpty()
+    val genres = remember(entries) { listOf("All genres") + entries.flatMap { it.genres }.distinct().sorted() }
+    val filtered = remember(entries, type, genre, shuffle) {
+        val list = entries.filter { item ->
+            (type == "All titles" || when (type) {
+                "Movies" -> item.type.equals("movie", true)
+                "Series" -> item.type.equals("series", true)
+                "Anime" -> item.type.equals("anime", true) || item.genres.any { it.equals("anime", true) }
+                else -> true
+            }) && (genre == "All genres" || genre in item.genres)
+        }
+        if (shuffle != 0) list.shuffled(kotlin.random.Random(shuffle)) else list
+    }
+    val filterActive = type != "All titles" || genre != "All genres" || shuffle != 0
+    val style = rememberPosterCardStyleUiState()
 
-    LaunchedEffect(gridState, uiState.selectedTabIndex, uiState.selectedTabCanLoadMore, uiState.selectedTabIsLoadingMore) {
+    LaunchedEffect(gridState, uiState.selectedTabIndex, uiState.selectedTabCanLoadMore, uiState.selectedTabIsLoadingMore, filterActive) {
+        if (filterActive) return@LaunchedEffect
         snapshotFlow { gridState.layoutInfo }
             .map { layoutInfo ->
                 val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
@@ -249,93 +301,44 @@ private fun TabbedGridContent(
             }
             .distinctUntilChanged()
             .filter { it && uiState.selectedTabCanLoadMore && !uiState.selectedTabIsLoadingMore }
-            .collect {
-                FolderDetailRepository.loadMoreSelectedTab()
-            }
+            .collect { FolderDetailRepository.loadMoreSelectedTab() }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        if (uiState.tabs.size > 1) {
-            CompositionLocalProvider(LocalRippleConfiguration provides null) {
-                ScrollableTabRow(
-                    selectedTabIndex = uiState.selectedTabIndex,
-                    modifier = Modifier.fillMaxWidth(),
-                    edgePadding = 16.dp,
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.onBackground,
-                    divider = {},
-                ) {
-                    uiState.tabs.forEachIndexed { index, tab ->
-                        Tab(
-                            selected = index == uiState.selectedTabIndex,
-                            onClick = { onTabSelected(index) },
-                            text = {
-                                Text(
-                                    text = if (tab.isAllTab) {
-                                        stringResource(Res.string.collections_tab_all)
-                                    } else {
-                                        tab.label
-                                    },
-                                    maxLines = Int.MAX_VALUE,
-                                    overflow = TextOverflow.Clip,
-                                )
-                            },
-                        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BrowseFilterPill(type, listOf("All titles", "Movies", "Series", "Anime"), Modifier.weight(1f)) { type = it }
+            BrowseFilterPill(genre, genres, Modifier.weight(1f), if (genre == "All genres") "Genre" else genre) { genre = it }
+            FolderIcon(Icons.Rounded.Shuffle, "Shuffle titles") { shuffle = if (shuffle == Int.MAX_VALUE) 1 else shuffle + 1 }
+        }
+        Text("${filtered.size} titles", Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        when {
+            selectedTab == null -> if (uiState.isLoading) LoadingIndicator() else EmptyMessage()
+            selectedTab.isLoading && entries.isEmpty() -> LoadingIndicator()
+            selectedTab.error != null && entries.isEmpty() -> ErrorMessage(selectedTab.error)
+            else -> LazyVerticalGrid(
+                columns = GridCells.Fixed(layout.toIntOrNull()?.coerceIn(2, 4) ?: 1),
+                state = gridState, modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = nuvioSafeBottomPadding(18.dp)),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (filtered.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("No matching titles")
+                        TextButton(onClick = { type = "All titles"; genre = "All genres"; shuffle = 0 }) { Text("Clear filters") }
                     }
                 }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        val selectedTab = uiState.tabs.getOrNull(uiState.selectedTabIndex)
-        if (selectedTab == null) return
-
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val columns = rememberPosterGridColumnCount(maxWidth)
-
-            when {
-                selectedTab.isLoading && selectedTab.items.isEmpty() -> LoadingIndicator()
-                selectedTab.error != null && selectedTab.items.isEmpty() -> ErrorMessage(selectedTab.error)
-                selectedTab.items.isEmpty() -> EmptyMessage()
-                else -> {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(columns),
-                        state = gridState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            bottom = nuvioSafeBottomPadding(18.dp),
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(
-                            items = selectedTab.items.withDuplicateSafeLazyKeys { item -> item.stableKey() },
-                            key = { item -> item.lazyKey },
-                        ) { keyedItem ->
-                            val item = keyedItem.value
-                            NuvioPosterCard(
-                                title = item.name,
-                                imageUrl = item.poster,
-                                fallbackImageUrl = item.rawPosterUrl,
-                                shape = NuvioPosterShape.Poster,
-                                detailLine = item.releaseInfo,
-                                isWatched = WatchingState.isPosterWatched(
-                                    watchedKeys = watchedKeys,
-                                    item = item,
-                                ),
-                                onClick = { onPosterClick(item) },
-                            )
-                        }
-
-                        if (uiState.selectedTabIsLoadingMore) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                PaginationLoadingFooter()
-                            }
-                        }
-                    }
+                items(filtered.withDuplicateSafeLazyKeys { it.stableKey() }, key = { it.lazyKey }, contentType = { layout }) { row ->
+                    val item = row.value
+                    CatalogPosterTile(item = item, cornerRadiusDp = style.cornerRadiusDp, hideLabels = style.hideLabelsEnabled,
+                        isWatched = WatchingState.isPosterWatched(watchedKeys = watchedKeys, item = item),
+                        list = layout == "List", onClick = { onPosterClick(item) })
+                }
+                if (uiState.selectedTabIsLoadingMore || uiState.selectedTabCanLoadMore) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (uiState.selectedTabIsLoadingMore) PaginationLoadingFooter()
+                    else TextButton(onClick = { FolderDetailRepository.loadMoreSelectedTab() }) { Text("Load more titles") }
                 }
             }
         }

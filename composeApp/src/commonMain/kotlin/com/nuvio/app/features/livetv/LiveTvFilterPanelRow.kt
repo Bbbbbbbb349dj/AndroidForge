@@ -150,7 +150,7 @@ internal fun OriginalLiveTvPanelFilterChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) tokens.colors.accent else tokens.colors.textSecondary,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent else tokens.colors.textSecondary),
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -159,7 +159,7 @@ internal fun OriginalLiveTvPanelFilterChip(
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) tokens.colors.accent.copy(alpha = 0.75f) else tokens.colors.textMuted,
+                color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent.copy(alpha = 0.75f) else tokens.colors.textMuted),
                 maxLines = 1,
             )
         }
@@ -204,7 +204,7 @@ private fun LiveTvCategoryPanelChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) tokens.colors.accent else tokens.colors.textSecondary,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent else tokens.colors.textSecondary),
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -822,7 +822,7 @@ private fun OriginalProfileIdentityCard(
                         Text(
                             text = name.take(1).uppercase(),
                             style = MaterialTheme.typography.displayLarge,
-                            color = accentColor,
+                            color = com.nuvio.app.core.ui.neutralAndroidTextColor(accentColor),
                             fontWeight = FontWeight.Bold,
                         )
                     } else {

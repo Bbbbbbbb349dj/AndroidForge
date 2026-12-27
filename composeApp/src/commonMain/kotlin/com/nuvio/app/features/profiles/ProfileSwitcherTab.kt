@@ -811,7 +811,7 @@ private fun PopupProfileBubble(
                 stringResource(Res.string.profile_label_number, profile.profileIndex)
             },
             style = MaterialTheme.typography.labelSmall.copy(fontSize = NuvioTokens.Type.labelXs),
-            color = if (isSelected) tokens.colors.accent else tokens.colors.textMuted,
+            color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isSelected) tokens.colors.accent else tokens.colors.textMuted),
             fontWeight = if (isActive || isSelected) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center,
             maxLines = Int.MAX_VALUE,

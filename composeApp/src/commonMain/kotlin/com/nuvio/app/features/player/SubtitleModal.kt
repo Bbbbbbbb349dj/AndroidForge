@@ -317,7 +317,7 @@ fun SubtitleModal(
                                 val option = keyed.value
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     val ordinal = keyedOptions.indexOf(keyed) + 1
-                                    if (keyedOptions.size > 1) Text(ordinal.toString(), color = if (option.id == selectedOptionId) tokens.colors.accent else tokens.colors.textMuted,
+                                    if (keyedOptions.size > 1) Text(ordinal.toString(), color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (option.id == selectedOptionId) tokens.colors.accent else tokens.colors.textMuted),
                                         style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 6.dp))
                                     Box(Modifier.weight(1f)) {
                                         SubtitleOptionRow(option, option.id == selectedOptionId) {
@@ -371,7 +371,7 @@ fun SubtitleModal(
                                     .background(if (selected) tokens.colors.accent.copy(alpha = .10f) else Color.Transparent)
                                     .clickable { appearanceSection = name }.padding(horizontal = 8.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Text(name, modifier = Modifier.weight(1f), color = if (selected) tokens.colors.accent else tokens.colors.textPrimary,
+                                    Text(name, modifier = Modifier.weight(1f), color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent else tokens.colors.textPrimary),
                                         style = MaterialTheme.typography.labelMedium, maxLines = 1)
                                     if (selected && vertical) Icon(Icons.Rounded.Check, null, tint = tokens.colors.accent, modifier = Modifier.size(14.dp))
                                 }

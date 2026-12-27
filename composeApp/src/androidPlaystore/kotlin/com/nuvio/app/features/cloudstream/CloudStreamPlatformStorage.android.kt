@@ -5,7 +5,7 @@ internal actual object CloudStreamPlatformStorage {
     actual fun setActiveProfile(profileId: Int) = Unit
     actual fun loadState(profileId: Int): String? = null
     actual fun saveState(profileId: Int, payload: String) = Unit
-    actual fun savePackageAtomically(storageKey: String, bytes: ByteArray) = Unit
+    actual fun savePackageAtomically(storageKey: String, bytes: ByteArray, ownerProfileId: Int) = Unit
     actual fun packageExists(storageKey: String): Boolean = false
     actual fun migratePackage(oldStorageKey: String, newStorageKey: String): Boolean = false
     actual fun packagePath(storageKey: String): String? = null
