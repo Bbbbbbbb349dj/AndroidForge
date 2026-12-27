@@ -58,6 +58,9 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.layout.fillMaxHeight
 import nuvio.composeapp.generated.resources.*
@@ -139,8 +142,8 @@ fun SubtitleModal(
         selectedSubtitleIndex = selectedSubtitleIndex,
         selectedAddonSubtitle = effectiveSelectedAddonSubtitle,
     )
-    val subtitleStructureKey = subtitleTracksStructureKey(availableTracks)
-    val addonStructureKey = addonSubtitlesStructureKey(availableAddons)
+    val subtitleStructureKey = remember(availableTracks) { subtitleTracksStructureKey(availableTracks) }
+    val addonStructureKey = remember(availableAddons) { addonSubtitlesStructureKey(availableAddons) }
     val languageItems = remember(
         subtitleStructureKey,
         addonStructureKey,
@@ -160,7 +163,7 @@ fun SubtitleModal(
     }
     var activeLanguageKey by remember(visible) {
         mutableStateOf(
-            playbackLanguageKey.takeIf { key -> languageItems.any { it.key == key } }
+            playbackLanguageKey.takeIf { key -> key != SubtitleOffLanguageKey && languageItems.any { it.key == key } }
                 ?: languageItems.firstOrNull { it.key != SubtitleOffLanguageKey }?.key
                 ?: SubtitleOffLanguageKey,
         )
@@ -173,7 +176,7 @@ fun SubtitleModal(
             .filter { it.matchesKind(trackKind) }
     }
     val keyedOptions = remember(options) { options.withDuplicateSafeLazyKeys { it.id } }
-    val selectedOptionId = pendingOptionId ?: playbackOptionId
+    val selectedOptionId = playbackOptionId
     val languageListState = rememberLazyListState()
     val optionsListState = rememberLazyListState()
     
@@ -183,8 +186,10 @@ fun SubtitleModal(
     var page by remember(visible) { mutableStateOf("tracks") }
     var appearanceSection by remember(visible) { mutableStateOf("Font") }
     var languageQuery by remember(visible) { mutableStateOf("") }
+    var choosingLanguage by remember(visible) { mutableStateOf(false) }
     fun selectLanguage(item: SubtitleLanguageItem) {
         activeLanguageKey = item.key
+        choosingLanguage = false
         trackKind = SubtitleTrackKind.All
         pendingOptionId = playbackOptionId?.takeIf { id ->
             buildSubtitleSelectionOptions(item.key, availableTracks, availableAddons).any { it.id == id }
@@ -195,8 +200,8 @@ fun SubtitleModal(
         }
     }
     LaunchedEffect(languageItems) {
-        if (languageItems.none { it.key == activeLanguageKey }) {
-            activeLanguageKey = playbackLanguageKey.takeIf { key -> languageItems.any { it.key == key } }
+        if (languageItems.none { it.key == activeLanguageKey } || (activeLanguageKey == SubtitleOffLanguageKey && languageItems.any { it.key != SubtitleOffLanguageKey })) {
+            activeLanguageKey = playbackLanguageKey.takeIf { key -> key != SubtitleOffLanguageKey && languageItems.any { it.key == key } }
                 ?: languageItems.firstOrNull { it.key != SubtitleOffLanguageKey }?.key
                 ?: SubtitleOffLanguageKey
         }
@@ -217,54 +222,67 @@ fun SubtitleModal(
             val wideTracks = split && page == "tracks"
             val contentWidth = if (split) 820.dp else 600.dp
             val landscape = maxWidth > maxHeight
-            val panelHeight = if (landscape) maxHeight else (maxHeight * .68f)
+            val panelHeight = if (landscape) maxHeight else (maxHeight * .77f)
             val tokens = MaterialTheme.nuvio
             Column(
                 Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter)
                     .widthIn(max = if (landscape) minOf(contentWidth, maxWidth * (if (split) .72f else .66f)) else contentWidth)
-                    .fillMaxWidth().height(panelHeight).clip(RoundedCornerShape(if (landscape) 12.dp else 16.dp))
-                    .background(Color(0xFF17191E)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}.padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .fillMaxWidth().height(panelHeight).clip(RoundedCornerShape(if (landscape) 16.dp else 24.dp))
+                    .background(Color(0xFF191A1F)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}.padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(Res.string.compose_player_subtitles), color = Color.White,
-                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    if (splitWidthAvailable) FilterChip(
-                        selected = playerSettings.subtitleSplitView,
-                        onClick = { PlayerSettingsRepository.setSubtitleSplitView(!playerSettings.subtitleSplitView); page = "tracks" },
-                        label = { Text("Split view", maxLines = 1) },
-                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(Res.string.compose_player_subtitles), color = Color.White,
+                            style = MaterialTheme.typography.titleLarge)
+                        Text(if (playbackLanguageKey == SubtitleOffLanguageKey) "Off"
+                            else subtitleMenuLanguageLabel(playbackLanguageKey),
+                            color = Color.White.copy(alpha = .70f), style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (splitWidthAvailable) TextButton(
+                        onClick = { PlayerSettingsRepository.setSubtitleSplitView(!playerSettings.subtitleSplitView); page = "tracks"; choosingLanguage = false },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                    ) { Text(if (playerSettings.subtitleSplitView) "Single view" else "Split view", maxLines = 1) }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Rounded.Close, "Close subtitles", tint = Color.White)
                     }
                 }
-                TabRow(selectedTabIndex = listOf("tracks", "appearance", "sync", "search").indexOf(page).coerceAtLeast(0),
-                    containerColor = Color.Transparent, contentColor = Color.White) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF25262D)).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     listOf("tracks" to "Tracks", "appearance" to "Appearance", "sync" to "Sync", "search" to "Search").forEach { (key, label) ->
-                        Tab(selected = page == key, onClick = { page = key },
-                            selectedContentColor = Color.White, unselectedContentColor = Color.White.copy(alpha = .65f)) {
-                            Box(Modifier.heightIn(min = 44.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                            }
+                        val active = page == key
+                        Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(9.dp))
+                            .background(if (active) Color(0xFFE4DDF5) else Color.Transparent)
+                            .clickable { page = key; choosingLanguage = false }, contentAlignment = Alignment.Center) {
+                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = if (active) Color(0xFF20212B) else Color.White,
+                                style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
                 val languages: @Composable (Modifier) -> Unit = { listModifier ->
                     Column(listModifier) {
                         OutlinedTextField(value = languageQuery, onValueChange = { languageQuery = it },
-                            singleLine = true, placeholder = { Text("Find a language") },
+                            singleLine = true, placeholder = { Text("Find a language", color = Color.White.copy(alpha = .65f)) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Color.White) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = .2f)),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                         val filteredLanguages = buildList {
                             for (item in languageItems) {
-                                if (subtitleMenuLanguageLabel(item.key).contains(languageQuery.trim(), ignoreCase = true)) add(item)
+                                if (item.key != SubtitleOffLanguageKey && subtitleMenuLanguageLabel(item.key)
+                                        .contains(languageQuery.trim(), ignoreCase = true)) add(item)
                             }
                         }
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = languageListState) {
                             if (filteredLanguages.isEmpty()) item {
-                                Text("No matching languages", color = tokens.colors.textMuted, modifier = Modifier.padding(12.dp))
+                                Text("No matching languages", color = Color.White.copy(alpha = .70f), modifier = Modifier.padding(12.dp))
                             }
                             items(filteredLanguages, key = { it.key }) { item ->
-                                SubtitleLanguageRow(item, if (wideTracks) item.key == activeLanguageKey else item.key == playbackLanguageKey) {
+                                SubtitleLanguageRow(item, item.key == activeLanguageKey) {
                                     selectLanguage(item)
                                 }
                             }
@@ -273,18 +291,17 @@ fun SubtitleModal(
                 }
                 val tracks: @Composable (Modifier) -> Unit = { listModifier ->
                     Column(listModifier) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Tracks", color = tokens.colors.textMuted, style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.weight(1f))
-                            var filterMenu by remember { mutableStateOf(false) }
-                            Box {
-                                TextButton(onClick = { filterMenu = true }) { Text(stringResource(trackKind.labelResource)) }
-                                DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
-                                    SubtitleTrackKind.entries.forEach { kind ->
-                                        DropdownMenuItem(text = { Text(stringResource(kind.labelResource)) }, onClick = {
-                                            trackKind = kind; filterMenu = false
-                                        }, trailingIcon = { if (trackKind == kind) Icon(Icons.Rounded.Check, "Selected") })
-                                    }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SubtitleTrackKind.entries.forEach { kind ->
+                                val active = trackKind == kind
+                                Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(24.dp))
+                                    .background(if (active) Color(0xFF363843) else Color.Transparent)
+                                    .border(1.dp, Color.White.copy(alpha = if (active) .44f else .12f), RoundedCornerShape(24.dp))
+                                    .clickable { trackKind = kind }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center) {
+                                    Text(stringResource(kind.labelResource), color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium, maxLines = 1)
                                 }
                             }
                         }
@@ -292,7 +309,7 @@ fun SubtitleModal(
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = optionsListState) {
                             if (options.isEmpty()) item {
                                 if (trackKind != SubtitleTrackKind.All && activeLanguageKey != SubtitleOffLanguageKey) {
-                                    Text("No tracks match this filter", color = tokens.colors.textMuted, modifier = Modifier.padding(12.dp))
+                                    Text("No tracks match this filter", color = Color.White.copy(alpha = .70f), modifier = Modifier.padding(12.dp))
                                     TextButton(onClick = { trackKind = SubtitleTrackKind.All }) { Text("Show all tracks") }
                                 } else when (subtitleOptionsRailEmptyContent(activeLanguageKey, languageItems.size > 1, isLoadingAddonSubtitles)) {
                                     SubtitleOptionsRailEmptyContent.NONE -> SubtitleRailEmptyState(stringResource(Res.string.compose_player_none))
@@ -303,18 +320,11 @@ fun SubtitleModal(
                             }
                             items(keyedOptions, key = { it.lazyKey }) { keyed ->
                                 val option = keyed.value
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    val ordinal = keyedOptions.indexOf(keyed) + 1
-                                    if (keyedOptions.size > 1) Text(ordinal.toString(), color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (option.id == selectedOptionId) tokens.colors.accent else tokens.colors.textMuted),
-                                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 6.dp))
-                                    Box(Modifier.weight(1f)) {
-                                        SubtitleOptionRow(option, option.id == selectedOptionId) {
-                                            pendingOptionId = option.id
-                                            when (option) {
-                                                is SubtitleSelectionOption.BuiltIn -> onBuiltInTrackSelected(option.track.index)
-                                                is SubtitleSelectionOption.Addon -> onAddonSubtitleSelected(option.subtitle)
-                                            }
-                                        }
+                                SubtitleOptionRow(option, option.id == selectedOptionId) {
+                                    pendingOptionId = option.id
+                                    when (option) {
+                                        is SubtitleSelectionOption.BuiltIn -> onBuiltInTrackSelected(option.track.index)
+                                        is SubtitleSelectionOption.Addon -> onAddonSubtitleSelected(option.subtitle)
                                     }
                                 }
                             }
@@ -325,28 +335,41 @@ fun SubtitleModal(
                     }
                 }
                 when (page) {
-                    "tracks" -> if (wideTracks) {
-                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            languages(Modifier.weight(.40f).fillMaxHeight())
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(tokens.colors.borderSubtle))
-                            tracks(Modifier.weight(.60f).fillMaxHeight())
-                        }
-                    } else {
-                        var languageMenu by remember { mutableStateOf(false) }
-                        Box {
-                            TextButton(onClick = { languageMenu = true }) {
-                                Text("Language · " + subtitleMenuLanguageLabel(activeLanguageKey))
-                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                    "tracks" -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            val off = playbackLanguageKey == SubtitleOffLanguageKey
+                            Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                                .background(if (off) Color(0xFF363843) else Color(0xFF25262D))
+                                .clickable { pendingOptionId = null; onBuiltInTrackSelected(-1) }
+                                .padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Off", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                                if (off) Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(18.dp))
                             }
-                            DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
-                                languageItems.forEach { item ->
-                                    DropdownMenuItem(text = { Text(subtitleMenuLanguageLabel(item.key)) },
-                                        onClick = { selectLanguage(item); languageMenu = false },
-                                        trailingIcon = { if (activeLanguageKey == item.key) Icon(Icons.Rounded.Check, "Selected") })
-                                }
-                            }
+                            if (!wideTracks) Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF25262D)).clickable { choosingLanguage = !choosingLanguage }
+                                .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (choosingLanguage) Icon(Icons.AutoMirrored.Rounded.ArrowBack, null,
+                                    tint = Color.White, modifier = Modifier.size(20.dp))
+                                Text(if (choosingLanguage) "Back to tracks" else if (activeLanguageKey == SubtitleOffLanguageKey)
+                                    "Choose language" else subtitleMenuLanguageLabel(activeLanguageKey),
+                                    color = Color.White, modifier = Modifier.weight(1f).padding(start = 4.dp),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (!choosingLanguage) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White)
+                            } else Text("Languages & tracks", color = Color.White, style = MaterialTheme.typography.labelLarge)
                         }
-                        tracks(Modifier.weight(1f).fillMaxWidth())
+                        if (wideTracks) {
+                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                languages(Modifier.weight(.40f).fillMaxHeight())
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = .12f)))
+                                tracks(Modifier.weight(.60f).fillMaxHeight())
+                            }
+                        } else if (choosingLanguage) {
+                            languages(Modifier.weight(1f).fillMaxWidth())
+                        } else {
+                            tracks(Modifier.weight(1f).fillMaxWidth())
+                        }
                     }
                     "appearance" -> {
                         val nativeVlc = LocalPlayerSubtitleEngine.current.equals("VLC", true) && !LocalLiveExternalSubtitleStyling.current
@@ -356,12 +379,12 @@ fun SubtitleModal(
                                 val selected = appearanceSection == name
                                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(if (selected) tokens.colors.accent.copy(alpha = .10f) else Color.Transparent)
+                                    .background(if (selected) Color(0xFF363843) else Color.Transparent)
                                     .clickable { appearanceSection = name }.padding(horizontal = 8.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Text(name, modifier = Modifier.weight(1f), color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent else tokens.colors.textPrimary),
+                                    Text(name, modifier = Modifier.weight(1f), color = Color.White,
                                         style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                                    if (selected && vertical) Icon(Icons.Rounded.Check, null, tint = tokens.colors.accent, modifier = Modifier.size(14.dp))
+                                    if (selected && vertical) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
                                 }
                             }
                             if (vertical) Column(railModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -393,7 +416,7 @@ fun SubtitleModal(
                         HorizontalDivider(color = tokens.colors.borderSubtle)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (nativeVlc) "Native VLC" else "Live preview", modifier = Modifier.weight(1f),
-                                color = tokens.colors.textMuted, style = MaterialTheme.typography.labelSmall)
+                                color = Color.White.copy(alpha = .70f), style = MaterialTheme.typography.labelSmall)
                             TextButton(onClick = { onStyleChanged(subtitleStyle.resetAppearance()) }) { Text("Reset") }
                             if (nativeVlc) TextButton(onClick = { applyPlaybackStyle(subtitleStyle) }) { Text("Apply") }
                         }
@@ -512,7 +535,7 @@ private fun SubtitleRail(
     ) {
         Text(
             text = title,
-            color = tokens.colors.textMuted,
+            color = Color.White.copy(alpha = .70f),
             style = MaterialTheme.typography.labelLarge,
             maxLines = Int.MAX_VALUE,
             overflow = TextOverflow.Clip,
@@ -548,9 +571,9 @@ private fun OriginalSubtitleLanguageRow(
         .background(if (selected) Color.White.copy(alpha = .10f) else Color.Transparent)
         .clickableIncludingFlingStop(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f), color = tokens.colors.textPrimary,
+        Text(label, modifier = Modifier.weight(1f), color = Color.White,
             style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (item.count > 0) Text(item.count.toString(), color = tokens.colors.textMuted, style = MaterialTheme.typography.labelMedium)
+        if (item.count > 0) Text(item.count.toString(), color = Color.White.copy(alpha = .70f), style = MaterialTheme.typography.labelMedium)
         if (selected) Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(20.dp))
         else if (item.count > 0) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = tokens.colors.textMuted, modifier = Modifier.size(20.dp))
     }
@@ -603,16 +626,16 @@ private fun OriginalSubtitleOptionRow(
 
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 64.dp)
         .clip(RoundedCornerShape(12.dp))
-        .background(if (selected) tokens.colors.accent.copy(alpha = .14f) else Color.White.copy(alpha = .045f))
-        .border(1.dp, if (selected) tokens.colors.accent else Color.White.copy(alpha = .09f), RoundedCornerShape(12.dp))
+        .background(if (selected) Color(0xFF353642) else Color(0xFF24252C))
+        .border(1.dp, if (selected) Color(0xFFE4DDF5) else Color.White.copy(alpha = .09f), RoundedCornerShape(12.dp))
         .clickableIncludingFlingStop(onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = tokens.colors.textPrimary, style = MaterialTheme.typography.bodyLarge,
+            Text(title, color = Color.White, style = MaterialTheme.typography.bodyLarge,
                 maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
             Text(listOfNotNull(sourceLabel, formatBadge?.label, metadata).joinToString(" · "),
-                color = tokens.colors.textMuted, style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = .70f), style = MaterialTheme.typography.bodySmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             (option as? SubtitleSelectionOption.Addon)?.let { AutoSyncedChip(it.subtitle.url, false) }
         }
@@ -706,7 +729,7 @@ private fun SubtitleRailEmptyState(
         }
         Text(
             text = text,
-            color = tokens.colors.textMuted,
+            color = Color.White.copy(alpha = .70f),
             style = MaterialTheme.typography.bodyLarge,
         )
     }

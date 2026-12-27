@@ -1209,6 +1209,7 @@ fun HomeScreen(
     )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val homeViewportHeight = maxHeight
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
         val cloudStreamGridColumns = rememberPosterGridColumnCount(maxWidth)
@@ -1291,7 +1292,7 @@ fun HomeScreen(
                             when {
                                 isLoading -> HomeSkeletonHero(
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = homeViewportHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = if (enhancedSettings.originalNuvioHeroBannerEnabled) {
                                         HomeHeroStyle.FULL_BLEED
@@ -1303,7 +1304,7 @@ fun HomeScreen(
                                 homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
                                     items = homeHeroState.items,
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = homeViewportHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = when {
                                         enhancedSettings.originalNuvioHeroBannerEnabled -> HomeHeroStyle.FULL_BLEED
@@ -1376,7 +1377,7 @@ fun HomeScreen(
 
                                 else -> HomeHeroReservedSpace(
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = homeViewportHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = if (enhancedSettings.originalNuvioHeroBannerEnabled) {
                                         HomeHeroStyle.FULL_BLEED

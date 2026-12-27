@@ -352,40 +352,14 @@ private fun DetailStandardOverview(
     description: String?,
     onRatingsClick: () -> Unit,
 ) {
-    if (pills.isNotEmpty()) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            pills.forEach { pill ->
-                Surface(shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
-                    Text(pill, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
-                }
-            }
-        }
-    }
-    AnimatedVisibility(
-        visible = ratings.isNotEmpty(),
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
-    ) {
-        DetailRatingsRow(
-            ratings = ratings,
-            horizontalScrollPadding = 0.dp,
-            onClick = onRatingsClick,
-        )
-    }
     description?.trim()?.takeIf { it.isNotBlank() }?.let { synopsis ->
         var expanded by remember(synopsis) { mutableStateOf(false) }
         var canExpand by remember(synopsis) { mutableStateOf(false) }
         Column(modifier = Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Story", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
             Text(
                 text = synopsis,
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color.White,
                 maxLines = if (expanded) Int.MAX_VALUE else 4,
                 overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
                 lineHeight = 23.sp,
@@ -420,6 +394,32 @@ private fun DetailStandardOverview(
             }
         }
     }
+    if (pills.isNotEmpty()) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            pills.forEach { pill ->
+                Surface(shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
+                    Text(pill, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
+                }
+            }
+        }
+    }
+    AnimatedVisibility(
+        visible = ratings.isNotEmpty(),
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
+        DetailRatingsRow(
+            ratings = ratings,
+            horizontalScrollPadding = 0.dp,
+            onClick = onRatingsClick,
+        )
+    }
+
 }
 
 @Composable

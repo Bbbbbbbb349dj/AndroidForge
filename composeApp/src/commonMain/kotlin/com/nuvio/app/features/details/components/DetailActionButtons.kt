@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -28,6 +30,10 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -130,16 +136,21 @@ fun DetailActionButtons(
                 verticalAlignment = Alignment.CenterVertically) {
                 if (!isTablet) {
                     Surface(shape = CircleShape,
-                        color = if (playEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (playEnabled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface) {
+                        color = if (playEnabled) Color(0xFFE4DDF5) else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (playEnabled) Color(0xFF20212B) else Color.White) {
                         Box(Modifier.size(60.dp).combinedClickable(enabled = playEnabled,
                             onClick = onPlayClick, onLongClick = onPlayLongClick, role = Role.Button),
                             contentAlignment = Alignment.Center) {
                             Icon(playPainter, contentDescription = playLabel, modifier = Modifier.size(28.dp))
                         }
                     }
-                    Text(playLabel, Modifier.weight(1f).clickable(enabled=playEnabled,onClick=onPlayClick),
-                        style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                    Column(Modifier.weight(1f).heightIn(min = 48.dp)
+                        .clickable(enabled = playEnabled, onClick = onPlayClick),
+                        verticalArrangement = Arrangement.Center) {
+                        Text(playLabel, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 2)
+                        if (playEnabled && onPlayLongClick != null) Text("Choose a source",
+                            color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.bodySmall)
+                    }
                 } else {
                     PlayButton(
                         playLabel = playLabel, playEnabled = playEnabled, playPainter = playPainter,
@@ -149,27 +160,55 @@ fun DetailActionButtons(
                     )
                 }
                 if (onPlayLongClick != null) {
-                    FilledTonalButton(onClick = onPlayLongClick, enabled = playEnabled,
+                    if (!isTablet) OutlinedButton(onClick = onPlayLongClick, enabled = playEnabled,
+                        modifier = Modifier.height(48.dp), shape = CircleShape) {
+                        Text("Sources", color = Color.White)
+                    } else FilledTonalButton(onClick = onPlayLongClick, enabled = playEnabled,
                         modifier = Modifier.height(buttonHeight), shape = CircleShape) {
                         Text("Sources")
                     }
                 }
             }
-            if (iconActions.isNotEmpty()) {
-                DetailIconActionRow(
-                    actions = iconActions,
-                    preferredSize = iconButtonSize,
-                    preferredSpacing = if (isTablet) 20.dp else 12.dp,
-                    showLabels = !isTablet,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            onRateClick?.let { rate ->
-                UserRatingStars(
-                    rating = userRating,
-                    onClick = rate,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
+            if (!isTablet) {
+                HorizontalDivider(color = Color.White.copy(alpha = .16f))
+                val rateAction = onRateClick?.let { rate ->
+                    DetailSecondaryAction(label = if (userRating != null && userRating > 0) "Rated $userRating" else "Rate",
+                        icon = if (userRating != null && userRating > 0) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        onClick = rate)
+                }
+                val actions = iconActions.take(3) + listOfNotNull(rateAction) + iconActions.drop(3)
+                // Keep every action reachable without a generic overflow menu.
+                actions.chunked(4).forEach { rowActions ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.Top) {
+                        rowActions.forEach { action ->
+                            Column(Modifier.weight(1f).heightIn(min = 68.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .combinedClickable(onClick = action.onClick, onLongClick = action.onLongClick, role = Role.Button)
+                                .padding(vertical = 8.dp, horizontal = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (action.drawable != null) Icon(painterResource(action.drawable), null,
+                                    tint = Color.White, modifier = Modifier.size(24.dp))
+                                else Icon(action.icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                                Text(action.label, color = Color.White.copy(alpha = .85f),
+                                    style = MaterialTheme.typography.labelMedium, maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        }
+                        repeat(4 - rowActions.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            } else {
+                if (iconActions.isNotEmpty()) {
+                    DetailIconActionRow(actions = iconActions, preferredSize = iconButtonSize,
+                        preferredSpacing = 20.dp, modifier = Modifier.fillMaxWidth())
+                }
+                onRateClick?.let { rate ->
+                    UserRatingStars(rating = userRating, onClick = rate,
+                        modifier = Modifier.align(Alignment.CenterHorizontally))
+                }
             }
             return@Column
         }
@@ -470,9 +509,16 @@ private fun detailActionSet(
     val playFromStartLabel = stringResource(Res.string.details_action_start_from_beginning)
     val externalLabel = stringResource(Res.string.streams_open_external_player)
     val iconActions = buildList {
+        add(saveAction)
         onDownloadClick?.let { download ->
             add(DetailSecondaryAction(label = downloadLabel, icon = Icons.Rounded.Download, onClick = download))
         }
+        add(DetailSecondaryAction(
+            label = if (isWatched) "Watched" else "Mark watched",
+            icon = Icons.Default.Check,
+            isActive = isWatched,
+            onClick = onWatchedClick,
+        ))
         onPlayFromStartClick?.let { playFromStart ->
             add(DetailSecondaryAction(label = playFromStartLabel, icon = Icons.Rounded.Replay, onClick = playFromStart))
         }
@@ -486,13 +532,7 @@ private fun detailActionSet(
                 ),
             )
         }
-        add(saveAction)
-        add(DetailSecondaryAction(
-            label = if (isWatched) "Watched" else "Mark watched",
-            icon = Icons.Default.Check,
-            isActive = isWatched,
-            onClick = onWatchedClick,
-        ))
+
     }
     return DetailActionSet(shuffleAction, saveAction, iconActions)
 }

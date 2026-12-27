@@ -270,7 +270,7 @@ private fun OriginalDetailHero(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isTablet) 360.dp else 320.dp)
+                        .height(if (isTablet) 360.dp else 220.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
@@ -288,29 +288,25 @@ private fun OriginalDetailHero(
                 )
 
                 if (!isTablet) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.Bottom,
+                    val seasonCount = remember(meta.videos) {
+                        meta.videos.mapNotNull { it.season?.takeIf { season -> season > 0 } }.distinct().size
+                    }
+                    val metadata = listOfNotNull(
+                        com.nuvio.app.features.details.formatMetaReleaseLineForDetails(meta),
+                        meta.genres.firstOrNull(),
+                        if (seasonCount == 1) "1 season" else if (seasonCount > 1) stringResource(Res.string.details_total_seasons, seasonCount) else
+                            com.nuvio.app.features.details.formatRuntimeForDisplay(meta.runtime),
+                    ).joinToString(" · ")
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(Modifier.width(86.dp).height(129.dp).clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)) {
-                            AsyncImage(
-                                model = meta.poster,
-                                contentDescription = "Poster for ${meta.name}",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
-                        Column(Modifier.weight(1f).padding(bottom = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(meta.name, style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            if (meta.genres.isNotEmpty()) Text(meta.genres.take(3).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text(meta.name, style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold, color = Color.White,
+                            maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (metadata.isNotBlank()) Text(metadata,
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis, color = Color.White.copy(alpha = .80f))
                     }
                 } else {
                 Column(
@@ -361,7 +357,7 @@ private fun OriginalDetailHero(
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
-        (maxWidth * 0.625f + 88.dp).coerceIn(300.dp, 480.dp)
+        (maxWidth * 0.82f).coerceIn(300.dp, 440.dp)
     } else {
         (maxWidth * 0.42f).coerceIn(300.dp, 420.dp)
     }

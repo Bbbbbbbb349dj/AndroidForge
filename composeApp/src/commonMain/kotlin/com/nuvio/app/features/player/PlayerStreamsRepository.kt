@@ -69,6 +69,7 @@ import org.jetbrains.compose.resources.getString
  * Uses its own state so it doesn't interfere with the main [StreamsRepository].
  */
 object PlayerStreamsRepository {
+    private const val PLAYER_STREAM_PROVIDER_TIMEOUT_MS = 120_000L
     private val log = Logger.withTag("PlayerStreamsRepo")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

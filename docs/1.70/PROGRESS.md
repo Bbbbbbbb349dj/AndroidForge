@@ -46,3 +46,10 @@ See CLOUDSTREAM_COMPATIBILITY_AUDIT.md for upstream comparison, changes, and rem
 
 ### 2026-12-28 — Player, subtitle, source and batch follow-up
 Source-only changes: scoped provider interceptor handover; fix local subtitle sidecar and view recreation; audio/source/subtitle panel changes, timeline and batch/detail layout; off-main source list preparation. See CLOUDSTREAM_COMPATIBILITY_AUDIT.md. No APK or workflow authorized; runtime and performance assertions remain unverified.
+
+### 2026-12-28 — Details and subtitle redesign, compiler recovery
+- Reviewed the latest user reference plus the saved NUVIO-PLAYER and NUVIO-SCREENS design contracts.
+- Phone hero now uses one backdrop only; removed duplicate portrait, left-aligned full-width title, compact release/genre/season metadata, adjusted gradient. Circular Play and separate Sources retained; labeled flat actions with no generic overflow, including rating. Standard synopsis now precedes the supplemental metadata/ratings.
+- Subtitle overlay redesigned with dedicated Tracks/Appearance/Sync/Search destinations, always-available Off, searchable language picker (and optional split rails on wide displays), direct track-kind filters, actual selected track check, bounded lists, and preserved playback, style, search, and sync callbacks.
+- Previous build 52165330447 failed during Kotlin compilation. Captured the BoxWithConstraints viewport height before entering lazy scopes in HomeScreen; defined missing Long provider timeout constants in both stream repositories (120 seconds, with existing provider-level timeout retained). These address the nine reported errors, including cascading suspension errors.
+- Static check: git diff --check. No device/emulator regression run; actual playback, rendering, responsiveness, and subtitle display remain unverified. CI compilation and package verification must succeed before delivering a signed APK. The isolated package and existing dedicated signer remain unchanged; staging artifact must be re-signed and checked locally.
