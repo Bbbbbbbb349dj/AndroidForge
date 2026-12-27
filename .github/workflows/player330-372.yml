@@ -1,6 +1,9 @@
 name: Player330 build372 Enhanced ARM64
 on:
   workflow_dispatch:
+  push:
+    branches: [nuvio-170-rc]
+    paths: ['docs/1.70/BUILD_REQUEST']
 permissions:
   contents: read
 concurrency:
@@ -8,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   apk:
+    if: github.ref == 'refs/heads/nuvio-170-rc'
     name: Build372 isolated debug ARM64
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -68,8 +72,12 @@ jobs:
           set -eo pipefail
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -Pnuvio.player330Apk=true -Pnuvio.preview170=true :androidApp:assembleFullDebug --no-daemon --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player330-build.log"
           find androidApp/build/outputs/apk -type f -name '*.apk' -print
-          apk=$(find androidApp/build/outputs/apk -type f -name '*.apk' -ipath '*debug*' ! -ipath '*androidTest*' -print -quit)
-          cp "$apk" Nuvio-1.70-Test.apk
+          mapfile -t apks < <(find androidApp/build/outputs/apk -type f -name '*.apk' -ipath '*debug*' ! -ipath '*androidTest*')
+          if [[ ${#apks[@]} -ne 1 ]]; then
+            printf 'Expected exactly one ARM64 debug APK; found %s\n' "${#apks[@]}"
+            exit 1
+          fi
+          cp "${apks[0]}" Nuvio-1.70-Test.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Nuvio-170-test
