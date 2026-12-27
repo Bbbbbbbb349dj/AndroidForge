@@ -23,8 +23,8 @@ internal object MediaCorrections {
 private fun correctionProfile() = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
 internal fun DownloadItem.correctionKey() = "profile.${correctionProfile()}.managed.$parentMetaType.$parentMetaId"
 internal fun LocalVideoFileItem.correctionKey() = "profile.${correctionProfile()}.local.$uri"
-internal fun DownloadItem.withMediaCorrection(): DownloadItem {
-    val corrected = MediaCorrections.get(correctionKey()) ?: return this
+internal fun DownloadItem.withMediaCorrection(correction: MediaCorrection? = MediaCorrections.get(correctionKey())): DownloadItem {
+    val corrected = correction ?: return this
     return copy(title=corrected.title, poster=corrected.poster.ifBlank { null },
         background=null, episodeThumbnail=null)
 }

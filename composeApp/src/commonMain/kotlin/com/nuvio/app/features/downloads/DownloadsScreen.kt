@@ -119,8 +119,9 @@ fun DownloadsScreen(
     var correctionTarget by remember { mutableStateOf<MediaCorrectionTarget?>(null) }
     var folderMenu by remember { mutableStateOf(false) }
     val shows = remember(storedDownloads.items) { storedDownloads.items.distinctBy { it.parentMetaType to it.parentMetaId } }
-    LaunchedEffect(profile, shows.map { it.parentMetaType to it.parentMetaId }) {
-        if (com.nuvio.app.features.player.isNetworkOffline()) return@LaunchedEffect
+    val network by com.nuvio.app.core.network.NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(profile, shows.map { it.parentMetaType to it.parentMetaId }, network.isOfflineLike) {
+        if (network.isOfflineLike) return@LaunchedEffect
         for (show in shows) {
             val id = show.parentMetaId
             val marker = "art370safe2.$profile.${show.parentMetaType}.$id"
@@ -140,19 +141,23 @@ fun DownloadsScreen(
             artworkRevision++
         }
     }
-    val uiState = remember(storedDownloads,profile,artworkRevision) {
+    val correctionKeys = remember(shows, profile) { shows.map { it.correctionKey() }.toSet() }
+    val corrections = remember(correctionKeys, profile, artworkRevision) {
+        correctionKeys.associateWith { MediaCorrections.get(it) }
+    }
+    val uiState = remember(storedDownloads,profile,artworkRevision,corrections) {
         storedDownloads.copy(items=storedDownloads.items.map { item ->
-            val meta = OfflineMetadataRepository[item.parentMetaId] ?: return@map item.withMediaCorrection()
+            val meta = OfflineMetadataRepository[item.parentMetaId] ?: return@map item.withMediaCorrection(corrections[item.correctionKey()])
             if (meta.showId != item.parentMetaId || !meta.type.equals(item.parentMetaType,true) ||
                 normalizedLocalTitle(meta.title) != normalizedLocalTitle(item.title)) {
-                return@map item.copy(poster=null,background=null,episodeThumbnail=null).withMediaCorrection()
+                return@map item.copy(poster=null,background=null,episodeThumbnail=null).withMediaCorrection(corrections[item.correctionKey()])
             }
             val episode = if (!item.isEpisode) null else meta.videos.firstOrNull {
                 it.id == item.videoId && it.season == item.seasonNumber && it.episode == item.episodeNumber
             } ?: meta.videos.singleOrNull { it.season == item.seasonNumber && it.episode == item.episodeNumber }
             item.copy(poster=meta.poster ?: item.poster,background=meta.background ?: item.background,
                 episodeThumbnail=episode?.thumbnail ?: meta.seasonPosters[item.seasonNumber ?: -1] ?: meta.background ?: meta.poster,
-                episodeTitle=episode?.title ?: item.episodeTitle).withMediaCorrection()
+                episodeTitle=episode?.title ?: item.episodeTitle).withMediaCorrection(corrections[item.correctionKey()])
         })
     }
     val watchProgressState by remember {
@@ -174,7 +179,7 @@ fun DownloadsScreen(
     val localState by LocalFolderVideosPlatform.state.collectAsStateWithLifecycle()
     var viewFilter by rememberSaveable { mutableStateOf("all") }
     var selectedLocalFolderUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val visibleLocalVideos = remember(localState.videos, artworkRevision, selectedLocalFolderUri) { localState.videos.filter { selectedLocalFolderUri == null || it.folderUri == selectedLocalFolderUri }.map { it.withMediaCorrection() } }
+    val visibleLocalVideos = remember(localState.videos, artworkRevision, selectedLocalFolderUri, profile) { localState.videos.filter { selectedLocalFolderUri == null || it.folderUri == selectedLocalFolderUri }.map { it.withMediaCorrection() } }
     val (localSeriesGroups, localMovies) = remember(visibleLocalVideos) {
         LocalMediaParser.groupVideos(visibleLocalVideos)
     }
