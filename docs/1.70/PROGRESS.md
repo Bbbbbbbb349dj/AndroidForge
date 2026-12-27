@@ -22,3 +22,6 @@ Isolated branch nuvio-170-rc, based on Player330 1.68 (370), 957862a. Latest imp
 | 16 | Optional separate CloudStream catalogue placement | Check switching with installed extensions |
 | 17 | Bounded metadata batches, fewer correction reads, reduced panel rendering work | No Android 16 performance profile |
 | 18 | Approval gate on packaging. Previous build ended with an unresolved tablet variable, corrected in source | Current source uncompiled. No signed APK or release readiness claim |
+
+## Packaging correction (1.70 / 372)
+The previous debug workflow requested ARM64 for Cargo but ABI splits only applied to release builds. The isolated preview now explicitly filters native dependencies to ARM64. The workflow downloads and audits the previous APK when available, compares ARM64 libraries, and requires ZIP CRC, ELF architecture, apksigner, zipalign and aapt manifest/SDK/package checks before upload. No feature code, existing installation, or release is changed. Installation on the physical device is not yet verified.

@@ -6,6 +6,7 @@ on:
     paths: ['docs/1.70/BUILD_REQUEST']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: player330-chatgpt-build372
   cancel-in-progress: false
@@ -67,6 +68,31 @@ jobs:
               | tar -xz -C "$HOME/.cargo/bin" cargo-ndk \
               || cargo install cargo-ndk --locked
           fi
+      - name: Download previous APK for diagnosis
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: Nuvio-170-test
+          run-id: 52118277166
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original-apk
+      - name: Diagnose previous package
+        shell: bash
+        run: |
+          set -eo pipefail
+          old="$RUNNER_TEMP/original-apk/Nuvio-1.70-Test.apk"
+          if [[ ! -f "$old" ]]; then
+            echo 'Previous artifact unavailable for CI diagnosis' | tee "$RUNNER_TEMP/original-audit.log"
+            exit 0
+          fi
+          {
+            python3 scripts/audit-preview-apk.py "$old" || true
+            signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+            tools="$(dirname "$signer")"
+            "$signer" verify --verbose --print-certs --min-sdk-version 24 --max-sdk-version 36 "$old" || true
+            "$tools/aapt" dump badging "$old" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-label:|launchable-activity:)" || true
+            "$tools/aapt" dump xmltree "$old" AndroidManifest.xml | grep -E 'testOnly|debuggable|extractNativeLibs|sharedUserId' || true
+          } 2>&1 | tee "$RUNNER_TEMP/original-audit.log"
       - name: Compile isolated debug APK
         run: |
           set -eo pipefail
@@ -78,6 +104,32 @@ jobs:
             exit 1
           fi
           cp "${apks[0]}" Nuvio-1.70-Test.apk
+      - name: Validate installable ARM64 package before upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            apk=Nuvio-1.70-Test.apk
+            old="$RUNNER_TEMP/original-apk/Nuvio-1.70-Test.apk"
+            python3 scripts/audit-preview-apk.py "$apk" --require-arm64 --original "$old"
+            signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+            test -x "$signer"
+            tools="$(dirname "$signer")"
+            "$signer" verify --verbose --print-certs --min-sdk-version 24 --max-sdk-version 36 "$apk"
+            "$tools/zipalign" -c -P 16 4 "$apk"
+            "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
+            grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-label:|launchable-activity:)" "$RUNNER_TEMP/apk-badging.txt"
+            grep -F "package: name='com.nuvio.enhanced.player330.preview170' versionCode='372' versionName='1.70'" "$RUNNER_TEMP/apk-badging.txt"
+            grep -Fx "sdkVersion:'24'" "$RUNNER_TEMP/apk-badging.txt"
+            grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/apk-badging.txt"
+            grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/apk-badging.txt"
+            "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/apk-manifest.txt"
+            if grep -Eq 'android:testOnly.*(0xffffffff|true)' "$RUNNER_TEMP/apk-manifest.txt"; then
+              echo 'APK is testOnly; normal Android installation would fail'
+              exit 1
+            fi
+            echo 'Package validation passed (static; physical device installation not tested).'
+          } 2>&1 | tee "$RUNNER_TEMP/package-audit.log"
       - uses: actions/upload-artifact@v4
         with:
           name: Nuvio-170-test
@@ -88,5 +140,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build372-log
-          path: ${{ runner.temp }}/player330-build.log
+          path: |
+            ${{ runner.temp }}/player330-build.log
+            ${{ runner.temp }}/original-audit.log
+            ${{ runner.temp }}/package-audit.log
+            ${{ runner.temp }}/apk-badging.txt
+            ${{ runner.temp }}/apk-manifest.txt
           if-no-files-found: ignore

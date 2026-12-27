@@ -199,6 +199,12 @@ android {
             sourceSets.getByName("debug").manifest.srcFile("src/preview170/AndroidManifest.xml")
             getByName("debug") {
                 applicationIdSuffix = ".preview170"
+                // The preview is a standalone ARM64 phone APK. Rust's ABI setting
+                // alone does not filter transitive AAR or generated native libraries.
+                ndk {
+                    abiFilters.clear()
+                    abiFilters.add("arm64-v8a")
+                }
                 manifestPlaceholders["appDisplayName"] = "Nuvio 1.70 Test"
                 manifestPlaceholders["localPlayerAffinity"] = "com.nuvio.enhanced.player330.preview170.localplayer"
             }
