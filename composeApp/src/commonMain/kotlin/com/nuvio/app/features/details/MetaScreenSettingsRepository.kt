@@ -204,6 +204,11 @@ object MetaScreenSettingsRepository {
             descriptionRes = Res.string.meta_section_overview_description,
         ),
         MetaScreenSectionDefinition(
+            key = MetaScreenSectionKey.EPISODES,
+            titleRes = Res.string.settings_meta_episodes,
+            descriptionRes = Res.string.meta_section_episodes_description,
+        ),
+        MetaScreenSectionDefinition(
             key = MetaScreenSectionKey.PRODUCTION,
             titleRes = Res.string.meta_section_production_title,
             descriptionRes = Res.string.meta_section_production_description,
@@ -222,11 +227,6 @@ object MetaScreenSettingsRepository {
             key = MetaScreenSectionKey.TRAILERS,
             titleRes = Res.string.settings_meta_trailers,
             descriptionRes = Res.string.meta_section_trailers_description,
-        ),
-        MetaScreenSectionDefinition(
-            key = MetaScreenSectionKey.EPISODES,
-            titleRes = Res.string.settings_meta_episodes,
-            descriptionRes = Res.string.meta_section_episodes_description,
         ),
         MetaScreenSectionDefinition(
             key = MetaScreenSectionKey.RATING_MAP,

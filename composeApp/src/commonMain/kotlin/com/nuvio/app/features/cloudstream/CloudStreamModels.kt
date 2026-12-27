@@ -274,6 +274,7 @@ data class CloudStreamPlaybackSource(
     val subtitles: List<CloudStreamSubtitle> = emptyList(),
     val isHls: Boolean = false,
     val isDash: Boolean = false,
+    val needsProviderTransport: Boolean = false,
 )
 
 data class CloudStreamSearchItem(

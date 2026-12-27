@@ -1229,7 +1229,7 @@ private fun PlayerBufferedTrack(bufferedFraction: Float, enabled: Boolean = true
     val bufferedState = remember { SliderState(trackRange = 0f..1f) }
     bufferedState.value = bufferedFraction
     SliderDefaults.Track(
-        modifier = Modifier.height(4.dp),
+        modifier = Modifier.height(6.dp),
         sliderState = bufferedState,
         enabled = enabled,
         colors = SliderDefaults.colors(
@@ -1266,7 +1266,7 @@ private fun PlayerProgressTrack(
     Box {
         SliderDefaults.Track(
             sliderState = sliderState,
-            modifier = Modifier.height(4.dp),
+            modifier = Modifier.height(6.dp),
             drawStopIndicator = null,
             thumbTrackGapSize = 0.dp,
             colors = inactiveTrackColors,
@@ -1274,7 +1274,7 @@ private fun PlayerProgressTrack(
         PlayerBufferedTrack(bufferedFraction = bufferedFraction)
         SliderDefaults.Track(
             sliderState = sliderState,
-            modifier = Modifier.height(4.dp),
+            modifier = Modifier.height(6.dp),
             drawStopIndicator = null,
             thumbTrackGapSize = 0.dp,
             colors = activeTrackColors,

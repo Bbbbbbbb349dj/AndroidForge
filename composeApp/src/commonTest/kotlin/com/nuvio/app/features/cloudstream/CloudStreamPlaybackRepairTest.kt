@@ -46,6 +46,15 @@ class CloudStreamPlaybackRepairTest {
         assertEquals(2, links.size)
     }
 
+    @Test fun interceptorDependentMasterCarriesItsTransportRequirement() {
+        val source = CloudStreamPlaybackSource(name = "CDN", url = "https://cdn.example/master.m3u8",
+            isHls = true, needsProviderTransport = true)
+        val mapped = com.nuvio.app.features.streams.fastCloudStreamSourcesToStreamItems("provider", "Test", listOf(source))
+        assertEquals(1, mapped.size)
+        assertTrue(mapped.single().needsProviderTransport)
+        assertEquals(source.url, mapped.single().url)
+    }
+
     @Test fun hubPublishesChangedUrlsAndHeadersEvenWhenLinkCountStaysTheSame() {
         CloudStreamLiveLinkHub.clearAll()
         val first = CloudStreamPlaybackSource(name = "CDN", url = "https://cdn.example/play?token=old")

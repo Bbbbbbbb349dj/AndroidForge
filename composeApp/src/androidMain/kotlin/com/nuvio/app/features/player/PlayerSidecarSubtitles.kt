@@ -63,6 +63,11 @@ internal class SidecarSubtitleController(
 
     fun isSidecarActive(): Boolean = activeSidecarSubtitleKey != null
 
+    /** Native renderer may clear the view when disabling text tracks. Repost on next tick. */
+    fun invalidateCuePresentation() {
+        synchronized(sidecarCursorLock) { lastSidecarCueSignature = null }
+    }
+
     /** Identifies one attachment of [url]; changes whenever the sidecar restarts or stops. */
     internal fun currentGenerationFor(url: String): Long? =
         activeSidecarGeneration.takeIf { activeSidecarSubtitleKey == url && it != 0L }
@@ -77,12 +82,14 @@ internal class SidecarSubtitleController(
     }
 
     fun bindSubtitleView(subtitleView: SubtitleView?) {
+        // Compose can recreate the Android PlayerView during rotation or panel changes.
+        // A new view needs its own generation tag and an initial cue render.
+        if (exoSubtitleViewRef?.get() === subtitleView) return
         exoSubtitleViewRef = subtitleView?.let { WeakReference(it) }
-        if (subtitleView == null && activeSidecarSubtitleKey != null) {
-            return
-        }
-        if (activeSidecarSubtitleKey != null && sidecarTimedCues.isNotEmpty()) {
-            renderSidecarCuesAtCurrentPosition()
+        if (subtitleView != null && activeSidecarGeneration != 0L) {
+            subtitleView.setTag(R.id.player_view_sidecar_generation_tag, activeSidecarGeneration)
+            resetSidecarCursor()
+            if (sidecarTimedCues.isNotEmpty()) renderSidecarCuesAtCurrentPosition()
         }
     }
 
@@ -133,7 +140,8 @@ internal class SidecarSubtitleController(
         sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
             try {
                 val rawBody = rawBodyLoader?.invoke() ?: withContext(Dispatchers.IO) {
-                    httpGetTextWithHeaders(url = url, headers = headers)
+                    if (url.isLocalSubtitleUri()) InternetSubtitlePlatform.readSubtitle(url)
+                    else httpGetTextWithHeaders(url = url, headers = headers)
                 }
                 if (!isCurrent()) return@launch
 
@@ -146,7 +154,7 @@ internal class SidecarSubtitleController(
                 if (parseResult.cues.isEmpty()) {
                     Log.w(
                         SIDECAR_TAG,
-                        "Sidecar subtitle parse empty for url=$url urlMime=$urlMimeHint sniffed=$resolvedMime (buffer preserved; checking fallback)"
+                        "Sidecar subtitle parse empty for url=${com.nuvio.app.core.logging.InAppLogger.redactUrl(url)} urlMime=$urlMimeHint sniffed=$resolvedMime (buffer preserved; checking fallback)"
                     )
                     activeSidecarSubtitleKey = null
                     activeSidecarGeneration = 0L
@@ -163,7 +171,7 @@ internal class SidecarSubtitleController(
                 subtitleMimeType = parseResult.effectiveMime
                 Log.d(
                     SIDECAR_TAG,
-                    "Sidecar subtitle ready url=$url cues=${parseResult.cues.size} mime=${parseResult.effectiveMime} source=${parseResult.source} (buffer preserved)"
+                    "Sidecar subtitle ready url=${com.nuvio.app.core.logging.InAppLogger.redactUrl(url)} cues=${parseResult.cues.size} mime=${parseResult.effectiveMime} source=${parseResult.source} (buffer preserved)"
                 )
 
                 while (isActive && isCurrent()) {
@@ -176,7 +184,7 @@ internal class SidecarSubtitleController(
                 if (!isCurrent()) return@launch
                 Log.w(
                     SIDECAR_TAG,
-                    "Sidecar subtitle failed url=$url: ${e.message} (buffer preserved; checking fallback)"
+                    "Sidecar subtitle failed url=${com.nuvio.app.core.logging.InAppLogger.redactUrl(url)}: ${e.javaClass.simpleName} (buffer preserved; checking fallback)"
                 )
                 activeSidecarSubtitleKey = null
                 activeSidecarGeneration = 0L

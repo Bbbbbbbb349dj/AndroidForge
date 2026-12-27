@@ -3,6 +3,16 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -84,142 +94,43 @@ fun AudioTrackModal(
     nightMode: NightMode = NightMode.OFF,
     onNightModeChanged: (NightMode) -> Unit = {},
 ) {
-    PlayerOverlayScaffold(
-        visible = visible,
-        onDismiss = onDismiss,
-        modifier = modifier,
-        contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 28.dp, bottom = 64.dp),
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val railWidth = minOf(maxWidth, 444.dp)
-            val railMaxHeight = (maxHeight - 64.dp).coerceAtLeast(120.dp).coerceAtMost(620.dp)
-            val panelMaxHeight = maxHeight
-            val hasAdjustments = showAudioDelay || showAudioAmplification || showCenterMix || showNightMode
-            val adjustments: @Composable () -> Unit = {
-                if (showAudioDelay) {
-                    AudioDelaySection(
-                        delayMs = audioDelayMs,
-                        onDelayChanged = onAudioDelayChanged,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
+    if (!visible) return
+    val hasAdjustments = showAudioDelay || showAudioAmplification || showCenterMix || showNightMode
+    var showAdjustments by remember { mutableStateOf(false) }
+    PlayerSidePanel(visible = visible, onDismiss = onDismiss, useGlass = false, width = 440.dp, modifier = modifier) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Audio", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                    Text("Language and playback sound", color = Color.White.copy(alpha = .72f),
+                        style = MaterialTheme.typography.bodySmall)
                 }
-
-                if (showAudioAmplification) {
-                    AudioAmplificationSection(
-                        gainDb = audioAmplificationDb,
-                        keep = keepAudioAmplification,
-                        onGainChanged = onAudioAmplificationChanged,
-                        onKeepChanged = onKeepAudioAmplificationChanged,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-
-                if (showCenterMix) {
-                    CenterMixSection(
-                        levelDb = centerMixLevelDb,
-                        onLevelChanged = onCenterMixLevelChanged,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-
-                if (showNightMode) {
-                    NightModeSection(
-                        mode = nightMode,
-                        onModeChanged = onNightModeChanged,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
+                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Close audio", tint = Color.White) }
             }
-
-            val tracksColumn: @Composable (Modifier) -> Unit = { columnModifier ->
-                Column(
-                    modifier = columnModifier,
-                    verticalArrangement = Arrangement.Bottom,
-                ) {
-                    AudioTracksHeader()
-                    if (audioTracks.isEmpty()) {
-                        NoAudioTracksText()
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f, fill = false)
-                                .heightIn(max = railMaxHeight),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            contentPadding = PaddingValues(vertical = 8.dp),
-                        ) {
-                            items(audioTracks, key = { "${it.index}:${it.id}" }) { track ->
-                                AudioTrackRow(
-                                    track = track,
-                                    isSelected = track.index == selectedIndex,
-                                    onClick = { onTrackSelected(track.index) },
-                                )
-                            }
-                        }
-                    }
-                }
+            if (hasAdjustments) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !showAdjustments, onClick = { showAdjustments = false }, label = { Text("Tracks") })
+                FilterChip(selected = showAdjustments, onClick = { showAdjustments = true }, label = { Text("Adjustments") })
             }
-
-            if (!hasAdjustments) {
-                tracksColumn(
-                    Modifier
-                        .width(railWidth)
-                        .fillMaxHeight()
-                        .align(Alignment.BottomStart),
-                )
-            } else if (maxWidth >= AUDIO_PANEL_SIDE_BY_SIDE_MIN_WIDTH) {
-                // Wide enough: tracks on the left and adjustments on the right, so neither squeezes the other.
-                val columnWidth = minOf((maxWidth - 32.dp) / 2, 444.dp)
-                Row(
-                    modifier = Modifier.align(Alignment.BottomStart),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    tracksColumn(
-                        Modifier
-                            .width(columnWidth)
-                            .heightIn(max = panelMaxHeight),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .width(columnWidth)
-                            .heightIn(max = panelMaxHeight)
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        adjustments()
-                    }
+            if (showAdjustments && hasAdjustments) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (showAudioDelay) AudioDelaySection(audioDelayMs, onAudioDelayChanged)
+                    if (showAudioAmplification) AudioAmplificationSection(audioAmplificationDb, keepAudioAmplification,
+                        onAudioAmplificationChanged, onKeepAudioAmplificationChanged)
+                    if (showCenterMix) CenterMixSection(centerMixLevelDb, onCenterMixLevelChanged)
+                    if (showNightMode) NightModeSection(nightMode, onNightModeChanged)
                 }
+            } else if (audioTracks.isEmpty()) {
+                NoAudioTracksText()
             } else {
-                // One rail that scrolls as a whole, so the tracks keep their size next to the adjustments.
-                Column(
-                    modifier = Modifier
-                        .width(railWidth)
-                        .heightIn(max = panelMaxHeight)
-                        .align(Alignment.BottomStart)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    AudioTracksHeader()
-                    if (audioTracks.isEmpty()) {
-                        NoAudioTracksText()
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            audioTracks.forEach { track ->
-                                key("${track.index}:${track.id}") {
-                                    AudioTrackRow(
-                                        track = track,
-                                        isSelected = track.index == selectedIndex,
-                                        onClick = { onTrackSelected(track.index) },
-                                    )
-                                }
-                            }
-                        }
+                Text("${audioTracks.size} available tracks", style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = .75f))
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp)) {
+                    items(audioTracks, key = { "${it.index}:${it.id}" }) { track ->
+                        AudioTrackRow(track, track.index == selectedIndex, { onTrackSelected(track.index) })
                     }
-                    adjustments()
                 }
             }
         }
@@ -479,9 +390,9 @@ private fun OriginalAudioTrackRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val primaryColor = if (isSelected) tokens.colors.onAccent else Color.White
+    val primaryColor = Color.White
     val secondaryColor = if (isSelected) {
-        tokens.colors.onAccent.copy(alpha = 0.82f)
+        Color.White.copy(alpha = 0.82f)
     } else {
         Color.White.copy(alpha = 0.72f)
     }
@@ -490,7 +401,9 @@ private fun OriginalAudioTrackRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) tokens.colors.accent else Color.Transparent)
+            .background(if (isSelected) tokens.colors.accent.copy(alpha = .16f) else Color.White.copy(alpha = .05f))
+            .border(1.dp, if (isSelected) tokens.colors.accent else Color.White.copy(alpha = .10f), RoundedCornerShape(12.dp))
+            .heightIn(min = 60.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -521,7 +434,7 @@ private fun OriginalAudioTrackRow(
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = null,
-                tint = tokens.colors.onAccent,
+                tint = Color.White,
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .size(20.dp),

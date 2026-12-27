@@ -682,6 +682,7 @@ internal actual object CloudStreamPlatformRuntime {
             }
 
         fun unload() {
+            com.nuvio.app.features.player.ProviderPlaybackTransport.clearOwner(id)
             runCatching { instance.beforeUnload() }
             APIHolder.allProviders.filter { it.sourcePlugin == path }.forEach { api ->
                 APIHolder.allProviders.remove(api)
@@ -953,6 +954,8 @@ private class AndroidDexCloudStreamProvider(
                     subtitles = subSnap,
                     isHls = link.type == ExtractorLinkType.M3U8,
                     isDash = link.type == ExtractorLinkType.DASH,
+                    needsProviderTransport = CloudStreamExtractedLinkStore.requiresProviderTransport(
+                        providers.firstOrNull { it.name == link.source } ?: api),
                 )
             }
         }
@@ -988,7 +991,7 @@ private class AndroidDexCloudStreamProvider(
                             synchronized(callbackLock) {
                                 if (acceptingCallbacks && link.url.isNotBlank() &&
                                     parseCloudStreamPlaybackUrl(link.url).url.isNotBlank()) {
-                                    CloudStreamExtractedLinkStore.put(link)
+                                    CloudStreamExtractedLinkStore.put(link, id, providers.firstOrNull { it.name == link.source } ?: api)
                                     links += link
                                     publishPartial()
                                 }

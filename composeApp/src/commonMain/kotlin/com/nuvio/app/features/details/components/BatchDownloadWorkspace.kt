@@ -3,6 +3,10 @@ package com.nuvio.app.features.details.components
 import com.nuvio.app.core.ui.titleLineLimit
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +33,8 @@ internal fun BatchDownloadWorkspace(
     title: String,
     step: String,
     onDismissRequest: () -> Unit,
+    posterUrl: String? = null,
+    summary: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -46,6 +52,25 @@ internal fun BatchDownloadWorkspace(
                         Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close batch downloads") }
+                }
+                if (!LocalBatchCompact.current && (!posterUrl.isNullOrBlank() || !summary.isNullOrBlank())) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (!posterUrl.isNullOrBlank()) AsyncImage(posterUrl, "Title poster",
+                            Modifier.size(56.dp, 84.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                        if (!summary.isNullOrBlank()) Text(summary, Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary,
+                            maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (step.contains("1 /2") || step.contains("2 /2")) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(2) { index ->
+                            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(4.dp))
+                                .background(if (index == 0 || step.contains("2 /2")) tokens.colors.textPrimary else tokens.colors.borderSubtle))
+                        }
+                    }
                 }
                 content()
             }

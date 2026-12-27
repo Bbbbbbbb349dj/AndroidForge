@@ -590,10 +590,22 @@ private class VlcPlaybackSession(
     override fun setSubtitleUri(url: String) {
         if (closed) return
         clearLiveSidecar()
-        // Keep native subtitles visible until an eligible local SRT is fully parsed.
-        runCatching { if (player.addSlave(IMedia.Slave.Type.Subtitle, slaveUri(url), true)) { subtitleUri = url; subtitleId = null } }
-            .onFailure { com.nuvio.app.core.ui.NuvioToastController.show("VLC subtitle could not be opened") }
-        if (!isLocalPlaybackUri(url)) return
+        // Set selection intent before addSlave: VLC may deliver ESAdded synchronously.
+        val previousUri = subtitleUri
+        val previousId = subtitleId
+        subtitleUri = url
+        subtitleId = null
+        val nativeAttached = runCatching {
+            player.addSlave(IMedia.Slave.Type.Subtitle, slaveUri(url), true)
+        }.getOrDefault(false)
+        if (!isLocalPlaybackUri(url)) {
+            if (!nativeAttached) {
+                subtitleUri = previousUri
+                subtitleId = previousId
+                com.nuvio.app.core.ui.NuvioToastController.show("VLC could not attach this subtitle")
+            }
+            return
+        }
         subtitleLoad = subtitleScope.launch {
             val timeline = try {
                 withContext(Dispatchers.IO) {
@@ -614,8 +626,16 @@ private class VlcPlaybackSession(
                     PlayerSubtitleCueParser.parseFromText(raw, url).sortedBy { it.startTimeMs }
                 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
-            if (closed || subtitleUri != url || timeline.isEmpty()) return@launch
-            if (!player.setSpuTrack(-1)) return@launch
+            if (closed || subtitleUri != url) return@launch
+            if (timeline.isEmpty()) {
+                if (!nativeAttached) {
+                    subtitleUri = previousUri
+                    subtitleId = previousId
+                    com.nuvio.app.core.ui.NuvioToastController.show("This subtitle could not be displayed in VLC")
+                }
+                return@launch
+            }
+            if (player.spuTrack >= 0 && !player.setSpuTrack(-1)) return@launch
             subtitleTimeline = timeline
             var maxEnd = 0L
             subtitlePrefixEnd = LongArray(timeline.size) { i ->

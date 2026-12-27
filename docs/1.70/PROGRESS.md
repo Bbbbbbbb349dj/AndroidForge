@@ -43,3 +43,6 @@ Run 52130157050 compiled the full non-debug ARM64 APK successfully (124,295,044 
 
 ### 2026-12-28 — CloudStream compatibility and v4 follow-up (source only)
 See CLOUDSTREAM_COMPATIBILITY_AUDIT.md for upstream comparison, changes, and remaining limitations. Implemented source-level fixes for extraction ownership, callback lifetime, timeout, provider identity, headers and VLC fallback; adjusted Home, collection, library and details UI. No APK build or device validation authorized or performed.
+
+### 2026-12-28 — Player, subtitle, source and batch follow-up
+Source-only changes: scoped provider interceptor handover; fix local subtitle sidecar and view recreation; audio/source/subtitle panel changes, timeline and batch/detail layout; off-main source list preparation. See CLOUDSTREAM_COMPATIBILITY_AUDIT.md. No APK or workflow authorized; runtime and performance assertions remain unverified.

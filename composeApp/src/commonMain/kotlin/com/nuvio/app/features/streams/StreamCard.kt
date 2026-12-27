@@ -75,8 +75,9 @@ internal fun StreamCard(
     isCurrent: Boolean = false,
     currentLabel: String? = null,
     outlined: Boolean = false,
+    playerLayout: Boolean = false,
 ) {
-    OriginalStreamCard(stream = stream, enabled = enabled, appendInstantServiceToDefaultName = appendInstantServiceToDefaultName, showFileSizeBadges = showFileSizeBadges, showAddonLogo = showAddonLogo, badgePlacement = badgePlacement, onClick = onClick, onLongClick = onLongClick, modifier = modifier, isCurrent = isCurrent, currentLabel = currentLabel, outlined = outlined)
+    OriginalStreamCard(stream = stream, enabled = enabled, appendInstantServiceToDefaultName = appendInstantServiceToDefaultName, showFileSizeBadges = showFileSizeBadges, showAddonLogo = showAddonLogo, badgePlacement = badgePlacement, onClick = onClick, onLongClick = onLongClick, modifier = modifier, isCurrent = isCurrent, currentLabel = currentLabel, outlined = outlined, playerLayout = playerLayout)
 }
 
 @Composable
@@ -93,9 +94,11 @@ internal fun OriginalStreamCard(
     isCurrent: Boolean = false,
     currentLabel: String? = null,
     outlined: Boolean = false,
+    playerLayout: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
+    val quality = remember(stream) { SmartStreamQuality.cached(stream) }
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val audioVariantLabel = remember(stream) { StreamBadgePresentation.audioVariantOf(stream) }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
@@ -106,7 +109,7 @@ internal fun OriginalStreamCard(
             .fillMaxWidth()
             .heightIn(min = 68.dp)
             .clip(cardShape)
-            .background(if (isCurrent) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surfaceContainer)
+            .background(if (isCurrent) MaterialTheme.colorScheme.surfaceVariant else if (playerLayout) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer)
             .then(if (isCurrent || outlined) Modifier.border(1.dp, MaterialTheme.colorScheme.primary, cardShape) else Modifier)
             .combinedClickable(
                 enabled = enabled,
@@ -116,6 +119,16 @@ internal fun OriginalStreamCard(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (playerLayout) {
+            Column(Modifier.width(64.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(quality.resolution?.label ?: "Unknown", style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                quality.sizeBytes?.let { bytes -> Text(formatSmartSize(bytes),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+            }
+            Box(Modifier.width(1.dp).height(46.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            Spacer(Modifier.width(12.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
                 StreamCardBadgeRow(
@@ -149,11 +162,11 @@ internal fun OriginalStreamCard(
                 }
             }
 
-            val facts = remember(stream, showFileSizeBadges) {
+            val facts = remember(stream, showFileSizeBadges, playerLayout) {
                 val info = SmartStreamQuality.cached(stream)
                 listOfNotNull(
-                    info.resolution?.label, info.codec?.label, info.hdr?.label,
-                    if (showFileSizeBadges) null else info.sizeBytes?.let { formatSmartSize(it) },
+                    info.resolution?.label?.takeUnless { playerLayout }, info.codec?.label, info.hdr?.label,
+                    if (showFileSizeBadges || playerLayout) null else info.sizeBytes?.let { formatSmartSize(it) },
                     stream.audioFilterTags.filter { it != "?" }.joinToString(" / ") {
                         if (it == "multi") "Multi-audio" else it.uppercase()
                     }.takeIf { it.isNotBlank() }
@@ -161,7 +174,7 @@ internal fun OriginalStreamCard(
             }
             if (facts.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
-                Text(facts, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, lineHeight = 18.sp,
+                Text(facts, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val subtitle = stream.streamSubtitle
@@ -174,6 +187,8 @@ internal fun OriginalStreamCard(
                         lineHeight = 18.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = if (playerLayout) 3 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 

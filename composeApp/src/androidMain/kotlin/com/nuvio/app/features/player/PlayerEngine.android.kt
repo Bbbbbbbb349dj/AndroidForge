@@ -215,7 +215,8 @@ actual fun PlatformPlayerSurface(
         if (castBridge != null) castBridge::onLocalSnapshot else onSnapshot
     val requestedEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
     var activeEngine by remember(playerSourceKey, requestedEngine) {
-        mutableStateOf(requestedEngine.initialAndroidEngine(sourceUrl))
+        mutableStateOf(if (ProviderPlaybackTransport.find(sourceUrl, sourceHeaders) != null)
+            ResolvedAndroidPlaybackEngine.ExoPlayer else requestedEngine.initialAndroidEngine(sourceUrl))
     }
     var engineAutoEscalated by remember(playerSourceKey, requestedEngine) { mutableStateOf(false) }
     val surfaceOnError: (String?) -> Unit = { message ->
@@ -612,6 +613,7 @@ private fun ExoPlayerSurface(
             externalSubtitles = externalSubtitles,
             startupProgress = startupProgress,
             callScope = playbackCallScope,
+            sourceUrl = sourceUrl,
         ).let { factory ->
             if (resolvedMediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8) HlsParameterSetInitDataSource.Factory(factory) else factory
         }.withPlaybackBuffering(
@@ -643,6 +645,7 @@ private fun ExoPlayerSurface(
                 useYoutubeChunkedPlayback = false,
                 useLongReadTimeout = isLoopbackPlaybackSource(sourceUrl),
                 callScope = indexCalls,
+                sourceUrl = sourceUrl,
             ).withPlaybackBuffering(
                 context = context,
                 settings = playerSettings,
@@ -827,8 +830,10 @@ private fun ExoPlayerSurface(
                 val format = playerViewRef?.player?.currentTracks?.groups
                     ?.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
                     ?.getTrackFormat(0)
-                if (sidecarControllerRef?.isSidecarActive() == true) emptyList()
-                else subtitlePresenter.present(cues, format?.sampleMimeType != MimeTypes.TEXT_SSA && format?.codecs != MimeTypes.TEXT_SSA)
+                if (sidecarControllerRef?.isSidecarActive() == true) {
+                    sidecarControllerRef?.invalidateCuePresentation()
+                    emptyList()
+                } else subtitlePresenter.present(cues, format?.sampleMimeType != MimeTypes.TEXT_SSA && format?.codecs != MimeTypes.TEXT_SSA)
             },
             videoBoundsFractionProvider = {
                 playerViewRef?.videoBoundsFraction(latestVideoAspectRatio.value)
@@ -2074,11 +2079,21 @@ private fun ExoPlayerSurface(
                                     .build()
                             } else {
                                 InAppLogger.warn("ExoPlayer/Android", "libmpv ASS could not load url=${InAppLogger.redactUrl(url)}")
+                                // The selected ASS file is still usable through Media3.
+                                aiostreamsAss.clearExternal()
+                                val attached = sidecarController.startSidecarAddonSubtitle(url, headers, useLibass = false,
+                                    onFailure = {
+                                        com.nuvio.app.core.ui.NuvioToastController.show("Subtitle could not be rendered. Try another track.")
+                                    })
+                                if (attached) exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+                                    .buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
                             }
                         }
                         return
                     }
+                    aiostreamsAss?.clearExternal()
                     val attachViaMediaItem: (String) -> Unit = { targetUrl ->
+                        sidecarController.stopSidecarAddonSubtitle(clearView = true)
                         subtitleSelectionJob = coroutineScope.launch {
                             val currentPosition = exoPlayer.currentPosition
                             val wasPlaying = exoPlayer.isPlaying
@@ -2095,7 +2110,8 @@ private fun ExoPlayerSurface(
                                 "external subtitle resolved mime=$resolvedMime positionMs=$currentPosition wasPlaying=$wasPlaying",
                             )
                             Log.d(TAG, "setSubtitleUri: currentPosition=$currentPosition, wasPlaying=$wasPlaying")
-                            val subtitleConfig = MediaItem.SubtitleConfiguration.Builder(Uri.parse(targetUrl))
+                            val subtitleConfig = MediaItem.SubtitleConfiguration.Builder(markedSubtitleUri(targetUrl))
+                                .setId(addonSubtitleTrackId(targetUrl))
                                 .setMimeType(resolvedMime)
                                 .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                                 .setRoleFlags(C.ROLE_FLAG_SUBTITLE)

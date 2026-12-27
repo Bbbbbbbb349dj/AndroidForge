@@ -14,19 +14,21 @@ internal object PlatformPlaybackDataSourceFactory {
         externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList(),
         startupProgress: PlaybackStartupProgress? = null,
         callScope: PlaybackCallScope? = null,
+        sourceUrl: String? = null,
     ): DataSource.Factory {
         val httpFactory = PlayerPlaybackNetworking.createHttpDataSourceFactory(
             defaultRequestHeaders,
             useLongReadTimeout,
             startupProgress,
             callScope,
+            providerInterceptor = sourceUrl?.let { ProviderPlaybackTransport.find(it, defaultRequestHeaders) },
         )
         val subtitleHeaderFactory = SubtitleRequestHeaderDataSourceFactory(
             upstreamFactory = httpFactory,
             externalSubtitles = externalSubtitles
         )
         val baseFactory: DataSource.Factory = DefaultDataSource.Factory(context, subtitleHeaderFactory)
-        return if (defaultResponseHeaders.isEmpty()) {
+        val media = if (defaultResponseHeaders.isEmpty()) {
             baseFactory
         } else {
             ResponseHeaderOverridingDataSourceFactory(
@@ -34,5 +36,6 @@ internal object PlatformPlaybackDataSourceFactory {
                 defaultResponseHeaders = defaultResponseHeaders,
             )
         }
+        return SubtitleRoutingDataSourceFactory(media, subtitleDataSourceFactory(context, externalSubtitles))
     }
 }

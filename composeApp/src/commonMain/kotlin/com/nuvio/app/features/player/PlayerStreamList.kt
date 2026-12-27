@@ -71,12 +71,29 @@ internal fun PlayerStreamList(
     val pins by rememberPinnedStreamSourceIds()
     var pin by remember { mutableStateOf<PinTarget?>(null) }
     StreamSourcePinSheet(target = pin, onDismiss = { pin = null })
-    val streams = remember(streamsUiState.groups, streamsUiState.selectedFilter, pins) {
-        if (pins.isEmpty()) streamsUiState.allStreams else {
-            val ordered = splitPinnedSources(streamsUiState.filteredGroups, pins)
-            (ordered.pinnedGroups + ordered.remainingGroups).flatMap { it.streams }
+    data class PreparedRows(
+        val token: String?, val filter: String?, val input: List<com.nuvio.app.features.streams.AddonStreamGroup>,
+        val rows: List<StreamItem>, val keys: List<String>,
+    )
+    var prepared by remember { mutableStateOf<PreparedRows?>(null) }
+    LaunchedEffect(streamsUiState.groups, streamsUiState.selectedFilter, streamsUiState.requestToken, pins) {
+        val input = streamsUiState.groups
+        prepared = withContext(Dispatchers.Default) {
+            val groups = streamsUiState.filteredGroups
+            val rows = if (pins.isEmpty()) groups.flatMap { it.streams } else {
+                val ordered = splitPinnedSources(groups, pins)
+                (ordered.pinnedGroups + ordered.remainingGroups).flatMap { it.streams }
+            }
+            PreparedRows(streamsUiState.requestToken, streamsUiState.selectedFilter, input, rows, rows.stablePlayerKeys())
         }
     }
+    val rows = prepared?.takeIf {
+        it.filter == streamsUiState.selectedFilter && streamsUiState.groups.isNotEmpty() &&
+            (it.input === streamsUiState.groups || (it.token != null && it.token == streamsUiState.requestToken))
+    }
+    val streams = rows?.rows.orEmpty()
+    val streamKeys = rows?.keys.orEmpty()
+    val preparingRows = streamsUiState.groups.isNotEmpty() && prepared?.input !== streamsUiState.groups
     val visibleGroups = remember(streamsUiState.groups, streamsUiState.selectedFilter) { streamsUiState.filteredGroups }
     val listState = rememberLazyListState()
     var userScrolledList by remember { mutableStateOf(false) }
@@ -96,7 +113,7 @@ internal fun PlayerStreamList(
     }
 
     when {
-        streams.isEmpty() && sharedStream == null && streamsUiState.isAnyLoading -> {
+        streams.isEmpty() && sharedStream == null && (streamsUiState.isAnyLoading || preparingRows) -> {
             Column(
                 modifier = modifier.padding(contentPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -124,7 +141,6 @@ internal fun PlayerStreamList(
         }
 
         else -> {
-            val streamKeys = remember(streams) { streams.stablePlayerKeys() }
             // Keep the current-row indicator available to the LazyColumn, even after
             // user scrolling disables automatic repositioning. Resolve matches off-main.
             var currentStreamIndex by remember(streams, currentStream) { mutableStateOf(-1) }
@@ -155,6 +171,7 @@ internal fun PlayerStreamList(
                             showAddonLogo = streamBadgeSettings.showAddonLogo,
                             badgePlacement = streamBadgeSettings.badgePlacement,
                             isCurrent = true,
+                            playerLayout = true,
                             currentLabel = shared.label,
                             onClick = { onStreamSelected(shared.stream) },
                         )
@@ -173,6 +190,7 @@ internal fun PlayerStreamList(
                         showAddonLogo = streamBadgeSettings.showAddonLogo,
                         badgePlacement = streamBadgeSettings.badgePlacement,
                         isCurrent = index == currentStreamIndex,
+                        playerLayout = true,
                         currentLabel = currentLabel,
                         onClick = { onStreamSelected(stream) },
                         onLongClick = if (stream.addonId.startsWith("debrid:") || stream.addonId == "downloaded") null else ({

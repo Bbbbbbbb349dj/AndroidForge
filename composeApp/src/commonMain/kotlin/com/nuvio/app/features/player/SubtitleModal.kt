@@ -183,7 +183,6 @@ fun SubtitleModal(
     var page by remember(visible) { mutableStateOf("tracks") }
     var appearanceSection by remember(visible) { mutableStateOf("Font") }
     var languageQuery by remember(visible) { mutableStateOf("") }
-    var layoutMenu by remember(visible) { mutableStateOf(false) }
     fun selectLanguage(item: SubtitleLanguageItem) {
         activeLanguageKey = item.key
         trackKind = SubtitleTrackKind.All
@@ -230,22 +229,11 @@ fun SubtitleModal(
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.compose_player_subtitles), color = Color.White,
                         style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Box {
-                        IconButton(onClick = { layoutMenu = true }) {
-                            Icon(Icons.Rounded.MoreVert, "Subtitle menu layout", tint = Color.White)
-                        }
-                        DropdownMenu(expanded = layoutMenu, onDismissRequest = { layoutMenu = false }) {
-                            listOf(false to "Standard", true to "Split view").forEach { (enabled, label) ->
-                                DropdownMenuItem(text = { Text(label) }, onClick = {
-                                    PlayerSettingsRepository.setSubtitleSplitView(enabled)
-                                    layoutMenu = false
-                                    page = "tracks"
-                                }, trailingIcon = {
-                                    if (playerSettings.subtitleSplitView == enabled) Icon(Icons.Rounded.Check, "Selected")
-                                })
-                            }
-                        }
-                    }
+                    if (splitWidthAvailable) FilterChip(
+                        selected = playerSettings.subtitleSplitView,
+                        onClick = { PlayerSettingsRepository.setSubtitleSplitView(!playerSettings.subtitleSplitView); page = "tracks" },
+                        label = { Text("Split view", maxLines = 1) },
+                    )
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Rounded.Close, "Close subtitles", tint = Color.White)
                     }
@@ -555,13 +543,15 @@ private fun OriginalSubtitleLanguageRow(
         else -> languageLabelForCode(item.key)
     }
 
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 48.dp)
+        .clip(RoundedCornerShape(10.dp))
+        .background(if (selected) Color.White.copy(alpha = .10f) else Color.Transparent)
         .clickableIncludingFlingStop(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), color = tokens.colors.textPrimary,
             style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (item.count > 0) Text(item.count.toString(), color = tokens.colors.textMuted, style = MaterialTheme.typography.labelMedium)
-        if (selected) Icon(Icons.Rounded.Check, "Selected", tint = tokens.colors.accent, modifier = Modifier.size(20.dp))
+        if (selected) Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(20.dp))
         else if (item.count > 0) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = tokens.colors.textMuted, modifier = Modifier.size(20.dp))
     }
 }
@@ -611,7 +601,11 @@ private fun OriginalSubtitleOptionRow(
         }
     }
 
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickableIncludingFlingStop(onClick = onClick)
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 64.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .background(if (selected) tokens.colors.accent.copy(alpha = .14f) else Color.White.copy(alpha = .045f))
+        .border(1.dp, if (selected) tokens.colors.accent else Color.White.copy(alpha = .09f), RoundedCornerShape(12.dp))
+        .clickableIncludingFlingStop(onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -622,7 +616,7 @@ private fun OriginalSubtitleOptionRow(
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             (option as? SubtitleSelectionOption.Addon)?.let { AutoSyncedChip(it.subtitle.url, false) }
         }
-        if (selected) Icon(Icons.Rounded.Check, "Selected subtitle", tint = tokens.colors.accent, modifier = Modifier.size(20.dp))
+        if (selected) Icon(Icons.Rounded.Check, "Selected subtitle", tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 

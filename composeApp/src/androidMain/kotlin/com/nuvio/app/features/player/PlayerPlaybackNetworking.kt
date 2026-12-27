@@ -73,11 +73,13 @@ internal object PlayerPlaybackNetworking {
         useLongReadTimeout: Boolean = false,
         startupProgress: PlaybackStartupProgress? = null,
         callScope: PlaybackCallScope? = null,
+        providerInterceptor: okhttp3.Interceptor? = null,
     ): DataSource.Factory {
         val requestHeaders = sanitizeHeaders(defaultHeaders)
         val resolvedScope = callScope ?: PlaybackCallScope()
         val transport = if (useLongReadTimeout) loopbackPlaybackHttpClient else playbackHttpClient
         val baseClient = transport.newBuilder()
+            .apply { providerInterceptor?.let { addInterceptor(it) } }
             .eventListenerFactory { PlaybackNetworkEvents { call -> resolvedScope.finished(call) } }
             .addNetworkInterceptor { chain ->
                 val response = chain.proceed(chain.request())

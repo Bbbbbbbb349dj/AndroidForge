@@ -354,16 +354,15 @@ private fun DetailStandardOverview(
 ) {
     if (pills.isNotEmpty()) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             pills.forEach { pill ->
-                Text(
-                    text = pill,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
-                )
+                Surface(shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
+                    Text(pill, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
+                }
             }
         }
     }
@@ -381,12 +380,13 @@ private fun DetailStandardOverview(
     description?.trim()?.takeIf { it.isNotBlank() }?.let { synopsis ->
         var expanded by remember(synopsis) { mutableStateOf(false) }
         var canExpand by remember(synopsis) { mutableStateOf(false) }
-        Column(modifier = Modifier.animateContentSize()) {
+        Column(modifier = Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Story", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
             Text(
                 text = synopsis,
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                maxLines = if (expanded) Int.MAX_VALUE else 4,
                 overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
                 lineHeight = 23.sp,
                 modifier = Modifier.clickable(enabled = canExpand || expanded) { expanded = !expanded },
@@ -410,11 +410,11 @@ private fun DetailStandardOverview(
                         text = if (expanded) {
                             stringResource(Res.string.details_show_less)
                         } else {
-                            "⋯ " + stringResource(Res.string.details_show_more)
+                            stringResource(Res.string.details_show_more)
                         },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

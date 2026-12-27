@@ -307,7 +307,7 @@ object PlayerStreamsRepository {
 
         setRequestKey(requestKey)
         jobHolder()?.cancel()
-        stateFlow.value = StreamsUiState()
+        stateFlow.value = StreamsUiState(requestToken = requestKey)
 
         InAppLogger.info(
             "Streams/PlayerStreamsRepository",
@@ -330,6 +330,7 @@ object PlayerStreamsRepository {
                 rules = streamBadgeRules,
             ).firstOrNull() ?: group
             stateFlow.value = StreamsUiState(
+                requestToken = requestKey,
                 groups = listOf(presentedGroup),
                 activeAddonIds = setOf("embedded"),
                 isAnyLoading = false,
@@ -346,6 +347,7 @@ object PlayerStreamsRepository {
             val providerName = providerItem?.metadata?.name ?: "CloudStream"
             val providerAddonId = com.nuvio.app.features.streams.cloudStreamAddonId(cloudStreamRoute.providerId)
             stateFlow.value = StreamsUiState(
+                requestToken = requestKey,
                 groups = listOf(
                     AddonStreamGroup(
                         addonName = providerName,
@@ -410,6 +412,7 @@ object PlayerStreamsRepository {
                             rules = streamBadgeRules,
                         )
                         stateFlow.value = StreamsUiState(
+                requestToken = requestKey,
                             groups = presentedGroup,
                             activeAddonIds = setOf(providerAddonId),
                             isAnyLoading = false,
@@ -419,6 +422,7 @@ object PlayerStreamsRepository {
                     onFailure = { error ->
                         log.w(error) { "CloudStream link resolution failed provider=${cloudStreamRoute.providerId}" }
                         stateFlow.value = StreamsUiState(
+                requestToken = requestKey,
                             groups = listOf(
                                 AddonStreamGroup(
                                     addonName = providerName,
@@ -466,6 +470,7 @@ object PlayerStreamsRepository {
         if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && cloudStreamProviderGroups.isEmpty() && usenetSource == null) {
             InAppLogger.warn("Streams/PlayerStreamsRepository", "No stream addons, plugin scrapers, or CloudStream providers installed for type=$type id=$videoId")
             stateFlow.value = StreamsUiState(
+                requestToken = requestKey,
                 isAnyLoading = false,
                 emptyStateReason = com.nuvio.app.features.streams.StreamsEmptyStateReason.NoAddonsInstalled,
             )
@@ -494,6 +499,7 @@ object PlayerStreamsRepository {
         if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && cloudStreamProviderGroups.isEmpty() && usenetSource == null) {
             InAppLogger.warn("Streams/PlayerStreamsRepository", "No compatible stream addon, plugin, or CloudStream provider for type=$type id=$videoId")
             stateFlow.value = StreamsUiState(
+                requestToken = requestKey,
                 isAnyLoading = false,
                 emptyStateReason = com.nuvio.app.features.streams.StreamsEmptyStateReason.NoCompatibleAddons,
             )
@@ -530,6 +536,7 @@ object PlayerStreamsRepository {
         } + serverSources.map { it.loadingGroup() } + listOfNotNull(usenetSource?.loadingGroup()), installedAddonOrder, preferredGroupIds)
         val isInitiallyLoading = initialGroups.any { it.isLoading }
         stateFlow.value = StreamsUiState(
+                requestToken = requestKey,
             groups = initialGroups,
             activeAddonIds = initialGroups.map { it.addonId }.toSet(),
             isAnyLoading = isInitiallyLoading,

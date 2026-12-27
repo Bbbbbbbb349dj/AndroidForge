@@ -189,6 +189,7 @@ internal fun cloudStreamHeaderIdentity(stream: StreamItem): Map<String, String> 
 private data class CloudStreamHlsCacheKey(val addonId: String, val source: String, val label: String, val url: String, val headers: Map<String, String>)
 
 private fun hlsCacheKeyForStream(stream: StreamItem): CloudStreamHlsCacheKey? {
+    if (stream.needsProviderTransport) return null
     val sourceUrl = stream.playableDirectUrl?.takeIf { it.isNotBlank() } ?: return null
     val normalizedType = normalizeStreamType(stream.streamType)
     val shouldInspect = normalizedType == "hls" || sourceUrl.contains(".m3u8", ignoreCase = true)
@@ -540,6 +541,7 @@ internal suspend fun cloudStreamSourcesToStreamItems(
 }
 
 private suspend fun StreamItem.expandCloudStreamHlsVariants(): List<StreamItem> {
+    if (needsProviderTransport) return listOf(this)
     val sourceUrl = playableDirectUrl?.takeIf { it.isNotBlank() } ?: return listOf(this)
     val normalizedType = normalizeStreamType(streamType)
     val shouldInspectHls = normalizedType == "hls" || sourceUrl.contains(".m3u8", ignoreCase = true)

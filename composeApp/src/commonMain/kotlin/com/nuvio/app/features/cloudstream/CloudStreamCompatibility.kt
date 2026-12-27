@@ -23,7 +23,7 @@ object CloudStreamCompatibilityResolver {
                 CloudStreamCompatibility(
                     runtimeKind = CloudStreamRuntimeKind.AndroidDex,
                     platformSupport = CloudStreamPlatformSupport.AndroidOnly,
-                    reason = "Android full builds execute this standard CloudStream .cs3 package with the embedded CloudStream runtime.",
+                    reason = "Android runtime available for this .cs3 package. Actual compatibility depends on its API version, dependencies, provider and network behavior.",
                 )
             }
             else -> {

@@ -77,16 +77,11 @@ fun PlayerSourcesPanel(
                 )
             }
 
+            Spacer(Modifier.height(4.dp))
+            Text(contentLabel, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!compact) {
             Spacer(Modifier.height(8.dp))
-
-            Text(
-                text = contentLabel,
-                color = tokens.colors.textSecondary,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
 
             Spacer(Modifier.height(12.dp))
             if (currentStream != null) {
@@ -96,7 +91,7 @@ fun PlayerSourcesPanel(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text("Now playing", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary)
+                        color = MaterialTheme.colorScheme.onSurface)
                     Text(currentStream.name ?: contentLabel, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     currentStream.description?.takeIf { it.isNotBlank() }?.let {
@@ -120,6 +115,10 @@ fun PlayerSourcesPanel(
             if (!compact) Spacer(Modifier.height(8.dp))
 
             val filtered = com.nuvio.app.features.streams.SourceAudioFilter(streamsUiState)
+            Text("${filtered.filteredGroups.sumOf { it.streams.size }} sources" +
+                if (filtered.isAnyLoading) " · Searching…" else "",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp))
             PlayerStreamList(
                 streamsUiState = filtered,
                 onStreamSelected = onStreamSelected,

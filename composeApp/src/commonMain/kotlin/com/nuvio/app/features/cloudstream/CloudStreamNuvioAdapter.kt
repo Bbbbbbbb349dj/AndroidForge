@@ -111,6 +111,7 @@ fun CloudStreamPlaybackSource.toStreamItem(
         sourceName = name,
         addonName = providerName,
         addonId = com.nuvio.app.features.streams.cloudStreamAddonId(providerId),
+        needsProviderTransport = needsProviderTransport,
         streamType = when {
             isHls -> "hls"
             isDash -> "dash"

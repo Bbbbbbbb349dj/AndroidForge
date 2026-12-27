@@ -176,7 +176,7 @@ private fun EpisodeSelectionDialog(
     onDismissRequest: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    BatchDownloadWorkspace(title = plan.meta.name, step = "Batch download ·1 /2 · Select episodes", onDismissRequest = onDismissRequest) {
+    BatchDownloadWorkspace(title = plan.meta.name, step = "Batch download · 1 /2 · Select episodes", onDismissRequest = onDismissRequest, posterUrl = plan.meta.poster, summary = plan.meta.description) {
         val downloadsUiState by remember {
             DownloadsRepository.ensureLoaded()
             DownloadsRepository.uiState
@@ -436,7 +436,7 @@ private fun SourceSelectionDialog(
         "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound || it.status == EpisodePlanStatus.Loading }
         else -> episodes
     }
-    BatchDownloadWorkspace(title = plan.meta.name, step = "Batch download ·2 /2 · Review sources", onDismissRequest = onDismissRequest) {
+    BatchDownloadWorkspace(title = plan.meta.name, step = "Batch download · 2 /2 · Review sources", onDismissRequest = onDismissRequest, posterUrl = plan.meta.poster, summary = plan.meta.description) {
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1140,10 +1140,10 @@ private fun streamSourceSummary(badge: String?, addon: String?, size: String?): 
 
 @Composable
 private fun BatchPoster(url: String?, number: Int?) {
-    Box(Modifier.width(56.dp).height(84.dp).clip(RoundedCornerShape(8.dp))
+    Box(Modifier.width(64.dp).height(96.dp).clip(RoundedCornerShape(8.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         if (url.isNullOrBlank()) Text(number?.toString().orEmpty())
-        else AsyncImage(url, null, Modifier.size(56.dp, 84.dp), contentScale = ContentScale.Crop)
+        else AsyncImage(url, null, Modifier.size(64.dp, 96.dp), contentScale = ContentScale.Crop)
     }
 }
 
