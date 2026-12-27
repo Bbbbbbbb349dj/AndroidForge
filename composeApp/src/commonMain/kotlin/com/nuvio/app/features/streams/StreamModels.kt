@@ -55,6 +55,11 @@ data class StreamItem(
     val usenetSeason: Int? = null,
     val usenetEpisode: Int? = null,
 ) {
+    internal val audioFilterTags by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        audioTags(clientResolve?.stream?.raw?.parsed?.languages.orEmpty(),
+            listOfNotNull(name, title, description).joinToString("|"))
+    }
+
     val streamLabel: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Stream"
 

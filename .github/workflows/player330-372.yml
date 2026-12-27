@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: player330-chatgpt-build372
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   apk:
     name: Build372 isolated debug ARM64
@@ -107,3 +107,4 @@ jobs:
           export PATH="$RUNNER_TEMP/kotlin/kotlinc/bin:$PATH"
           bash tests/run-local-media-regression.sh
           bash tests/run-variant-regression.sh
+          bash tests/run-audio-regression.sh

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.streams.SmartStreamSettingsRepository
 import com.nuvio.app.features.debrid.DebridStreamFacts
 import com.nuvio.app.features.debrid.DebridStreamMetadata
 import com.nuvio.app.features.debrid.DebridStreamPreferences
@@ -308,6 +309,7 @@ object BatchDownloadCoordinator {
             val titleVideo = if (isMovie) singleVideo.copy(id = meta.batchTargetFor(singleVideo, season).streamVideoId, season = null, episode = null) else singleVideo
             val targetSeason = titleVideo.season ?: season
             _activePlan.value = BatchDownloadPlan(
+                downloadFilters = BatchDownloadFilters(languageCode = SmartStreamSettingsRepository.state.value.sourceLanguage.takeIf { it.isNotBlank() }),
                 meta = meta,
                 availableSeasons = listOf(targetSeason),
                 episodesBySeason = mapOf(targetSeason to listOf(titleVideo)),
@@ -336,6 +338,7 @@ object BatchDownloadCoordinator {
         }
 
         _activePlan.value = BatchDownloadPlan(
+            downloadFilters = BatchDownloadFilters(languageCode = SmartStreamSettingsRepository.state.value.sourceLanguage.takeIf { it.isNotBlank() }),
             meta = meta,
             availableSeasons = allSeasonNumbers,
             episodesBySeason = episodesBySeason,
@@ -842,6 +845,9 @@ object BatchDownloadCoordinator {
 
     fun setDownloadFilters(filters: BatchDownloadFilters) {
         val current = _activePlan.value ?: return
+        if (current.downloadFilters.languageCode != filters.languageCode) {
+            SmartStreamSettingsRepository.update { it.copy(sourceLanguage = filters.languageCode.orEmpty()) }
+        }
         applyFilterAndQuery(current.sourceFilter, current.searchQuery, filters)
     }
 

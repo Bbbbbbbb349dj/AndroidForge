@@ -9,10 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 
 internal fun StreamItem.reportedAudioLanguages(): Set<String> =
-    clientResolve?.stream?.raw?.parsed?.languages.orEmpty().map { it.trim().lowercase() }
-        .filter { it.isNotEmpty() }.flatMap { raw ->
-            SmartLanguageReader.read("", "", listOf(raw)).codes.ifEmpty { setOf(raw) }
-        }.toSet()
+    audioFilterTags
 
 @Composable
 internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
@@ -21,12 +18,13 @@ internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
     val options = remember(state.groups) {
         state.groups.flatMap { group -> group.streams.flatMap { it.reportedAudioLanguages() } }.distinct().sorted()
     }
-    if (options.isEmpty() && selected.isEmpty()) return state
+    if (options.all { it == "?" } && selected.isEmpty()) return state
     Row(Modifier.horizontalScroll(rememberScrollState())) {
-        (listOf("") + options + listOf("?", selected)).distinct().forEach { code ->
+        (listOf("") + options + listOf(selected)).distinct().forEach { code ->
             val label = when (code) {
                 "" -> "All languages"
                 "?" -> "Unknown"
+                "multi" -> "Multi-audio"
                 else -> code.uppercase()
             }
             TextButton(onClick = { SmartStreamSettingsRepository.update { it.copy(sourceLanguage = code) } }) {
@@ -38,7 +36,7 @@ internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
         if (selected.isEmpty()) state else state.copy(groups = state.groups.map { group ->
             group.copy(streams = group.streams.filter { stream ->
                 val languages = stream.reportedAudioLanguages()
-                if (selected == "?") languages.isEmpty() else selected in languages
+                selected in languages
             })
         })
     }

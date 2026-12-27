@@ -329,7 +329,7 @@ private fun OriginalDetailHero(
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
-        (maxWidth * 0.68f).coerceIn(220.dp, 400.dp)
+        (maxWidth * 0.625f).coerceIn(220.dp, 400.dp)
     } else {
         (maxWidth * 0.42f).coerceIn(300.dp, 420.dp)
     }

@@ -952,14 +952,14 @@ private fun CenterControls(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(metrics.centerGap),
+        horizontalArrangement = Arrangement.spacedBy(minOf(metrics.centerGap, 24.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showSkipButtons) SideControlButton(
             contentDescription = stringResource(Res.string.compose_player_seek_back_seconds, skipBackwardSeconds),
             metrics = metrics,
             onClick = onSeekBack,
-        ) { SkipStepIcon(seconds = skipBackwardSeconds, forward = false, size = metrics.playIconSize) }
+        ) { SkipStepIcon(seconds = skipBackwardSeconds, forward = false, size = 28.dp) }
         PlayPauseControlButton(
             isPlaying = snapshot.isPlaying,
             isBuffering = snapshot.isLoading,
@@ -970,7 +970,7 @@ private fun CenterControls(
             contentDescription = stringResource(Res.string.compose_player_seek_forward_seconds, skipForwardSeconds),
             metrics = metrics,
             onClick = onSeekForward,
-        ) { SkipStepIcon(seconds = skipForwardSeconds, forward = true, size = metrics.playIconSize) }
+        ) { SkipStepIcon(seconds = skipForwardSeconds, forward = true, size = 28.dp) }
     }
 }
 
@@ -983,13 +983,11 @@ private fun SideControlButton(
 ) {
     Box(
         modifier = Modifier
-            .playerLiquidGlass(
-                shape = CircleShape,
-                refractionHeight = 8.dp,
-                refractionAmount = 12.dp,
-            )
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(Color(0xAA111319))
+            .border(1.dp, Color(0x25FFFFFF), CircleShape)
             .clickable(onClick = onClick)
-            .padding(metrics.sideButtonPadding)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
@@ -1006,14 +1004,14 @@ private fun SkipStepIcon(seconds: Int, forward: Boolean, size: Dp) {
         else -> null
     }
     if (numbered != null) {
-        Icon(numbered, contentDescription = null, tint = LocalPlayerControlAccent.current, modifier = Modifier.size(size))
+        Icon(numbered, contentDescription = null, tint = Color.White, modifier = Modifier.size(size))
         return
     }
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = Icons.Rounded.Replay,
             contentDescription = null,
-            tint = LocalPlayerControlAccent.current,
+            tint = Color.White,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { if (forward) scaleX = -1f },
@@ -1046,18 +1044,15 @@ internal fun PlayPauseControlButton(
 
     Box(
         modifier = Modifier
-            .playerLiquidGlass(
-                shape = CircleShape,
-                refractionHeight = 10.dp,
-                refractionAmount = 14.dp,
-            )
-            .clickable(onClick = onClick)
-            .padding(metrics.playButtonPadding),
+            .size(72.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFF1EFF4))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (isBuffering) {
             NuvioLoadingIndicator(
-                modifier = Modifier.size(metrics.playIconSize),
+                modifier = Modifier.size(32.dp),
             )
         } else {
             Icon(
@@ -1067,8 +1062,8 @@ internal fun PlayPauseControlButton(
                 } else {
                     stringResource(Res.string.detail_btn_play)
                 },
-                tint = LocalPlayerControlAccent.current,
-                modifier = Modifier.size(metrics.playIconSize),
+                tint = Color(0xFF191A20),
+                modifier = Modifier.size(32.dp),
             )
         }
     }

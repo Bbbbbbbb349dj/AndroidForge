@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.reportedAudioLanguages
 import com.nuvio.app.features.streams.SmartCodec
 import com.nuvio.app.features.streams.SmartDeviceProfile
 import com.nuvio.app.features.streams.SmartStreamQuality
@@ -20,7 +21,7 @@ fun StreamItem.batchFilterSourceLabel(): String =
     BatchSourcePreference.from(this).sourceName?.takeIf { it.isNotBlank() }
         ?.let { "$addonName · $it" } ?: addonName
 
-fun StreamItem.batchFilterLanguages(): Set<String> = SmartStreamQuality.cached(this).languages.codes
+fun StreamItem.batchFilterLanguages(): Set<String> = reportedAudioLanguages()
 
 /** Unknown metadata remains visible; explicitly unsupported labelled formats are excluded. */
 internal fun StreamItem.isBatchDeviceSuitable(device: SmartDeviceProfile): Boolean {
