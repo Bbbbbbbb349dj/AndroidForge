@@ -1,17 +1,24 @@
-# Player330 1.70 (372) candidate
+# Nuvio 1.70 (372) source checkpoint
 
-Base 957862a, 1.68 (370). Work is isolated to nuvio-170-rc. See REQUIREMENTS.md for the numbered scope.
+Isolated branch nuvio-170-rc, based on Player330 1.68 (370), 957862a. Latest implementation checkpoint 9634232. No new APK requested during this pass. The changes below describe source code, without device acceptance.
 
-- 1. Base verified. In-place upgrade blocked on original signer.
-- 2–6 and 16. Changes include insets, wrapping, Home catalogue placement, folder art, list summaries, queue presentation and batch review. Compare all states against v4 on device, including small landscape and enlarged text. Confirm queue restoration and duplicate handling.
-- 7, 8, 10. Partial visual changes to phone hero, source rows and timeline. Complete native comparison and remaining design work.
-- 9. Regular and player filters share a saved choice for reported audio. Batch preferences are separate. Check multi-audio, missing tags and subtitles.
-- 11–12. VLC active track selection and reduced source-list work need real playback, adaptive switching and touch profiling.
-- 13. StreamBoost compatibility check can skip the entire incompatible plugin. Recheck settings on compatible extensions.
-- 14–15. Standalone regression suites passed. Verify playback history with old episode keys and both routes, existing/new downloads, corrections after restart and poster retrieval.
-- 17–18. Device performance, migration, visual review and release verification outstanding.
-
-No emulator or phone results. An isolated test install cannot prove data migration.
-
-## ARM64 preview update
-The branch now shares an audio filter across source selection, player and batch planning. It honors the remember-choices preference, distinguishes unknown and multi-audio labels, and ignores explicit subtitle segments. The details screen has revised hero proportions, action corners and synopsis type. Source rows include technical metadata. Player changes include the high-contrast 72 dp transport control, 56 dp seek buttons and renderer-first Media3 resolution. Device behavior and exact visual parity remain unconfirmed. The current workflow packages a separate debug install without running tests at the user's request.
+| Area | Current source work | Outstanding evidence or limitation |
+| --- | --- | --- |
+| 1 | Kept Player330 identity for release builds and isolated the debug preview | Original signer unavailable on this branch. No upgrade trial |
+| 2 | Android safe drawing insets, title wrapping preferences and poster cleanup | Check cutouts, gestures and large fonts |
+| 3 | Classic Home rails and collection filter, shuffle and overflow layout controls | Compare to v4 on phone |
+| 4 | Flat themed folders, covers, grid and synopsis list, selection menu | Check saved collections and folder counts |
+| 5 | Downloads queue and compact poster rows | Check active transfer controls and process restoration |
+| 6 | Batch selection and review artwork, descriptions and shared language choice | Check duplicate handling and sources for all selected episodes |
+| 7 | Phone backdrop, poster, metadata, manual sources shortcut for autoplay and watched action. Existing episode navigator, cast, production and comments remain | Visual parity unconfirmed |
+| 8 | Quality, codec, language and size information. Player long press shares source pins with regular selection. Compact landscape picker | Check retry, partial results and list scroll position |
+| 9 | Shared audio choices including unknown and multi-audio. Honors remember choices | Providers may omit audio metadata |
+| 10 | Center transport, timeline, scrim and simplified header. Kept existing controls and settings | Compare landscape, PiP, subtitles and engine switches |
+| 11 | Active VLC track and Media3 renderer dimensions | No adaptive stream measurements |
+| 12 | Off-thread audio scan, completed search reuse, simpler panels, early partial source publication | No measured touch latency |
+| 13 | Probe StreamBoost player hook before initialization, allow packages without the hook | Incompatible hook packages cannot run. Host API remains unavailable |
+| 14 | Pair unique numbered sub/dub episodes, publish both routes and retain old progress aliases | Ambiguous rows and specials remain separate. Real provider responses untested |
+| 15 | Generated suffix parsing, Unicode lookup keys, title/year/type filtering, corrections and retry after reconnect | No device evidence for real posters or persistence |
+| 16 | Optional separate CloudStream catalogue placement | Check switching with installed extensions |
+| 17 | Bounded metadata batches, fewer correction reads, reduced panel rendering work | No Android 16 performance profile |
+| 18 | Approval gate on packaging. Previous build ended with an unresolved tablet variable, corrected in source | Current source uncompiled. No signed APK or release readiness claim |

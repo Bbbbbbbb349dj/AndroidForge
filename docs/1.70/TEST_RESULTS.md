@@ -8,3 +8,5 @@ GitHub Actions run 52082595971, job 161043005733 passed both standalone Kotlin s
 Release run 52081654862 could not access the pinned Player330 signer. No new release key was substituted. Local Gradle dependency download failed. Run 52082949631 checks the isolated ARM64 preview after correcting the debug application ID override.
 
 Run 52083395608 passed the local media, variant and audio suites. Gradle succeeded but the post-build shell step failed before upload. Run 52086021208 collects the debug APK independently of its filename. No tests requested for this revision.
+
+Run 52086021208 was already executing when the build hold began. It failed on an unresolved isTablet in TabletDetailHeroActions. The tablet-specific radius was corrected in source in bee9d79. No subsequent build or test was run for this checkpoint. Historical results above do not cover later edits.
