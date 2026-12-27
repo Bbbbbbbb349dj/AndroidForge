@@ -31,3 +31,6 @@ User reported app-wide lag and v4 mismatch. Source-level mitigations and targete
 
 ## Follow-up v4 and CloudStream recovery
 User reported theme-colored labels, changed classic collections, gray empty folders and Compose cancellation during extension installation. Applied native theme/collection/library corrections and repository-owned CloudStream installation jobs; read SKILL (2).md and v4 reference. See V4_FIDELITY_AND_EXTENSION_RECOVERY.md. New unit test source is present, not executed. Build hold remains active; actual visual parity and extension download/runtime behavior remain unverified.
+
+## Packaging authorization — 2026-12-27
+User authorized APK build. Dedicated signing secrets are not verified. The initial push may create the isolated performance signer if all five secrets are empty, uploading only an encrypted signer backup and public fingerprint. Partial secret configuration fails closed. The decryption private key stays outside the repository; restore the signer to repository secrets before subsequent releases. No original app/release identity changes. Static package checks only; visual parity, lag and actual device installation remain unverified.
