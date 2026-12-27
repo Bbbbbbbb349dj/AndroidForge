@@ -37,3 +37,6 @@ User authorized APK build. Dedicated signing secrets are not verified. The initi
 
 ## Build retry 1
 Run 52127722979 failed at Kotlin compilation (PlayerStreamList.kt:171:46, unresolved currentStreamIndex). The source index was local to LaunchedEffect while the row renderer referenced it. Store the asynchronously resolved index in remembered state and keep current-row highlighting independent of auto-scroll. Signing and encrypted backup succeeded in that run, but no APK was built or published, so a new isolated signer may be bootstrapped if secrets remain absent. Rebuild requested; no device tests or runtime claims.
+
+## Build retry 2
+Run 52130157050 compiled the full non-debug ARM64 APK successfully (124,295,044 bytes; 22,610,458 bytes smaller than the previous debug ARM64 APK). ZIP CRC, ARM64 ELF checks and native-library retention passed; apksigner verified v2 and v3. A stale literal certificate-output prefix caused the pin comparison to fail: current apksigner emits V3.0 Signer rather than Signer #1. Changed validation to accept both tool layouts while requiring exactly one signer and the exact pinned fingerprint. No APK uploaded, no physical install or runtime verification. Retry may bootstrap a signer only if the dedicated secrets remain entirely absent; preserve the successful build's encrypted signing backup before future updates.

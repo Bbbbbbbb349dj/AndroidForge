@@ -181,11 +181,10 @@ jobs:
             test -x "$signer"
             tools="$(dirname "$signer")"
             "$signer" verify --verbose --print-certs --min-sdk-version 24 --max-sdk-version 36 "$apk" | tee "$RUNNER_TEMP/perf-cert.txt"
-            expected="$(printf '%s' "$PERF_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-            [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
-            actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/perf-cert.txt" | tr '[:upper:]' '[:lower:]')"
-            test "$expected" = "$actual"
+            python3 scripts/verify-preview-cert.py "$RUNNER_TEMP/perf-cert.txt" "$PERF_CERT_SHA256"
+            echo 'Checking ZIP alignment (including 16 KiB alignment for uncompressed native libraries)...'
             "$tools/zipalign" -c -P 16 4 "$apk"
+            echo "Checking package identity, version, SDK and ABI..."
             "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
             grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-label:|launchable-activity:)" "$RUNNER_TEMP/apk-badging.txt"
             grep -F "package: name='com.nuvio.enhanced.player330.preview170perf' versionCode='372' versionName='1.70'" "$RUNNER_TEMP/apk-badging.txt"
@@ -213,6 +212,7 @@ jobs:
             ${{ runner.temp }}/player330-build.log
             ${{ runner.temp }}/original-audit.log
             ${{ runner.temp }}/package-audit.log
+            ${{ runner.temp }}/perf-cert.txt
             ${{ runner.temp }}/apk-badging.txt
             ${{ runner.temp }}/apk-manifest.txt
           if-no-files-found: ignore
