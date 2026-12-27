@@ -12,3 +12,6 @@ Base 957862a, 1.68 (370). Work is isolated to nuvio-170-rc. See REQUIREMENTS.md 
 - 17–18. Device performance, migration, visual review and release verification outstanding.
 
 No emulator or phone results. An isolated test install cannot prove data migration.
+
+## ARM64 preview update
+The branch now shares an audio filter across source selection, player and batch planning. It honors the remember-choices preference, distinguishes unknown and multi-audio labels, and ignores explicit subtitle segments. The details screen has revised hero proportions, action corners and synopsis type. Source rows include technical metadata. Player changes include the high-contrast 72 dp transport control, 56 dp seek buttons and renderer-first Media3 resolution. Device behavior and exact visual parity remain unconfirmed. The current workflow packages a separate debug install without running tests at the user's request.
