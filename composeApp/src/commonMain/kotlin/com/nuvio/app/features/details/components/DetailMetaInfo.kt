@@ -305,8 +305,8 @@ private fun DetailPremiumStoryBlock(description: String) {
             )
             Text(
                 text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (expanded) Int.MAX_VALUE else 4,
                 overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
                 lineHeight = 23.sp,
@@ -382,11 +382,11 @@ private fun DetailStandardOverview(
         Column(modifier = Modifier.animateContentSize()) {
             Text(
                 text = synopsis,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (expanded) Int.MAX_VALUE else 3,
                 overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
-                lineHeight = 22.sp,
+                lineHeight = 23.sp,
                 modifier = Modifier.clickable(enabled = canExpand || expanded) { expanded = !expanded },
                 onTextLayout = { result ->
                     if (!expanded && result.hasVisualOverflow) canExpand = true

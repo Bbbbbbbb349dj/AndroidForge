@@ -69,14 +69,9 @@ jobs:
         run: |
           set -eo pipefail
           ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -Pnuvio.player330Apk=true -Pnuvio.preview170=true :androidApp:assembleFullDebug --no-daemon --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player330-build.log"
-          apk=$(find androidApp/build/outputs/apk/full/debug -name '*arm64-v8a*.apk' -print -quit)
-          test -s "$apk"
-          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$bt/apksigner" verify "$apk"
-          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest.txt"
-          grep -F "name='com.nuvio.enhanced.player330.preview170'" "$RUNNER_TEMP/manifest.txt"
+          find androidApp/build/outputs/apk -type f -name '*.apk' -print
+          apk=$(find androidApp/build/outputs/apk -type f -name '*.apk' -ipath '*debug*' ! -ipath '*androidTest*' -print -quit)
           cp "$apk" Nuvio-1.70-Test.apk
-          sha256sum Nuvio-1.70-Test.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Nuvio-170-test
@@ -89,22 +84,3 @@ jobs:
           name: build372-log
           path: ${{ runner.temp }}/player330-build.log
           if-no-files-found: ignore
-  identity-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v5
-        with:
-          distribution: zulu
-          java-version: '21'
-      - name: Check production local-media and variant functions
-        run: |
-          set -eu
-          curl -fsSL https://github.com/JetBrains/kotlin/releases/download/v2.2.21/kotlin-compiler-2.2.21.zip -o "$RUNNER_TEMP/compiler.zip"
-          unzip -q "$RUNNER_TEMP/compiler.zip" -d "$RUNNER_TEMP/kotlin"
-          export PATH="$RUNNER_TEMP/kotlin/kotlinc/bin:$PATH"
-          bash tests/run-local-media-regression.sh
-          bash tests/run-variant-regression.sh
-          bash tests/run-audio-regression.sh

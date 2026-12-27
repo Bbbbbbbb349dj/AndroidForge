@@ -4224,6 +4224,12 @@ private fun ExoPlayer.snapshot(
 }
 
 private fun ExoPlayer.videoDimensions(): Pair<Int, Int> {
+    // The renderer can still be displaying a different adaptive rendition from the next input.
+    val rendered = videoSize
+    if (rendered.width > 0 && rendered.height > 0) {
+        val scale = rendered.pixelWidthHeightRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
+        return (rendered.width * scale).roundToInt() to rendered.height
+    }
     val format = videoFormat ?: return videoSize.width to videoSize.height
     val hasCrop = format.decodedWidth != Format.NO_VALUE &&
         format.decodedHeight != Format.NO_VALUE &&

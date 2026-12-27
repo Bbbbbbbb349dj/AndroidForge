@@ -149,6 +149,21 @@ internal fun OriginalStreamCard(
                 }
             }
 
+            val facts = remember(stream, showFileSizeBadges) {
+                val info = SmartStreamQuality.cached(stream)
+                listOfNotNull(
+                    info.resolution?.label, info.codec?.label, info.hdr?.label,
+                    if (showFileSizeBadges) null else info.sizeBytes?.let { formatSmartSize(it) },
+                    stream.audioFilterTags.filter { it != "?" }.joinToString(" / ") {
+                        if (it == "multi") "Multi-audio" else it.uppercase()
+                    }.takeIf { it.isNotBlank() }
+                ).joinToString(" · ")
+            }
+            if (facts.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(facts, color = Color(0xffded9f1), fontSize = 12.sp, lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             val subtitle = stream.streamSubtitle
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
@@ -157,7 +172,6 @@ internal fun OriginalStreamCard(
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
-                        shadow = streamGlassTextShadow(),
                     ),
                     color = Color.White,
                 )
