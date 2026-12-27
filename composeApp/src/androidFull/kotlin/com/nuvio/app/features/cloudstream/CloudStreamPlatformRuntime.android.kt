@@ -873,6 +873,9 @@ private class AndroidDexCloudStreamProvider(
         for ((variant, route) in variants) {
             try {
                 sources += loadSingleRoute(route).map { it.copy(name = it.name + " · " + variant) }
+                if (sources.isNotEmpty()) CloudStreamLiveLinkHub.publish(
+                    providerId = id, routeData = data, sources = sources.toList(), isComplete = false,
+                )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -880,6 +883,9 @@ private class AndroidDexCloudStreamProvider(
             }
         }
         if (sources.isEmpty()) lastFailure?.let { throw it }
+        if (sources.isNotEmpty()) CloudStreamLiveLinkHub.publish(
+            providerId = id, routeData = data, sources = sources.toList(), isComplete = true,
+        )
         sources
     }
 
