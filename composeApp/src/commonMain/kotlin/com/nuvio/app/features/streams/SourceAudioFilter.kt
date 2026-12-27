@@ -6,6 +6,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal fun StreamItem.reportedAudioLanguages(): Set<String> =
     audioFilterTags
@@ -14,9 +16,33 @@ internal fun StreamItem.reportedAudioLanguages(): Set<String> =
 internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
     val settings by SmartStreamSettingsRepository.state.collectAsState()
     val selected = settings.sourceLanguage
-    val options = remember(state.groups) {
-        state.groups.flatMap { group -> group.streams.flatMap { it.reportedAudioLanguages() } }.distinct().sorted()
+    // Provider responses may contain thousands of streams. Keep tag scans and
+    // filtering off the composition thread, and never show another title's
+    // previous results while the new results are being calculated.
+    data class FilterResult(
+        val input: List<AddonStreamGroup>,
+        val selection: String,
+        val options: List<String>,
+        val filtered: List<AddonStreamGroup>,
+    )
+    var result by remember { mutableStateOf<FilterResult?>(null) }
+    LaunchedEffect(state.groups, selected) {
+        val input = state.groups
+        result = withContext(Dispatchers.Default) {
+            val tags = linkedSetOf<String>()
+            val filtered = input.map { group ->
+                val matching = group.streams.filter { stream ->
+                    val languages = stream.reportedAudioLanguages()
+                    tags.addAll(languages)
+                    selected.isEmpty() || selected in languages
+                }
+                group.copy(streams = matching)
+            }
+            FilterResult(input, selected, tags.sorted(), filtered)
+        }
     }
+    val current = result?.takeIf { it.input === state.groups && it.selection == selected }
+    val options = current?.options.orEmpty()
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }) {
@@ -34,12 +60,8 @@ internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
             }
         }
     }
-    return remember(state, selected) {
-        if (selected.isEmpty()) state else state.copy(groups = state.groups.map { group ->
-            group.copy(streams = group.streams.filter { stream ->
-                val languages = stream.reportedAudioLanguages()
-                selected in languages
-            })
-        })
-    }
+    return if (selected.isEmpty()) state else state.copy(
+        groups = current?.filtered ?: emptyList(),
+        isAnyLoading = state.isAnyLoading || current == null,
+    )
 }

@@ -523,7 +523,7 @@ fun TabletDetailHeroActions(
     )
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
     val buttonHeight = 56.dp
-    val playShape = RoundedCornerShape(if (isTablet) 28.dp else 12.dp)
+    val playShape = RoundedCornerShape(28.dp)
     val resolvedPlayLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable)
 
     if (landscape) {
