@@ -2,12 +2,12 @@ name: Player330 build372 Enhanced ARM64
 on:
   push:
     branches: [nuvio-170-rc]
-    paths: [gradle.properties, 'composeApp/src/**', .github/workflows/player330-372.yml]
+    paths: [gradle.properties, 'androidApp/**', 'composeApp/src/**', .github/workflows/player330-372.yml]
 permissions:
   contents: read
 concurrency:
   group: player330-chatgpt-build372
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   apk:
     name: Build372 isolated debug ARM64
@@ -76,6 +76,7 @@ jobs:
           "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest.txt"
           grep -F "name='com.nuvio.enhanced.player330.preview170'" "$RUNNER_TEMP/manifest.txt"
           cp "$apk" Nuvio-1.70-Test.apk
+          sha256sum Nuvio-1.70-Test.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Nuvio-170-test

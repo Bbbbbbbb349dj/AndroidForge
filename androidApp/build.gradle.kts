@@ -196,6 +196,7 @@ android {
 
     buildTypes {
         if (providers.gradleProperty("nuvio.preview170").orNull == "true") {
+            sourceSets.getByName("debug").manifest.srcFile("src/preview170/AndroidManifest.xml")
             getByName("debug") {
                 applicationIdSuffix = ".preview170"
                 manifestPlaceholders["appDisplayName"] = "Nuvio 1.70 Test"
@@ -322,7 +323,9 @@ val rust = tasks.register<CargoNdkBuild>("buildRust") {
 
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.nuviodebug.com")
+        if (providers.gradleProperty("nuvio.preview170").orNull != "true") {
+            variant.applicationId.set("com.nuviodebug.com")
+        }
     }
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(rust, CargoNdkBuild::jniLibs)
