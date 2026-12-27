@@ -36,18 +36,24 @@ internal fun DownloadPoster(
     modifier: Modifier = Modifier,
 ) {
     val pattern = rememberLibraryPosterPattern()
-    val originalPoster = item.posterArtwork()
+    val originalPoster = remember(item.poster, item.background, item.episodeThumbnail) { item.posterArtwork() }
     val customPoster = remember(item.parentMetaId, item.parentMetaType, pattern) {
         item.customPosterUrl(pattern)
     }
-    val record = OfflineMetadataRepository[item.parentMetaId]
-    val mismatch = record != null && (record.showId != item.parentMetaId ||
-        !record.type.equals(item.parentMetaType, true) ||
-        normalizedLocalTitle(record.title) != normalizedLocalTitle(item.title))
-    val url = when {
-        MediaCorrections.get(item.correctionKey()) != null -> item.poster
-        mismatch -> null
-        else -> originalPoster ?: customPoster
+    val metadataRevision by OfflineMetadataRepository.revision.collectAsStateWithLifecycle()
+    val correctionRevision by MediaCorrections.revision.collectAsStateWithLifecycle()
+    val correctionKey = item.correctionKey()
+    val url = remember(item.parentMetaId, item.parentMetaType, item.title, item.poster, originalPoster,
+        customPoster, metadataRevision, correctionRevision, correctionKey) {
+        val record = OfflineMetadataRepository[item.parentMetaId]
+        val mismatch = record != null && (record.showId != item.parentMetaId ||
+            !record.type.equals(item.parentMetaType, true) ||
+            normalizedLocalTitle(record.title) != normalizedLocalTitle(item.title))
+        when {
+            MediaCorrections.get(correctionKey) != null -> item.poster
+            mismatch -> null
+            else -> originalPoster ?: customPoster
+        }
     }
     CompactMediaPoster(url, item.title, modifier)
 }
@@ -56,8 +62,12 @@ internal fun DownloadPoster(
 internal fun CompactMediaPoster(url: String?, title: String, modifier: Modifier = Modifier) {
     val tokens=MaterialTheme.nuvio
     Box(modifier.width(54.dp).aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)).background(tokens.colors.surfaceCard),contentAlignment=Alignment.Center) {
-        Icon(Icons.Rounded.Movie, null, modifier=Modifier.size(24.dp), tint=tokens.colors.textMuted)
-        if(!url.isNullOrBlank()) AsyncImage(model=url,contentDescription=title,modifier=Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+        if (url.isNullOrBlank()) {
+            Icon(Icons.Rounded.Movie, null, modifier=Modifier.size(24.dp), tint=tokens.colors.textMuted)
+        } else {
+            AsyncImage(model=url,contentDescription=title,modifier=Modifier.matchParentSize(),contentScale=ContentScale.Crop,
+                error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Rounded.Movie))
+        }
     }
 }
 

@@ -181,7 +181,9 @@ private fun EpisodeSelectionDialog(
             DownloadsRepository.ensureLoaded()
             DownloadsRepository.uiState
         }.collectAsStateWithLifecycle()
-        val currentDownloads = downloadsUiState.items
+        val currentDownloads = remember(downloadsUiState.items, plan.meta.id) {
+            downloadsUiState.items.filter { it.parentMetaId.trim() == plan.meta.id.trim() }
+        }
 
         fun isUnavailable(episode: MetaVideo, season: Int): Boolean =
             isBatchEpisodeUnavailable(currentDownloads, plan.meta.id, episode, season)
@@ -226,14 +228,21 @@ private fun EpisodeSelectionDialog(
             val currentSeasonLabel = seasonLabel(plan.visibleSeason)
             var episodeFilter by remember { mutableStateOf("All") }
             var newestFirst by remember { mutableStateOf(false) }
-            val shownEpisodes=currentSeasonEpisodes.filter { episode ->
+            val shownEpisodes=if (episodeFilter == "Unwatched") {
+                currentSeasonEpisodes.filterNot(isEpisodeWatched).let { if (newestFirst) it.asReversed() else it }
+            } else remember(currentSeasonEpisodes, episodeFilter, newestFirst,
+                plan.selectedEpisodeKeys.takeIf { episodeFilter == "Selected" },
+                currentDownloads.takeIf { episodeFilter == "Available" },
+                plan.visibleSeason) {
+                currentSeasonEpisodes.filter { episode ->
                 when(episodeFilter) {
                     "Selected" -> episode.batchKey(plan.visibleSeason) in plan.selectedEpisodeKeys
                     "Unwatched" -> !isEpisodeWatched(episode)
                     "Available" -> !isUnavailable(episode,plan.visibleSeason)
                     else -> true
                 }
-            }.let { if(newestFirst) it.reversed() else it }
+                }.let { if(newestFirst) it.asReversed() else it }
+            }
 
             Column(
                 modifier = Modifier.fillMaxWidth(),

@@ -95,8 +95,6 @@ internal class PlayerScreenRuntime(
     var watchedUiState: WatchedUiState = WatchedUiState()
     var watchProgressUiState: WatchProgressUiState = WatchProgressUiState()
     var liveTvUiState: LiveTvUiState = LiveTvUiState()
-    var sourceStreamsState by mutableStateOf(StreamsUiState())
-    var episodeStreamsRepoState by mutableStateOf(StreamsUiState())
     var metaUiState: MetaDetailsUiState = MetaDetailsUiState()
     var addonsUiState by mutableStateOf(AddonsUiState())
     var automaticEnglishAttached by mutableStateOf(false)

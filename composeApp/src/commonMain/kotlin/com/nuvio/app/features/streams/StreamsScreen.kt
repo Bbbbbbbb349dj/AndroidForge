@@ -528,10 +528,11 @@ private fun MobileStreamsLayout(
                         onRefresh = onRefresh,
                     )
                     val languageState = SourceAudioFilter(uiState)
+                    val listUiState = rememberStreamSearchResult(languageState, searchQuery, showSearchField)
                     val smartSettings by SmartStreamSettingsRepository.state.collectAsStateWithLifecycle()
                     val smartStreams = if (smartSettings.smartSorting) {
                         rememberSmartStreams(
-                            listState = rememberStreamSearchResult(languageState, searchQuery, showSearchField).uiState,
+                            listState = listUiState.uiState,
                             allState = languageState,
                             debridEnabled = debridEnabled,
                             isEpisode = isEpisode,
@@ -554,7 +555,6 @@ private fun MobileStreamsLayout(
                         )
                     }
 
-                    val listUiState = rememberStreamSearchResult(languageState, searchQuery, showSearchField)
                     if (listUiState.isEmptyBecauseOfSearch) {
                         StreamSearchEmptyBlock(modifier = Modifier.weight(1f))
                         return@Column

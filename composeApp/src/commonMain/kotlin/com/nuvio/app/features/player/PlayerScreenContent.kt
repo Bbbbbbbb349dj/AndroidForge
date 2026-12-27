@@ -84,8 +84,6 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         LiveTvRepository.ensureLoaded()
         LiveTvRepository.uiState
     }.collectAsStateWithLifecycle()
-    val sourceStreamsState by PlayerStreamsRepository.sourceState.collectAsStateWithLifecycle()
-    val episodeStreamsRepoState by PlayerStreamsRepository.episodeStreamsState.collectAsStateWithLifecycle()
     val metaUiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
     val addonsUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val addonSubtitles by SubtitleRepository.addonSubtitles.collectAsStateWithLifecycle()
@@ -150,8 +148,6 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.watchedUiState = watchedUiState
         runtime.watchProgressUiState = watchProgressUiState
         runtime.liveTvUiState = liveTvUiState
-        runtime.sourceStreamsState = sourceStreamsState
-        runtime.episodeStreamsRepoState = episodeStreamsRepoState
         runtime.metaUiState = metaUiState
         runtime.addonsUiState = addonsUiState
         runtime.addonSubtitles = mergeStreamAndAddonSubtitles(runtime.internetSubtitleTracks + addonSubtitles, runtime.externalSubtitles)

@@ -65,8 +65,19 @@ val recoveryApk = providers.gradleProperty("nuvio.recoveryApk").orNull == "true"
 val player330Apk = providers.gradleProperty("nuvio.player330Apk").orNull == "true"
 require(!(recoveryApk && player330Apk)) { "Choose one separate-install identity" }
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
+val performancePreview = providers.gradleProperty("nuvio.performancePreview").orNull == "true"
+val buildsPerformancePreview = requestedTaskNames.any { it.endsWith("PreviewRelease", ignoreCase = true) }
+require(!performancePreview || (player330Apk && !recoveryApk)) { "Performance preview requires the isolated Player330 identity" }
+val performanceStoreFile = envOrLocalProperty("NUVIO_PERF_STORE_FILE")?.let { rootProject.file(it) }
+val performanceStorePassword = envOrLocalProperty("NUVIO_PERF_STORE_PASSWORD")
+val performanceKeyAlias = envOrLocalProperty("NUVIO_PERF_KEY_ALIAS")
+val performanceKeyPassword = envOrLocalProperty("NUVIO_PERF_KEY_PASSWORD")
+if (buildsPerformancePreview) require(performancePreview && performanceStoreFile?.isFile == true &&
+    performanceStorePassword != null && performanceKeyAlias != null && performanceKeyPassword != null) {
+    "Provide a dedicated private performance-preview signing key. Never use the production or temporary debug key."
+}
 val buildsReleaseApks = requestedTaskNames.any {
-    it.startsWith("assemble", ignoreCase = true) && it.endsWith("Release", ignoreCase = true)
+    it.startsWith("assemble", ignoreCase = true) && it.endsWith("Release", ignoreCase = true) && !it.endsWith("PreviewRelease", ignoreCase = true)
 }
 
 if (buildsReleaseApks) require(releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
@@ -79,6 +90,15 @@ android {
     compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
     signingConfigs {
+        if (performancePreview) create("performancePreview") {
+            storeFile = performanceStoreFile
+            storePassword = performanceStorePassword
+            keyAlias = performanceKeyAlias
+            keyPassword = performanceKeyPassword
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
         create("release") {
             if (releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
                 storeFile = releaseKeystore
@@ -230,6 +250,28 @@ android {
         }
     }
 
+    // Non-debug isolated performance candidate. Keep release-class execution,
+    // but don't introduce R8 changes to reflected CloudStream/plugin host APIs.
+    // The dedicated signer and package ID protect existing Player330 and debug installs.
+    if (performancePreview) {
+        buildTypes.create("previewRelease") {
+            initWith(buildTypes.getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".preview170perf"
+            manifestPlaceholders["appDisplayName"] = "Nuvio 1.70 Performance"
+            manifestPlaceholders["localPlayerAffinity"] = "com.nuvio.enhanced.player330.preview170perf.localplayer"
+            isDebuggable = false
+            isJniDebuggable = false
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("performancePreview")
+            ndk {
+                abiFilters.clear()
+                abiFilters.add("arm64-v8a")
+            }
+        }
+    }
+
     // Headless CI-only release/D8 reproduction. Never used for a distributable APK:
     // isolated application ID + disposable CI debug signer, no access to Player330 data/key.
     if (providers.gradleProperty("nuvio.playbackReleaseRegression").orNull == "true") {
@@ -351,7 +393,7 @@ sentry {
     sentryAuthToken?.let(authToken::set)
     sentryOrg?.let(org::set)
     sentryProject?.let(projectName::set)
-    ignoredBuildTypes.set(setOf("debug"))
+    ignoredBuildTypes.set(setOf("debug", "previewRelease"))
     autoInstallation {
         enabled.set(false)
     }

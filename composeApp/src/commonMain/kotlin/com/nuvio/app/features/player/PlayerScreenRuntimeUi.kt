@@ -1058,6 +1058,15 @@ private fun PlayerScreenRuntime.playbackResolutionLabel(forButton: Boolean): Str
 
 @Composable
 private fun PlayerScreenRuntime.RenderPlayerModals() {
+    // Hidden panels must not subscribe the entire player to progressive source updates.
+    val sourceStreamsState = if (showSourcesPanel) PlayerStreamsRepository.sourceState.collectAsStateWithLifecycle().value
+        else com.nuvio.app.features.streams.StreamsUiState()
+    val episodeStreamsRepoState = if (showEpisodesPanel) PlayerStreamsRepository.episodeStreamsState.collectAsStateWithLifecycle().value
+        else com.nuvio.app.features.streams.StreamsUiState()
+    val episodeProgress = if (showEpisodesPanel) remember(watchProgressUiState, parentMetaId) {
+        watchProgressUiState.byVideoIdForContent(parentMetaId)
+    } else emptyMap()
+
     val displayedPositionMs = if (showChaptersPanel || showSubmitIntroModal) {
         scrubbingPositionMs ?: playbackSnapshot.positionMs
     } else {
@@ -1235,7 +1244,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         parentMetaId = parentMetaId,
         activeSeasonNumber = activeSeasonNumber,
         activeEpisodeNumber = activeEpisodeNumber,
-        watchProgressByVideoId = watchProgressUiState.byVideoIdForContent(parentMetaId),
+        watchProgressByVideoId = episodeProgress,
         watchedKeys = watchedUiState.watchedKeys,
         blurUnwatchedEpisodes = metaScreenSettingsUiState.blurUnwatchedEpisodes,
         episodeStreamsPanelState = episodeStreamsPanelState,

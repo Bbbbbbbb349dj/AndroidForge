@@ -11,6 +11,8 @@ import com.nuvio.app.core.ui.glass.LiquidGlassEffectDefaults
 import com.nuvio.app.core.ui.glass.LiquidGlassEffectSettings
 import com.nuvio.app.core.ui.glass.LiquidGlassSettings
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
+import com.nuvio.app.core.ui.glass.LiquidGlassMaterial
+import com.nuvio.app.isIos
 import com.nuvio.app.core.ui.glass.decodeLiquidGlassEffectSettings
 import com.nuvio.app.core.ui.glass.encodeLiquidGlassEffectSettings
 import com.nuvio.app.core.ui.glass.migrateLegacyNavBarGlassEffects
@@ -30,6 +32,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 internal const val DEFAULT_NAV_BAR_ICON_COLOR = 0x969CA3
+
+private val defaultPhoneNavStyle get() = if (isIos) NavBarStyle.ADAPTIVE else NavBarStyle.EXPANDED
+private val defaultPhoneNavGlass get() = if (isIos) LiquidGlassStyle.Default else
+    LiquidGlassStyle(material = LiquidGlassMaterial.SOLID, vibrancy = false, shadow = false, selectionLens = false)
 
 object ThemeSettingsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -70,13 +76,13 @@ object ThemeSettingsRepository {
     private val _selectedAppLanguage = MutableStateFlow(AppLanguage.DEVICE)
     val selectedAppLanguage: StateFlow<AppLanguage> = _selectedAppLanguage.asStateFlow()
 
-    private val _navBarStyle = MutableStateFlow(NavBarStyle.ADAPTIVE)
+    private val _navBarStyle = MutableStateFlow(defaultPhoneNavStyle)
     val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
 
     private val _navBarPosition = MutableStateFlow(NavBarPosition.BOTTOM)
     val navBarPosition: StateFlow<NavBarPosition> = _navBarPosition.asStateFlow()
 
-    private val _navBarGlowEnabled = MutableStateFlow(true)
+    private val _navBarGlowEnabled = MutableStateFlow(isIos)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
     private val _navBarDefaultIconColorEnabled = MutableStateFlow(false)
@@ -98,7 +104,7 @@ object ThemeSettingsRepository {
     private val _navBarLiquidGlassEffectsRevision = MutableStateFlow(0L)
     internal val navBarLiquidGlassEffectsRevision: StateFlow<Long> = _navBarLiquidGlassEffectsRevision.asStateFlow()
 
-    private val _navBarGlass = MutableStateFlow(LiquidGlassStyle.Default)
+    private val _navBarGlass = MutableStateFlow(defaultPhoneNavGlass)
     val navBarGlass: StateFlow<LiquidGlassStyle> = _navBarGlass.asStateFlow()
 
     private val _liquidGlassEffectsEnabled = MutableStateFlow(true)
@@ -139,15 +145,15 @@ object ThemeSettingsRepository {
         NativeTabBridge.publishTabBarBehavior(NuvioTabBarBehavior.Default)
         NativeTabBridge.publishLiquidGlassEnabled(NuvioTabBarBehavior.Default.isEnabled)
         _selectedAppLanguage.value = AppLanguage.DEVICE
-        _navBarGlowEnabled.value = true
+        _navBarGlowEnabled.value = isIos
         _navBarDefaultIconColorEnabled.value = false
         _navBarDefaultIconColor.value = DEFAULT_NAV_BAR_ICON_COLOR
         navBarDefaultIconColorDraftDirty = false
         _navBarLiquidGlassBarEffects.value = LiquidGlassEffectDefaults.floatingBar
         _navBarLiquidGlassSelectionEffects.value = LiquidGlassEffectDefaults.selectionLens
-        _navBarStyle.value = NavBarStyle.ADAPTIVE
+        _navBarStyle.value = defaultPhoneNavStyle
         _navBarPosition.value = NavBarPosition.BOTTOM
-        _navBarGlass.value = LiquidGlassStyle.Default
+        _navBarGlass.value = defaultPhoneNavGlass
         LiquidGlassSettings.userChoice = null
         _liquidGlassEffectsEnabled.value = LiquidGlassSettings.enabled
     }
@@ -186,8 +192,8 @@ object ThemeSettingsRepository {
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
         _selectedAppLanguage.value = appLanguage
-        _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
-        _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
+        _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: isIos
+        _navBarStyle.value = ThemeSettingsStorage.loadNavBarStyle()?.let { NavBarStyle.fromKey(it) } ?: defaultPhoneNavStyle
         _navBarPosition.value = NavBarPosition.fromKey(ThemeSettingsStorage.loadNavBarPosition())
         _navBarDefaultIconColorEnabled.value = ThemeSettingsStorage.loadNavBarDefaultIconColorEnabled() ?: false
         _navBarDefaultIconColor.value = ThemeSettingsStorage.loadNavBarDefaultIconColor()
@@ -204,7 +210,7 @@ object ThemeSettingsRepository {
             LiquidGlassEffectDefaults.selectionLensLimits,
         )
         val storedNavBarGlass = ThemeSettingsStorage.loadNavBarGlass()
-        _navBarGlass.value = LiquidGlassStyle.decode(storedNavBarGlass)
+        _navBarGlass.value = if (storedNavBarGlass.isNullOrBlank()) defaultPhoneNavGlass else LiquidGlassStyle.decode(storedNavBarGlass)
         migrateLegacyNavBarGlass(storedNavBarGlass)
         LiquidGlassSettings.userChoice = ThemeSettingsStorage.loadLiquidGlassEffectsEnabled()
         _liquidGlassEffectsEnabled.value = LiquidGlassSettings.enabled

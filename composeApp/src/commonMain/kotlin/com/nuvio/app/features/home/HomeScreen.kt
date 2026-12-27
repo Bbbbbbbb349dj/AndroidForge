@@ -1120,6 +1120,11 @@ fun HomeScreen(
     var showCloudStreamCatalogs by remember { mutableStateOf(false) }
     val separateCloudStream = enhancedSettings.cloudStreamCatalogSeparateScreen
     if (separateCloudStream && showCloudStreamCatalogs) {
+        val separateCatalogRows = remember(cloudStreamHomeSections) {
+            cloudStreamHomeSections.distinctBy { it.key }.map { section ->
+                section to section.items.distinctBy { "${it.type}:${it.id}" }.take(HOME_CATALOG_PREVIEW_LIMIT)
+            }
+        }
         Dialog(onDismissRequest={showCloudStreamCatalogs=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
             Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background.copy(alpha=1f)) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -1141,8 +1146,8 @@ fun HomeScreen(
                     }
                     if(cloudStreamHomeSections.isEmpty()) Text("No catalogs loaded. Choose an enabled extension or wait for its catalog to load.",modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        items(cloudStreamHomeSections.distinctBy{it.key},key={it.key}) { section ->
-                            HomeCatalogRowSection(section=section,entries=section.items.distinctBy{"${it.type}:${it.id}"}.take(HOME_CATALOG_PREVIEW_LIMIT),
+                        items(separateCatalogRows,key={it.first.key}, contentType={HOME_CATALOG_ROW_CONTENT_TYPE}) { (section, entries) ->
+                            HomeCatalogRowSection(section=section,entries=entries,
                                 onViewAllClick=onCatalogClick?.let { callback -> {showCloudStreamCatalogs=false;callback(section)} },
                                 watchedKeys=watchedUiState.watchedKeys,
                                 onPosterClick=onPosterClick?.let { callback -> { item -> showCloudStreamCatalogs=false;callback(item) } })

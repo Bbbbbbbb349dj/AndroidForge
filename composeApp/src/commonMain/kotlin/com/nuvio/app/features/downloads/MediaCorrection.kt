@@ -8,6 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.library.LibraryStorage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
@@ -16,8 +19,13 @@ import kotlinx.serialization.decodeFromString
 @Serializable
 internal data class MediaCorrection(val title: String, val year: Int? = null, val poster: String = "")
 internal object MediaCorrections {
+    private val _revision = MutableStateFlow(0L)
+    val revision = _revision.asStateFlow()
     fun get(key: String): MediaCorrection? = runCatching { Json.decodeFromString<MediaCorrection>(LibraryStorage.option("media371.$key").orEmpty()) }.getOrNull()
-    fun save(key: String, value: MediaCorrection?) { LibraryStorage.putOption("media371.$key", value?.let { Json.encodeToString(it) }.orEmpty()) }
+    fun save(key: String, value: MediaCorrection?) {
+        LibraryStorage.putOption("media371.$key", value?.let { Json.encodeToString(it) }.orEmpty())
+        _revision.update { it + 1 }
+    }
 }
 // Keep corrections profile-specific without touching the stable playback identity.
 private fun correctionProfile() = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId

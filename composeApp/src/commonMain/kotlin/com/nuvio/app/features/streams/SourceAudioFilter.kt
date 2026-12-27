@@ -8,6 +8,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 
 internal fun StreamItem.reportedAudioLanguages(): Set<String> =
     audioFilterTags
@@ -26,12 +28,18 @@ internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
         val filtered: List<AddonStreamGroup>,
     )
     var result by remember { mutableStateOf<FilterResult?>(null) }
-    LaunchedEffect(state.groups, selected) {
+    var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(state.groups, selected, expanded) {
+        if (selected.isEmpty() && !expanded) return@LaunchedEffect
+        if (result?.let { it.input == state.groups && it.selection == selected } == true) return@LaunchedEffect
         val input = state.groups
         result = withContext(Dispatchers.Default) {
             val tags = linkedSetOf<String>()
+            val context = currentCoroutineContext()
             val filtered = input.map { group ->
+                context.ensureActive()
                 val matching = group.streams.filter { stream ->
+                    context.ensureActive()
                     val languages = stream.reportedAudioLanguages()
                     tags.addAll(languages)
                     selected.isEmpty() || selected in languages
@@ -43,7 +51,6 @@ internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
     }
     val current = result?.takeIf { it.input == state.groups && it.selection == selected }
     val options = current?.options.orEmpty()
-    var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }) {
             Text("Audio · " + sourceLanguageLabel(selected))

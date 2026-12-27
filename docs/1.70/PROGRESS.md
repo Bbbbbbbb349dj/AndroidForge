@@ -25,3 +25,6 @@ Isolated branch nuvio-170-rc, based on Player330 1.68 (370), 957862a. Latest imp
 
 ## Packaging correction (1.70 / 372)
 The previous debug workflow requested ARM64 for Cargo but ABI splits only applied to release builds. The isolated preview now explicitly filters native dependencies to ARM64. The workflow downloads and audits the previous APK when available, compares ARM64 libraries, and requires ZIP CRC, ELF architecture, apksigner, zipalign and aapt manifest/SDK/package checks before upload. No feature code, existing installation, or release is changed. Installation on the physical device is not yet verified.
+
+## Performance and design recovery checkpoint
+User reported app-wide lag and v4 mismatch. Source-level mitigations and targeted library/navigation fidelity corrections are documented in PERFORMANCE_AUDIT.md; no APK compilation or workflow dispatch authorized. Added opt-in isolated non-debug persistent-signing configuration. Full visual fidelity and runtime performance still unverified.

@@ -220,6 +220,24 @@ fun LibraryScreen(
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
     }.collectAsStateWithLifecycle()
+    val serversUiState by remember {
+        ServerRepository.ensureLoaded()
+        ServerRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val hasServers = serversUiState.connections.any { it.enabled }
+    var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
+    val sourceMode = remember(sourceModeName, hasServers) {
+        runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
+            .takeUnless { it == LibraryViewMode.Servers && !hasServers }
+            ?: LibraryViewMode.Saved
+    }
+    var studio by browseOption("folders369", "yes")
+    val localSaved = sourceMode == LibraryViewMode.Saved && uiState.sourceMode == LibrarySourceMode.LOCAL
+    if (localSaved && studio == "yes") {
+        LibrarySpace(uiState.items, { studio = "no" }, onPosterClick, onPosterLongClick, onDownloadsClick, modifier)
+        return
+    }
+    // Classic-only projections, cloud collectors and calendar hydration are not needed in folders.
     val libraryPosterPattern by remember {
         CustomPosterUrlRepository.ensureLoaded()
         CustomPosterUrlRepository.pattern
@@ -246,17 +264,6 @@ fun LibraryScreen(
     val unknownReleaseLabel = stringResource(Res.string.generic_unknown)
     var observedOfflineState by remember { mutableStateOf(false) }
     var hydratedReleaseInfo by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    val serversUiState by remember {
-        ServerRepository.ensureLoaded()
-        ServerRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val hasServers = serversUiState.connections.any { it.enabled }
-    var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
-    val sourceMode = remember(sourceModeName, hasServers) {
-        runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
-            .takeUnless { it == LibraryViewMode.Servers && !hasServers }
-            ?: LibraryViewMode.Saved
-    }
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
     var showSortFilterSheet by rememberSaveable { mutableStateOf(false) }
     val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
@@ -532,12 +539,6 @@ fun LibraryScreen(
         emptyList()
     }
 
-    var studio by browseOption("folders369", "yes")
-    val localSaved = sourceMode == LibraryViewMode.Saved && uiState.sourceMode == LibrarySourceMode.LOCAL
-    if (localSaved && studio == "yes") {
-        LibrarySpace(uiState.items, { studio = "no" }, onPosterClick, onPosterLongClick, onDownloadsClick, modifier)
-        return
-    }
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxWidth().appBackgroundCover(Color.Transparent)) {
             androidx.compose.foundation.layout.Column(

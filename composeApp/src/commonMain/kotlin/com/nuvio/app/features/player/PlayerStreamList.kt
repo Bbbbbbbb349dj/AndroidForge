@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.streams.LocalStreamSizeLabelFormat
 import com.nuvio.app.features.streams.PinTarget
@@ -75,7 +77,7 @@ internal fun PlayerStreamList(
             (ordered.pinnedGroups + ordered.remainingGroups).flatMap { it.streams }
         }
     }
-    val visibleGroups = streamsUiState.filteredGroups
+    val visibleGroups = remember(streamsUiState.groups, streamsUiState.selectedFilter) { streamsUiState.filteredGroups }
     val listState = rememberLazyListState()
     var userScrolledList by remember { mutableStateOf(false) }
     var scrolledToCurrent by remember { mutableStateOf(false) }
@@ -123,12 +125,10 @@ internal fun PlayerStreamList(
 
         else -> {
             val streamKeys = remember(streams) { streams.stablePlayerKeys() }
-            val currentStreamIndex = remember(streams, currentStream) {
-                streams.currentPlayerStreamIndex(currentStream)
-            }
-            // The list opens on the stream playing now. Results keep arriving, so it may show up
-            // after others; it is scrolled to then, unless the user has scrolled already.
-            LaunchedEffect(currentStreamIndex) {
+            // The list opens on the stream playing now. Search off-main and cancel on new results.
+            LaunchedEffect(streams, currentStream) {
+                if (scrolledToCurrent || userScrolledList) return@LaunchedEffect
+                val currentStreamIndex = withContext(Dispatchers.Default) { streams.currentPlayerStreamIndex(currentStream) }
                 if (currentStreamIndex < 0 || scrolledToCurrent || userScrolledList) return@LaunchedEffect
                 scrolledToCurrent = true
                 listState.scrollToItem(currentStreamIndex + if (sharedStream == null) 0 else 1)

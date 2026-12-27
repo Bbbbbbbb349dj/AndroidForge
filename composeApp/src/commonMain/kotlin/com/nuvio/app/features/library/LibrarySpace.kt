@@ -2,6 +2,7 @@
 package com.nuvio.app.features.library
 
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import com.nuvio.app.core.ui.titleLineLimit
 
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -147,8 +149,7 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
 
             if (count.isNotBlank()) Row(Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0xd9111619),RoundedCornerShape(9.dp))
                 .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                Icon(Icons.Rounded.List, null, Modifier.size(15.dp), tint=Color.White)
-                Text(" $count",color=Color.White,fontSize=12.sp)
+                Text(count,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold)
             }
             badge()
         }
@@ -189,20 +190,15 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
     val active = ProfileRepository.activeProfileId
     val owner = spaceOwner(active,"library") ?: profiles.profiles.firstOrNull { it.profileIndex == active }
     val root = "shelves.${owner?.userId}.${owner?.identity() ?: active}"
+    val uniqueItems = remember(items) { items.distinctBy { it.ref() } }
     Surface(modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {
-        key(root,active) { ShelfBrowser(root,items.distinctBy { it.ref() },classic,open,edit,downloads) }
+        key(root,active) { ShelfBrowser(root,uniqueItems,classic,open,edit,downloads) }
     }
 }
 
 @Composable private fun ShelfBrowser(root:String,items:List<LibraryItem>,classic:()->Unit,open:((LibraryItem)->Unit)?,
     edit:((LibraryItem,LibrarySection)->Unit)?,downloads:(()->Unit)?) {
-    val playback by com.nuvio.app.features.watchprogress.WatchProgressRepository.uiState.collectAsState()
-    val fractions = remember(playback.entries) {
-        playback.entries.sortedBy { it.lastUpdatedEpochMs }.associate {
-            libraryItemKey(it.parentMetaId,it.parentMetaType) to it.progressFraction
-        }
-    }
-    val defaults=LocalLibraryCategory.entries.mapIndexed { index,c -> Shelf(c.key,c.label,color=index % hues.size) }
+    val defaults = remember { LocalLibraryCategory.entries.mapIndexed { index,c -> Shelf(c.key,c.label,color=index % hues.size) } }
     var shelves by remember(root) { mutableStateOf(runCatching {
         Json.decodeFromString<List<Shelf>>(LibraryStorage.option(root).orEmpty())
     }.getOrDefault(defaults)) }
@@ -258,12 +254,12 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal=17.dp)) {
         if(folder==null) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text("nuvio",Modifier.weight(1f),fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp)
-                FolderIcon(Icons.Rounded.Search,"Find a folder or title"){search=!search;if(!search)q=""}
-                FolderIcon(Icons.Rounded.Settings,"Library settings"){menu="Library settings"}
+                Text("Library", Modifier.weight(1f),fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+                FolderIcon(Icons.Rounded.Add,"New folder"){name="";hue=0;menu="New folder"}
+                FolderIcon(Icons.Rounded.MoreVert,"Library options"){menu="Library settings"}
             }
             val grouped=remember(items,shelves){shelves.associateWith { members(it) }}
-            val shown=grouped.keys.filter { s->s.name.contains(q,true)||grouped.getValue(s).any {it.name.contains(q,true)} }.let { list->
+            val shown=remember(grouped, q, sort) { grouped.keys.filter { s->s.name.contains(q,true)||grouped.getValue(s).any {it.name.contains(q,true)} }.let { list->
                 when(sort){
                     "Name A–Z"->list.sortedBy{it.name.lowercase()}
                     "Name Z–A"->list.sortedByDescending{it.name.lowercase()}
@@ -271,30 +267,19 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                     "Recently updated"->list.sortedByDescending{grouped.getValue(it).maxOfOrNull{t->t.savedAtEpochMs}?:0L}
                     else->list
                 }
-            }
+            } }
             val state=rememberLazyGridState()
             LazyVerticalGrid(GridCells.Fixed(if(layout=="One")1 else 2),state=state,modifier=Modifier.weight(1f),
                 horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(21.dp),
                 contentPadding=PaddingValues(top=10.dp,bottom=bottom)) {
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Library",fontSize=34.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
-                                Text("${shelves.size} folders · ${items.size} titles",color=muted,fontSize=13.sp)
-                            }
-                            Button(onClick={name="";hue=0;menu="New folder"}) {Text("+  New folder")}
-                        }
+                        Text("${shelves.size} folders · ${items.size} titles",color=muted,fontSize=13.sp)
                         if(search)FolderSearch(q,"Find a folder or title"){q=it}
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.SpaceBetween,
-                            verticalAlignment=Alignment.CenterVertically) {
-                            FolderChoice(if(layout=="One") "One column" else "Two columns",listOf("One column","Two columns")){layout=if(it=="One column")"One" else "Two"}
-                            FolderChoice(sort,listOf("Status order","Name A–Z","Name Z–A","Most titles","Recently updated")){sort=it}
-                        }
                     }
                 }
                 if(shown.isEmpty())item(span={GridItemSpan(maxLineSpan)}){Text("No folders found")}
-                items(shown.size,key={shown[it].id}) { i ->
+                items(shown.size,key={shown[it].id},contentType={"folder-cover"}) { i ->
                     val s=shown[i];val titles=grouped.getValue(s)
                     Column(Modifier.clickable {current=s.id;target=s.id}) {
                         StackedCover(s.name,artwork(s,titles),titles.size.toString(),MaterialTheme.colorScheme.surfaceVariant,stacked=false)
@@ -309,7 +294,9 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 }
             }
         } else key(folder.id) {
-            val titles=members(folder)
+            val titles=remember(items,folder) { members(folder) }
+            val genres=remember(titles) { listOf("All genres")+titles.flatMap{it.genres}.distinct().sorted() }
+            val folderCover=remember(folder,titles) { artwork(folder,titles) }
             var query by rememberSaveable {mutableStateOf("")}
             var type by rememberSaveable {mutableStateOf("All titles")}
             var genre by rememberSaveable {mutableStateOf("All genres")}
@@ -319,6 +306,14 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
             var controls by remember { mutableStateOf(false) }
             var searchTitles by rememberSaveable { mutableStateOf(false) }
             var shuffle by remember { mutableStateOf(0) }
+            val fractions = if (order == orders[7] && shuffle == 0) {
+                val playback by com.nuvio.app.features.watchprogress.WatchProgressRepository.uiState.collectAsStateWithLifecycle()
+                remember(playback.entries) {
+                    playback.entries.sortedBy { it.lastUpdatedEpochMs }.associate {
+                        libraryItemKey(it.parentMetaId,it.parentMetaType) to it.progressFraction
+                    }
+                }
+            } else emptyMap()
             val visible=remember(titles,query,type,genre,order,shuffle,fractions) {
                 val rows=titles.filter { it.name.contains(query,true) && (genre=="All genres"||genre in it.genres) &&
                     when(type){"Movies"->it.type=="movie";"Series"->it.type=="series";"Anime"->it.mediaCategory=="anime"||it.type=="anime"||it.genres.any{g->g.equals("Anime",true)};else->true} }
@@ -333,26 +328,26 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                     else->rows.sortedByDescending{it.savedAtEpochMs}
                 }
             }
-            LaunchedEffect(visible) { selected = selected.intersect(visible.map { it.ref() }.toSet()) }
+            LaunchedEffect(visible, selecting) { if (selecting) selected = selected.intersect(visible.map { it.ref() }.toSet()) }
             Row(verticalAlignment=Alignment.CenterVertically) {
-                TextButton(onClick=::exit){Text("‹  Library")}
-                Spacer(Modifier.weight(1f))
-                FolderIcon(Icons.Rounded.MoreVert,"Folder options"){menu="Folder options"}
+                FolderIcon(Icons.AutoMirrored.Rounded.ArrowBack,"Back to library",::exit)
+                Text(folder.name,Modifier.weight(1f),fontSize=24.sp,fontWeight=FontWeight.Bold,
+                    maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
+                FolderIcon(Icons.Rounded.MoreVert,"Folder options"){target=folder.id;menu="Folder options"}
             }
             LazyVerticalGrid(GridCells.Fixed(view.toIntOrNull()?.coerceIn(2,4)?:1), Modifier.weight(1f),
                 contentPadding=PaddingValues(bottom=if(selecting) 8.dp else bottom),
                 horizontalArrangement=Arrangement.spacedBy(10.dp), verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                        StackedCover(folder.name,artwork(folder,titles),titles.size.toString(),MaterialTheme.colorScheme.surfaceVariant,stacked=false)
-                        Text(folder.name, fontSize=26.sp, fontWeight=FontWeight.Bold, maxLines=titleLineLimit(), overflow=TextOverflow.Ellipsis)
+                        StackedCover(folder.name,folderCover,"",MaterialTheme.colorScheme.surfaceVariant,stacked=false)
                         Row(Modifier.horizontalScroll(rememberScrollState())){
                             FolderChoice(type,listOf("All titles","Movies","Series","Anime")){type=it}
-                            FolderChoice(genre,listOf("All genres")+titles.flatMap{it.genres}.distinct().sorted()){genre=it}
+                            FolderChoice(genre,genres){genre=it}
                         }
                         Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text("${visible.size} titles",Modifier.weight(1f),color=muted,fontSize=13.sp)
                             FolderChoice(order,orders){order=it;shuffle=0}
-                            Spacer(Modifier.weight(1f))
                             Box {
                                 FolderIcon(Icons.Rounded.MoreVert,"View and selection options"){controls=true}
                                 DropdownMenu(controls,{controls=false}) {
@@ -367,10 +362,9 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                             }
                         }
                         if(searchTitles) FolderSearch(query,"Search titles"){query=it}
-                        Text("${visible.size} titles",color=muted,fontSize=13.sp)
                     }
                 }
-                items(visible.size,key={visible[it].ref()}) { i ->
+                items(visible.size,key={visible[it].ref()},contentType={view}) { i ->
                     val t=visible[i]
                     TitleTile(t.name,t.poster?:t.rawPosterUrl,listOfNotNull(t.type,t.releaseInfo).joinToString(" · "),view=="List",t.ref() in selected,{
                         if(!selecting)open?.invoke(t)
@@ -388,6 +382,10 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
         val s=sheetFolder
         when(menu) {
             "Library settings"->{
+                TextButton(onClick={search=!search;if(!search)q="";dismiss()}){Text(if(search) "Hide search" else "Find a folder or title")}
+                FolderChoice(if(layout=="One") "One column" else "Two columns",listOf("One column","Two columns")){layout=if(it=="One column")"One" else "Two"}
+                FolderChoice(sort,listOf("Status order","Name A–Z","Name Z–A","Most titles","Recently updated")){sort=it}
+                HorizontalDivider()
                 SpaceSettings()
                 HorizontalDivider()
                 if(downloads!=null)TextButton(onClick={dismiss();downloads()}){Text("Downloads")}

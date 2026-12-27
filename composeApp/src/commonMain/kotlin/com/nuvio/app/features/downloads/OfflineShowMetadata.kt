@@ -3,6 +3,9 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaVideo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -135,6 +138,8 @@ internal object OfflineMetadataRepository {
     private val store = OfflineMetadataStore()
     private var downloads: List<DownloadItem> = emptyList()
     private var loaded = false
+    private val _revision = MutableStateFlow(0L)
+    val revision = _revision.asStateFlow()
 
     fun ensureLoaded() {
         if (loaded) return
@@ -144,6 +149,7 @@ internal object OfflineMetadataRepository {
                 json.decodeFromString<Map<String, StoredOfflineMeta>>(it)
             }.orEmpty()
         }.getOrDefault(emptyMap()))
+        _revision.update { it + 1 }
     }
 
     fun reload() {
@@ -155,6 +161,7 @@ internal object OfflineMetadataRepository {
         store.clear()
         downloads = emptyList()
         loaded = true
+        _revision.update { it + 1 }
     }
 
     operator fun get(showId: String): StoredOfflineMeta? {
@@ -214,7 +221,10 @@ internal object OfflineMetadataRepository {
         }
     }
 
-    private fun persist() = DownloadsStorage.saveOfflineMetadataPayload(json.encodeToString(store.snapshot()))
+    private fun persist() {
+        DownloadsStorage.saveOfflineMetadataPayload(json.encodeToString(store.snapshot()))
+        _revision.update { it + 1 }
+    }
 }
 
 /** Minimal episode details for a download whose show metadata doesn't list it. */

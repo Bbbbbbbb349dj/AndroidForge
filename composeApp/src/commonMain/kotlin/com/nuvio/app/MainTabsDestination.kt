@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -109,7 +110,7 @@ internal fun MainTabsDestination(
         val floatingBarOnTop = navBarStyleSetting != NavBarStyle.CLASSIC && navBarPosition == NavBarPosition.TOP
         // The backdrop source is only consumed by the custom floating bar, not native or CLASSIC navigation.
         val floatingBarVisible = tabsRouteActive && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC
-        val navBarBackdrop = if (floatingBarVisible) rememberNuvioBackdrop() else null
+        val navBarBackdrop = if (floatingBarVisible && navBarGlass.usesBackdrop && com.nuvio.app.core.ui.glass.isLiquidGlassSupported()) rememberNuvioBackdrop() else null
         val floatingNavigationItems = mainFloatingNavigationItems(
             highlightedTab = highlightedTab,
             showLiveTv = showLiveTvInNavigation,
@@ -183,10 +184,12 @@ internal fun MainTabsDestination(
                 }
 
                 if (floatingBarVisible) {
-                    when (navBarStyleSetting) {
-                        NavBarStyle.EXPANDED -> navBarScrollState.expand()
-                        NavBarStyle.COMPACT -> navBarScrollState.collapse()
-                        else -> {}
+                    LaunchedEffect(navBarStyleSetting, navBarScrollState) {
+                        when (navBarStyleSetting) {
+                            NavBarStyle.EXPANDED -> navBarScrollState.expand()
+                            NavBarStyle.COMPACT -> navBarScrollState.collapse()
+                            else -> {}
+                        }
                     }
                     MainFloatingNavigationBar(
                         modifier = Modifier.align(if (floatingBarOnTop) Alignment.TopCenter else Alignment.BottomCenter),

@@ -533,16 +533,24 @@ internal actual object LocalFolderVideosPlatform {
         if (queryTitle.length < 2) return null
         val cacheKey = "v372safe3::$mediaType::$keySlug::${queryYear ?: 0}"
         val cachedJson = prefs.getString(cacheKey, null)
-        if (cachedJson != null) {
-            if (cachedJson == "NONE") return null
-            return runCatching { parseCachedEntry(JSONObject(cachedJson)) }.getOrNull()
+        if (cachedJson != null && cachedJson != "NONE") {
+            runCatching { parseCachedEntry(JSONObject(cachedJson)) }.getOrNull()?.let { return it }
+        }
+        // Cache only completed, confidently negative searches for a short period.
+        // Network failures remain retryable; a manual correction still overrides artwork.
+        val missedAt = prefs.getLong("$cacheKey.miss", 0L)
+        if (System.currentTimeMillis() - missedAt in 0L until 15 * 60 * 1000L) return null
+        fun noConfidentMatch(): CachedCinemetaEntry? {
+            prefs.edit().putLong("$cacheKey.miss", System.currentTimeMillis()).apply()
+            return null
         }
 
         return runCatching {
             fun search(title: String): List<JSONObject> {
                 val encoded = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
-                val body = httpGetString("https://v3-cinemeta.strem.io/catalog/$mediaType/top/search=$encoded.json") ?: return emptyList()
-                val metas = JSONObject(body).optJSONArray("metas") ?: return emptyList()
+                val body = httpGetString("https://v3-cinemeta.strem.io/catalog/$mediaType/top/search=$encoded.json")
+                    ?: error("Cinemeta search unavailable")
+                val metas = JSONObject(body).optJSONArray("metas") ?: error("Cinemeta search missing metas")
                 return (0 until metas.length()).mapNotNull { metas.optJSONObject(it) }
             }
             fun candidates(objects: List<JSONObject>) = objects.map { obj ->
@@ -554,12 +562,12 @@ internal actual object LocalFolderVideosPlatform {
             val initial = candidates(objects)
             val match = chooseLocalMatch(queryTitle, queryYear, mediaType, initial) ?: run {
                 // Preserve a legitimate numeric title. Only try a release-year interpretation if the full name is absent.
-                if (queryYear != null || initial.any { normalizedLocalTitle(it.name) == normalizedLocalTitle(queryTitle) }) return@runCatching null
-                if (initial.any { normalizedLocalTitle(it.name) == normalizedLocalTitle(queryTitle) }) return@runCatching null
-                val hint = Regex("""^(.+?)\s+(19\d{2}|20\d{2})$""").matchEntire(queryTitle) ?: return@runCatching null
+                val normalizedQuery = normalizedLocalTitle(queryTitle)
+                if (queryYear != null || initial.any { normalizedLocalTitle(it.name) == normalizedQuery }) return@runCatching noConfidentMatch()
+                val hint = Regex("""^(.+?)\s+(19\d{2}|20\d{2})$""").matchEntire(queryTitle) ?: return@runCatching noConfidentMatch()
                 objects = (objects + search(hint.groupValues[1])).distinctBy { it.optString("id") }
                 chooseLocalMatch(hint.groupValues[1], hint.groupValues[2].toInt(), mediaType, candidates(objects))
-            } ?: return@runCatching null
+            } ?: return@runCatching noConfidentMatch()
             val chosen = objects.firstOrNull { it.optString("id") == match.id } ?: return@runCatching null
 
             val imdbId = chosen.optString("id").trim()
@@ -599,7 +607,7 @@ internal actual object LocalFolderVideosPlatform {
                 background = background,
                 episodes = episodeMap,
             )
-            prefs.edit().putString(cacheKey, serializeCachedEntry(entry).toString()).apply()
+            prefs.edit().remove("$cacheKey.miss").putString(cacheKey, serializeCachedEntry(entry).toString()).apply()
             entry
         }.getOrNull()
     }
