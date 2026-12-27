@@ -1,0 +1,1 @@
+Local Gradle wrapper could not download Gradle. GitHub release signer check failed. Run bash tests/run-local-media-regression.sh with kotlinc installed. See Actions for compile results. Device verification pending.

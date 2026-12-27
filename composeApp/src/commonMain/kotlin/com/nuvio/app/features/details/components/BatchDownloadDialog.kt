@@ -2,6 +2,9 @@ package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.BorderStroke
 import com.nuvio.app.core.ui.titleLineLimit
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
@@ -325,9 +328,7 @@ private fun EpisodeSelectionDialog(
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.size(42.dp).background(tokens.colors.surfaceCard, RoundedCornerShape(10.dp)), contentAlignment=Alignment.Center) {
-                                Text(episodeNumber.toString().padStart(2,'0'),style=MaterialTheme.typography.labelLarge,color=tokens.colors.textSecondary)
-                            }
+                            BatchPoster(episode.thumbnail ?: episode.seasonPoster ?: plan.meta.poster, episodeNumber)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 val episodeTitle = episode.title?.takeIf { it.isNotBlank() }
@@ -339,6 +340,7 @@ private fun EpisodeSelectionDialog(
                                     maxLines = titleLineLimit(),
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                BatchOverview(episode.overview)
                                 val tags = mutableListOf<String>()
                                 if (completed) tags.add(stringResource(Res.string.season_download_already_downloaded))
                                 else if (unavailable) tags.add(stringResource(Res.string.downloads_status_already_in_progress))
@@ -492,6 +494,7 @@ private fun SourceSelectionDialog(
                         item = item,
                         season = currentSeason,
                         defaultTitle = plan.meta.name,
+                        seriesPoster = plan.meta.poster,
                         activeFilter = plan.sourceFilter,
                         activeQuery = plan.searchQuery,
                         onChangeSource = { onOverrideClicked(item) },
@@ -677,6 +680,7 @@ private fun SourceOriginBadge(isCloudStream: Boolean) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EpisodeSourcePlanRow(
+    seriesPoster: String?,
     item: PlannedEpisodeItem,
     season: Int,
     defaultTitle: String,
@@ -695,8 +699,11 @@ private fun EpisodeSourcePlanRow(
         Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(NuvioTokens.Radius.md),
             color = tokens.colors.surfaceCard, border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BatchPoster(item.episode.thumbnail ?: item.episode.seasonPoster ?: seriesPoster, item.episode.episode)
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(displayText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BatchOverview(item.episode.overview)
                     val sourceText = when (item.status) {
                         EpisodePlanStatus.Ready -> item.streamCandidate?.streamLabel ?: "Choose a source"
                         EpisodePlanStatus.Loading -> if (item.isWaitingForScan) "Waiting for a scan slot…" else "Finding sources…"
@@ -1123,3 +1130,18 @@ private fun FindingSourceIndicator(compact: Boolean) {
 
 private fun streamSourceSummary(badge: String?, addon: String?, size: String?): String =
     listOfNotNull(badge, addon, size).joinToString(" • ")
+
+@Composable
+private fun BatchPoster(url: String?, number: Int?) {
+    Box(Modifier.width(56.dp).height(84.dp).clip(RoundedCornerShape(8.dp))
+        .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        if (url.isNullOrBlank()) Text(number?.toString().orEmpty())
+        else AsyncImage(url, null, Modifier.size(56.dp, 84.dp), contentScale = ContentScale.Crop)
+    }
+}
+
+@Composable
+private fun BatchOverview(text: String?) {
+    if (!text.isNullOrBlank()) Text(text, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.nuvio.colors.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+}

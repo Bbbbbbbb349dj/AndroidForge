@@ -1,0 +1,1 @@
+1.70 (372) candidate. Local media identity and corrections, queue layout, appearance preferences, Library covers, list summaries, batch artwork, active VLC track, source language controls, StreamBoost compatibility guard and anime pairing.

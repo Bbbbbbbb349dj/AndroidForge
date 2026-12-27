@@ -1,0 +1,1 @@
+Continue on nuvio-170-rc. Check Actions for the latest source commit. Fix compiler errors first. Follow REQUIREMENTS.md in this directory. Preserve the pinned Player330 signing identity. A separate debug application cannot test upgrade migrations. Never uninstall the original.
