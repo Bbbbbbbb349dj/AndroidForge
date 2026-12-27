@@ -1,8 +1,6 @@
 name: Player330 build372 Enhanced ARM64
 on:
-  push:
-    branches: [nuvio-170-rc]
-    paths: [gradle.properties, 'androidApp/**', 'composeApp/src/**', .github/workflows/player330-372.yml]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
