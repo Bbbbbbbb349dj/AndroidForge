@@ -39,10 +39,7 @@ fun HomePosterCard(
         fallbackImageUrl = fallbackImageUrl,
         posterCardStyle = posterCardStyle,
         shape = if (isLandscapeMode) NuvioPosterShape.Landscape else item.posterShape.toNuvioPosterShape(),
-        detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else listOfNotNull(
-            item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
-            when (item.type.lowercase()) { "movie" -> "Movie"; "series" -> "Series"; "anime" -> "Anime"; else -> item.type.takeIf { it.isNotBlank() } },
-        ).joinToString(" · "),
+        detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) }?.takeIf { it.isNotBlank() },
         showTitleBelow = !posterCardStyle.hideLabelsEnabled,
         bottomLeftLogoUrl = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank()) item.logo else null,
         bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,

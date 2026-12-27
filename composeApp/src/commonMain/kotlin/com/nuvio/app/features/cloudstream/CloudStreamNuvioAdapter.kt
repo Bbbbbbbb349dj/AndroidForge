@@ -110,7 +110,7 @@ fun CloudStreamPlaybackSource.toStreamItem(
         url = parsedUrl.url,
         sourceName = name,
         addonName = providerName,
-        addonId = "cloudstream:${sha256Hex(providerId.encodeToByteArray()).take(16)}",
+        addonId = com.nuvio.app.features.streams.cloudStreamAddonId(providerId),
         streamType = when {
             isHls -> "hls"
             isDash -> "dash"
@@ -198,8 +198,8 @@ internal fun cloudStreamRequestHeaders(
         requestHeaders.keys.firstOrNull { it.equals(name, ignoreCase = true) }?.let(requestHeaders::remove)
         requestHeaders[name] = value
     }
+    referer?.takeIf { it.isNotBlank() }?.let { addHeader("Referer", it) }
     inlineHeaders.forEach { (key, value) -> addHeader(key, value) }
     explicitHeaders.forEach { (key, value) -> addHeader(key, value) }
-    referer?.takeIf { it.isNotBlank() }?.let { addHeader("Referer", it) }
     return requestHeaders
 }

@@ -24,7 +24,17 @@ fun Requests.initClient(context: Context) {
     this.baseClient = buildDefaultClient(context)
 }
 
-fun buildDefaultClient(context: Context): OkHttpClient {
+// Keep the two JVM signatures/default-argument bridges used by upstream plugins.
+// The host deliberately maintains normal certificate validation.
+@Suppress("UNUSED_PARAMETER")
+fun Requests.initClient(context: Context, ignoreSSL: Boolean = false) {
+    this.baseClient = buildDefaultClient(context, ignoreSSL)
+}
+
+fun buildDefaultClient(context: Context): OkHttpClient = buildDefaultClient(context, false)
+
+@Suppress("UNUSED_PARAMETER")
+fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClient {
     // Match CloudStream's Android networking setup. Conscrypt is important for
     // modern TLS interoperability on Android and is installed before OkHttp
     // creates connections.

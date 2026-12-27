@@ -3,6 +3,7 @@ package com.nuvio.app.features.streams
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.cloudstream.CLOUDSTREAM_ROUTE_TIMEOUT_MS
 import com.nuvio.app.features.cloudstream.CloudStreamLiveLinkHub
 import com.nuvio.app.features.cloudstream.CloudStreamLoadItem
 import com.nuvio.app.features.cloudstream.CloudStreamEpisode
@@ -175,16 +176,21 @@ internal fun cloudStreamProviderGroupsForRequest(
 }
 
 private val hlsVariantCacheMutex = Mutex()
-private val hlsVariantCache = LinkedHashMap<String, List<StreamItem>>()
-private val hlsExpandInFlight = HashSet<String>()
+private val hlsVariantCache = LinkedHashMap<CloudStreamHlsCacheKey, List<StreamItem>>()
+private val hlsExpandInFlight = HashSet<CloudStreamHlsCacheKey>()
 private val hlsExpandSemaphore = Semaphore(10)
 
-private fun hlsCacheKeyForStream(stream: StreamItem): String? {
+internal fun cloudStreamHeaderIdentity(stream: StreamItem): Map<String, String> =
+    stream.behaviorHints.proxyHeaders?.request.orEmpty().mapKeys { it.key.lowercase() }
+
+private data class CloudStreamHlsCacheKey(val addonId: String, val source: String, val label: String, val url: String, val headers: Map<String, String>)
+
+private fun hlsCacheKeyForStream(stream: StreamItem): CloudStreamHlsCacheKey? {
     val sourceUrl = stream.playableDirectUrl?.takeIf { it.isNotBlank() } ?: return null
     val normalizedType = normalizeStreamType(stream.streamType)
     val shouldInspect = normalizedType == "hls" || sourceUrl.contains(".m3u8", ignoreCase = true)
     if (!shouldInspect) return null
-    return "${stream.addonId}::${stream.sourceName.orEmpty()}::${stream.streamLabel}::$sourceUrl"
+    return CloudStreamHlsCacheKey(stream.addonId, stream.sourceName.orEmpty(), stream.streamLabel, sourceUrl, cloudStreamHeaderIdentity(stream))
 }
 
 private fun deduplicateCloudStreamItems(items: List<StreamItem>): List<StreamItem> =
@@ -194,6 +200,7 @@ private fun deduplicateCloudStreamItems(items: List<StreamItem>): List<StreamIte
             stream.sourceName.orEmpty(),
             stream.streamLabel,
             stream.playableDirectUrl.orEmpty(),
+            cloudStreamHeaderIdentity(stream),
         )
     }
 
@@ -203,7 +210,7 @@ internal fun fastCloudStreamSourcesToStreamItems(
     sources: List<CloudStreamPlaybackSource>,
 ): List<StreamItem> {
     if (sources.isEmpty()) return emptyList()
-    val cachedSnapshot: Map<String, List<StreamItem>> = if (hlsVariantCacheMutex.tryLock()) {
+    val cachedSnapshot: Map<CloudStreamHlsCacheKey, List<StreamItem>> = if (hlsVariantCacheMutex.tryLock()) {
         try { HashMap(hlsVariantCache) } finally { hlsVariantCacheMutex.unlock() }
     } else {
         emptyMap()
@@ -214,7 +221,12 @@ internal fun fastCloudStreamSourcesToStreamItems(
             providerName = providerName,
         )
         val key = hlsCacheKeyForStream(base)
-        if (key != null) cachedSnapshot[key] ?: listOf(base) else listOf(base)
+        if (key != null) {
+            // The adaptive master is still selectable; variants may omit alternate audio.
+            listOf(base) + cachedSnapshot[key].orEmpty().filter { it.url != base.url }.map {
+                it.copy(externalSubtitles = base.externalSubtitles, behaviorHints = base.behaviorHints)
+            }
+        } else listOf(base)
     }
     return deduplicateCloudStreamItems(mapped)
 }
@@ -316,7 +328,7 @@ internal suspend fun loadCloudStreamRouteProgressive(
         }
         scheduleBackgroundHlsExpansion(providerId, providerName, sources) {
             if (onProgress != null) {
-                val latest = CloudStreamLiveLinkHub.snapshot(providerId, linkData)?.sources ?: sources
+                val latest = CloudStreamLiveLinkHub.snapshot(providerId, linkData)?.sources ?: return@scheduleBackgroundHlsExpansion
                 val updated = fastCloudStreamSourcesToStreamItems(providerId, providerName, latest)
                 if (updated.isNotEmpty()) {
                     onProgress.invoke(updated)
@@ -512,29 +524,13 @@ internal suspend fun cloudStreamSourcesToStreamItems(
     providerName: String,
     sources: List<CloudStreamPlaybackSource>,
 ): List<StreamItem> = coroutineScope {
-    sources
-        .map { source ->
-            source.toStreamItem(
-                providerId = providerId,
-                providerName = providerName,
-            )
+    deduplicateCloudStreamItems(sources.map { source ->
+        source.toStreamItem(providerId = providerId, providerName = providerName)
+    }.map { stream ->
+        async {
+            listOf(stream) + withTimeoutOrNull(4_000L) { stream.expandCloudStreamHlsVariants() }.orEmpty()
         }
-        .map { stream ->
-            async {
-                withTimeoutOrNull(4_000L) { stream.expandCloudStreamHlsVariants() }
-                    ?: listOf(stream)
-            }
-        }
-        .awaitAll()
-        .flatten()
-        .distinctBy { stream ->
-            listOf(
-                stream.addonId,
-                stream.sourceName.orEmpty(),
-                stream.streamLabel,
-                stream.playableDirectUrl.orEmpty(),
-            )
-        }
+    }.awaitAll().flatten())
 }
 
 private suspend fun StreamItem.expandCloudStreamHlsVariants(): List<StreamItem> {
@@ -681,7 +677,7 @@ internal suspend fun <T> runCatchingUnlessCancelled(block: suspend () -> T): Res
 // CloudStream providers own stage-specific timeout hints. The host timeout only
 // prevents a permanently stuck provider; it must leave enough room for the
 // callback-based loadLinks contract, whose upstream default is measured in minutes.
-private const val CLOUDSTREAM_PROVIDER_STREAM_TIMEOUT_MS = 85_000L
+private const val CLOUDSTREAM_PROVIDER_STREAM_TIMEOUT_MS = CLOUDSTREAM_ROUTE_TIMEOUT_MS
 private const val CLOUDSTREAM_SEARCH_CANDIDATE_LIMIT = 6
 
 internal fun PluginRuntimeResult.toStreamItem(

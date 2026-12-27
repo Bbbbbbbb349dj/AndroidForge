@@ -17,7 +17,7 @@ internal data class CloudStreamLiveSnapshot(
     val revision: Long,
     val capturedMark: TimeSource.Monotonic.ValueTimeMark = TimeSource.Monotonic.markNow(),
 ) {
-    fun isFresh(maxAgeMs: Long = 600_000L): Boolean =
+    fun isFresh(maxAgeMs: Long = CLOUDSTREAM_LINK_CACHE_TTL_MS): Boolean =
         capturedMark.elapsedNow().inWholeMilliseconds <= maxAgeMs
 }
 

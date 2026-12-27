@@ -197,8 +197,8 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
     }
 }
 
-@Composable internal fun FolderSearch(query: String, hint: String, change: (String) -> Unit) {
-    OutlinedTextField(query, change, Modifier.fillMaxWidth(), placeholder = { Text(hint) }, singleLine = true,
+@Composable internal fun FolderSearch(query: String, hint: String, modifier: Modifier = Modifier, change: (String) -> Unit) {
+    OutlinedTextField(query, change, modifier.fillMaxWidth(), placeholder = { Text(hint) }, singleLine = true,
         leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(16.dp),
         trailingIcon = { if (query.isNotEmpty()) FolderIcon(Icons.Rounded.Close, "Clear") { change("") } })
 }
@@ -283,7 +283,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
     var hue by remember { mutableStateOf(0) }
     var search by rememberSaveable { mutableStateOf(false) }
     var q by rememberSaveable { mutableStateOf("") }
-    var layout by browseOption("library.folderLayout","One")
+    var layout by browseOption("library.folderLayout","Two")
     var sort by browseOption("library.folderOrder","Status order")
     var selected by remember(current) { mutableStateOf(setOf<String>()) }
     var selecting by remember(current) { mutableStateOf(false) }
@@ -369,10 +369,10 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
             var genre by rememberSaveable {mutableStateOf("All genres")}
             var order by browseOption("order.${folder.id}",orders.first())
             var storedView by browseOption("view.${folder.id}","3")
-            val view = if (storedView in listOf("List","2","3","4")) storedView else "4"
+            val view = if (storedView in listOf("List","2","3","4")) storedView else "3"
             var showLayout by remember { mutableStateOf(false) }
             var showManage by remember { mutableStateOf(false) }
-            var searchTitles by rememberSaveable { mutableStateOf(false) }
+            var showFilters by remember { mutableStateOf(false) }
             var shuffle by remember { mutableStateOf(0) }
             val fractions = if (order == orders[7] && shuffle == 0) {
                 val playback by com.nuvio.app.features.watchprogress.WatchProgressRepository.uiState.collectAsStateWithLifecycle()
@@ -403,39 +403,48 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                     maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
                 FolderIcon(Icons.Rounded.Edit,"Manage folder"){target=folder.id;showManage=true}
             }
+            Row(Modifier.fillMaxWidth().padding(vertical=8.dp), verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                FolderSearch(query,"Search titles",Modifier.weight(1f)){query=it}
+                FolderIcon(Icons.Rounded.Tune,"Filter titles"){showFilters=true}
+                FolderIcon(Icons.Rounded.Shuffle,"Shuffle titles"){shuffle=if(shuffle==Int.MAX_VALUE)1 else shuffle+1}
+            }
+            if (type!="All titles" || genre!="All genres") {
+                Text(listOf(type,genre).filter{it!="All titles"&&it!="All genres"}.joinToString(" · "),
+                    Modifier.padding(bottom=8.dp),fontSize=13.sp)
+            }
             LazyVerticalGrid(GridCells.Fixed(view.toIntOrNull()?.coerceIn(2,4)?:1), Modifier.weight(1f),
                 contentPadding=PaddingValues(bottom=if(selecting) 8.dp else bottom),
                 horizontalArrangement=Arrangement.spacedBy(10.dp), verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         StackedCover(folder.name,folderCover,"",shelfCoverTint(folder.color),stacked=false)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BrowseFilterPill(type,listOf("All titles","Movies","Series","Anime"), Modifier.weight(1f)){type=it}
-                            BrowseFilterPill(genre,genres, Modifier.weight(1f), if (genre == "All genres") "Genre" else genre){genre=it}
-                        }
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Text("${visible.size} titles",Modifier.weight(1f),color=muted,fontSize=13.sp)
                             FolderChoice(order,orders){order=it;shuffle=0}
                             FolderIcon(Icons.Rounded.GridView,"Change layout"){showLayout=true}
                         }
-                        if(searchTitles) FolderSearch(query,"Search titles"){query=it}
                     }
                 }
                 items(visible.size,key={visible[it].ref()},contentType={view}) { i ->
                     val t=visible[i]
-                    TitleTile(t.name,t.poster?:t.rawPosterUrl,listOfNotNull(t.type,t.releaseInfo).joinToString(" · "),view=="List",t.ref() in selected,{
+                    TitleTile(t.name,t.poster?:t.rawPosterUrl,t.releaseInfo.orEmpty(),view=="List",t.ref() in selected,{
                         if(!selecting)open?.invoke(t)
                         else selected=if(t.ref() in selected)selected-t.ref() else selected+t.ref()
                     },{edit?.invoke(t,LibrarySection(folder.id,folder.name,titles))},t.description)
                 }
+            }
+            if(showFilters) FolderSheet("Filter titles",{showFilters=false}) {
+                BrowseFilterPill(type,listOf("All titles","Movies","Series","Anime"),Modifier.fillMaxWidth()){type=it}
+                BrowseFilterPill(genre,genres,Modifier.fillMaxWidth(),if(genre=="All genres") "Genre" else genre){genre=it}
+                TextButton(onClick={type="All titles";genre="All genres";showFilters=false}){Text("Clear filters")}
+                Button(onClick={showFilters=false},modifier=Modifier.fillMaxWidth()){Text("Done")}
             }
             if(showLayout) FolderSheet("Display layout",{showLayout=false}) {
                 BrowseLayoutChoices(view) { storedView=it;showLayout=false }
             }
             if(showManage) FolderSheet("Manage folder",{showManage=false}) {
                 TextButton(onClick={showManage=false;menu="Edit folder"}){Text("Edit folder details")}
-                TextButton(onClick={searchTitles=!searchTitles;if(!searchTitles)query="";showManage=false}){Text(if(searchTitles) "Hide search" else "Search titles")}
-                TextButton(onClick={shuffle=if(shuffle==Int.MAX_VALUE)1 else shuffle+1;showManage=false}){Text("Shuffle titles")}
                 TextButton(onClick={selecting=!selecting;selected=emptySet();showManage=false}){Text(if(selecting) "Done selecting" else "Select titles")}
                 TextButton(onClick={selected=emptySet();menu="Add titles";showManage=false}){Text("Add titles")}
             }

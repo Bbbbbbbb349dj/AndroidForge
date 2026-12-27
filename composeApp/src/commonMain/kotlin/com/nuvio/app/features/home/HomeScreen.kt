@@ -1255,10 +1255,24 @@ fun HomeScreen(
 
 
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                if (onSearchClick != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                            .height(48.dp).clip(RoundedCornerShape(24.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable(onClick = onSearchClick).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onSurface)
+                        Text("Search movies and series", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
             NuvioScreen(
-                modifier = Modifier.fillMaxSize().then(heroStretchModifier),
+                modifier = Modifier.weight(1f).then(heroStretchModifier),
                 horizontalPadding = 0.dp,
-                topPadding = null,
+                topPadding = 0.dp,
                 listState = homeListState,
                 autoHidesNativeTabBar = true,
             ) {
@@ -1733,30 +1747,6 @@ fun HomeScreen(
             }
         }
 
-        if (onSearchClick != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 10.dp, end = 16.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.84f))
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape)
-                        .clickable(onClick = onSearchClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Search movies, series, and extensions",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
-            }
         }
 
         val hasDiscoveryProviders = runnableCloudStreamProviders.isNotEmpty()

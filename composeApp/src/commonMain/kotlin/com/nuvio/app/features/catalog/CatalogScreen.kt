@@ -320,9 +320,8 @@ internal fun CatalogPosterTile(
         if (!hideLabels || list) {
             Text(item.name, fontSize = if (list) 16.sp else 12.sp, fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
-            val kind = when (item.type.lowercase()) { "movie" -> "Movie"; "series" -> "Series"; "anime" -> "Anime"; else -> item.type }
-            val details = listOfNotNull(item.releaseInfo?.let { formatReleaseDateForDisplay(it) }, kind.takeIf { it.isNotBlank() })
-            if (details.isNotEmpty()) Text(details.joinToString(" · "), fontSize = 12.sp,
+            val details = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }.orEmpty()
+            if (details.isNotBlank()) Text(details, fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (list && !item.description.isNullOrBlank()) Text(item.description, Modifier.padding(top = 4.dp),
                 fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,

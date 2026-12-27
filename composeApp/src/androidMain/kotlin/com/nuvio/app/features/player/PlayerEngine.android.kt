@@ -314,9 +314,10 @@ actual fun PlatformPlayerSurface(
                 initialPositionMs = preparedPosition ?: initialPositionMs, initialPositionRequestKey = initialPositionRequestKey,
                 resizeMode = resizeMode, onInitialPositionHandled = onInitialPositionHandled,
                 onControllerReady = preparationController, onSnapshot = preparationOnSnapshot, onError = { message ->
-                    if (message != null && preparationActiveController?.playbackEngine != AndroidPlaybackEngine.VLC &&
+                    if (message != null && activeEngine == ResolvedAndroidPlaybackEngine.VLC &&
                         !engineAutoEscalated && playerSettings.autoSwitchPlaybackEngineOnError) {
                         engineAutoEscalated = true
+                        preparationSnapshot.positionMs.takeIf { it > 0 }?.let { preparedPosition = it }
                         activeEngine = ResolvedAndroidPlaybackEngine.ExoPlayer
                         surfaceOnError(null)
                     } else surfaceOnError(message)

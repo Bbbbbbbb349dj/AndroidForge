@@ -307,11 +307,6 @@ private fun OriginalDetailHero(
                             Text(meta.name, style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            val metadata = listOfNotNull(meta.releaseInfo, meta.runtime, meta.ageRating,
-                                meta.imdbRating?.let { "IMDb $it" }).filter { it.isNotBlank() }
-                            if (metadata.isNotEmpty()) Text(metadata.joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (meta.genres.isNotEmpty()) Text(meta.genres.take(3).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, maxLines = 2,
                                 overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)

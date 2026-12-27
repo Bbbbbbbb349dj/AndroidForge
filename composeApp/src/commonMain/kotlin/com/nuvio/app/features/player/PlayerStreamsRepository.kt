@@ -73,7 +73,6 @@ object PlayerStreamsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val cloudStreamSemaphore = Semaphore(8)
-    private const val PLAYER_STREAM_PROVIDER_TIMEOUT_MS = 90_000L
 
     // source panel
     private val _sourceState = MutableStateFlow(StreamsUiState())
@@ -345,7 +344,7 @@ object PlayerStreamsRepository {
             val providerItem = CloudStreamRepository.uiState.value.plugins
                 .firstOrNull { it.metadata.id.value == cloudStreamRoute.providerId }
             val providerName = providerItem?.metadata?.name ?: "CloudStream"
-            val providerAddonId = "cloudstream:${cloudStreamRoute.providerId}"
+            val providerAddonId = com.nuvio.app.features.streams.cloudStreamAddonId(cloudStreamRoute.providerId)
             stateFlow.value = StreamsUiState(
                 groups = listOf(
                     AddonStreamGroup(
@@ -365,7 +364,6 @@ object PlayerStreamsRepository {
                         providerId = cloudStreamRoute.providerId,
                         providerName = providerName,
                         linkData = cloudStreamRoute.data,
-                        timeoutMs = PLAYER_STREAM_PROVIDER_TIMEOUT_MS,
                         forceRefresh = forceRefresh,
                         onProgress = { partialStreams ->
                             if (requestKeyHolder() != requestKey || partialStreams.isEmpty()) return@loadCloudStreamRouteProgressive

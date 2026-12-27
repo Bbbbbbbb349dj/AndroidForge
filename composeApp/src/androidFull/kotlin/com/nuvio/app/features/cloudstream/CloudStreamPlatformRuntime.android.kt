@@ -16,6 +16,7 @@ import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.cloudstream3.LiveSearchResponse
 import com.lagradost.cloudstream3.LiveStreamLoadResponse
 import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.MovieLoadResponse
@@ -420,8 +421,6 @@ internal actual object CloudStreamPlatformRuntime {
                 .getOrElse { err -> throw IllegalStateException("Native extension resources could not be loaded: ${item.metadata.internalName}", err) }
         }
 
-        val providersBefore = APIHolder.allProviders.toSet()
-        val extractorsBefore = extractorApis.toSet()
         val pluginData = PluginData(
             internalName = item.metadata.internalName,
             url = item.metadata.packageUrl,
@@ -435,13 +434,16 @@ internal actual object CloudStreamPlatformRuntime {
         try {
             log.i { "[CS-DYN] plugin-load-start id=" + item.metadata.id.value }
             RuntimeDiagnostics.recordLog("CloudStream plugin-load-start id=" + item.metadata.id.value)
-            if (instance is Plugin) {
-                instance.load(pluginHostContext)
-            } else {
-                instance.load()
+            val thread = Thread.currentThread()
+            val previousLoader = thread.contextClassLoader
+            try {
+                thread.contextClassLoader = loader
+                if (instance is Plugin) instance.load(pluginHostContext) else instance.load()
+            } finally {
+                thread.contextClassLoader = previousLoader
             }
             val providers = APIHolder.allProviders
-                .filter { it !in providersBefore || it.sourcePlugin == file.absolutePath }
+                .filter { it.sourcePlugin == file.absolutePath }
                 .distinct()
             RuntimeDiagnostics.recordLog(
                 "cs-provider-register plugin=" + item.metadata.id.value + " count=" + providers.size,
@@ -455,7 +457,7 @@ internal actual object CloudStreamPlatformRuntime {
             )
             if (!settingsOnly) providers.forEach(MainAPI::init)
             val registeredExtractors = extractorApis
-                .filter { it !in extractorsBefore || it.sourcePlugin == file.absolutePath }
+                .filter { it.sourcePlugin == file.absolutePath }
                 .distinct()
             log.i {
                 "Loaded ${item.metadata.internalName}: ${providers.size} provider(s), " +
@@ -475,16 +477,17 @@ internal actual object CloudStreamPlatformRuntime {
                 instance = instance,
                 providers = providers,
                 extractors = registeredExtractors,
-                provider = providers.takeIf { it.isNotEmpty() }
-                    ?.let { AndroidDexCloudStreamProvider(item.metadata.id.value, it) },
             )
         } catch (error: Throwable) {
             RuntimeDiagnostics.recordLog(
                 "CloudStream plugin-load-failure id=" + item.metadata.id.value + " error=" + error.message,
             )
             log.e(error) { "Failed to load ${item.metadata.internalName}" }
-            APIHolder.allProviders.removeAll { it !in providersBefore }
-            extractorApis.removeAll { it !in extractorsBefore }
+            APIHolder.allProviders.filter { it.sourcePlugin == file.absolutePath }.forEach { api ->
+                APIHolder.allProviders.remove(api)
+                APIHolder.removePluginMapping(api)
+            }
+            extractorApis.removeAll { it.sourcePlugin == file.absolutePath }
             PluginManager.unregister(file.absolutePath)
             throw error
         } finally {
@@ -646,7 +649,7 @@ internal actual object CloudStreamPlatformRuntime {
         )
     }
 
-    private const val DEFAULT_HTTP_TIMEOUT_SECONDS = 12L
+    private const val DEFAULT_HTTP_TIMEOUT_SECONDS = 60L
     private const val NATIVE_REPOSITORY_SYNC_ATTEMPTS = 16
     private const val NATIVE_REPOSITORY_SYNC_DELAY_MS = 500L
 
@@ -665,15 +668,26 @@ internal actual object CloudStreamPlatformRuntime {
         val instance: BasePlugin,
         val providers: List<MainAPI>,
         val extractors: List<com.lagradost.cloudstream3.utils.ExtractorApi>,
-        val provider: CloudStreamProvider?,
     ) {
+        private val initializedProviders = providers.toMutableSet()
+
+        // Bootstrap extensions can register APIs after load() returns. Re-read by
+        // sourcePlugin instead of permanently caching the initial empty list.
+        val provider: CloudStreamProvider?
+            @Synchronized get() {
+                if (settingsOnly) return null
+                val current = APIHolder.allProviders.filter { it.sourcePlugin == path }.distinct()
+                current.forEach { api -> if (initializedProviders.add(api)) api.init() }
+                return current.takeIf { it.isNotEmpty() }?.let { AndroidDexCloudStreamProvider(id, it) }
+            }
+
         fun unload() {
             runCatching { instance.beforeUnload() }
-            providers.forEach { api ->
+            APIHolder.allProviders.filter { it.sourcePlugin == path }.forEach { api ->
                 APIHolder.allProviders.remove(api)
                 APIHolder.removePluginMapping(api)
             }
-            extractorApis.removeAll(extractors.toSet())
+            extractorApis.removeAll { it.sourcePlugin == path }
             VideoClickActionHolder.allVideoClickActions.removeAll { it.sourcePlugin == path }
             PluginManager.unregister(path)
             (CommonActivity.activity as? com.nuvio.app.MainActivity)?.let { activity ->
@@ -881,11 +895,13 @@ private class AndroidDexCloudStreamProvider(
         val sources = mutableListOf<CloudStreamPlaybackSource>()
         var lastFailure: Exception? = null
         for ((variant, route) in variants) {
+            val previous = sources.toList()
+            fun tagged(items: List<CloudStreamPlaybackSource>) =
+                items.map { it.copy(name = it.name + " · " + variant) }
             try {
-                sources += loadSingleRoute(route).map { it.copy(name = it.name + " · " + variant) }
-                if (sources.isNotEmpty()) CloudStreamLiveLinkHub.publish(
-                    providerId = id, routeData = data, sources = sources.toList(), isComplete = false,
-                )
+                sources += tagged(loadSingleRoute(route) { partial ->
+                    CloudStreamLiveLinkHub.publish(id, data, previous + tagged(partial), false)
+                })
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -893,37 +909,47 @@ private class AndroidDexCloudStreamProvider(
             }
         }
         if (sources.isEmpty()) lastFailure?.let { throw it }
-        if (sources.isNotEmpty()) CloudStreamLiveLinkHub.publish(
-            providerId = id, routeData = data, sources = sources.toList(), isComplete = true,
-        )
+        if (sources.isNotEmpty()) CloudStreamLiveLinkHub.publish(id, data, sources.toList(), true)
         sources
     }
 
-    private suspend fun loadSingleRoute(data: String): List<CloudStreamPlaybackSource> = withContext(Dispatchers.IO) {
+    private suspend fun loadSingleRoute(
+        data: String,
+        onPartial: ((List<CloudStreamPlaybackSource>) -> Unit)? = null,
+    ): List<CloudStreamPlaybackSource> = withContext(Dispatchers.IO) {
         val route = decodeAndroidDexRoute(data)
+        require(route.data.isNotEmpty() && route.data != "[]" && route.data != "about:blank") {
+            "CloudStream provider supplied invalid playback data"
+        }
         val api = findProvider(route.providerClassName)
-        val subtitles = Collections.synchronizedList(mutableListOf<CloudStreamSubtitle>())
-        val links = Collections.synchronizedList(mutableListOf<ExtractorLink>())
+        val callbackLock = Any()
+        val subtitles = mutableListOf<CloudStreamSubtitle>()
+        val links = mutableListOf<ExtractorLink>()
+        var acceptingCallbacks = true
+        var failure: Throwable? = null
 
+        // Call only under callbackLock, so an older snapshot can never replace a
+        // newer one when several extractor coroutines finish at the same time.
         fun snapshotSources(): List<CloudStreamPlaybackSource> {
-            val subSnap = synchronized(subtitles) { subtitles.toList() }
-            val linkSnap = synchronized(links) { links.toList() }
-            if (linkSnap.isEmpty()) return emptyList()
-            return linkSnap.distinctBy { link ->
-                listOf(
-                    link.url,
-                    link.referer,
-                    link.quality.toString(),
-                    link.type.name,
-                    link.headers.toString(),
-                )
+            val subSnap = subtitles.distinct()
+            return links.distinctBy { link ->
+                listOf(link.url, link.referer, link.quality, link.type, link.headers)
             }.map { link ->
+                val parsed = parseCloudStreamPlaybackUrl(link.url)
+                val headers = cloudStreamRequestHeaders(parsed.headers, link.headers, link.referer)
+                // CS3IPlayer defaults to the runtime's USER_AGENT, not Nuvio's
+                // unrelated mobile browser UA; explicit extension headers win.
+                val mediaHeaders = if (headers.keys.any { it.equals("User-Agent", true) }) {
+                    headers
+                } else {
+                    headers + ("User-Agent" to USER_AGENT)
+                }
                 CloudStreamPlaybackSource(
                     name = link.name.ifBlank { link.source },
                     url = link.url,
                     quality = link.quality.takeIf { it > 0 },
                     referer = link.referer.takeIf(String::isNotBlank),
-                    headers = link.headers,
+                    headers = mediaHeaders,
                     subtitles = subSnap,
                     isHls = link.type == ExtractorLinkType.M3U8,
                     isDash = link.type == ExtractorLinkType.DASH,
@@ -931,89 +957,71 @@ private class AndroidDexCloudStreamProvider(
             }
         }
 
-        val completed = withTimeoutOrNull(
-            stageTimeout(api.loadLinksTimeoutMs, DEFAULT_LINK_TIMEOUT_MS),
-        ) {
-            runCatching {
-                api.loadLinks(
-                    data = route.data,
-                    isCasting = false,
-                    subtitleCallback = { subtitle ->
-                        subtitles += CloudStreamSubtitle(
-                            url = subtitle.url,
-                            language = subtitle.langTag ?: subtitle.lang,
-                            name = subtitle.lang,
-                            headers = subtitle.headers.orEmpty(),
-                        )
-                        if (links.isNotEmpty()) {
-                            val partial = snapshotSources()
-                            if (partial.isNotEmpty()) {
-                                CloudStreamLiveLinkHub.publish(
-                                    providerId = id,
-                                    routeData = data,
-                                    sources = partial,
-                                    isComplete = false,
-                                )
+        fun publishPartial() {
+            val partial = snapshotSources()
+            if (partial.isNotEmpty()) {
+                CloudStreamLiveLinkHub.publish(id, data, partial, false)
+                onPartial?.invoke(partial)
+            }
+        }
+
+        val completed = try {
+            withTimeoutOrNull(cloudStreamStageTimeout(api.loadLinksTimeoutMs)) {
+                try {
+                    api.loadLinks(
+                        data = route.data,
+                        isCasting = false,
+                        subtitleCallback = { subtitle ->
+                            synchronized(callbackLock) {
+                                if (acceptingCallbacks && subtitle.url.isNotBlank()) {
+                                    subtitles += CloudStreamSubtitle(
+                                        url = subtitle.url,
+                                        language = subtitle.langTag ?: subtitle.lang,
+                                        name = subtitle.lang,
+                                        headers = subtitle.headers.orEmpty(),
+                                    )
+                                    publishPartial()
+                                }
                             }
-                        }
-                    },
-                    callback = { link ->
-                        CloudStreamExtractedLinkStore.put(link)
-                        links.add(link)
-                        val partial = snapshotSources()
-                        if (partial.isNotEmpty()) {
-                            CloudStreamLiveLinkHub.publish(
-                                providerId = id,
-                                routeData = data,
-                                sources = partial,
-                                isComplete = false,
-                            )
-                        }
-                    },
-                )
-            }.onFailure { error ->
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                log.w(error) {
-                    "CloudStream loadLinks threw provider=${api.name} " +
-                        "links=${links.size} error=${error.javaClass.simpleName}: ${error.message}"
+                        },
+                        callback = { link ->
+                            synchronized(callbackLock) {
+                                if (acceptingCallbacks && link.url.isNotBlank() &&
+                                    parseCloudStreamPlaybackUrl(link.url).url.isNotBlank()) {
+                                    CloudStreamExtractedLinkStore.put(link)
+                                    links += link
+                                    publishPartial()
+                                }
+                            }
+                        },
+                    )
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    // Do not turn linking/network exceptions into an unexplained empty result.
+                    failure = error
+                    log.w(error) { "CloudStream loadLinks failed provider=${api.name} type=${error.javaClass.simpleName}" }
+                    false
                 }
-            }.getOrDefault(false)
+            }
+        } finally {
+            synchronized(callbackLock) { acceptingCallbacks = false }
         }
 
-        val finalSources = snapshotSources()
-        if (finalSources.isNotEmpty()) {
-            CloudStreamLiveLinkHub.publish(
-                providerId = id,
-                routeData = data,
-                sources = finalSources,
-                isComplete = true,
-            )
-        }
-
+        val finalSources = synchronized(callbackLock) { snapshotSources() }
+        if (finalSources.isNotEmpty()) CloudStreamLiveLinkHub.publish(id, data, finalSources, true)
         RuntimeDiagnostics.recordLog(
-            "cs-load-links-result provider=${api.name} completed=${completed != null} " +
-                "returned=${completed ?: "timeout"} links=${finalSources.size} subtitles=${subtitles.size}",
+            "cs-load-links-result provider=${api.name} returned=${completed ?: "timeout"} " +
+                "links=${finalSources.size} subtitles=${subtitles.size} errorType=${failure?.javaClass?.simpleName.orEmpty()}",
         )
-
-        if (completed == null) {
-            log.w {
-                "CloudStream loadLinks timed out provider=${api.name} " +
-                    "links=${finalSources.size}; returning partial callbacks"
-            }
-        } else if (completed == false && finalSources.isEmpty()) {
-            log.w {
-                "CloudStream loadLinks returned false with no links provider=${api.name}"
-            }
+        if (finalSources.isEmpty()) {
+            val cause = failure
+            if (cause != null) throw IllegalStateException(
+                "CloudStream ${api.name}: ${cause.javaClass.simpleName} while extracting sources", cause,
+            )
+            error("CloudStream provider returned no playable links (provider=${api.name}, completed=${completed ?: "timeout"})")
         }
-
-        finalSources.also {
-            if (it.isEmpty()) {
-                error(
-                    "CloudStream provider returned no playable links " +
-                        "(provider=${api.name}, completed=${completed ?: "timeout"})",
-                )
-            }
-        }
+        finalSources
     }
 
     private fun findProvider(className: String): MainAPI =
@@ -1106,8 +1114,7 @@ private class AndroidDexCloudStreamProvider(
         private const val CLOUDSTREAM_API_CONCURRENCY = 8
         private const val DEFAULT_MAIN_PAGE_SECTION_TIMEOUT_MS = 15_000L
         private const val DEFAULT_DISCOVERY_TIMEOUT_MS = 14_000L
-        private const val DEFAULT_LOAD_TIMEOUT_MS = 45_000L
-        private const val DEFAULT_LINK_TIMEOUT_MS = 85_000L
+        private const val DEFAULT_LOAD_TIMEOUT_MS = CLOUDSTREAM_DEFAULT_STAGE_TIMEOUT_MS
         private const val LEGACY_RUNTIME_DEFAULT_LOAD_TIMEOUT_MS = 5_000L
         private const val MIN_PROVIDER_TIMEOUT_MS = 5_000L
         private const val MAX_LOAD_TIMEOUT_MS = 480_000L

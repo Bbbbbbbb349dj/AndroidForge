@@ -229,14 +229,7 @@ fun FolderDetailScreen(
     }
     if (showLayout) FolderSheet("Display layout", { showLayout = false }) {
         BrowseLayoutChoices(layout) { storedLayout = it; showLayout = false }
-        if (uiState.tabs.size > 1) {
-            Text("Collection section", style = MaterialTheme.typography.titleMedium)
-            uiState.tabs.forEachIndexed { index, tab ->
-                TextButton(onClick = { FolderDetailRepository.selectTab(index); showLayout = false }) {
-                    Text(tab.label + if (index == uiState.selectedTabIndex) " ✓" else "")
-                }
-            }
-        }
+
     }
 }
 
@@ -300,6 +293,16 @@ private fun TabbedGridContent(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        if (uiState.tabs.size > 1) {
+            ScrollableTabRow(selectedTabIndex = uiState.selectedTabIndex.coerceIn(0, uiState.tabs.lastIndex),
+                edgePadding = 16.dp, containerColor = MaterialTheme.colorScheme.background) {
+                uiState.tabs.forEachIndexed { index, tab ->
+                    Tab(selected = index == uiState.selectedTabIndex,
+                        onClick = { FolderDetailRepository.selectTab(index) },
+                        text = { Text(tab.label, maxLines = 1) })
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             BrowseFilterPill(type, listOf("All titles", "Movies", "Series", "Anime"), Modifier.weight(1f)) { type = it }

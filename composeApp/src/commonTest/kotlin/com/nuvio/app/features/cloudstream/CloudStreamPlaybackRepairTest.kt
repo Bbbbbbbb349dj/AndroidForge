@@ -21,7 +21,7 @@ class CloudStreamPlaybackRepairTest {
         assertEquals(1, headers.keys.count { it.equals("referer", true) })
         assertEquals(1, headers.keys.count { it.equals("user-agent", true) })
         assertEquals("new", headers.entries.single { it.key.equals("user-agent", true) }.value)
-        assertEquals("https://provider.example/final", headers["Referer"])
+        assertEquals("middle", headers["Referer"])
     }
 
     @Test fun ignoresHeaderInjectionAndDoesNotTurnSignatureTextIntoAManifestType() {
@@ -32,6 +32,18 @@ class CloudStreamPlaybackRepairTest {
         assertEquals("hls", stream("https://cdn.example/play?format=m3u8").streamType)
         assertEquals("dash", stream("https://cdn.example/play?mime=application%2Fdash%2Bxml").streamType)
         assertEquals("hls", stream("https://cdn.example/master.m3u8?sig=anything").streamType)
+    }
+
+    @Test fun providerGroupAndRowsUseSameIdentity() {
+        assertEquals(com.nuvio.app.features.streams.cloudStreamAddonId("provider"),
+            stream("https://cdn.example/play").addonId)
+    }
+
+    @Test fun distinctRequestHeadersPreserveSourcesWithSameUrl() {
+        val a = CloudStreamPlaybackSource(name = "CDN", url = "https://cdn.example/video", headers = mapOf("Cookie" to "a"))
+        val b = a.copy(headers = mapOf("cookie" to "b"))
+        val links = com.nuvio.app.features.streams.fastCloudStreamSourcesToStreamItems("provider", "Test", listOf(a, b))
+        assertEquals(2, links.size)
     }
 
     @Test fun hubPublishesChangedUrlsAndHeadersEvenWhenLinkCountStaysTheSame() {

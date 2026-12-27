@@ -126,21 +126,31 @@ fun DetailActionButtons(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (iconActionRow || !isTablet) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlayButton(
-                    playLabel = playLabel,
-                    playEnabled = playEnabled,
-                    playPainter = playPainter,
-                    playShape = playShape,
-                    buttonHeight = buttonHeight,
-                    isTablet = isTablet,
-                    onPlayClick = onPlayClick,
-                    onPlayLongClick = onPlayLongClick,
-                    modifier = Modifier.weight(1f),
-                )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (!isTablet) {
+                    Surface(shape = CircleShape,
+                        color = if (playEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (playEnabled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface) {
+                        Box(Modifier.size(60.dp).combinedClickable(enabled = playEnabled,
+                            onClick = onPlayClick, onLongClick = onPlayLongClick, role = Role.Button),
+                            contentAlignment = Alignment.Center) {
+                            Icon(playPainter, contentDescription = playLabel, modifier = Modifier.size(28.dp))
+                        }
+                    }
+                    Text(playLabel, Modifier.weight(1f).clickable(enabled=playEnabled,onClick=onPlayClick),
+                        style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                } else {
+                    PlayButton(
+                        playLabel = playLabel, playEnabled = playEnabled, playPainter = playPainter,
+                        playShape = playShape, buttonHeight = buttonHeight, isTablet = isTablet,
+                        onPlayClick = onPlayClick, onPlayLongClick = onPlayLongClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 if (onPlayLongClick != null) {
                     FilledTonalButton(onClick = onPlayLongClick, enabled = playEnabled,
-                        modifier = Modifier.height(buttonHeight), shape = playShape) {
+                        modifier = Modifier.height(buttonHeight), shape = CircleShape) {
                         Text("Sources")
                     }
                 }
@@ -150,6 +160,7 @@ fun DetailActionButtons(
                     actions = iconActions,
                     preferredSize = iconButtonSize,
                     preferredSpacing = if (isTablet) 20.dp else 12.dp,
+                    showLabels = !isTablet,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -611,6 +622,7 @@ private fun DetailIconActionRow(
     preferredSpacing: Dp,
     modifier: Modifier = Modifier,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    showLabels: Boolean = false,
 ) {
     if (actions.isEmpty()) {
         Spacer(modifier = modifier)
@@ -634,16 +646,18 @@ private fun DetailIconActionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             actions.forEach { action ->
-                DetailIconAction(
-                    label = action.label,
-                    icon = action.icon,
-                    drawable = action.drawable,
-                    active = action.isActive,
-                    progress = 1f,
-                    size = layout.size,
-                    onClick = action.onClick,
-                    onLongClick = action.onLongClick,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DetailIconAction(
+                        label = action.label, icon = action.icon, drawable = action.drawable,
+                        active = action.isActive, progress = 1f, size = layout.size,
+                        onClick = action.onClick, onLongClick = action.onLongClick,
+                    )
+                    if (showLabels) Text(action.label, Modifier.width(layout.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

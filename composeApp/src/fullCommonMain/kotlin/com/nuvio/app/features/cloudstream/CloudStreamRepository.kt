@@ -72,12 +72,11 @@ actual object CloudStreamRepository {
     private val loadResultCache = linkedMapOf<String, CachedCloudStreamLoadItem>()
     private val loadResultCacheMutex = Mutex()
     private const val LOAD_LINKS_CACHE_MAX_ENTRIES = 32
-    private const val LOAD_LINKS_CACHE_TTL_MS = 600_000L
+    private const val LOAD_LINKS_CACHE_TTL_MS = CLOUDSTREAM_LINK_CACHE_TTL_MS
     private const val LOAD_RESULT_CACHE_MAX_ENTRIES = 32
     private const val LOAD_RESULT_CACHE_TTL_MS = 900_000L
     private const val REPOSITORY_DISCOVERY_CONCURRENCY = 6
     private const val PROVIDER_REQUEST_CONCURRENCY = 8
-    private var playbackStopObserverStarted = false
     // A single slow/blocked extension must not hold the complete search open.
     private const val PROVIDER_SEARCH_TIMEOUT_MS = 28_000L
 
@@ -89,20 +88,8 @@ actual object CloudStreamRepository {
         initialized = true
         val restored = restoreState(profileId)
         _uiState.value = restored
-        if (!playbackStopObserverStarted) {
-            playbackStopObserverStarted = true
-            scope.launch {
-                var lastToken = CloudStreamLiveLinkHub.playbackStartedSignals.value
-                CloudStreamLiveLinkHub.playbackStartedSignals.collect { token ->
-                    if (token != lastToken) {
-                        lastToken = token
-                        if (!CloudStreamLiveLinkHub.isPlayerLoadingActive()) {
-                            cancelInFlightLoadLinksRequests()
-                        }
-                    }
-                }
-            }
-        }
+        // Starting any player is not a cancellation signal for all extension
+        // requests: callbacks may still supply alternative sources and subtitles.
         scope.launch {
             restored.plugins
                 .filter(CloudStreamPluginItem::isRunnable)
@@ -684,7 +671,9 @@ actual object CloudStreamRepository {
 
     actual suspend fun loadLinks(providerId: String, data: String): Result<List<CloudStreamPlaybackSource>> {
         initialize()
-        val requestKey = "$providerId|cs|$data"
+        val profile = currentProfileId
+        val generation = installGeneration.value
+        val requestKey = "$profile|$generation|${_uiState.value.registryRevision}|$providerId|cs|$data"
         val bypassCache = CloudStreamLiveLinkHub.consumeForceRefresh(providerId, data)
         if (bypassCache) {
             loadLinksCacheMutex.withLock { loadLinksCache.remove(requestKey) }
@@ -734,6 +723,7 @@ actual object CloudStreamRepository {
             }
         }
         return request.await().onSuccess { sources ->
+            if (generation != installGeneration.value || profile != currentProfileId || sources.isEmpty()) return@onSuccess
             loadLinksCacheMutex.withLock {
                 loadLinksCache[requestKey] = CachedCloudStreamLinks(
                     sources = sources,
@@ -1108,7 +1098,10 @@ actual object CloudStreamRepository {
                 ?: error("CloudStream provider adapter was not found")
             provider.block()
         }
-            .onFailure { log.w(it) { "CloudStream provider request failed id=$providerId" } }
+            .onFailure {
+                if (it is CancellationException) currentCoroutineContext().ensureActive()
+                log.w(it) { "CloudStream provider request failed id=$providerId" }
+            }
     }
 
     private suspend fun resolveCloudStreamRepositoryInput(rawUrl: String): String {

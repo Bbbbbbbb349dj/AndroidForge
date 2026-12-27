@@ -118,7 +118,7 @@ fun DetailMetaInfo(
     ) {
         val releaseLine = formatMetaReleaseLineForDetails(meta)
         val runtimeText = formatRuntimeForDisplay(meta.runtime)
-        val seasonCountLabel = remember(meta.type, meta.videos) {
+        val seasonCount = remember(meta.type, meta.videos) {
             val isSeriesLike = meta.type == "series" || meta.videos.any { it.season != null || it.episode != null }
             if (!isSeriesLike) {
                 null
@@ -128,10 +128,10 @@ fun DetailMetaInfo(
                     .distinct()
                     .size
                     .takeIf { it > 0 }
-                    ?.let { count -> runBlocking { getString(Res.string.details_total_seasons, count) } }
+
             }
         }
-        val totalEpisodesLabel = remember(meta.type, meta.videos) {
+        val totalEpisodes = remember(meta.type, meta.videos) {
             val isSeriesLike = meta.type == "series" || meta.videos.any { it.season != null || it.episode != null }
             if (!isSeriesLike) {
                 null
@@ -147,9 +147,11 @@ fun DetailMetaInfo(
                     .distinct()
                     .size
                     .takeIf { it > 0 }
-                    ?.let { count -> runBlocking { getString(Res.string.details_total_episodes, count) } }
+
             }
         }
+        val seasonCountLabel = seasonCount?.let { stringResource(Res.string.details_total_seasons, it) }
+        val totalEpisodesLabel = totalEpisodes?.let { stringResource(Res.string.details_total_episodes, it) }
         val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
         val hasMdbImdbRating = meta.externalRatings.any { it.source == PROVIDER_IMDB }
         val validImdbRating = meta.imdbRating
