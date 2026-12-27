@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,10 +73,11 @@ internal fun PlayerSidePanel(
     onDismiss: () -> Unit,
     width: Dp = 520.dp,
     modal: Boolean = true,
+    useGlass: Boolean = true,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    OriginalPlayerSidePanel(visible = visible, onDismiss = onDismiss, width = width, modal = modal, modifier = modifier, content = content)
+    OriginalPlayerSidePanel(visible = visible, onDismiss = onDismiss, width = width, modal = modal, useGlass = useGlass, modifier = modifier, content = content)
 }
 
 @Composable
@@ -84,6 +86,7 @@ internal fun OriginalPlayerSidePanel(
     onDismiss: () -> Unit,
     width: Dp = 520.dp,
     modal: Boolean = true,
+    useGlass: Boolean = true,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -130,20 +133,20 @@ internal fun OriginalPlayerSidePanel(
                     .width(resolvedWidth)
                     .fillMaxHeight()
                     .clip(shape)
-                    .ambientLiquidGlass(
+                    .then(if (useGlass) Modifier.ambientLiquidGlass(
                         shape = shape,
                         tint = tokens.colors.surfaceElevated.copy(alpha = tokens.colors.surfaceElevated.alpha * 0.72f),
                         fallback = tokens.colors.surfaceElevated,
                         blurRadius = 28.dp,
                         refractionHeight = 10.dp,
                         refractionAmount = 18.dp,
-                    )
+                    ) else Modifier.background(MaterialTheme.colorScheme.surface))
                     .clickable(
                         interactionSource = panelInteraction,
                         indication = null,
                         onClick = {},
                     )
-                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.End)),
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.End)),
                 content = content,
             )
         }

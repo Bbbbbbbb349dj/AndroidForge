@@ -95,6 +95,7 @@ fun PlayerEpisodesPanel(
 ) {
     PlayerSidePanel(
         visible = visible,
+        useGlass = false,
         onDismiss = onDismiss,
         modifier = modifier,
     ) {

@@ -56,6 +56,7 @@ fun PlayerSourcesPanel(
 
     PlayerSidePanel(
         visible = visible,
+        useGlass = false,
         onDismiss = onDismiss,
         modifier = modifier,
     ) {
