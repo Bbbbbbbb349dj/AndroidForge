@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
@@ -60,10 +61,12 @@ fun PlayerSourcesPanel(
         onDismiss = onDismiss,
         modifier = modifier,
     ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 500.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(if (compact) 8.dp else 20.dp),
         ) {
             PlayerPanelHeader(
                 title = stringResource(Res.string.compose_player_panel_sources),
@@ -74,6 +77,7 @@ fun PlayerSourcesPanel(
                 )
             }
 
+            if (!compact) {
             Spacer(Modifier.height(8.dp))
 
             Text(
@@ -106,13 +110,14 @@ fun PlayerSourcesPanel(
 
             Spacer(Modifier.height(8.dp))
 
+            }
             PlayerProviderFilterRow(
                 streamsUiState = streamsUiState,
                 onFilterSelected = onFilterSelected,
                 onRefresh = onReload,
             )
 
-            Spacer(Modifier.height(8.dp))
+            if (!compact) Spacer(Modifier.height(8.dp))
 
             val filtered = com.nuvio.app.features.streams.SourceAudioFilter(streamsUiState)
             PlayerStreamList(
@@ -122,6 +127,7 @@ fun PlayerSourcesPanel(
                 currentStream = currentStream,
                 currentLabel = stringResource(Res.string.compose_player_playing),
             )
+        }
         }
     }
 }

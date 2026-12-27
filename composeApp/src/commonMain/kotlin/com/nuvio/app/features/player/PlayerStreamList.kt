@@ -26,6 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.streams.LocalStreamSizeLabelFormat
+import com.nuvio.app.features.streams.PinTarget
+import com.nuvio.app.features.streams.PinnedStreamSourcesRepository
+import com.nuvio.app.features.streams.StreamSourcePinSheet
+import com.nuvio.app.features.streams.rememberPinnedStreamSourceIds
+import com.nuvio.app.features.streams.splitPinnedSources
 import com.nuvio.app.features.streams.SharedStream
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamCard
@@ -61,7 +66,15 @@ internal fun PlayerStreamList(
         StreamBadgeSettingsRepository.ensureLoaded()
         StreamBadgeSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val streams = remember(streamsUiState.groups, streamsUiState.selectedFilter) { streamsUiState.allStreams }
+    val pins by rememberPinnedStreamSourceIds()
+    var pin by remember { mutableStateOf<PinTarget?>(null) }
+    StreamSourcePinSheet(target = pin, onDismiss = { pin = null })
+    val streams = remember(streamsUiState.groups, streamsUiState.selectedFilter, pins) {
+        if (pins.isEmpty()) streamsUiState.allStreams else {
+            val ordered = splitPinnedSources(streamsUiState.filteredGroups, pins)
+            (ordered.pinnedGroups + ordered.remainingGroups).flatMap { it.streams }
+        }
+    }
     val visibleGroups = streamsUiState.filteredGroups
     val listState = rememberLazyListState()
     var userScrolledList by remember { mutableStateOf(false) }
@@ -118,7 +131,7 @@ internal fun PlayerStreamList(
             LaunchedEffect(currentStreamIndex) {
                 if (currentStreamIndex < 0 || scrolledToCurrent || userScrolledList) return@LaunchedEffect
                 scrolledToCurrent = true
-                listState.scrollToItem(currentStreamIndex)
+                listState.scrollToItem(currentStreamIndex + if (sharedStream == null) 0 else 1)
             }
             val formatStreamSize = rememberStreamSizeLabelFormat()
             CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
@@ -158,6 +171,10 @@ internal fun PlayerStreamList(
                         isCurrent = index == currentStreamIndex,
                         currentLabel = currentLabel,
                         onClick = { onStreamSelected(stream) },
+                        onLongClick = if (stream.addonId.startsWith("debrid:") || stream.addonId == "downloaded") null else ({
+                            pin = PinTarget(PinnedStreamSourcesRepository.sourceKeyFor(stream),
+                                stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName)
+                        }),
                     )
                 }
                 if (streamsUiState.isAnyLoading) {
