@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.platform.LocalDensity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
@@ -24,8 +28,13 @@ internal actual fun nuvioBottomNavigationBarInsets(): WindowInsets = WindowInset
 internal actual fun platformNativeBarButtonAnchor(): NativeBarButtonAnchor? = null
 
 @Composable
-internal actual fun platformPhysicalTopInset(): Dp =
-    WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+internal actual fun platformPhysicalTopInset(): Dp {
+    val composeInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+    val rootPixels = ViewCompat.getRootWindowInsets(LocalView.current)
+        ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout())?.top ?: 0
+    val rootInset = with(LocalDensity.current) { rootPixels.toDp() }
+    return maxOf(composeInset, rootInset)
+}
 
 @Composable
 internal actual fun ResizeForKeyboard() {

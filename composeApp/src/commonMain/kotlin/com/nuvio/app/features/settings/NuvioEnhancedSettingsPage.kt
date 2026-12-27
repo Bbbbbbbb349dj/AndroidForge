@@ -311,6 +311,14 @@ private fun NuvioEnhancedSettingsPageContent(
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
+                    title = "Separate CloudStream catalogs",
+                    description = "Open extension catalogs on their own screen from Home instead of appending them to Home.",
+                    checked = settings.cloudStreamCatalogSeparateScreen,
+                    isTablet = isTablet,
+                    onCheckedChange = NuvioEnhancedSettingsRepository::setCloudStreamCatalogSeparateScreen,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
                     title = "CloudStream Columns Grid Layout",
                     description = "Display CloudStream extension discovery catalogs in a multi-column poster grid instead of horizontal rows",
                     checked = settings.cloudStreamHomeLayout == CloudStreamHomeLayout.COLUMNS,

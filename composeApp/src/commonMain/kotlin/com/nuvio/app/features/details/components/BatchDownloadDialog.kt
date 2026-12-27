@@ -1,9 +1,11 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.BorderStroke
+import com.nuvio.app.core.ui.titleLineLimit
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -188,12 +190,8 @@ private fun EpisodeSelectionDialog(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(shape = RoundedCornerShape(16.dp), color = tokens.colors.accent.copy(alpha = 0.10f)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${plan.totalSelectedCount} episodes selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (!LocalBatchCompact.current) Text("Choose across seasons. Already saved or queued episodes are kept safe.", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
-                }
-            }
+            Text("${plan.totalSelectedCount} episodes selected",style=MaterialTheme.typography.bodyMedium,
+                fontWeight=FontWeight.SemiBold,color=tokens.colors.textPrimary)
             if (plan.availableSeasons.size > 1) {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -223,6 +221,16 @@ private fun EpisodeSelectionDialog(
             }
             val currentSeasonEpisodes = plan.episodesBySeason[plan.visibleSeason].orEmpty()
             val currentSeasonLabel = seasonLabel(plan.visibleSeason)
+            var episodeFilter by remember { mutableStateOf("All") }
+            var newestFirst by remember { mutableStateOf(false) }
+            val shownEpisodes=currentSeasonEpisodes.filter { episode ->
+                when(episodeFilter) {
+                    "Selected" -> episode.batchKey(plan.visibleSeason) in plan.selectedEpisodeKeys
+                    "Unwatched" -> !isEpisodeWatched(episode)
+                    "Available" -> !isUnavailable(episode,plan.visibleSeason)
+                    else -> true
+                }
+            }.let { if(newestFirst) it.reversed() else it }
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -236,10 +244,9 @@ private fun EpisodeSelectionDialog(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     SelectionTextButton(Res.string.downloads_select_unwatched) {
                         BatchDownloadCoordinator.selectUnwatchedForSeason(
@@ -276,6 +283,12 @@ private fun EpisodeSelectionDialog(
                 }
             }
 
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                listOf("All","Selected","Unwatched","Available").forEach { filter ->
+                    FilterChip(selected=episodeFilter==filter,onClick={episodeFilter=filter},label={Text(filter)})
+                }
+                TextButton(onClick={newestFirst=!newestFirst}) { Text(if(newestFirst) "Newest first" else "Episode order") }
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -283,7 +296,7 @@ private fun EpisodeSelectionDialog(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(
-                    items = currentSeasonEpisodes,
+                    items = shownEpisodes,
                     key = { it.batchKey(plan.visibleSeason) },
                 ) { episode ->
                     val episodeNumber = episode.episode ?: 0
@@ -300,10 +313,10 @@ private fun EpisodeSelectionDialog(
                                 BatchDownloadCoordinator.toggleEpisodeSelection(plan.visibleSeason, episodeNumber)
                             },
                         shape = RoundedCornerShape(NuvioTokens.Radius.md),
-                        color = if (isChecked) tokens.colors.accent.copy(alpha = 0.14f) else tokens.colors.surfaceCard,
+                        color = if (isChecked) tokens.colors.accent.copy(alpha = 0.10f) else tokens.colors.surfaceDialog,
                         border = BorderStroke(
                             width = 1.dp,
-                            color = if (isChecked) tokens.colors.accent.copy(alpha = 0.65f) else tokens.colors.borderSubtle,
+                            color = if (isChecked) tokens.colors.accent.copy(alpha = 0.65f) else androidx.compose.ui.graphics.Color.Transparent,
                         ),
                     ) {
                         Row(
@@ -312,14 +325,10 @@ private fun EpisodeSelectionDialog(
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(
-                                checked = if (unavailable) true else isChecked,
-                                enabled = !unavailable,
-                                onCheckedChange = {
-                                    BatchDownloadCoordinator.toggleEpisodeSelection(plan.visibleSeason, episodeNumber)
-                                },
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(Modifier.size(42.dp).background(tokens.colors.surfaceCard, RoundedCornerShape(10.dp)), contentAlignment=Alignment.Center) {
+                                Text(episodeNumber.toString().padStart(2,'0'),style=MaterialTheme.typography.labelLarge,color=tokens.colors.textSecondary)
+                            }
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 val episodeTitle = episode.title?.takeIf { it.isNotBlank() }
                                     ?: stringResource(Res.string.downloads_episode_fallback_title, episodeNumber)
@@ -327,8 +336,8 @@ private fun EpisodeSelectionDialog(
                                     text = localizedEpisodeLabel(plan.visibleSeason, episodeNumber, episodeTitle),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = if (unavailable) tokens.colors.textMuted else tokens.colors.textPrimary,
-                                    maxLines = Int.MAX_VALUE,
-                                    overflow = TextOverflow.Clip,
+                                    maxLines = titleLineLimit(),
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 val tags = mutableListOf<String>()
                                 if (completed) tags.add(stringResource(Res.string.season_download_already_downloaded))
@@ -342,6 +351,13 @@ private fun EpisodeSelectionDialog(
                                     )
                                 }
                             }
+                            Checkbox(
+                                checked = isChecked && !unavailable,
+                                enabled = !unavailable,
+                                onCheckedChange = {
+                                    BatchDownloadCoordinator.toggleEpisodeSelection(plan.visibleSeason, episodeNumber)
+                                },
+                            )
                         }
                     }
                 }
@@ -1011,8 +1027,8 @@ private fun StreamOverrideDialog(
                                     text = titleText,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     color = tokens.colors.textPrimary,
-                                    maxLines = Int.MAX_VALUE,
-                                    overflow = TextOverflow.Clip,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 val extraDesc = stream.description?.trim()?.takeIf {
                                     it.isNotBlank() && !titleText.contains(it, ignoreCase = true)

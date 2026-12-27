@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,7 +43,7 @@ internal fun BatchDownloadWorkspace(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(step.uppercase(), style = MaterialTheme.typography.labelSmall, color = tokens.colors.accent, fontWeight = FontWeight.Bold)
-                        Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close batch downloads") }
                 }
@@ -56,16 +58,6 @@ internal fun BatchDownloadWorkspace(
 @Composable
 internal fun BatchWorkspaceCounts(ready: Int, scanning: Int, waiting: Int, missing: Int) {
     val tokens = MaterialTheme.nuvio
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Ready" to ready, "Scanning" to scanning, "Waiting" to waiting, "Missing" to missing).forEach { (label, count) ->
-            Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = tokens.colors.surfaceCard,
-                border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(count.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                        color = if (label == "Missing" && count > 0) tokens.colors.danger else tokens.colors.accent)
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textSecondary, maxLines = 1)
-                }
-            }
-        }
-    }
+    Text("$ready ready  ·  $scanning scanning  ·  $waiting waiting  ·  $missing missing",
+        style=MaterialTheme.typography.bodyMedium,color=tokens.colors.textPrimary)
 }

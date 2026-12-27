@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.platformPhysicalTopInset
+
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
@@ -726,7 +728,7 @@ private fun MobileSettingsScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
             listState = listState,
             autoHidesNativeTabBar = true,
-            topPadding = if (page == SettingsPage.Profile) 0.dp else null,
+            topPadding = if (profileDrawsOwnChrome) platformPhysicalTopInset() else if (page == SettingsPage.Profile) 0.dp else null,
         ) {
             if (profileDrawsOwnChrome) {
             } else if (showInternalHeader) {

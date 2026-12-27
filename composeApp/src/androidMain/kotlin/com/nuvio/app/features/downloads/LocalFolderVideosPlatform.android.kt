@@ -410,8 +410,8 @@ internal actual object LocalFolderVideosPlatform {
                 seasonNumber = parsed.seasonNumber,
                 episodeNumber = parsed.episodeNumber,
                 episodeTitle = parsed.episodeTitle,
-                posterUrl = stemPosterUri ?: folderPosterUri,
-                backgroundUrl = folderBackdropUri,
+                posterUrl = stemPosterUri,
+                backgroundUrl = null,
                 episodeThumbnailUrl = stemPosterUri,
                 sidecarSubtitles = sidecars,
             )
@@ -449,9 +449,13 @@ internal actual object LocalFolderVideosPlatform {
         val prefs = ctx.getSharedPreferences(META_CACHE_PREFS, Context.MODE_PRIVATE)
         val gate = Semaphore(4)
 
-        val managed = DownloadsRepository.uiState.value.items.filter { !it.localFileUri.isNullOrBlank() }.associateBy { it.localFileUri }
+        val managed = DownloadsRepository.uiState.value.items
+        fun managedMatch(item: LocalVideoFileItem): DownloadItem? =
+            managed.singleOrNull { it.localFileUri == item.uri } ?: managed.singleOrNull {
+                it.fileName == item.filename && stripNuvioDownloadSuffix(item.filename.substringBeforeLast('.')) != item.filename.substringBeforeLast('.')
+            }
         fun identity(item: LocalVideoFileItem) = (item.seriesKey ?: LocalMediaParser.canonicalSeriesKey(item.title)) + "::" + (item.year ?: 0)
-        val uniqueQueries = items.filter { it.uri !in managed }.map { item ->
+        val uniqueQueries = items.filter { managedMatch(it) == null }.map { item ->
             Triple(
                 if (item.isSeries) "series" else "movie",
                 identity(item),
@@ -471,15 +475,16 @@ internal actual object LocalFolderVideosPlatform {
 
         items.map { item ->
             val mediaType = if (item.isSeries) "series" else "movie"
-            managed[item.uri]?.let { original ->
-                val record = OfflineMetadataRepository[original.parentMetaId]
+            managedMatch(item)?.let { original ->
+                val oldRecord = OfflineMetadataRepository[original.parentMetaId]
+                val record = oldRecord?.takeIf { it.showId == original.parentMetaId && it.type.equals(original.parentMetaType,true) && normalizedLocalTitle(it.title)==normalizedLocalTitle(original.title) }
                 val video = record?.videos?.singleOrNull { it.season == original.seasonNumber && it.episode == original.episodeNumber }
                 return@map item.copy(title=original.title, resolvedMetaId=original.parentMetaId,
                     isSeries=original.isEpisode, seasonNumber=original.seasonNumber,episodeNumber=original.episodeNumber,
                     seriesKey=if(original.isEpisode)original.parentMetaId else null,
-                    episodeTitle=original.episodeTitle,posterUrl=record?.poster ?: original.poster,
-                    backgroundUrl=record?.background ?: original.background,
-                    episodeThumbnailUrl=video?.thumbnail ?: original.episodeThumbnail ?: record?.background ?: original.poster)
+                    episodeTitle=original.episodeTitle,posterUrl=record?.poster ?: original.poster.takeIf { oldRecord == null },
+                    backgroundUrl=record?.background ?: original.background.takeIf { oldRecord == null },
+                    episodeThumbnailUrl=video?.thumbnail ?: record?.background ?: record?.poster)
             }
             val keySlug = identity(item)
             val meta = resolvedMap["$mediaType::$keySlug"] ?: return@map item
@@ -493,8 +498,8 @@ internal actual object LocalFolderVideosPlatform {
                 year = item.year ?: meta.year,
                 posterUrl = item.posterUrl ?: meta.poster,
                 backgroundUrl = item.backgroundUrl ?: meta.background,
-                episodeTitle = item.episodeTitle ?: epInfo?.first,
-                episodeThumbnailUrl = item.episodeThumbnailUrl ?: epInfo?.second ?: meta.background,
+                episodeTitle = epInfo?.first ?: item.episodeTitle,
+                episodeThumbnailUrl = epInfo?.second ?: item.episodeThumbnailUrl ?: meta.background,
                 resolvedMetaId = meta.imdbId.takeIf { it.isNotBlank() },
             )
         }
@@ -508,7 +513,7 @@ internal actual object LocalFolderVideosPlatform {
         queryYear: Int?,
     ): CachedCinemetaEntry? {
         if (queryTitle.length < 2) return null
-        val cacheKey = "v369::$mediaType::$keySlug::${queryYear ?: 0}"
+        val cacheKey = "v370safe2::$mediaType::$keySlug::${queryYear ?: 0}"
         val cachedJson = prefs.getString(cacheKey, null)
         if (cachedJson != null) {
             if (cachedJson == "NONE") return null
@@ -516,47 +521,27 @@ internal actual object LocalFolderVideosPlatform {
         }
 
         return runCatching {
-            val encoded = URLEncoder.encode(queryTitle, "UTF-8").replace("+", "%20")
-            val searchUrl = "https://v3-cinemeta.strem.io/catalog/$mediaType/top/search=$encoded.json"
-            val body = httpGetString(searchUrl) ?: return@runCatching null
-            val metas = JSONObject(body).optJSONArray("metas") ?: return@runCatching null
-            if (metas.length() == 0) {
-                prefs.edit().putString(cacheKey, "NONE").apply()
-                return@runCatching null
+            fun search(title: String): List<JSONObject> {
+                val encoded = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
+                val body = httpGetString("https://v3-cinemeta.strem.io/catalog/$mediaType/top/search=$encoded.json") ?: return emptyList()
+                val metas = JSONObject(body).optJSONArray("metas") ?: return emptyList()
+                return (0 until metas.length()).mapNotNull { metas.optJSONObject(it) }
             }
-
-            var bestObj: JSONObject? = null
-            var bestScore = Int.MIN_VALUE
-            val targetCanon = LocalMediaParser.canonicalSeriesKey(queryTitle)
-
-            for (i in 0 until metas.length().coerceAtMost(10)) {
-                val obj = metas.optJSONObject(i) ?: continue
-                val candName = obj.optString("name").trim()
-                if (candName.isEmpty()) continue
-                val candCanon = LocalMediaParser.canonicalSeriesKey(candName)
-                val releaseInfo = obj.optString("releaseInfo")
-                val candYear = Regex("""\b(19\d{2}|20\d{2})\b""").find(releaseInfo)?.value?.toIntOrNull()
-
-                val exact = candCanon == targetCanon
-                val extended = candCanon.startsWith(targetCanon + "_") && targetCanon.length >= 5
-                if (!exact && !extended) continue
-                if (queryYear != null && candYear != queryYear) continue
-                val numbers = Regex("""\d+""")
-                if (numbers.findAll(targetCanon).map { it.value }.toList() !=
-                    numbers.findAll(candCanon).map { it.value }.toList()) continue
-                var score = if (exact) 100 else 60
-                score -= i * 3
-                if (score > bestScore) {
-                    bestScore = score
-                    bestObj = obj
-                }
+            fun candidates(objects: List<JSONObject>) = objects.map { obj ->
+                LocalMatchCandidate(obj.optString("id"), obj.optString("name"),
+                    Regex("""\b(19\d{2}|20\d{2})\b""").find(obj.optString("releaseInfo"))?.value?.toIntOrNull(),
+                    obj.optString("type", mediaType))
             }
-
-            val chosen = bestObj?.takeIf { bestScore >= 20 }
-            if (chosen == null) {
-                prefs.edit().putString(cacheKey, "NONE").apply()
-                return@runCatching null
-            }
+            var objects = search(queryTitle)
+            val initial = candidates(objects)
+            val match = chooseLocalMatch(queryTitle, queryYear, mediaType, initial) ?: run {
+                // Preserve a legitimate numeric title. Only try a release-year interpretation if the full name is absent.
+                if (queryYear != null || initial.any { normalizedLocalTitle(it.name) == normalizedLocalTitle(queryTitle) }) return@runCatching null
+                val hint = Regex("""^(.+?)\s+(19\d{2}|20\d{2})$""").matchEntire(queryTitle) ?: return@runCatching null
+                objects = (objects + search(hint.groupValues[1])).distinctBy { it.optString("id") }
+                chooseLocalMatch(hint.groupValues[1], hint.groupValues[2].toInt(), mediaType, candidates(objects))
+            } ?: return@runCatching null
+            val chosen = objects.firstOrNull { it.optString("id") == match.id } ?: return@runCatching null
 
             val imdbId = chosen.optString("id").trim()
             val officialName = chosen.optString("name").trim().ifBlank { queryTitle }

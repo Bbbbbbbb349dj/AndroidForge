@@ -135,7 +135,7 @@ fun OriginalNuvioScreen(
 ) {
     NativeTabBarScrollEffect(listState = listState, enabled = autoHidesNativeTabBar)
     val tokens = MaterialTheme.nuvio
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = maxOf(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), platformPhysicalTopInset())
     val screenBackground = if (LocalDynamicArtworkBackgroundActive.current) {
         Color.Transparent
     } else {
@@ -208,7 +208,7 @@ private fun OriginalNuvioScreenHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = maxOf(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), platformPhysicalTopInset())
     val nativeDetailNavigation = LocalUseNativeNavigation.current &&
         !LocalNativeNavigationBarHidden.current &&
         onBack != null
@@ -581,7 +581,7 @@ fun NuvioToastHost(
 ) {
     val tokens = MaterialTheme.nuvio
     val toast by NuvioToastController.currentToast.collectAsState()
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = maxOf(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), platformPhysicalTopInset())
     val visibilityState = remember { MutableTransitionState(false) }
     var renderedToast by remember { mutableStateOf<NuvioToastMessage?>(null) }
 
@@ -681,7 +681,7 @@ fun NuvioScreenHeader(title: String, modifier: Modifier = Modifier, includeStatu
     topPadding: Dp? = null, onBack: (() -> Unit)? = null, coverAbove: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {}) {
     val tokens = MaterialTheme.nuvio
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarTop = maxOf(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), platformPhysicalTopInset())
     val nativeDetailNavigation = LocalUseNativeNavigation.current &&
         !LocalNativeNavigationBarHidden.current &&
         onBack != null

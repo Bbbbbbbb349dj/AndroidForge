@@ -199,7 +199,7 @@ private fun OriginalNuvioPosterCard(
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textMuted,
                     textAlign = TextAlign.Center,
-                    maxLines = 3,
+                    maxLines = titleLineLimit(),
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -255,7 +255,7 @@ private fun OriginalNuvioPosterCard(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = 1,
+                maxLines = titleLineLimit(),
                 overflow = TextOverflow.Ellipsis,
             )
             if (!detailLine.isNullOrBlank()) {

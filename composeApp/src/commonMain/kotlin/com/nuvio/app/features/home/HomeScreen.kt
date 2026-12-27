@@ -24,6 +24,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -1108,6 +1117,41 @@ fun HomeScreen(
         homeUiState.sections
             .filter { it.key.startsWith("cloudstream:") && it.items.isNotEmpty() }
     }
+    var showCloudStreamCatalogs by remember { mutableStateOf(false) }
+    val separateCloudStream = enhancedSettings.cloudStreamCatalogSeparateScreen
+    if (separateCloudStream && showCloudStreamCatalogs) {
+        Dialog(onDismissRequest={showCloudStreamCatalogs=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
+            Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background.copy(alpha=1f)) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text("CloudStream catalogs",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                        TextButton(onClick={showCloudStreamCatalogs=false}){Text("Close")}
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                        var providerMenu by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick={providerMenu=true}) { Text(if(selectedCloudStreamProviderId=="all") "All extensions" else runnableCloudStreamProviders.firstOrNull{it.metadata.id.value==selectedCloudStreamProviderId}?.metadata?.name ?: "Choose extension") }
+                            DropdownMenu(providerMenu,{providerMenu=false}) {
+                                DropdownMenuItem(text={Text("All extensions")},onClick={HomeRepository.setSelectedCloudStreamProvider("all");providerMenu=false})
+                                runnableCloudStreamProviders.forEach { provider ->
+                                    DropdownMenuItem(text={Text(provider.metadata.name)},onClick={HomeRepository.setSelectedCloudStreamProvider(provider.metadata.id.value);providerMenu=false})
+                                }
+                            }
+                        }
+                    }
+                    if(cloudStreamHomeSections.isEmpty()) Text("No catalogs loaded. Choose an enabled extension or wait for its catalog to load.",modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        items(cloudStreamHomeSections.distinctBy{it.key},key={it.key}) { section ->
+                            HomeCatalogRowSection(section=section,entries=section.items.distinctBy{"${it.type}:${it.id}"}.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                onViewAllClick=onCatalogClick?.let { callback -> {showCloudStreamCatalogs=false;callback(section)} },
+                                watchedKeys=watchedUiState.watchedKeys,
+                                onPosterClick=onPosterClick?.let { callback -> { item -> showCloudStreamCatalogs=false;callback(item) } })
+                        }
+                    }
+                }
+            }
+        }
+    }
     val enabledHomeItems = remember(homeSettingsUiState.items) {
         homeSettingsUiState.items.filter { it.enabled }
     }
@@ -1481,6 +1525,13 @@ fun HomeScreen(
                             }
                         }
 
+                        if(separateCloudStream && runnableCloudStreamProviders.isNotEmpty()) {
+                            item(key="cloudstream_separate_link") {
+                                Row(Modifier.fillMaxWidth().padding(horizontal=homeSectionPadding,vertical=6.dp).clickable { showCloudStreamCatalogs=true },verticalAlignment=Alignment.CenterVertically) {
+                                    Text("CloudStream catalogs",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f));Text("›",style=MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                        }
                         keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                             val settingsItem = keyedSettingsItem.value
                             if (settingsItem.isCollection) {
@@ -1498,7 +1549,7 @@ fun HomeScreen(
                                 }
                             } else {
                                 val section = sectionsMap[settingsItem.key]
-                                if (section != null && section.items.isNotEmpty()) {
+                                if (section != null && section.items.isNotEmpty() && (!separateCloudStream || !section.key.startsWith("cloudstream:"))) {
                                     item(key = keyedSettingsItem.lazyKey, contentType = HOME_CATALOG_ROW_CONTENT_TYPE) {
                                         HomeCatalogRowSection(
                                             section = section,
@@ -1522,7 +1573,7 @@ fun HomeScreen(
                         }
 
 
-                        if (cloudStreamHomeSections.isNotEmpty() && selectedCloudStreamProviderId != null) {
+                        if (!separateCloudStream && cloudStreamHomeSections.isNotEmpty() && selectedCloudStreamProviderId != null) {
                             item(key = "cloudstream_layout_bar", contentType = "cloudstream_header") {
                                 Row(
                                     modifier = Modifier
@@ -1586,7 +1637,7 @@ fun HomeScreen(
                             }
                         }
 
-                        if (enhancedSettings.cloudStreamHomeLayout == CloudStreamHomeLayout.COLUMNS &&
+                        if (!separateCloudStream && enhancedSettings.cloudStreamHomeLayout == CloudStreamHomeLayout.COLUMNS &&
                             cloudStreamHomeSections.isNotEmpty()
                         ) {
                             cloudStreamHomeSections.forEach { section ->
@@ -1650,7 +1701,7 @@ fun HomeScreen(
                                     }
                                 }
                             }
-                        } else {
+                        } else if (!separateCloudStream) {
                             cloudStreamHomeSections.forEach { section ->
                                 item(key = section.key, contentType = "catalog") {
                                     HomeCatalogRowSection(

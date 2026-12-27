@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.titleLineLimit
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,6 +124,7 @@ internal fun DownloadedShowRow(
     sizeBytes: Long,
     downloadingCount: Int,
     onOpen: () -> Unit,
+    onOpenActions: (() -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     DownloadRow(
@@ -135,14 +138,14 @@ internal fun DownloadedShowRow(
             formatBytes(sizeBytes),
         ).joinToString(DownloadTextSeparator),
         onClick = onOpen,
-        onLongClick = null,
+        onLongClick = onOpenActions,
         footer = {
             if (downloadingCount > 0) {
                 StatusText(text = stringResource(Res.string.downloads_downloading_count, downloadingCount))
             }
         },
         trailing = {
-            Icon(
+            if(onOpenActions != null) MoreActionsButton(onClick=onOpenActions) else Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = tokens.colors.textMuted,
@@ -207,16 +210,16 @@ private fun DownloadRow(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
+                maxLines = titleLineLimit(),
+                overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.nuvioTypeScale.bodySm,
                     color = tokens.colors.textSecondary,
-                    maxLines = Int.MAX_VALUE,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             footer()
@@ -316,8 +319,8 @@ private fun StatusText(
         text = text,
         style = MaterialTheme.nuvioTypeScale.bodySm,
         color = color,
-        maxLines = Int.MAX_VALUE,
-        overflow = TextOverflow.Clip,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
