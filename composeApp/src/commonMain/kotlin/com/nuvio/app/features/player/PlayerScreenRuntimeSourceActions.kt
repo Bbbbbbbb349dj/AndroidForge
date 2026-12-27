@@ -864,8 +864,23 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     }
 }
 
+// Existing saved routes may refer to a single dub or sub. When the current
+// metadata has a grouped episode, open both providers' routes without changing
+// the persisted playback ID or position.
+internal fun PlayerScreenRuntime.sourcePanelVideoId(): String? {
+    val video = activeVideoId ?: return null
+    if (com.nuvio.app.features.cloudstream.parseCloudStreamRouteId(parentMetaId) == null) return video
+    val season = activeSeasonNumber ?: return video
+    val episode = activeEpisodeNumber ?: return video
+    val grouped = playerMetaVideos.singleOrNull { it.season == season && it.episode == episode } ?: return video
+    val aliases = com.nuvio.app.features.cloudstream.cloudStreamEpisodeAliases(grouped.id)
+    val canonical = buildPlaybackVideoId(parentMetaId, season, episode, grouped.id)
+    return if (aliases.size > 1 && (video in aliases || video == canonical)) grouped.id else video
+}
+
 internal fun PlayerScreenRuntime.openSourcesPanel() {
-    val vid = activeVideoId ?: return
+    val activeId = activeVideoId ?: return
+    val vid = sourcePanelVideoId() ?: return
     InAppLogger.info(
         "Player/Source",
         "open sources panel videoId=$vid type=${contentType ?: parentMetaType} s=${activeSeasonNumber ?: -1} e=${activeEpisodeNumber ?: -1}",
@@ -876,7 +891,7 @@ internal fun PlayerScreenRuntime.openSourcesPanel() {
     controlsVisible = false
     scope.launch {
         androidx.compose.runtime.withFrameNanos { }
-        if (!showSourcesPanel || activeVideoId != vid) return@launch
+        if (!showSourcesPanel || activeVideoId != activeId) return@launch
         PlayerStreamsRepository.loadSources(
             type = contentType ?: parentMetaType,
             parentMetaId = parentMetaId,

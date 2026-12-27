@@ -202,8 +202,11 @@ object PlayerStreamsRepository {
 
     private fun cancelSourceJob() {
         val job = sourceJob ?: return
-        job.cancel()
         sourceJob = null
+        // Closing a fully loaded panel should reuse its results on the next open.
+        // An interrupted search is invalidated and can be restarted normally.
+        if (job.isCompleted && !_sourceState.value.isAnyLoading) return
+        job.cancel()
         sourceRequestKey = null
         _sourceState.update { current ->
             current.copy(

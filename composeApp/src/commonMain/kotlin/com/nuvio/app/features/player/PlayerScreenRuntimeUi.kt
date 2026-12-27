@@ -1201,7 +1201,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         onSourceFilterSelected = PlayerStreamsRepository::selectSourceFilter,
         onSourceStreamSelected = { stream -> switchToSource(stream) },
         onReloadSources = {
-            val vid = activeVideoId
+            val vid = sourcePanelVideoId()
             if (vid != null) {
                 PlayerStreamsRepository.loadSources(
                     type = contentType ?: parentMetaType,
