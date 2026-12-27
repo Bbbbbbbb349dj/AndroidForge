@@ -278,8 +278,25 @@ fun MetaDetailsScreen(
         WatchProgressRepository.ensureLoaded()
         WatchProgressRepository.uiState
     }.collectAsStateWithLifecycle()
-    val progressByVideoId = remember(watchProgressUiState.entries, id) {
-        watchProgressUiState.byVideoIdForContent(id)
+    val progressByVideoId = remember(watchProgressUiState.entries, id, displayedMeta?.videos) {
+        val existing = watchProgressUiState.byVideoIdForContent(id)
+        val result = existing.toMutableMap()
+        val videoIds = displayedMeta?.videos.orEmpty()
+        for (video in videoIds) {
+            val season = video.season ?: continue
+            val episode = video.episode ?: continue
+            val canonical = buildPlaybackVideoId(id, season, episode, video.id)
+            val aliases = com.nuvio.app.features.cloudstream.cloudStreamEpisodeAliases(video.id)
+            if (aliases.size <= 1) continue
+            val match = (aliases + canonical).mapNotNull(existing::get)
+                .filter { it.seasonNumber == season && it.episodeNumber == episode }
+                .maxByOrNull { it.lastUpdatedEpochMs }
+            if (match != null) {
+                result[canonical] = match
+                result[video.id] = match
+            }
+        }
+        result
     }
     val playerSettingsUiState by remember {
         PlayerSettingsRepository.ensureLoaded()

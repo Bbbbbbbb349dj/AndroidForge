@@ -34,6 +34,14 @@ fun parseCloudStreamRouteId(value: String): CloudStreamRouteData? {
     return CloudStreamRouteData(providerId = providerId, data = data)
 }
 
+// All known playable routes for the same grouped episode. The canonical progress
+// key is still the title + season + episode, and no stored row is rewritten.
+internal fun cloudStreamEpisodeAliases(videoId: String): Set<String> {
+    val route = parseCloudStreamRouteId(videoId) ?: return setOf(videoId)
+    val variants = decodeLanguageVariants(route.data) ?: return setOf(videoId)
+    return setOf(videoId) + variants.map { (_, data) -> cloudStreamRouteId(route.providerId, data) }
+}
+
 fun CloudStreamSearchItem.toMetaPreview(): MetaPreview = MetaPreview(
     id = cloudStreamRouteId(providerId, data),
     type = type.nuvioType,
