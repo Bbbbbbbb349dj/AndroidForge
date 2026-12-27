@@ -176,7 +176,10 @@ internal fun cloudStreamProviderGroupsForRequest(
 }
 
 private val hlsVariantCacheMutex = Mutex()
-private val hlsVariantCache = LinkedHashMap<CloudStreamHlsCacheKey, List<StreamItem>>()
+private data class CachedHlsVariants(val items: List<StreamItem>, val storedAt: TimeSource.Monotonic.ValueTimeMark) {
+    fun fresh(): Boolean = storedAt.elapsedNow().inWholeMilliseconds < 60_000L
+}
+private val hlsVariantCache = LinkedHashMap<CloudStreamHlsCacheKey, CachedHlsVariants>()
 private val hlsExpandInFlight = HashSet<CloudStreamHlsCacheKey>()
 private val hlsExpandSemaphore = Semaphore(10)
 
@@ -211,7 +214,7 @@ internal fun fastCloudStreamSourcesToStreamItems(
 ): List<StreamItem> {
     if (sources.isEmpty()) return emptyList()
     val cachedSnapshot: Map<CloudStreamHlsCacheKey, List<StreamItem>> = if (hlsVariantCacheMutex.tryLock()) {
-        try { HashMap(hlsVariantCache) } finally { hlsVariantCacheMutex.unlock() }
+        try { hlsVariantCache.filterValues { it.fresh() }.mapValues { it.value.items } } finally { hlsVariantCacheMutex.unlock() }
     } else {
         emptyMap()
     }
@@ -242,7 +245,7 @@ private fun scheduleBackgroundHlsExpansion(
         val key = hlsCacheKeyForStream(base) ?: return@forEach
         cloudStreamProviderScope.launch {
             val shouldStart = hlsVariantCacheMutex.withLock {
-                if (key in hlsVariantCache || key in hlsExpandInFlight) {
+                if (hlsVariantCache[key]?.fresh() == true || key in hlsExpandInFlight) {
                     false
                 } else {
                     hlsExpandInFlight.add(key)
@@ -264,7 +267,7 @@ private fun scheduleBackgroundHlsExpansion(
                 if (hlsVariantCache.size >= 512) {
                     hlsVariantCache.keys.firstOrNull()?.let(hlsVariantCache::remove)
                 }
-                hlsVariantCache[key] = expanded
+                hlsVariantCache[key] = CachedHlsVariants(expanded, TimeSource.Monotonic.markNow())
                 hadMultiVariants = expanded.size > 1
             }
             if (hadMultiVariants) {
@@ -339,7 +342,10 @@ internal suspend fun loadCloudStreamRouteProgressive(
 
     val liveJob = launch {
         CloudStreamLiveLinkHub.observe(providerId, linkData).collect { snap ->
-            emitSources(snap.sources, force = true) // Subtitle-only callback revisions must not be count-throttled.
+            emitSources(snap.sources, force = true)
+            // StateFlow conflates rapid revisions while this collector is suspended.
+            // Keep first results responsive without recomposing the player on each extractor callback.
+            kotlinx.coroutines.delay(150L)
         }
     }
 

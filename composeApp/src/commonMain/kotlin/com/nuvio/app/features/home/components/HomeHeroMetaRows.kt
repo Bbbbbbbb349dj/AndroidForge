@@ -45,11 +45,6 @@ internal fun HomeHeroMetaRows(
 ) {
     val type = item.type.trim().lowercase()
     val isSeries = type == "series" || type == "tv"
-    val typeLabel = when (type) {
-        "movie" -> stringResource(Res.string.media_movie)
-        "series" -> stringResource(Res.string.media_series)
-        else -> item.type.replaceFirstChar(Char::uppercase)
-    }
     val genre = item.genres.firstOrNull()?.takeIf { it.isNotBlank() }
     val runtime = formatRuntimeForDisplay(item.runtime)?.takeIf { it.isNotBlank() }
     val release = item.releaseInfo?.takeIf { it.isNotBlank() }?.let(::formatReleaseDateForDisplay)
@@ -88,21 +83,19 @@ internal fun HomeHeroMetaRows(
             horizontalArrangement = rowArrangement,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HeroMetaText(text = typeLabel, isCompact = compactMetadata)
             genre?.let {
-                HeroMetaDot()
                 HeroMetaText(text = it, isCompact = compactMetadata, modifier = Modifier.weight(1f, fill = false))
             }
             runtime?.let {
-                HeroMetaDot()
+                if (genre != null) HeroMetaDot()
                 HeroMetaText(text = it, isCompact = compactMetadata)
             }
             release?.let {
-                HeroMetaDot()
+                if (genre != null || runtime != null) HeroMetaDot()
                 HeroMetaText(text = it, isCompact = compactMetadata)
             }
             primaryImdbRating?.let {
-                HeroMetaDot()
+                if (genre != null || runtime != null || release != null) HeroMetaDot()
                 HeroImdbRating(rating = it)
             }
         }

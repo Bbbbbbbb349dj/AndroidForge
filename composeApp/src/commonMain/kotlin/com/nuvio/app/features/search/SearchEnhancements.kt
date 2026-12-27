@@ -179,12 +179,9 @@ fun buildSearchAutocompleteSuggestions(
         if (cleanName.isBlank()) return@forEach
         if (!seen.add(cleanName.lowercase())) return@forEach
         val yearLabel = title.releaseInfo?.take(4)?.takeIf { it.all(Char::isDigit) }
-        val typeLabel = title.type.replaceFirstChar { char ->
-            if (char.isLowerCase()) char.titlecase() else char.toString()
-        }
         result += SearchSuggestionItem(
             text = cleanName,
-            subtitle = listOfNotNull(typeLabel, yearLabel, "TMDB").joinToString(" · "),
+            subtitle = listOfNotNull(yearLabel, "TMDB").joinToString(" · "),
             isHistory = false,
             preview = title,
         )
@@ -202,7 +199,6 @@ fun buildSearchAutocompleteSuggestions(
             val yearLabel = item.releaseInfo?.take(4)?.takeIf { it.all(Char::isDigit) }
             val sourceLabel = section.addonName.takeIf { it.isNotBlank() } ?: section.title
             val metaParts = listOfNotNull(
-                item.type.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() },
                 yearLabel,
                 sourceLabel,
             )

@@ -147,11 +147,6 @@ fun FolderDetailScreen(
     }
 
     val heroHeight = with(density) { heroHeightPx.toDp() }
-    val heroCollapseFraction = if (coverImageUrl == null || maxHeroHeightPx == 0f) {
-        1f
-    } else {
-        1f - (heroHeightPx / maxHeroHeightPx)
-    }
     val contentModifier = if (coverImageUrl != null) {
         Modifier.nestedScroll(heroScrollConnection)
     } else {
@@ -163,21 +158,12 @@ fun FolderDetailScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        if (coverImageUrl != null && heroHeight > 0.dp) {
-            FolderCoverImage(
-                imageUrl = coverImageUrl,
-                title = folder.title,
-                modifier = Modifier.height(heroHeight),
-            )
-        }
-
         if (useNativeNavigation) {
-            val nativeBarSpace = maxOf(statusBarTop, platformPhysicalTopInset() + NativeNavigationBarHeight) *
-                if (coverImageUrl != null) heroCollapseFraction else 1f
+            val nativeBarSpace = maxOf(statusBarTop, platformPhysicalTopInset() + NativeNavigationBarHeight)
             if (nativeBarSpace > 0.dp) Spacer(modifier = Modifier.height(nativeBarSpace))
         } else {
             Row(Modifier.fillMaxWidth().padding(
-                top = if (coverImageUrl != null) statusBarTop * heroCollapseFraction else statusBarTop,
+                top = maxOf(statusBarTop, platformPhysicalTopInset()),
             ).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FolderIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
                 Text(folder?.title ?: uiState.collectionTitle, Modifier.weight(1f), fontSize = 22.sp,
@@ -187,6 +173,14 @@ fun FolderDetailScreen(
                 }
                 if (folder != null) FolderIcon(Icons.Rounded.Edit, "Manage collection") { directoryMode = true }
             }
+        }
+
+        if (coverImageUrl != null && heroHeight > 0.dp) {
+            FolderCoverImage(
+                imageUrl = coverImageUrl,
+                title = folder.title,
+                modifier = Modifier.height(heroHeight),
+            )
         }
 
         if (folder == null && !uiState.isLoading) {

@@ -47,7 +47,9 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import com.nuvio.app.core.ui.platformPhysicalTopInset
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -1255,7 +1257,8 @@ fun HomeScreen(
 
 
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(Modifier.fillMaxSize().padding(top = maxOf(
+                WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), platformPhysicalTopInset()))) {
                 if (onSearchClick != null) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
@@ -1551,22 +1554,26 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        keyedEnabledHomeItems.forEach { keyedSettingsItem ->
-                            val settingsItem = keyedSettingsItem.value
-                            if (settingsItem.isCollection) {
-                                val collection = collectionsMap[settingsItem.key]
-                                if (collection != null) {
-                                    item(key = keyedSettingsItem.lazyKey, contentType = HOME_COLLECTION_ROW_CONTENT_TYPE) {
-                                        HomeCollectionRowSection(
-                                            collection = collection,
-                                            modifier = Modifier.padding(bottom = 12.dp),
-                                            sectionPadding = homeSectionPadding,
-                                            animateGifs = animateCollectionGifs,
-                                            onFolderClick = onFolderClick,
-                                        )
-                                    }
+                        // Keep configured collection shelves together on the actual Home screen,
+                        // above the provider catalogs rather than burying them in a layout sheet.
+                        val homeCollectionItems = keyedEnabledHomeItems.filter { it.value.isCollection }
+                        homeCollectionItems.forEach { keyedSettingsItem ->
+                            val collection = collectionsMap[keyedSettingsItem.value.key]
+                            if (collection != null) {
+                                item(key = keyedSettingsItem.lazyKey, contentType = HOME_COLLECTION_ROW_CONTENT_TYPE) {
+                                    HomeCollectionRowSection(
+                                        collection = collection,
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                        sectionPadding = homeSectionPadding,
+                                        animateGifs = animateCollectionGifs,
+                                        onFolderClick = onFolderClick,
+                                    )
                                 }
-                            } else {
+                            }
+                        }
+                        keyedEnabledHomeItems.filterNot { it.value.isCollection }.forEach { keyedSettingsItem ->
+                            val settingsItem = keyedSettingsItem.value
+                            run {
                                 val section = sectionsMap[settingsItem.key]
                                 if (section != null && section.items.isNotEmpty() && (!separateCloudStream || !section.key.startsWith("cloudstream:"))) {
                                     item(key = keyedSettingsItem.lazyKey, contentType = HOME_CATALOG_ROW_CONTENT_TYPE) {

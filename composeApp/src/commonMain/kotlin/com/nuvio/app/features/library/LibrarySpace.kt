@@ -318,7 +318,8 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
     PlatformBackHandler(enabled=folder!=null && menu.isBlank(),onBack=::exit)
     val bottom=nuvioSafeBottomPadding(34.dp)
     val muted=MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal=17.dp)) {
+    Column(Modifier.fillMaxSize().padding(top=maxOf(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+        com.nuvio.app.core.ui.platformPhysicalTopInset())).padding(horizontal=17.dp)) {
         if(folder==null) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("Library", Modifier.weight(1f),fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
