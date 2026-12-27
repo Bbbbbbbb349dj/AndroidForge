@@ -220,7 +220,7 @@ internal fun PlayerControlsShell(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val viewportWidth = maxWidth
         val viewportHeight = maxHeight
-        val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
+        val centerControlHeight = 72.dp
         // The screenshot-style title block (6f4f779) made the bottom column
         // taller, and this lift formula grows with that height, so it pushed
         // the center controls up from their original position. Count the
@@ -241,9 +241,21 @@ internal fun PlayerControlsShell(
             metrics.centerLift,
             (effectiveTimelineHeight - sourceLineHeight) * 2 + centerControlHeight + 16.dp - maxHeight,
         )
-        // Keep the picture unmodified; only the individual controls have a background.
+        // Only the controls overlay receives a scrim. The video, subtitles and
+        // touch gesture layer are unchanged, and the scrim disappears with controls.
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(
+                if (showPlaybackControls && !isLocked) Modifier.background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.72f),
+                        0.21f to Color.Black.copy(alpha = 0.32f),
+                        0.40f to Color.Transparent,
+                        0.53f to Color.Transparent,
+                        0.78f to Color.Black.copy(alpha = 0.40f),
+                        1f to Color.Black.copy(alpha = 0.84f),
+                    )
+                ) else Modifier
+            ),
         ) {
             if (useLegacyLayout) {
                 PlayerHeader(
@@ -920,11 +932,8 @@ internal fun PlayerHeaderIconButton(
     Box(
         modifier = Modifier
             .size(buttonSize)
-            .playerLiquidGlass(
-                shape = CircleShape,
-                refractionHeight = 6.dp,
-                refractionAmount = 8.dp,
-            )
+            .clip(CircleShape)
+            .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
             .then(if (selected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.9f), CircleShape) else Modifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
