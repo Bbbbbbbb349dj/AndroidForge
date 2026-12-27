@@ -98,15 +98,15 @@ object LocalMediaParser {
     private val FOLDER_SEASON_REGEX = Regex(
         """(?i)(?:^|[\s._\-])(?:Season|S)[\s._\-]*(\d{1,2})\b""",
     )
-    private val YEAR_TOKEN_REGEX = Regex("""\b(19\d{2}|20\d{2})\b""")
     private val JUNK_TAG_REGEX = Regex(
         """(?i)(?:[\s._-]+)(?:2160p|1080p|720p|480p|360p|WEB[\s.-]?DL|WEBRip|BluRay|BRRip|BDRip|DVDRip|HDTV|x264|x265|HEVC)\b.*$""",
     )
-    private val LEADING_GROUP_BRACKET_REGEX = Regex("""^(?:\[[^\]]{1,32}\]|\([^\)]{1,24}\))[\s._\-]*""")
 
     fun parse(filename: String, parentFolderName: String? = null, grandParentFolderName: String? = null): LocalParsedMediaInfo {
+        // Keep bracketed words and numbers in ordinary titles, e.g. (500) Days
+        // of Summer and [REC]. The explicit anime episode pattern handles a
+        // leading square-bracket release group when the structure confirms it.
         val rawStem = stripNuvioDownloadSuffix(filename.substringBeforeLast('.', filename))
-            .replace(LEADING_GROUP_BRACKET_REGEX, "")
             .trim()
 
         val folderSeason = parentFolderName?.let { folder ->
@@ -281,7 +281,6 @@ object LocalMediaParser {
         val spaced = raw
             .replace('.', ' ')
             .replace('_', ' ')
-            .replace(LEADING_GROUP_BRACKET_REGEX, "")
             .replace(JUNK_TAG_REGEX, "")
             .trim()
 
@@ -303,7 +302,7 @@ object LocalMediaParser {
             .trim(' ', '-', ':', '.', '_')
             .replace(Regex("\\s+"), " ")
             .trim()
-        return cleaned.takeIf { it.length in 2..80 && !it.all { ch -> ch.isDigit() } }
+        return cleaned.takeIf { it.length in 1..160 }
     }
 
     private fun cleanName(value: String): String =
