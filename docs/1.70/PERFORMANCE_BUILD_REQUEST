@@ -1,4 +1,5 @@
-Build authorized by user on 2026-12-27. ARM64 full non-debug isolated performance preview.
-INITIAL_SIGNER_BOOTSTRAP_AUTHORIZED=true
-Retry 1: compilation fix for PlayerStreamList current-source row state. Failed run 52127722979 produced no APK, so authorized bootstrap remains safe.
-Retry 2: fix certificate report parsing. Run 52130157050 compiled successfully, but validation aborted before APK upload.
+Build authorized by user on 2026-12-28. ARM64 full non-debug isolated performance preview.
+INITIAL_SIGNER_BOOTSTRAP_AUTHORIZED=false
+STAGING_LOCAL_RESIGN_AUTHORIZED=true
+Source: 456dcc312d69b4697ccd737cf96756428470d6f6. Prior installed dedicated signing certificate recovered and verified locally. Do not replace that signer.
+EXPECTED_DEDICATED_CERT_SHA256=5c012e5684d0defa2ff914bd42b1faa9ffab511a1a52f53a0b6cfb8b43cae522

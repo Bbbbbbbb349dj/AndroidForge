@@ -93,7 +93,7 @@ jobs:
             "$tools/aapt" dump badging "$old" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-label:|launchable-activity:)" || true
             "$tools/aapt" dump xmltree "$old" AndroidManifest.xml | grep -E 'testOnly|debuggable|extractNativeLibs|sharedUserId' || true
           } 2>&1 | tee "$RUNNER_TEMP/original-audit.log"
-      - name: Restore dedicated private preview signer or bootstrap authorized signer
+      - name: Restore dedicated signer or prepare local-resign staging key
         id: signing
         env:
           PERF_KEYSTORE_B64: ${{ secrets.NUVIO_PERF_KEYSTORE_BASE64 }}
@@ -111,27 +111,21 @@ jobs:
             printf '%s' "$PERF_KEYSTORE_B64" | base64 --decode > "$key"
             expected="$(printf '%s' "$PERF_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
             [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+            grep -Fxq "EXPECTED_DEDICATED_CERT_SHA256=$expected" docs/1.70/PERFORMANCE_BUILD_REQUEST
           elif [[ -z "$PERF_KEYSTORE_B64" && -z "$PERF_STORE_PASSWORD" && -z "$PERF_KEY_ALIAS" && -z "$PERF_KEY_PASSWORD" && -z "$PERF_CERT_SHA256" ]]; then
-            # Only the explicitly authorized initial packaging push may generate a key.
-            # Never substitute a key if an existing signing configuration is incomplete.
-            [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_RUN_ATTEMPT" == 1 ]]
-            grep -Fxq 'INITIAL_SIGNER_BOOTSTRAP_AUTHORIZED=true' docs/1.70/PERFORMANCE_BUILD_REQUEST
-            openssl x509 -in docs/1.70/performance-backup-recipient.pem -noout -checkend 86400
+            # The original dedicated key has been recovered and verified outside CI.
+            # A CI-only temporary signing key makes a staging package; it is never
+            # distributed as the final update and is destroyed with the runner.
+            [[ "$GITHUB_EVENT_NAME" == push ]]
+            grep -Fxq 'STAGING_LOCAL_RESIGN_AUTHORIZED=true' docs/1.70/PERFORMANCE_BUILD_REQUEST
             PERF_STORE_PASSWORD="$(openssl rand -hex 32)"
             PERF_KEY_PASSWORD="$PERF_STORE_PASSWORD"
-            PERF_KEY_ALIAS=nuvio170performance
+            PERF_KEY_ALIAS=nuvio170staging
             echo "::add-mask::$PERF_STORE_PASSWORD"
             export PERF_STORE_PASSWORD PERF_KEY_PASSWORD
-            keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass:env PERF_STORE_PASSWORD -keypass:env PERF_KEY_PASSWORD -alias "$PERF_KEY_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Nuvio 1.70 Performance'
-            backup="$(mktemp -d "$RUNNER_TEMP/perf-backup.XXXXXXXX")"
-            cp "$key" "$backup/signing.p12"
-            printf '%s' "$PERF_STORE_PASSWORD" > "$backup/store-password"
-            printf '%s' "$PERF_KEY_ALIAS" > "$backup/key-alias"
-            tar -C "$backup" -cf "$RUNNER_TEMP/perf-signer.tar" signing.p12 store-password key-alias
-            openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/perf-signer.tar" -outform DER -out "$RUNNER_TEMP/nuvio-performance-signer-backup.cms" docs/1.70/performance-backup-recipient.pem
-            rm -rf "$backup" "$RUNNER_TEMP/perf-signer.tar"
+            keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass:env PERF_STORE_PASSWORD -keypass:env PERF_KEY_PASSWORD -alias "$PERF_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 7 -dname 'CN=Nuvio CI staging only'
             expected=""
-            echo "bootstrapped=true" >> "$GITHUB_OUTPUT"
+            echo "staged=true" >> "$GITHUB_OUTPUT"
           else
             echo 'Dedicated signer configuration is incomplete; refusing to generate a replacement.'
             exit 1
@@ -148,16 +142,6 @@ jobs:
             printf 'PERF_CERT_SHA256=%s\n' "$actual"
           } >> "$GITHUB_ENV"
           printf '%s\n' "$actual" > "$RUNNER_TEMP/nuvio-performance-certificate-sha256.txt"
-      - name: Preserve encrypted dedicated signer backup
-        if: steps.signing.outputs.bootstrapped == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Nuvio-170-performance-encrypted-signer
-          path: |
-            ${{ runner.temp }}/nuvio-performance-signer-backup.cms
-            ${{ runner.temp }}/nuvio-performance-certificate-sha256.txt
-          if-no-files-found: error
-          retention-days: 90
       - name: Compile isolated non-debug APK
         run: |
           set -eo pipefail
@@ -198,10 +182,35 @@ jobs:
             fi
             echo 'Package validation passed (static; physical device installation not tested).'
           } 2>&1 | tee "$RUNNER_TEMP/package-audit.log"
-      - uses: actions/upload-artifact@v4
+      - name: Upload dedicated-signer APK (only when configured)
+        if: steps.signing.outputs.staged != 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: Nuvio-170-performance
           path: Nuvio-1.70-Performance.apk
+          if-no-files-found: error
+      - name: Prepare local-resign staging artifacts
+        if: steps.signing.outputs.staged == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mv Nuvio-1.70-Performance.apk Nuvio-1.70-Performance-STAGING.apk
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          tools="$(dirname "$signer")"
+          mkdir -p "$RUNNER_TEMP/local-resign-tools"
+          cp "$tools/lib/apksigner.jar" "$RUNNER_TEMP/local-resign-tools/"
+          cp "$tools/aapt" "$tools/zipalign" "$RUNNER_TEMP/local-resign-tools/"
+          if [[ -d "$tools/lib64" ]]; then cp -a "$tools/lib64" "$RUNNER_TEMP/local-resign-tools/"; fi
+          echo 'STAGING ONLY. Must be signed locally with the recovered dedicated certificate before installation.' > "$RUNNER_TEMP/local-resign-tools/README.txt"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/local-resign-tools.tar.gz" local-resign-tools
+      - name: Upload staging APK and Android signing tools
+        if: steps.signing.outputs.staged == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-170-performance-STAGING
+          path: |
+            Nuvio-1.70-Performance-STAGING.apk
+            ${{ runner.temp }}/local-resign-tools.tar.gz
           if-no-files-found: error
       - name: Preserve build log
         if: always()
