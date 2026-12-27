@@ -59,11 +59,4 @@ private fun BatchFilterMenu(label: String, value: String?, options: List<Pair<St
     }
 }
 
-private fun batchLanguageName(code: String): String = when (code) {
-    "?" -> "Unknown"
-    "multi" -> "Multi-audio"
-    "en" -> "English"; "hi" -> "Hindi"; "ja" -> "Japanese"; "ko" -> "Korean"
-    "ta" -> "Tamil"; "te" -> "Telugu"; "es" -> "Spanish"; "fr" -> "French"
-    "de" -> "German"; "zh" -> "Chinese"; "it" -> "Italian"; "pt" -> "Portuguese"
-    else -> code.uppercase()
-}
+private fun batchLanguageName(code: String): String = com.nuvio.app.features.streams.sourceLanguageLabel(code)

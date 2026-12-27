@@ -1,12 +1,11 @@
 package com.nuvio.app.features.streams
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 
 internal fun StreamItem.reportedAudioLanguages(): Set<String> =
     audioFilterTags
@@ -18,17 +17,20 @@ internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
     val options = remember(state.groups) {
         state.groups.flatMap { group -> group.streams.flatMap { it.reportedAudioLanguages() } }.distinct().sorted()
     }
-    if (options.all { it == "?" } && selected.isEmpty()) return state
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        (listOf("") + options + listOf(selected)).distinct().forEach { code ->
-            val label = when (code) {
-                "" -> "All languages"
-                "?" -> "Unknown"
-                "multi" -> "Multi-audio"
-                else -> code.uppercase()
-            }
-            TextButton(onClick = { SmartStreamSettingsRepository.update { it.copy(sourceLanguage = code) } }) {
-                Text(if (code == selected) "✓ $label" else label)
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text("Audio · " + sourceLanguageLabel(selected))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            (listOf("") + options + listOf(selected)).distinct().forEach { code ->
+                DropdownMenuItem(
+                    text = { Text((if (code == selected) "✓ " else "") + sourceLanguageLabel(code)) },
+                    onClick = {
+                        expanded = false
+                        SmartStreamSettingsRepository.update { it.copy(sourceLanguage = code) }
+                    },
+                )
             }
         }
     }

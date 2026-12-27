@@ -14,6 +14,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -282,6 +287,37 @@ private fun OriginalDetailHero(
                         ),
                 )
 
+                if (!isTablet) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Box(Modifier.width(86.dp).height(129.dp).clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            AsyncImage(
+                                model = meta.poster,
+                                contentDescription = "Poster for ${meta.name}",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                        Column(Modifier.weight(1f).padding(bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(meta.name, style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            val metadata = listOfNotNull(meta.releaseInfo, meta.runtime, meta.ageRating,
+                                meta.imdbRating?.let { "IMDb $it" }).filter { it.isNotBlank() }
+                            if (metadata.isNotEmpty()) Text(metadata.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (meta.genres.isNotEmpty()) Text(meta.genres.take(3).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } else {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -320,6 +356,7 @@ private fun OriginalDetailHero(
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -329,7 +366,7 @@ private fun OriginalDetailHero(
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
-        (maxWidth * 0.625f).coerceIn(220.dp, 400.dp)
+        (maxWidth * 0.625f + 88.dp).coerceIn(300.dp, 480.dp)
     } else {
         (maxWidth * 0.42f).coerceIn(300.dp, 420.dp)
     }

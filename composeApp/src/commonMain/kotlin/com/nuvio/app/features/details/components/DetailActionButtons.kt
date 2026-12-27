@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -123,23 +125,31 @@ fun DetailActionButtons(
             .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (iconActionRow) {
-            PlayButton(
-                playLabel = playLabel,
-                playEnabled = playEnabled,
-                playPainter = playPainter,
-                playShape = playShape,
-                buttonHeight = buttonHeight,
-                isTablet = isTablet,
-                onPlayClick = onPlayClick,
-                onPlayLongClick = onPlayLongClick,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        if (iconActionRow || !isTablet) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlayButton(
+                    playLabel = playLabel,
+                    playEnabled = playEnabled,
+                    playPainter = playPainter,
+                    playShape = playShape,
+                    buttonHeight = buttonHeight,
+                    isTablet = isTablet,
+                    onPlayClick = onPlayClick,
+                    onPlayLongClick = onPlayLongClick,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onPlayLongClick != null) {
+                    FilledTonalButton(onClick = onPlayLongClick, enabled = playEnabled,
+                        modifier = Modifier.height(buttonHeight), shape = playShape) {
+                        Text("Sources")
+                    }
+                }
+            }
             if (iconActions.isNotEmpty()) {
                 DetailIconActionRow(
                     actions = iconActions,
                     preferredSize = iconButtonSize,
-                    preferredSpacing = if (isTablet) 20.dp else 16.dp,
+                    preferredSpacing = if (isTablet) 20.dp else 12.dp,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -466,6 +476,12 @@ private fun detailActionSet(
             )
         }
         add(saveAction)
+        add(DetailSecondaryAction(
+            label = if (isWatched) "Watched" else "Mark watched",
+            icon = Icons.Default.Check,
+            isActive = isWatched,
+            onClick = onWatchedClick,
+        ))
     }
     return DetailActionSet(shuffleAction, saveAction, iconActions)
 }
