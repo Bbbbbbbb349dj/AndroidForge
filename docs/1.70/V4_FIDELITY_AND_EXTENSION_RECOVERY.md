@@ -18,3 +18,6 @@ The extension browser's inline install uses rememberCoroutineScope on a lazy-lis
 
 ## Verification / release hold
 Source diff whitespace check only. No APK, no Gradle compilation or workflow dispatch, no install test, no screenshot comparison or performance benchmark. This is NOT evidence of exact 1:1 parity: Home hero/continue-watching, full detail/player/source/batch/download screens and device-specific insets still need native screenshots matched to the approved HTML. Preserve branch and build gate; do not authorize packaging based on these source changes alone. Current performance signing configuration and old releases unchanged.
+
+### User correction: no overflow menus
+Replaced three-dot overflow actions on the Home catalog and collection browse screens and Library folder screens with dedicated grid, edit and settings icons. Grid icon opens a purpose-built visual layout selector (List, 2, 3, 4); no layout buttons on main browse screen. Library folder editing, search, shuffle, selection, add and other management actions remain in the explicit folder-management sheet, not behind ellipsis. All titles/Genre and sort retain their labeled value selectors because those are filters, not overflow menus. No changes to unrelated action menus elsewhere in the app. Source-only correction; no build, screenshot or device verification.

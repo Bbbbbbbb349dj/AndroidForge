@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.nuvio.app.features.library.BrowseFilterPill
+import com.nuvio.app.features.library.BrowseLayoutChoices
+import com.nuvio.app.features.library.FolderSheet
 import com.nuvio.app.features.library.FolderIcon
 import com.nuvio.app.features.library.browseOption
 import com.nuvio.app.core.ui.titleLineLimit
@@ -129,7 +129,7 @@ fun CatalogScreen(
     var type by rememberSaveable(target.toString()) { mutableStateOf("All titles") }
     var genre by rememberSaveable(target.toString()) { mutableStateOf("All genres") }
     var shuffleSeed by rememberSaveable(target.toString()) { mutableIntStateOf(0) }
-    var menu by remember { mutableStateOf(false) }
+    var showLayout by remember { mutableStateOf(false) }
     val genres = remember(uiState.items) { listOf("All genres") + uiState.items.flatMap { it.genres }.distinct().sorted() }
     val filterActive = type != "All titles" || genre != "All genres" || shuffleSeed != 0
     val visibleItems = remember(uiState.items, type, genre, shuffleSeed) {
@@ -213,17 +213,7 @@ fun CatalogScreen(
                 Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
             }
-            Box {
-                FolderIcon(Icons.Rounded.MoreVert, "Display options") { menu = true }
-                DropdownMenu(menu, { menu = false }) {
-                    listOf("List", "2", "3", "4").forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text((if (option == "List") "List" else "$option columns") + if (layout == option) " ✓" else "") },
-                            onClick = { rememberedLayout = option; menu = false },
-                        )
-                    }
-                }
-            }
+            FolderIcon(Icons.Rounded.GridView, "Change layout") { showLayout = true }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -289,6 +279,9 @@ fun CatalogScreen(
                 }
             }
         }
+    }
+    if (showLayout) FolderSheet("Display layout", { showLayout = false }) {
+        BrowseLayoutChoices(layout) { rememberedLayout = it; showLayout = false }
     }
 }
 

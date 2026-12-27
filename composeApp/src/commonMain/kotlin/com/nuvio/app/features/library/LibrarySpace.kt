@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -112,6 +115,46 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
                 .clickable { change(option) }.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(option, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+/** Dedicated display picker: previews the actual list and grid geometry, never a generic overflow. */
+@Composable internal fun BrowseLayoutChoices(selected: String, choose: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("List", "2", "3", "4").forEach { option ->
+            val active = option == selected
+            val ink = MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 1f else .6f)
+            val shape = RoundedCornerShape(12.dp)
+            Column(
+                Modifier.weight(1f).clip(shape)
+                    .background(if (active) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                    .border(if (active) 2.dp else 1.dp, if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline, shape)
+                    .selectable(selected = active, role = Role.RadioButton, onClick = { choose(option) })
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().height(52.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (option == "List") repeat(3) {
+                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(10.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(ink))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Box(Modifier.fillMaxWidth().height(2.dp).background(ink))
+                                Box(Modifier.fillMaxWidth(.65f).height(2.dp).background(ink.copy(alpha = .5f)))
+                            }
+                        }
+                    } else repeat(2) {
+                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            repeat(option.toInt()) {
+                                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(ink))
+                            }
+                        }
+                    }
+                }
+                Text(if (option == "List") "List" else "$option columns", fontSize = 12.sp, textAlign = TextAlign.Center,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 2)
             }
         }
     }
@@ -280,7 +323,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("Library", Modifier.weight(1f),fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
                 FolderIcon(Icons.Rounded.Add,"New folder"){name="";hue=0;menu="New folder"}
-                FolderIcon(Icons.Rounded.MoreVert,"Library options"){menu="Library settings"}
+                FolderIcon(Icons.Rounded.Settings,"Library settings"){menu="Library settings"}
             }
             val grouped=remember(items,shelves){shelves.associateWith { members(it) }}
             val shown=remember(grouped, q, sort) { grouped.keys.filter { s->s.name.contains(q,true)||grouped.getValue(s).any {it.name.contains(q,true)} }.let { list->
@@ -312,7 +355,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                                 Text(s.name,fontWeight=FontWeight.Bold,fontSize=if(layout=="One")20.sp else 16.sp)
                                 Text("${titles.size} titles",fontSize=13.sp,color=muted)
                             }
-                            FolderIcon(Icons.Rounded.MoreVert,"Folder options"){target=s.id;menu="Folder options"}
+                            FolderIcon(Icons.Rounded.Edit,"Edit folder"){target=s.id;menu="Edit folder"}
                         }
                     }
                 }
@@ -327,7 +370,8 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
             var order by browseOption("order.${folder.id}",orders.first())
             var storedView by browseOption("view.${folder.id}","3")
             val view = if (storedView in listOf("List","2","3","4")) storedView else "4"
-            var controls by remember { mutableStateOf(false) }
+            var showLayout by remember { mutableStateOf(false) }
+            var showManage by remember { mutableStateOf(false) }
             var searchTitles by rememberSaveable { mutableStateOf(false) }
             var shuffle by remember { mutableStateOf(0) }
             val fractions = if (order == orders[7] && shuffle == 0) {
@@ -357,7 +401,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 FolderIcon(Icons.AutoMirrored.Rounded.ArrowBack,"Back to library",::exit)
                 Text(folder.name,Modifier.weight(1f),fontSize=24.sp,fontWeight=FontWeight.Bold,
                     maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
-                FolderIcon(Icons.Rounded.MoreVert,"Folder options"){target=folder.id;menu="Folder options"}
+                FolderIcon(Icons.Rounded.Edit,"Manage folder"){target=folder.id;showManage=true}
             }
             LazyVerticalGrid(GridCells.Fixed(view.toIntOrNull()?.coerceIn(2,4)?:1), Modifier.weight(1f),
                 contentPadding=PaddingValues(bottom=if(selecting) 8.dp else bottom),
@@ -372,18 +416,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Text("${visible.size} titles",Modifier.weight(1f),color=muted,fontSize=13.sp)
                             FolderChoice(order,orders){order=it;shuffle=0}
-                            Box {
-                                FolderIcon(Icons.Rounded.MoreVert,"View and selection options"){controls=true}
-                                DropdownMenu(controls,{controls=false}) {
-                                    listOf("List","2","3","4").forEach { choice ->
-                                        DropdownMenuItem(text={Text(if(choice=="List") "List" else "$choice columns" + if(view==choice) " ✓" else "")},onClick={storedView=choice;controls=false})
-                                    }
-                                    DropdownMenuItem(text={Text(if(searchTitles) "Hide search" else "Search titles")},onClick={searchTitles=!searchTitles;if(!searchTitles)query="";controls=false})
-                                    DropdownMenuItem(text={Text("Shuffle")},onClick={shuffle++;controls=false})
-                                    DropdownMenuItem(text={Text(if(selecting) "Done selecting" else "Select")},onClick={selecting=!selecting;selected=emptySet();controls=false})
-                                    DropdownMenuItem(text={Text("Add titles")},onClick={selected=emptySet();menu="Add titles";controls=false})
-                                }
-                            }
+                            FolderIcon(Icons.Rounded.GridView,"Change layout"){showLayout=true}
                         }
                         if(searchTitles) FolderSearch(query,"Search titles"){query=it}
                     }
@@ -395,6 +428,16 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                         else selected=if(t.ref() in selected)selected-t.ref() else selected+t.ref()
                     },{edit?.invoke(t,LibrarySection(folder.id,folder.name,titles))},t.description)
                 }
+            }
+            if(showLayout) FolderSheet("Display layout",{showLayout=false}) {
+                BrowseLayoutChoices(view) { storedView=it;showLayout=false }
+            }
+            if(showManage) FolderSheet("Manage folder",{showManage=false}) {
+                TextButton(onClick={showManage=false;menu="Edit folder"}){Text("Edit folder details")}
+                TextButton(onClick={searchTitles=!searchTitles;if(!searchTitles)query="";showManage=false}){Text(if(searchTitles) "Hide search" else "Search titles")}
+                TextButton(onClick={shuffle=if(shuffle==Int.MAX_VALUE)1 else shuffle+1;showManage=false}){Text("Shuffle titles")}
+                TextButton(onClick={selecting=!selecting;selected=emptySet();showManage=false}){Text(if(selecting) "Done selecting" else "Select titles")}
+                TextButton(onClick={selected=emptySet();menu="Add titles";showManage=false}){Text("Add titles")}
             }
             if(selecting) Row(Modifier.padding(bottom=bottom).horizontalScroll(rememberScrollState())) {
                 TextButton(onClick={selected=visible.map{it.ref()}.toSet()}) {Text("All · ${selected.size}")}
@@ -425,7 +468,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                     dismiss()
                 },enabled=name.isNotBlank()){Text("Save")}
             }
-            "Folder options"->if(s!=null){
+            "Edit folder"->if(s!=null){
                 val i=shelves.indexOf(s)
                 TextButton(onClick={menu="Edit cover"}){Text("Edit cover")}
                 TextButton(onClick={name=s.name;hue=s.color;menu="Rename folder"}){Text("Rename folder")}

@@ -8,11 +8,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -109,7 +108,7 @@ fun FolderDetailScreen(
     }.collectAsState()
     val folder = uiState.folder
     var directoryMode by remember(uiState.collectionId, folder?.id) { mutableStateOf(false) }
-    var collectionMenu by remember { mutableStateOf(false) }
+    var showLayout by remember { mutableStateOf(false) }
     var storedLayout by browseOption("home.catalog.layout.v4", "3")
     val layout = storedLayout.takeIf { it in listOf("List", "2", "3", "4") } ?: "3"
     if (folder != null && directoryMode) {
@@ -183,25 +182,10 @@ fun FolderDetailScreen(
                 FolderIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
                 Text(folder?.title ?: uiState.collectionTitle, Modifier.weight(1f), fontSize = 22.sp,
                     fontWeight = FontWeight.Bold, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
-                Box {
-                    FolderIcon(Icons.Rounded.MoreVert, "Collection options") { collectionMenu = true }
-                    DropdownMenu(collectionMenu, { collectionMenu = false }) {
-                        if (uiState.viewMode == FolderViewMode.TABBED_GRID) {
-                            listOf("List", "2", "3", "4").forEach { option ->
-                                DropdownMenuItem(text = { Text((if (option == "List") "List" else "$option columns") + if (layout == option) " ✓" else "") },
-                                    onClick = { storedLayout = option; collectionMenu = false })
-                            }
-                            uiState.tabs.takeIf { it.size > 1 }?.forEachIndexed { index, tab ->
-                                DropdownMenuItem(text = { Text(tab.label + if (uiState.selectedTabIndex == index) " ✓" else "") },
-                                    onClick = { FolderDetailRepository.selectTab(index); collectionMenu = false })
-                            }
-                        }
-                        DropdownMenuItem(text = { Text("Advanced collection options") }, onClick = {
-                            collectionMenu = false
-                            directoryMode = true
-                        })
-                    }
+                if (uiState.viewMode == FolderViewMode.TABBED_GRID) {
+                    FolderIcon(Icons.Rounded.GridView, "Change layout") { showLayout = true }
                 }
+                if (folder != null) FolderIcon(Icons.Rounded.Edit, "Manage collection") { directoryMode = true }
             }
         }
 
@@ -241,6 +225,17 @@ fun FolderDetailScreen(
                 onCatalogClick = onCatalogClick,
                 onPosterClick = onPosterClick,
             )
+        }
+    }
+    if (showLayout) FolderSheet("Display layout", { showLayout = false }) {
+        BrowseLayoutChoices(layout) { storedLayout = it; showLayout = false }
+        if (uiState.tabs.size > 1) {
+            Text("Collection section", style = MaterialTheme.typography.titleMedium)
+            uiState.tabs.forEachIndexed { index, tab ->
+                TextButton(onClick = { FolderDetailRepository.selectTab(index); showLayout = false }) {
+                    Text(tab.label + if (index == uiState.selectedTabIndex) " ✓" else "")
+                }
+            }
         }
     }
 }

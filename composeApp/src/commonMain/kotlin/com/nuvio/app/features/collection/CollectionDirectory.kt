@@ -6,7 +6,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.titleLineLimit
@@ -68,7 +68,7 @@ internal fun CollectionDirectory(state:FolderDetailUiState,folder:CollectionFold
                 FolderIcon(Icons.AutoMirrored.Rounded.ArrowBack,"Back",back)
                 Text(folder.title, Modifier.weight(1f), fontSize=22.sp, fontWeight=FontWeight.Bold,
                     maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
-                FolderIcon(Icons.Rounded.MoreVert,"Collection options"){controls=true}
+                FolderIcon(Icons.Rounded.Tune,"Collection settings"){controls=true}
             }
             LazyVerticalGrid(GridCells.Fixed(layout.toIntOrNull()?.coerceIn(2,4)?:1),Modifier.weight(1f),contentPadding=PaddingValues(bottom=bottom),
                 horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -99,7 +99,7 @@ internal fun CollectionDirectory(state:FolderDetailUiState,folder:CollectionFold
     }
     if(controls) FolderSheet("Collection options",{controls=false}){
         Text("Layout",style=MaterialTheme.typography.titleSmall)
-        Segments(listOf("List","2","3","4"),layout){storedLayout=it;controls=false}
+        BrowseLayoutChoices(layout){storedLayout=it;controls=false}
         FolderChoice(order,listOf("Source order","Title A–Z","Oldest first","Newest first","Highest rated")){order=it;shuffle=0}
         FolderChoice(filter,listOf("All","Watched","Unwatched")){filter=it}
         FolderSearch(query,"Search in this collection"){query=it}
