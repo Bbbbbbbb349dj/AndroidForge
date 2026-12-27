@@ -88,8 +88,9 @@ fun PlayerSourcesPanel(
 
             Spacer(Modifier.height(16.dp))
 
+            val filtered = com.nuvio.app.features.streams.SourceAudioFilter(streamsUiState)
             PlayerStreamList(
-                streamsUiState = streamsUiState,
+                streamsUiState = filtered,
                 onStreamSelected = onStreamSelected,
                 modifier = Modifier.weight(1f),
                 currentStream = currentStream,

@@ -379,6 +379,16 @@ internal actual object CloudStreamPlatformRuntime {
             ?: error("CloudStream manifest has no pluginClassName")
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
         val loader = PathClassLoader(file.absolutePath, nativeLibDir, context.applicationContext.classLoader)
+        // StreamBoost registers a delayed Fragment callback during initialization.
+        // Catching exceptions around the settings dialog alone cannot guard it.
+        if (pluginClassName.startsWith("com.streamboost.", ignoreCase = true)) {
+            val hook = runCatching { loader.loadClass("com.streamboost.PlayerHook") }.getOrNull()
+            if (hook != null && runCatching {
+                    loader.loadClass("com.lagradost.cloudstream3.ui.player.GeneratorPlayer")
+                }.isFailure) {
+                error("StreamBoost requires CloudStream GeneratorPlayer. This player hook is incompatible with Nuvio.")
+            }
+        }
         val pluginClass = loader.loadClass(pluginClassName)
         require(BasePlugin::class.java.isAssignableFrom(pluginClass)) {
             "CloudStream entry point does not extend BasePlugin"

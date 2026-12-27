@@ -416,7 +416,7 @@ private class VlcPlaybackSession(
         val duration = player.length.coerceAtLeast(0L)
         val stats = media?.stats
         val all = tracks()
-        val video = all.filterIsInstance<IMedia.VideoTrack>().firstOrNull()
+        val video = if (closed) null else player.currentVideoTrack
         val audio = all.filterIsInstance<IMedia.AudioTrack>().firstOrNull { it.id == player.audioTrack }
         // Playing/Vout alone are NOT proof of a rendered first frame.
         if ((stats?.displayedPictures ?: 0) > 0 && progress.snapshot().firstFrameAtMs == null) {
@@ -642,14 +642,14 @@ private class VlcPlaybackSession(
     override fun clearNowPlayingInfo() = nowPlaying.clear()
     override fun isPictureInPictureSupported() = Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature("android.software.picture_in_picture")
     override fun startPictureInPicture() { if (isPictureInPictureSupported()) context.vlcActivity()?.let { activity ->
-        val video = tracks().filterIsInstance<IMedia.VideoTrack>().firstOrNull()
+        val video = player.currentVideoTrack
         val params = PictureInPictureParams.Builder()
         if (video != null && video.width > 0 && video.height > 0) params.setAspectRatio(Rational(video.width, video.height))
         activity.enterPictureInPictureMode(params.build())
     } }
     override suspend fun getMediaInfo(): PlayerMediaInfo {
         val all = if (closed) emptyList() else tracks()
-        val video = all.filterIsInstance<IMedia.VideoTrack>().firstOrNull()
+        val video = if (closed) null else player.currentVideoTrack
         val audio = all.filterIsInstance<IMedia.AudioTrack>().firstOrNull { it.id == player.audioTrack }
         return PlayerMediaInfo(videoCodec = video?.codec, videoWidth = video?.width, videoHeight = video?.height,
             videoFrameRate = video?.let { if (it.frameRateDen > 0) it.frameRateNum.toFloat() / it.frameRateDen else null },

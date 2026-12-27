@@ -195,6 +195,13 @@ android {
     }
 
     buildTypes {
+        if (providers.gradleProperty("nuvio.preview170").orNull == "true") {
+            getByName("debug") {
+                applicationIdSuffix = ".preview170"
+                manifestPlaceholders["appDisplayName"] = "Nuvio 1.70 Test"
+                manifestPlaceholders["localPlayerAffinity"] = "com.nuvio.enhanced.player330.preview170.localplayer"
+            }
+        }
         getByName("release") {
             val minifyRelease = providers.gradleProperty("releaseMinifyEnabled")
                 .map(String::toBooleanStrict)
