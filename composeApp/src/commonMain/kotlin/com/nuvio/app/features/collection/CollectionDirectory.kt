@@ -79,7 +79,7 @@ internal fun CollectionDirectory(state:FolderDetailUiState,folder:CollectionFold
                 }
                 items(titles.size,key={titles[it].stableKey()}){i->
                     val t=titles[i]
-                    TitleTile(t.name,t.poster?:t.rawPosterUrl,t.releaseInfo.orEmpty(),layout=="List",t.stableKey() in watched,{open(t)},{open(t)})
+                    TitleTile(t.name,t.poster?:t.rawPosterUrl,t.releaseInfo.orEmpty(),layout=="List",t.stableKey() in watched,{open(t)},{open(t)},t.description)
                 }
                 if(state.selectedTabCanLoadMore || state.selectedTabIsLoadingMore)item(span={GridItemSpan(maxLineSpan)}){
                     if(state.selectedTabIsLoadingMore)LinearProgressIndicator()

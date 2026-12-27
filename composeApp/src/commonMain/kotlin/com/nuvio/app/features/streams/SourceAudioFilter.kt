@@ -9,7 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 
 internal fun StreamItem.reportedAudioLanguages(): Set<String> =
-    clientResolve?.parsed?.languages.orEmpty().map { it.trim().lowercase() }
+    clientResolve?.stream?.raw?.parsed?.languages.orEmpty().map { it.trim().lowercase() }
         .filter { it.isNotEmpty() }.toSet()
 
 @Composable

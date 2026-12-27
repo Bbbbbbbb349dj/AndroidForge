@@ -156,7 +156,7 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
 }
 
 @Composable internal fun TitleTile(name:String, image:String?, detail:String, list:Boolean, selected:Boolean,
-    click:()->Unit, hold:()->Unit) {
+    click:()->Unit, hold:()->Unit, synopsis:String? = null) {
     val content: @Composable ()->Unit = {
         Box((if(list) Modifier.width(65.dp) else Modifier.fillMaxWidth()).aspectRatio(2f/3f)
             .clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -169,6 +169,7 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
         Column {
             Text(name,fontWeight=FontWeight.SemiBold, fontSize=if(list) 16.sp else 13.sp, lineHeight=18.sp,maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
             if(detail.isNotBlank()) Text(detail,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(list && !synopsis.isNullOrBlank()) Text(synopsis,Modifier.padding(top=5.dp),fontSize=13.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     val target = Modifier.fillMaxWidth().combinedClickable(onClick=click,onLongClick=hold)
@@ -343,6 +344,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 horizontalArrangement=Arrangement.spacedBy(10.dp), verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                        StackedCover(folder.name,artwork(folder,titles),titles.size.toString(),MaterialTheme.colorScheme.surfaceVariant,stacked=false)
                         Text(folder.name, fontSize=26.sp, fontWeight=FontWeight.Bold, maxLines=titleLineLimit(), overflow=TextOverflow.Ellipsis)
                         Row(Modifier.horizontalScroll(rememberScrollState())){
                             FolderChoice(type,listOf("All titles","Movies","Series","Anime")){type=it}
@@ -373,7 +375,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                     TitleTile(t.name,t.poster?:t.rawPosterUrl,listOfNotNull(t.type,t.releaseInfo).joinToString(" · "),view=="List",t.ref() in selected,{
                         if(!selecting)open?.invoke(t)
                         else selected=if(t.ref() in selected)selected-t.ref() else selected+t.ref()
-                    },{edit?.invoke(t,LibrarySection(folder.id,folder.name,titles))})
+                    },{edit?.invoke(t,LibrarySection(folder.id,folder.name,titles))},t.description)
                 }
             }
             if(selecting) Row(Modifier.padding(bottom=bottom).horizontalScroll(rememberScrollState())) {

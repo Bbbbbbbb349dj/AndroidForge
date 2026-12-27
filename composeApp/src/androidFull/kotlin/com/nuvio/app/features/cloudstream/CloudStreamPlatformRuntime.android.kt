@@ -866,6 +866,24 @@ private class AndroidDexCloudStreamProvider(
     }
 
     override suspend fun loadLinks(data: String): List<CloudStreamPlaybackSource> = withContext(Dispatchers.IO) {
+        val variants = decodeLanguageVariants(data)
+        if (variants == null) return@withContext loadSingleRoute(data)
+        val sources = mutableListOf<CloudStreamPlaybackSource>()
+        var lastFailure: Exception? = null
+        for ((variant, route) in variants) {
+            try {
+                sources += loadSingleRoute(route).map { it.copy(name = it.name + " · " + variant) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                lastFailure = failure
+            }
+        }
+        if (sources.isEmpty()) lastFailure?.let { throw it }
+        sources
+    }
+
+    private suspend fun loadSingleRoute(data: String): List<CloudStreamPlaybackSource> = withContext(Dispatchers.IO) {
         val route = decodeAndroidDexRoute(data)
         val api = findProvider(route.providerClassName)
         val subtitles = Collections.synchronizedList(mutableListOf<CloudStreamSubtitle>())
@@ -1012,16 +1030,9 @@ private class AndroidDexCloudStreamProvider(
         }
         val episodes = when (this) {
             is TvSeriesLoadResponse -> episodes.map { episode -> episode.toNuvioEpisode(api) }
-            is AnimeLoadResponse -> episodes.flatMap { (dubStatus, values) ->
-                val variant = when {
-                    episodes.size > 1 -> dubStatus.name
-                    dubStatus.name.equals("Dubbed", ignoreCase = true) -> "Dubbed"
-                    else -> null
-                }
-                values.map { episode ->
-                    episode.toNuvioEpisode(api, variant)
-                }
-            }
+            is AnimeLoadResponse -> groupLanguageVariants(episodes.flatMap { (status, values) ->
+                values.map { episode -> status.name to episode.toNuvioEpisode(api) }
+            })
             else -> emptyList()
         }
         return CloudStreamLoadItem(
