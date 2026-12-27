@@ -219,7 +219,7 @@ internal fun PlayerTimeline(
     val isInteracting = enabled && durationMs > 0L && (isPressed || isDragged)
     ReportTimelineTouch(isInteracting, onTouchChange)
     val trackThickness by animateDpAsState(
-        targetValue = if (isInteracting) 10.dp else 6.dp,
+        targetValue = if (isInteracting) 12.dp else 8.dp,
         animationSpec = tween(durationMillis = if (isInteracting) 140 else 180),
         label = "playerTimelineThickness",
     )

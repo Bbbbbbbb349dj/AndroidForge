@@ -52,6 +52,7 @@ internal data class SmartStreamSettings(
     val mobileData: SmartMobileData = SmartMobileData.SAVE_DATA,
     val autoPlay: Boolean = false,
     val smartSorting: Boolean = true,
+    val sourceLanguage: String = "",
 )
 
 internal expect object SmartStreamSettingsStorage {
@@ -73,7 +74,7 @@ internal object SmartStreamSettingsRepository {
     fun onStreamsScreenClosed() {
         val current = _state.value
         if (current.rememberChoices) return
-        update { it.copy(sortMode = SmartSortMode.BEST_MATCH, filters = SmartStreamFilters()) }
+        update { it.copy(sortMode = SmartSortMode.BEST_MATCH, filters = SmartStreamFilters(), sourceLanguage = "") }
     }
 
     internal fun encode(settings: SmartStreamSettings): String {
@@ -82,6 +83,7 @@ internal object SmartStreamSettingsRepository {
         val f = if (keepChoices) settings.filters else SmartStreamFilters()
         return listOf(
             "sort=${sort.name}",
+            "lang=" + if (keepChoices) settings.sourceLanguage.replace(";", "") else "",
             "remember=${if (settings.rememberChoices) 1 else 0}",
             "limit=${settings.resolutionLimit.name}",
             "mobile=${settings.mobileData.name}",
@@ -105,6 +107,7 @@ internal object SmartStreamSettingsRepository {
             if (index <= 0) null else part.substring(0, index) to part.substring(index + 1)
         }.toMap()
         return SmartStreamSettings(
+            sourceLanguage = map["lang"].orEmpty(),
             sortMode = enumOr(map["sort"], SmartSortMode.BEST_MATCH),
             rememberChoices = map["remember"] != "0",
             resolutionLimit = enumOr(map["limit"], SmartResolutionLimit.AUTO),

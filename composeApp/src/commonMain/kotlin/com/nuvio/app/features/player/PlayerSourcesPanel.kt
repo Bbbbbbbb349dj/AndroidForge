@@ -68,7 +68,7 @@ fun PlayerSourcesPanel(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
 
             Text(
                 text = contentLabel,
@@ -78,7 +78,7 @@ fun PlayerSourcesPanel(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
 
             PlayerProviderFilterRow(
                 streamsUiState = streamsUiState,
@@ -86,7 +86,7 @@ fun PlayerSourcesPanel(
                 onRefresh = onReload,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
 
             val filtered = com.nuvio.app.features.streams.SourceAudioFilter(streamsUiState)
             PlayerStreamList(

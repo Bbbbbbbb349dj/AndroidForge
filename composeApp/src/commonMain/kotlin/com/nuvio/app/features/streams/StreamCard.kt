@@ -105,46 +105,15 @@ internal fun OriginalStreamCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .shadow(
-                elevation = 2.dp,
-                shape = cardShape,
-                ambientColor = Color.Black.copy(alpha = 0.04f),
-                spotColor = Color.Black.copy(alpha = 0.04f),
-            )
             .clip(cardShape)
-            .ambientLiquidGlass(
-                shape = cardShape,
-                tint = if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        .compositeOver(Color.Black.copy(alpha = StreamGlassTintAlpha))
-                } else {
-                    StreamGlassTint
-                },
-                fallback = if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                } else {
-                    Color.White.copy(alpha = 0.05f)
-                },
-                blurRadius = 18.dp,
-                staticFromBackdrop = true,
-            )
-            .then(
-                if (isCurrent || outlined) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
-                        shape = cardShape,
-                    )
-                } else {
-                    Modifier
-                },
-            )
+            .background(if (isCurrent) Color(0xff433e54) else Color(0xff292b31))
+            .then(if (isCurrent || outlined) Modifier.border(1.dp, Color(0xffbfb5dd), cardShape) else Modifier)
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

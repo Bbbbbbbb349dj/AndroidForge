@@ -870,19 +870,23 @@ internal fun PlayerScreenRuntime.openSourcesPanel() {
         "Player/Source",
         "open sources panel videoId=$vid type=${contentType ?: parentMetaType} s=${activeSeasonNumber ?: -1} e=${activeEpisodeNumber ?: -1}",
     )
-    PlayerStreamsRepository.loadSources(
-        type = contentType ?: parentMetaType,
-        parentMetaId = parentMetaId,
-        videoId = vid,
-        parentMetaType = parentMetaType,
-        season = activeSeasonNumber,
-        episode = activeEpisodeNumber,
-        searchTitle = playerMeta?.name ?: title,
-    )
     showSourcesPanel = true
     showEpisodesPanel = false
     showLiveChannelsPanel = false
     controlsVisible = false
+    scope.launch {
+        androidx.compose.runtime.withFrameNanos { }
+        if (!showSourcesPanel || activeVideoId != vid) return@launch
+        PlayerStreamsRepository.loadSources(
+            type = contentType ?: parentMetaType,
+            parentMetaId = parentMetaId,
+            videoId = vid,
+            parentMetaType = parentMetaType,
+            season = activeSeasonNumber,
+            episode = activeEpisodeNumber,
+            searchTitle = playerMeta?.name ?: title,
+        )
+    }
 }
 
 internal fun PlayerScreenRuntime.openEpisodesPanel() {

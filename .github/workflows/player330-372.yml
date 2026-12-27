@@ -88,3 +88,21 @@ jobs:
           name: build372-log
           path: ${{ runner.temp }}/player330-build.log
           if-no-files-found: ignore
+  identity-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Check production local-media and variant functions
+        run: |
+          set -eu
+          curl -fsSL https://github.com/JetBrains/kotlin/releases/download/v2.2.21/kotlin-compiler-2.2.21.zip -o "$RUNNER_TEMP/compiler.zip"
+          unzip -q "$RUNNER_TEMP/compiler.zip" -d "$RUNNER_TEMP/kotlin"
+          export PATH="$RUNNER_TEMP/kotlin/kotlinc/bin:$PATH"
+          bash tests/run-local-media-regression.sh
+          bash tests/run-variant-regression.sh

@@ -10,23 +10,26 @@ import androidx.compose.ui.Modifier
 
 internal fun StreamItem.reportedAudioLanguages(): Set<String> =
     clientResolve?.stream?.raw?.parsed?.languages.orEmpty().map { it.trim().lowercase() }
-        .filter { it.isNotEmpty() }.toSet()
+        .filter { it.isNotEmpty() }.flatMap { raw ->
+            SmartLanguageReader.read("", "", listOf(raw)).codes.ifEmpty { setOf(raw) }
+        }.toSet()
 
 @Composable
 internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
-    var selected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val settings by SmartStreamSettingsRepository.state.collectAsState()
+    val selected = settings.sourceLanguage
     val options = remember(state.groups) {
         state.groups.flatMap { group -> group.streams.flatMap { it.reportedAudioLanguages() } }.distinct().sorted()
     }
     if (options.isEmpty() && selected.isEmpty()) return state
     Row(Modifier.horizontalScroll(rememberScrollState())) {
-        (listOf("") + options + listOf("?")).forEach { code ->
+        (listOf("") + options + listOf("?", selected)).distinct().forEach { code ->
             val label = when (code) {
                 "" -> "All languages"
                 "?" -> "Unknown"
                 else -> code.uppercase()
             }
-            TextButton(onClick = { selected = code }) {
+            TextButton(onClick = { SmartStreamSettingsRepository.update { it.copy(sourceLanguage = code) } }) {
                 Text(if (code == selected) "✓ $label" else label)
             }
         }
