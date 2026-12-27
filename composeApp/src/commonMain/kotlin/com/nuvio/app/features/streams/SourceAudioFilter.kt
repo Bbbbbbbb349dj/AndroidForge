@@ -41,7 +41,7 @@ internal fun SourceAudioFilter(state: StreamsUiState): StreamsUiState {
             FilterResult(input, selected, tags.sorted(), filtered)
         }
     }
-    val current = result?.takeIf { it.input === state.groups && it.selection == selected }
+    val current = result?.takeIf { it.input == state.groups && it.selection == selected }
     val options = current?.options.orEmpty()
     var expanded by remember { mutableStateOf(false) }
     Box {

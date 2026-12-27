@@ -16,6 +16,9 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -260,8 +263,14 @@ internal actual object LocalFolderVideosPlatform {
             )
 
             if (discovered.isNotEmpty()) {
-                val enriched = runCatching { enrichWithCinemetaPosters(ctx, discovered) }
-                    .getOrDefault(discovered)
+                val enriched = try {
+                    enrichWithCinemetaPosters(ctx, discovered)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    discovered
+                }
+                currentCoroutineContext().ensureActive()
                 _state.value = LocalFolderVideosState(
                     isSupported = true,
                     isScanning = false,
@@ -450,11 +459,16 @@ internal actual object LocalFolderVideosPlatform {
         val gate = Semaphore(4)
 
         val managed = DownloadsRepository.uiState.value.items
+        val managedByUri = managed.filter { !it.localFileUri.isNullOrBlank() }.groupBy { it.localFileUri }
+        val managedByName = managed.groupBy { it.fileName }
         fun managedMatch(item: LocalVideoFileItem): DownloadItem? =
-            managed.singleOrNull { it.localFileUri == item.uri } ?: managed.singleOrNull {
-                it.fileName == item.filename && stripNuvioDownloadSuffix(item.filename.substringBeforeLast('.')) != item.filename.substringBeforeLast('.')
+            managedByUri[item.uri]?.singleOrNull() ?: managedByName[item.filename]?.singleOrNull()?.takeIf {
+                val stem = item.filename.substringBeforeLast('.')
+                stripNuvioDownloadSuffix(stem) != stem
             }
-        fun identity(item: LocalVideoFileItem) = (item.seriesKey ?: LocalMediaParser.canonicalSeriesKey(item.title)) + "::" + (item.year ?: 0)
+        // Matching cache is independent of the playback/group key. Preserve Unicode
+        // titles to avoid caching unrelated non-Latin films under the same identity.
+        fun identity(item: LocalVideoFileItem) = normalizedLocalTitle(item.title) + "::" + (item.year ?: 0)
         val uniqueQueries = items.filter { managedMatch(it) == null }.map { item ->
             Triple(
                 if (item.isSeries) "series" else "movie",
@@ -463,15 +477,19 @@ internal actual object LocalFolderVideosPlatform {
             )
         }.distinctBy { "${it.first}::${it.second}" }
 
-        val resolvedMap = uniqueQueries.map { (mediaType, keySlug, titleAndYear) ->
-            async {
-                val mapKey = "$mediaType::$keySlug"
-                val meta = gate.withPermit {
-                    lookupCinemeta(prefs, mediaType, keySlug, titleAndYear.first, titleAndYear.second)
+        val resolvedMap = mutableMapOf<String, CachedCinemetaEntry?>()
+        for (chunk in uniqueQueries.chunked(16)) {
+            currentCoroutineContext().ensureActive()
+            resolvedMap.putAll(chunk.map { (mediaType, keySlug, titleAndYear) ->
+                async {
+                    val mapKey = "$mediaType::$keySlug"
+                    val meta = gate.withPermit {
+                        lookupCinemeta(prefs, mediaType, keySlug, titleAndYear.first, titleAndYear.second)
+                    }
+                    mapKey to meta
                 }
-                mapKey to meta
-            }
-        }.awaitAll().toMap()
+            }.awaitAll())
+        }
 
         items.map { item ->
             val mediaType = if (item.isSeries) "series" else "movie"
@@ -513,7 +531,7 @@ internal actual object LocalFolderVideosPlatform {
         queryYear: Int?,
     ): CachedCinemetaEntry? {
         if (queryTitle.length < 2) return null
-        val cacheKey = "v370safe2::$mediaType::$keySlug::${queryYear ?: 0}"
+        val cacheKey = "v372safe3::$mediaType::$keySlug::${queryYear ?: 0}"
         val cachedJson = prefs.getString(cacheKey, null)
         if (cachedJson != null) {
             if (cachedJson == "NONE") return null
@@ -537,6 +555,7 @@ internal actual object LocalFolderVideosPlatform {
             val match = chooseLocalMatch(queryTitle, queryYear, mediaType, initial) ?: run {
                 // Preserve a legitimate numeric title. Only try a release-year interpretation if the full name is absent.
                 if (queryYear != null || initial.any { normalizedLocalTitle(it.name) == normalizedLocalTitle(queryTitle) }) return@runCatching null
+                if (initial.any { normalizedLocalTitle(it.name) == normalizedLocalTitle(queryTitle) }) return@runCatching null
                 val hint = Regex("""^(.+?)\s+(19\d{2}|20\d{2})$""").matchEntire(queryTitle) ?: return@runCatching null
                 objects = (objects + search(hint.groupValues[1])).distinctBy { it.optString("id") }
                 chooseLocalMatch(hint.groupValues[1], hint.groupValues[2].toInt(), mediaType, candidates(objects))

@@ -106,8 +106,8 @@ internal fun OriginalStreamCard(
             .fillMaxWidth()
             .heightIn(min = 68.dp)
             .clip(cardShape)
-            .background(if (isCurrent) Color(0xff433e54) else Color(0xff292b31))
-            .then(if (isCurrent || outlined) Modifier.border(1.dp, Color(0xffbfb5dd), cardShape) else Modifier)
+            .background(if (isCurrent) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surfaceContainer)
+            .then(if (isCurrent || outlined) Modifier.border(1.dp, MaterialTheme.colorScheme.primary, cardShape) else Modifier)
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
@@ -161,7 +161,7 @@ internal fun OriginalStreamCard(
             }
             if (facts.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
-                Text(facts, color = Color(0xffded9f1), fontSize = 12.sp, lineHeight = 18.sp,
+                Text(facts, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, lineHeight = 18.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val subtitle = stream.streamSubtitle
@@ -173,7 +173,7 @@ internal fun OriginalStreamCard(
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                     ),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
 
@@ -207,8 +207,8 @@ internal fun OriginalStreamCard(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stream.displayAddonName(),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, shadow = streamGlassTextShadow()),
-                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -284,7 +284,6 @@ private fun StreamNameWithInstantService(
         fontWeight = FontWeight.Bold,
         lineHeight = 20.sp,
         letterSpacing = 0.sp,
-        shadow = streamGlassTextShadow(),
     )
     val instantLabel = if (appendInstantServiceToDefaultName) {
         stream.instantServiceLabel()
@@ -305,7 +304,7 @@ private fun StreamNameWithInstantService(
             text = stream.streamLabel,
             modifier = Modifier.weight(1f, fill = false),
             style = nameStyle,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         AnimatedVisibility(
             visibleState = visibleState,
@@ -324,7 +323,7 @@ private fun StreamNameWithInstantService(
             Text(
                 text = " ${instantLabel.orEmpty()}",
                 style = nameStyle,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         trailingContent()

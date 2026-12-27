@@ -123,7 +123,10 @@ internal fun Collection<WatchProgressEntry>.resolveProgressForVideo(
     seasonNumber: Int? = null,
     episodeNumber: Int? = null,
 ): WatchProgressEntry? {
-    val aliases = com.nuvio.app.features.cloudstream.cloudStreamEpisodeAliases(videoId)
+    val routeAliases = com.nuvio.app.features.cloudstream.cloudStreamEpisodeAliases(videoId)
+    val aliases = if (routeAliases.size > 1 && parentMetaId != null && seasonNumber != null && episodeNumber != null)
+        routeAliases + buildPlaybackVideoId(parentMetaId, seasonNumber, episodeNumber, videoId)
+    else routeAliases
     // Scope alias matching to the same content and numbered episode. This keeps
     // translated variants from being mistaken for a different show or special.
     val candidates = asSequence()
