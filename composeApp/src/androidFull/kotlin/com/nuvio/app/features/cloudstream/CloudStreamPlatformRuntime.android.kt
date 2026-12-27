@@ -382,8 +382,9 @@ internal actual object CloudStreamPlatformRuntime {
         // StreamBoost registers a delayed Fragment callback during initialization.
         // Catching exceptions around the settings dialog alone cannot guard it.
         if (pluginClassName.startsWith("com.streamboost.", ignoreCase = true)) {
-            val hook = runCatching { loader.loadClass("com.streamboost.PlayerHook") }.getOrNull()
-            if (hook != null && runCatching {
+            // The hook class itself may fail to link when GeneratorPlayer is absent,
+            // so a successful hook-class lookup is not a prerequisite for the guard.
+            if (runCatching {
                     loader.loadClass("com.lagradost.cloudstream3.ui.player.GeneratorPlayer")
                 }.isFailure) {
                 error("StreamBoost requires CloudStream GeneratorPlayer. This player hook is incompatible with Nuvio.")
