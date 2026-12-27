@@ -34,3 +34,6 @@ User reported theme-colored labels, changed classic collections, gray empty fold
 
 ## Packaging authorization — 2026-12-27
 User authorized APK build. Dedicated signing secrets are not verified. The initial push may create the isolated performance signer if all five secrets are empty, uploading only an encrypted signer backup and public fingerprint. Partial secret configuration fails closed. The decryption private key stays outside the repository; restore the signer to repository secrets before subsequent releases. No original app/release identity changes. Static package checks only; visual parity, lag and actual device installation remain unverified.
+
+## Build retry 1
+Run 52127722979 failed at Kotlin compilation (PlayerStreamList.kt:171:46, unresolved currentStreamIndex). The source index was local to LaunchedEffect while the row renderer referenced it. Store the asynchronously resolved index in remembered state and keep current-row highlighting independent of auto-scroll. Signing and encrypted backup succeeded in that run, but no APK was built or published, so a new isolated signer may be bootstrapped if secrets remain absent. Rebuild requested; no device tests or runtime claims.

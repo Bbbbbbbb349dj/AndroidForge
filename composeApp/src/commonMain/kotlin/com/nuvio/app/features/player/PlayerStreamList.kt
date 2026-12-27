@@ -125,13 +125,17 @@ internal fun PlayerStreamList(
 
         else -> {
             val streamKeys = remember(streams) { streams.stablePlayerKeys() }
-            // The list opens on the stream playing now. Search off-main and cancel on new results.
-            LaunchedEffect(streams, currentStream) {
-                if (scrolledToCurrent || userScrolledList) return@LaunchedEffect
-                val currentStreamIndex = withContext(Dispatchers.Default) { streams.currentPlayerStreamIndex(currentStream) }
-                if (currentStreamIndex < 0 || scrolledToCurrent || userScrolledList) return@LaunchedEffect
+            // Keep the current-row indicator available to the LazyColumn, even after
+            // user scrolling disables automatic repositioning. Resolve matches off-main.
+            var currentStreamIndex by remember(streams, currentStream) { mutableStateOf(-1) }
+            LaunchedEffect(streams, currentStream, sharedStream == null) {
+                val resolvedIndex = withContext(Dispatchers.Default) {
+                    streams.currentPlayerStreamIndex(currentStream)
+                }
+                currentStreamIndex = resolvedIndex
+                if (resolvedIndex < 0 || scrolledToCurrent || userScrolledList) return@LaunchedEffect
                 scrolledToCurrent = true
-                listState.scrollToItem(currentStreamIndex + if (sharedStream == null) 0 else 1)
+                listState.scrollToItem(resolvedIndex + if (sharedStream == null) 0 else 1)
             }
             val formatStreamSize = rememberStreamSizeLabelFormat()
             CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {

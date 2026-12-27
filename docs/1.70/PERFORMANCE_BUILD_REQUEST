@@ -1,2 +1,3 @@
 Build authorized by user on 2026-12-27. ARM64 full non-debug isolated performance preview.
 INITIAL_SIGNER_BOOTSTRAP_AUTHORIZED=true
+Retry 1: compilation fix for PlayerStreamList current-source row state. Failed run 52127722979 produced no APK, so authorized bootstrap remains safe.
