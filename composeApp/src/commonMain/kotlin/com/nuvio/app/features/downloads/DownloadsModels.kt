@@ -273,12 +273,31 @@ internal val downloadSeriesEpisodeComparator: Comparator<DownloadItem> =
         .thenBy { it.title.trim().lowercase() }
         .thenBy { it.id }
 
-internal fun DownloadItem.displayTitle(): String =
-    if (isEpisode) {
+private val TRAILING_GENERATED_ID_REGEX = Regex(
+    """\s+(?:[b-df-hj-np-tv-z0-9]{6,}|(?=[a-z0-9]{6,}\b)[a-z]*\d[a-z0-9]*)(?:\s+\d{1,2})?\s*$"""
+)
+
+internal fun String.stripGeneratedFilenameSuffix(): String {
+    val trimmed = trim()
+    val match = TRAILING_GENERATED_ID_REGEX.find(trimmed) ?: return trimmed
+    val token = match.value.trim().substringBefore(' ')
+    // Never strip legitimate 4-digit years, episode tags (e.g. s01e01, ep05), or words with normal vowels.
+    if (token.length == 4 && token.all(Char::isDigit)) return trimmed
+    if (token.matches(Regex("^(?:s\\d+e\\d+|ep?\\d+|part\\d+|vol\\d+)$", RegexOption.IGNORE_CASE))) return trimmed
+    val vowelCount = token.count { it in "aeiou" }
+    if (token.all(Char::isLetter) && vowelCount >= 2) return trimmed
+    val cleaned = trimmed.removeRange(match.range).trim()
+    return cleaned.ifBlank { trimmed }
+}
+
+internal fun DownloadItem.displayTitle(): String {
+    val raw = if (isEpisode) {
         episodeTitle?.trim()?.takeIf { it.isNotBlank() } ?: title
     } else {
         title
     }
+    return raw.stripGeneratedFilenameSuffix()
+}
 
 internal fun isDownloadableDirectUrl(url: String?): Boolean =
     url?.trim()?.takeIf { it.isNotBlank() }?.isSupportedDownloadUrl() == true
