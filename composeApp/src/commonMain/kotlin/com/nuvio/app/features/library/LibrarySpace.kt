@@ -1,6 +1,9 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.nuvio.app.features.library
 
+import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
 import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -244,13 +247,39 @@ private val synopsisGate = kotlinx.coroutines.sync.Semaphore(3)
 }
 
 @Composable internal fun StackedCover(title: String, url: String?, count: String, tint: Color,
-    stacked: Boolean = true, badge: @Composable BoxScope.() -> Unit = {}) {
+    stacked: Boolean = true, animateCover: Boolean = false, badge: @Composable BoxScope.() -> Unit = {}) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f/9f)
             .clip(RoundedCornerShape(12.dp)).background(if (url.isNullOrBlank()) tint else MaterialTheme.colorScheme.surfaceVariant)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))) {
-            if (!url.isNullOrBlank()) AsyncImage(model = url, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Icon(Icons.Rounded.Folder, title, Modifier.size(36.dp).align(Alignment.Center), tint = Color.White)
+            // Read the animation only in the render layer. Keep badges and icons still.
+            val motion = if (animateCover) {
+                rememberInfiniteTransition(label = "Cover").animateFloat(
+                    initialValue = 0f, targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        tween<Float>(12000 + (title.hashCode() and 4095), easing = FastOutSlowInEasing),
+                        RepeatMode.Reverse
+                    ), label = "Drift"
+                )
+            } else null
+            if (!url.isNullOrBlank()) {
+                AsyncImage(model = url, contentDescription = title, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        val zoom = 1f + (motion?.value ?: 0f) * .065f
+                        scaleX = zoom
+                        scaleY = zoom
+                    })
+            } else {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = 1.65f
+                    scaleY = 1.65f
+                    translationX = ((motion?.value ?: .5f) - .5f) * size.width * .58f
+                }.background(Brush.linearGradient(listOf(
+                    lerp(tint, Color.Black, .45f), tint, lerp(tint, Color.White, .26f),
+                    tint, lerp(tint, Color.Black, .36f)
+                ))))
+                Icon(Icons.Rounded.Folder, title, Modifier.size(36.dp).align(Alignment.Center), tint = Color.White)
+            }
 
             if (count.isNotBlank()) Row(Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0xd9111619),RoundedCornerShape(9.dp))
                 .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -390,7 +419,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 items(shown.size,key={shown[it].id},contentType={"folder-cover"}) { i ->
                     val s=shown[i];val titles=grouped.getValue(s)
                     Column(Modifier.clickable {current=s.id;target=s.id}) {
-                        StackedCover(s.name,artwork(s,titles),titles.size.toString(),shelfCoverTint(s.color),stacked=false)
+                        StackedCover(s.name,artwork(s,titles),titles.size.toString(),shelfCoverTint(s.color),stacked=false, animateCover=true)
                         Row(Modifier.padding(top=7.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)){
                                 Text(s.name,fontWeight=FontWeight.Bold,fontSize=if(layout=="One")20.sp else 16.sp)
@@ -449,7 +478,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                 horizontalArrangement=Arrangement.spacedBy(10.dp), verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                        StackedCover(folder.name,folderCover,"",shelfCoverTint(folder.color),stacked=false)
+                        StackedCover(folder.name,folderCover,"",shelfCoverTint(folder.color),stacked=false, animateCover=true)
                         Row(Modifier.fillMaxWidth().padding(vertical=8.dp), verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             FolderSearch(query,"Search titles",Modifier.weight(1f)){query=it}

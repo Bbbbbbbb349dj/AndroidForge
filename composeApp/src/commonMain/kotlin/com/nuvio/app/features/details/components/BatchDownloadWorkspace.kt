@@ -44,34 +44,26 @@ internal fun BatchDownloadWorkspace(
             CompositionLocalProvider(LocalBatchCompact provides (maxHeight < 500.dp)) {
             Column(
                 Modifier.testTag("batch-workspace").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(step.uppercase(), style = MaterialTheme.typography.labelSmall, color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent), fontWeight = FontWeight.Bold)
-                        Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!posterUrl.isNullOrBlank() && !LocalBatchCompact.current) {
+                        AsyncImage(posterUrl, null, Modifier.size(52.dp, 78.dp)
+                            .clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
                     }
-                    IconButton(onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close batch downloads") }
-                }
-                if (!LocalBatchCompact.current && (!posterUrl.isNullOrBlank() || !summary.isNullOrBlank())) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (!posterUrl.isNullOrBlank()) AsyncImage(posterUrl, "Title poster",
-                            Modifier.size(56.dp, 84.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                        if (!summary.isNullOrBlank()) Text(summary, Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary,
-                            maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                if (step.contains("1 /2") || step.contains("2 /2")) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        repeat(2) { index ->
-                            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(4.dp))
-                                .background(if (index == 0 || step.contains("2 /2")) tokens.colors.textPrimary else tokens.colors.borderSubtle))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(step, style = MaterialTheme.typography.labelMedium, color = tokens.colors.textSecondary)
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!LocalBatchCompact.current && !summary.isNullOrBlank()) {
+                            Text(summary, style = MaterialTheme.typography.bodySmall,
+                                color = tokens.colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                    IconButton(onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
                 }
+                HorizontalDivider(color = tokens.colors.borderSubtle)
                 content()
             }
             }
