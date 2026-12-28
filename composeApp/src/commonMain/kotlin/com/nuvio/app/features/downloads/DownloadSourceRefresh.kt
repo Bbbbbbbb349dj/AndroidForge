@@ -7,7 +7,11 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamSourceLoader
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -47,38 +51,52 @@ internal object DownloadSourceRefresh {
         val preference = item.sourceRefreshPreference ?: return null
         fun ownsRecipe() = owner == ProfileRepository.activeProfileId && item.sourceAccountId != null &&
             item.sourceAccountId == downloadSourceAccountId()
-        val acquired = inFlightLock.withLock { inFlight.add(item.fileName) }
-        if (!acquired) return null
-        return try {
-            withTimeoutOrNull(90_000L) {
-                slots.withPermit {
-                    preparePersistedProviderContext()
-                    if (!ownsRecipe()) return@withPermit null
-                    val meta = MetaDetails(id = item.parentMetaId, type = item.parentMetaType, name = item.title,
-                        imdbId = item.subtitleIdentity?.imdbId)
-                    val streams = scanBatchEpisodeSources(
-                        timeoutMs = 85_000L, resultGraceMs = 0L,
-                        isUsable = { renewedDownloadSource(item, it, DownloadsClock.nowEpochMs()) != null },
-                        onProgress = {},
-                    ) { progress ->
-                        StreamSourceLoader.loadStreams(
-                            type = item.contentType, videoId = item.videoId, season = item.seasonNumber,
-                            episode = item.episodeNumber, embeddedStreams = emptyList(), timeoutMs = 85_000L,
-                            meta = meta, parentMetaId = item.parentMetaId, forceRefresh = true, onProgress = progress,
-                            includeAddon = { it.equals(preference.addonName, ignoreCase = true) }, includePlugin = { it.equals(preference.addonName, ignoreCase = true) },
-                        )
+        val deferred = inFlightLock.withLock {
+            inFlight[item.id]?.takeIf { !it.isCompleted && !it.isCancelled } ?: scope.async {
+                try {
+                    withTimeoutOrNull(90_000L) {
+                        slots.withPermit {
+                            preparePersistedProviderContext()
+                            if (!ownsRecipe()) return@withPermit null
+                            val meta = MetaDetails(id = item.parentMetaId, type = item.parentMetaType, name = item.title,
+                                imdbId = item.subtitleIdentity?.imdbId)
+                            val streams = scanBatchEpisodeSources(
+                                timeoutMs = 85_000L, resultGraceMs = 0L,
+                                isUsable = { renewedDownloadSource(item, it, DownloadsClock.nowEpochMs()) != null },
+                                onProgress = {},
+                            ) { progress ->
+                                StreamSourceLoader.loadStreams(
+                                    type = item.contentType, videoId = item.videoId, season = item.seasonNumber,
+                                    episode = item.episodeNumber, embeddedStreams = emptyList(), timeoutMs = 85_000L,
+                                    meta = meta, parentMetaId = item.parentMetaId, forceRefresh = true, onProgress = progress,
+                                    includeAddon = { it.equals(preference.addonName, ignoreCase = true) }, includePlugin = { it.equals(preference.addonName, ignoreCase = true) },
+                                )
+                            }
+                            if (!ownsRecipe()) return@withPermit null
+                            renewedDownloadSource(item, streams, DownloadsClock.nowEpochMs())
+                        }
                     }
-                    if (!ownsRecipe()) return@withPermit null
-                    renewedDownloadSource(item, streams, DownloadsClock.nowEpochMs())
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null // Caller retains the old link or reports the access failure; never switches provider.
+                }
+            }.also { created ->
+                inFlight[item.id] = created
+                created.invokeOnCompletion {
+                    inFlightLock.tryLock().let { locked ->
+                        if (locked) {
+                            try {
+                                if (inFlight[item.id] === created) inFlight.remove(item.id)
+                            } finally {
+                                inFlightLock.unlock()
+                            }
+                        }
+                    }
                 }
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null // Caller retains the old link or reports the access failure; never switches provider.
-        } finally {
-            inFlightLock.withLock { inFlight.remove(item.fileName) }
         }
+        return deferred.await()
     }
 }
 
