@@ -911,6 +911,18 @@ internal fun OriginalCloudStreamPluginCard(
                     CloudStreamPlatformSupport.Unsupported -> copy.runtimeIncompatible
                 },
             )
+            if (plugin.isInstalled) {
+                NuvioInfoBadge(
+                    text = when {
+                        !plugin.compatibility.isRunnable -> "Incompatible"
+                        plugin.errorMessage != null -> "Init failed"
+                        !plugin.verified -> "Unverified"
+                        !plugin.enabled -> "Disabled"
+                        plugin.installedVersion != null -> "Enabled"
+                        else -> "Installed"
+                    },
+                )
+            }
         }
         Spacer(Modifier.height(10.dp))
         Text(

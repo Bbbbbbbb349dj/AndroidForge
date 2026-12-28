@@ -46,14 +46,19 @@ internal object CloudStreamSearchRouteIndex {
         val normalizedTitles = titles.map { title -> title.normalizedRouteTitle() }.filter(String::isNotBlank).toSet()
         return entries.value.asSequence()
             .filter { entry -> entry.providerId == providerId }
-            .filter { entry -> year == null || entry.item.year == null || entry.item.year == year }
+            .filter { entry ->
+                year == null || entry.item.year == null || kotlin.math.abs(entry.item.year - year) <= 1
+            }
             .filter { entry ->
                 val itemTitle = entry.item.name.normalizedRouteTitle()
                 itemTitle in normalizedTitles || normalizedTitles.any { title ->
                     entry.item.year != null && itemTitle == "$title ${entry.item.year}"
                 }
             }
-            .sortedByDescending { it.item.type.nuvioType == type }
+            .sortedWith(
+                compareByDescending<Entry> { it.item.type.nuvioType == type }
+                    .thenByDescending { year == null || it.item.year == year }
+            )
             .map(Entry::item)
             .distinctBy(CloudStreamSearchItem::data)
             .take(MAX_MATCHES)

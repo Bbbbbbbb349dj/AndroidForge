@@ -446,7 +446,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
 
                 val strictMatches = searchResults.bestCloudStreamMatches(searchRequest)
                 val matches = strictMatches.ifEmpty {
-                    listOfNotNull(searchResults.providerRankedCloudStreamFallbacks(searchRequest).singleOrNull())
+                    searchResults.providerRankedCloudStreamFallbacks(searchRequest).take(3)
                 }
                 if (matches.isEmpty()) continue
                 val isProviderRankedFallback = strictMatches.isEmpty()
