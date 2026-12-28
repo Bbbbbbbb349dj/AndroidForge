@@ -129,7 +129,6 @@ fun CatalogScreen(
     var type by rememberSaveable(target.toString()) { mutableStateOf("All titles") }
     var genre by rememberSaveable(target.toString()) { mutableStateOf("All genres") }
     var shuffleSeed by rememberSaveable(target.toString()) { mutableIntStateOf(0) }
-    var showLayout by remember { mutableStateOf(false) }
     val genres = remember(uiState.items) { listOf("All genres") + uiState.items.flatMap { it.genres }.distinct().sorted() }
     val filterActive = type != "All titles" || genre != "All genres" || shuffleSeed != 0
     val visibleItems = remember(uiState.items, type, genre, shuffleSeed) {
@@ -213,7 +212,7 @@ fun CatalogScreen(
                 Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
             }
-            FolderIcon(Icons.Rounded.GridView, "Change layout") { showLayout = true }
+            com.nuvio.app.features.library.BrowseViewButton(layout) { rememberedLayout = it }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -280,9 +279,6 @@ fun CatalogScreen(
             }
         }
     }
-    if (showLayout) FolderSheet("Display layout", { showLayout = false }) {
-        BrowseLayoutChoices(layout) { rememberedLayout = it; showLayout = false }
-    }
 }
 
 @Composable
@@ -323,7 +319,8 @@ internal fun CatalogPosterTile(
             val details = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }.orEmpty()
             if (details.isNotBlank()) Text(details, fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (list && !item.description.isNullOrBlank()) Text(item.description, Modifier.padding(top = 4.dp),
+            val synopsis = if (list) com.nuvio.app.features.library.browseSynopsis(item.type, item.id, item.description) else null
+            if (!synopsis.isNullOrBlank()) Text(synopsis, Modifier.padding(top = 4.dp),
                 fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
         }

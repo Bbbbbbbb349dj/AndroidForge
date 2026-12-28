@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.nuvio.app.features.library
 
+import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -167,7 +168,7 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
             Text(value, color = MaterialTheme.colorScheme.onSurface)
             Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(19.dp))
         }
-        DropdownMenu(expanded, { expanded = false }) {
+        DropdownMenu(expanded, { expanded = false }, modifier = Modifier.heightIn(max = 288.dp)) {
             options.forEach { name ->
                 DropdownMenuItem(text = { Text(name) }, onClick = { choose(name); expanded = false })
             }
@@ -175,7 +176,48 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
     }
 }
 
-/** The approved v4 primary filter: a full-width, flat, outlined pill. */
+@Composable private fun FilterOptions(title: String?, selected: String, options: List<String>, choose: (String) -> Unit) {
+    if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+    options.forEach { option ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .selectable(option == selected, role = Role.RadioButton, onClick = { choose(option) })
+            .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(option, Modifier.weight(1f), color = Color.White)
+            if (option == selected) Icon(Icons.Rounded.Check, null)
+        }
+    }
+}
+
+@Composable internal fun BrowseViewButton(view: String, change: (String) -> Unit) {
+    val next = when(view) { "3" -> "4"; "4" -> "List"; "List" -> "2"; else -> "3" }
+    FolderIcon(if (next == "List") Icons.Rounded.List else Icons.Rounded.GridView,
+        if (next == "List") "Switch to list" else "Switch to $next columns") { change(next) }
+}
+
+private val synopsisGate = kotlinx.coroutines.sync.Semaphore(3)
+
+@Composable internal fun browseSynopsis(type: String, id: String, saved: String?): String? {
+    if (!saved.isNullOrBlank()) return saved
+    return key(type, id) {
+        produceState<String?>(null, type, id) {
+            val repository = com.nuvio.app.features.details.MetaDetailsRepository
+            value = repository.peek(type, id)?.description
+            if (value.isNullOrBlank()) {
+                kotlinx.coroutines.delay(180)
+                synopsisGate.withPermit {
+                    try {
+                        value = repository.fetch(type, id, useCache = false)?.description
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Preserve the poster and year when the metadata provider is offline.
+                    }
+                }
+            }
+        }.value
+    }
+}
+
 @Composable internal fun BrowseFilterPill(value: String, options: List<String>, modifier: Modifier = Modifier,
     placeholder: String = value, choose: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
@@ -189,10 +231,8 @@ internal fun spaceOwner(target: Int, kind: String): NuvioProfile? {
                 maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
         }
-        DropdownMenu(expanded, { expanded = false }) {
-            options.forEach { name ->
-                DropdownMenuItem(text = { Text(name) }, onClick = { choose(name); expanded = false })
-            }
+        if (expanded) FolderSheet(if (options.firstOrNull() == "All genres") "Genre" else "Type", { expanded = false }) {
+            FilterOptions(null, value, options) { choose(it); expanded = false }
         }
     }
 }
@@ -369,9 +409,9 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
             var type by rememberSaveable {mutableStateOf("All titles")}
             var genre by rememberSaveable {mutableStateOf("All genres")}
             var order by browseOption("order.${folder.id}",orders.first())
-            var storedView by browseOption("view.${folder.id}","3")
+            var storedView by rememberSaveable { mutableStateOf("3") }
             val view = if (storedView in listOf("List","2","3","4")) storedView else "3"
-            var showLayout by remember { mutableStateOf(false) }
+
             var showManage by remember { mutableStateOf(false) }
             var showFilters by remember { mutableStateOf(false) }
             var shuffle by remember { mutableStateOf(0) }
@@ -404,26 +444,26 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                     maxLines=titleLineLimit(),overflow=TextOverflow.Ellipsis)
                 FolderIcon(Icons.Rounded.Edit,"Manage folder"){target=folder.id;showManage=true}
             }
-            Row(Modifier.fillMaxWidth().padding(vertical=8.dp), verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                FolderSearch(query,"Search titles",Modifier.weight(1f)){query=it}
-                FolderIcon(Icons.Rounded.Tune,"Filter titles"){showFilters=true}
-                FolderIcon(Icons.Rounded.Shuffle,"Shuffle titles"){shuffle=if(shuffle==Int.MAX_VALUE)1 else shuffle+1}
-            }
-            if (type!="All titles" || genre!="All genres") {
-                Text(listOf(type,genre).filter{it!="All titles"&&it!="All genres"}.joinToString(" · "),
-                    Modifier.padding(bottom=8.dp),fontSize=13.sp)
-            }
             LazyVerticalGrid(GridCells.Fixed(view.toIntOrNull()?.coerceIn(2,4)?:1), Modifier.weight(1f),
                 contentPadding=PaddingValues(bottom=if(selecting) 8.dp else bottom),
                 horizontalArrangement=Arrangement.spacedBy(10.dp), verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item(span={GridItemSpan(maxLineSpan)}) {
                     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         StackedCover(folder.name,folderCover,"",shelfCoverTint(folder.color),stacked=false)
+                        Row(Modifier.fillMaxWidth().padding(vertical=8.dp), verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            FolderSearch(query,"Search titles",Modifier.weight(1f)){query=it}
+                            FolderIcon(Icons.Rounded.Tune,"Filter titles"){showFilters=true}
+                            FolderIcon(Icons.Rounded.Shuffle,"Shuffle titles"){shuffle=if(shuffle==Int.MAX_VALUE)1 else shuffle+1}
+                        }
+                        if (type!="All titles" || genre!="All genres") {
+                            Text(listOf(type,genre).filter{it!="All titles"&&it!="All genres"}.joinToString(" · "),
+                                Modifier.padding(bottom=8.dp),fontSize=13.sp)
+                        }
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Text("${visible.size} titles",Modifier.weight(1f),color=muted,fontSize=13.sp)
                             FolderChoice(order,orders){order=it;shuffle=0}
-                            FolderIcon(Icons.Rounded.GridView,"Change layout"){showLayout=true}
+                            BrowseViewButton(view) { storedView=it }
                         }
                     }
                 }
@@ -432,17 +472,13 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
                     TitleTile(t.name,t.poster?:t.rawPosterUrl,t.releaseInfo.orEmpty(),view=="List",t.ref() in selected,{
                         if(!selecting)open?.invoke(t)
                         else selected=if(t.ref() in selected)selected-t.ref() else selected+t.ref()
-                    },{edit?.invoke(t,LibrarySection(folder.id,folder.name,titles))},t.description)
+                    },{edit?.invoke(t,LibrarySection(folder.id,folder.name,titles))},if(view=="List") browseSynopsis(t.type,t.id,t.description) else null)
                 }
             }
             if(showFilters) FolderSheet("Filter titles",{showFilters=false}) {
-                BrowseFilterPill(type,listOf("All titles","Movies","Series","Anime"),Modifier.fillMaxWidth()){type=it}
-                BrowseFilterPill(genre,genres,Modifier.fillMaxWidth(),if(genre=="All genres") "Genre" else genre){genre=it}
+                FilterOptions("Type", type, listOf("All titles","Movies","Series","Anime")) { type=it }
+                FilterOptions("Genre", genre, genres) { genre=it }
                 TextButton(onClick={type="All titles";genre="All genres";showFilters=false}){Text("Clear filters")}
-                Button(onClick={showFilters=false},modifier=Modifier.fillMaxWidth()){Text("Done")}
-            }
-            if(showLayout) FolderSheet("Display layout",{showLayout=false}) {
-                BrowseLayoutChoices(view) { storedView=it;showLayout=false }
             }
             if(showManage) FolderSheet("Manage folder",{showManage=false}) {
                 TextButton(onClick={showManage=false;menu="Edit folder"}){Text("Edit folder details")}

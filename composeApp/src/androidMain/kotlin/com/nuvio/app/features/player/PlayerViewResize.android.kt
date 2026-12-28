@@ -50,7 +50,7 @@ private fun PlayerView.applyExplicitZoom() {
         val size = player?.videoSize
         val display = effectiveVideoSize((size?.width ?: 0).toFloat(), (size?.height ?: 0).toFloat(),
             size?.pixelWidthHeightRatio ?: 1f, size?.unappliedRotationDegrees ?: 0)
-        if (display.width > 0f) display.width / frame.width else 1f
+        if (display.width > 0f) minOf(1f, display.width / frame.width) else 1f
     } else 1f
     val zoom = originalScale * state.manualZoom
     if (frame.scaleX != zoom) frame.scaleX = zoom

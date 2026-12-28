@@ -11,6 +11,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CloudStreamMatchTest {
+    @Test fun catalogueRoutesRespectProviderTitleAndYear() {
+        val index = com.nuvio.app.features.cloudstream.CloudStreamSearchRouteIndex
+        val item = CloudStreamSearchItem("route-test", "native", "Tank", CloudStreamTvType.Movie, year = 1984)
+        index.remember("route-test", "Tank", listOf(item, item.copy(data = "other", name = "Tank Girl")))
+        assertEquals(listOf(item), index.find("route-test", listOf("Tank"), "movie", 1984))
+        assertTrue(index.find("route-test", listOf("Tank"), "movie", 2020).isEmpty())
+        assertTrue(index.find("other-provider", listOf("Tank"), "movie", 1984).isEmpty())
+    }
+
     @Test
     fun doesNotSelectPrefixOnlyMovieForShortTitle() {
         val match = listOf(

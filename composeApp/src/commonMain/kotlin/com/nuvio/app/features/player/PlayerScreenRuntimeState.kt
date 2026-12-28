@@ -135,6 +135,7 @@ internal class PlayerScreenRuntime(
             sourceUrl.contains(".m3u8", ignoreCase = true)
 
     var activeSourceUrl by mutableStateOf(sourceUrl)
+    var sourceQualityApplied by mutableStateOf(false)
     var selectedPlayerQualityId by mutableStateOf<String?>(null)
     var activeSourceAudioUrl by mutableStateOf(sourceAudioUrl)
 
@@ -180,7 +181,10 @@ internal class PlayerScreenRuntime(
     var activeInitialPositionMs by mutableStateOf(initialPositionMs)
     var activeInitialProgressFraction by mutableStateOf(initialProgressFraction)
     var shouldPlay by mutableStateOf(true)
-    var resizeMode by mutableStateOf(playerSettingsUiState.resizeMode)
+    // Cropping is an explicit choice for this playback session.
+    var resizeMode by mutableStateOf(playerSettingsUiState.resizeMode.takeUnless {
+        it == PlayerResizeMode.Zoom
+    } ?: PlayerResizeMode.Fit)
     var videoZoom by mutableStateOf(1f)
     var rawVideoZoom: Float = 1f
     var layoutSize by mutableStateOf(IntSize.Zero)

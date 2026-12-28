@@ -131,7 +131,7 @@ internal class PlaybackCodecRegistry private constructor(context: Context) {
 internal fun ExoPlayer.applyRuntimeQualityPolicy(registry: PlaybackCodecRegistry) {
     PlaybackTransferStats.refreshMemoryState()
     // A manual representation override is a user decision, not automatic ABR.
-    if (trackSelectionParameters.overrides.isNotEmpty()) return
+    if (trackSelectionParameters.overrides.keys.any { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }) return
     val constrained = PlaybackTransferStats.thermalStatus >= 3 || PlaybackTransferStats.memoryLow
     val buffered = (bufferedPosition - currentPosition).coerceAtLeast(0)
     val startup = playbackState != androidx.media3.common.Player.STATE_READY || currentPosition < 3_000

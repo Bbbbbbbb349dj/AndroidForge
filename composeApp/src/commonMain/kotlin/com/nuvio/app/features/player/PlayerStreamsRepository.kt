@@ -294,13 +294,19 @@ object PlayerStreamsRepository {
             searchTitle = searchTitle,
         )
         val cloudStreamSearchRequest = initialCloudStreamSearchRequest
-        val requestKey = "$type::$videoId::$season::$episode::pluginsGrouped=${pluginUiState.groupStreamsByRepository}::cloudTarget=${cloudStreamSearchRequest?.cacheKey.orEmpty()}"
+        val cloudStreamProviderGroups = if (AppFeaturePolicy.pluginsEnabled) {
+            cloudStreamProviderGroupsForRequest(type, cloudStreamSearchRequest)
+        } else {
+            emptyList()
+        }
+        val requestKey = "$type::$videoId::$season::$episode::pluginsGrouped=${pluginUiState.groupStreamsByRepository}::cloudTarget=${cloudStreamSearchRequest?.cacheKey.orEmpty()}::providers=${cloudStreamProviderGroups.map { it.providerId }}"
         PluginRepository.setLocalPluginSearchPaused(false)
         val current = stateFlow.value
         val cachedKey = requestKeyHolder()
         if (
             !forceRefresh &&
             cachedKey == requestKey &&
+            (current.isAnyLoading || current.groups.none { it.addonId.startsWith("cloudstream:") && it.streams.isEmpty() }) &&
             (current.groups.isNotEmpty() || current.emptyStateReason != null || current.isAnyLoading)
         ) {
             return
@@ -317,24 +323,22 @@ object PlayerStreamsRepository {
 
         val streamBadgeRules = StreamBadgeSettingsRepository.snapshot()
         val embeddedStreams = MetaDetailsRepository.findEmbeddedStreams(videoId)
-        if (embeddedStreams.isNotEmpty()) {
-            log.d { "Using ${embeddedStreams.size} embedded streams for type=$type id=$videoId" }
-            InAppLogger.info("Streams/PlayerStreamsRepository", "Using embedded streams count=${embeddedStreams.size} type=$type id=$videoId")
+        // Embedded links are immediately usable while other providers resolve.
+        val embeddedGroup = if (embeddedStreams.isNotEmpty()) {
             val group = AddonStreamGroup(
                 addonName = embeddedStreams.first().addonName,
                 addonId = "embedded",
                 streams = embeddedStreams,
                 isLoading = false,
             )
-            val presentedGroup = StreamBadgePresentation.apply(
-                groups = listOf(group),
-                rules = streamBadgeRules,
-            ).firstOrNull() ?: group
+            StreamBadgePresentation.apply(groups = listOf(group), rules = streamBadgeRules).firstOrNull() ?: group
+        } else null
+        if (embeddedGroup != null && (cloudStreamProviderGroups.isEmpty() || cloudStreamSearchRequest == null)) {
+            val available = listOfNotNull(embeddedGroup)
             stateFlow.value = StreamsUiState(
                 requestToken = requestKey,
-                groups = listOf(presentedGroup),
-                activeAddonIds = setOf("embedded"),
-                isAnyLoading = false,
+                groups = available, activeAddonIds = available.map { it.addonId }.toSet(),
+                isAnyLoading = false, autoPlayDecided = true,
             )
             return
         }
@@ -456,11 +460,6 @@ object PlayerStreamsRepository {
         } else {
             emptyList()
         }
-        val cloudStreamProviderGroups = if (AppFeaturePolicy.pluginsEnabled) {
-            cloudStreamProviderGroupsForRequest(type, cloudStreamSearchRequest)
-        } else {
-            emptyList()
-        }
         val pluginProviderGroups = pluginScrapers.toPluginProviderGroups(
             repositories = pluginUiState.repositories,
             groupByRepository = pluginUiState.groupStreamsByRepository,
@@ -513,7 +512,7 @@ object PlayerStreamsRepository {
             usenetName = usenetSource?.addonName,
             addonsAbove = UsenetRepository.sources().addonsAbove,
         )
-        val initialGroups = StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
+        val initialGroups = listOfNotNull(embeddedGroup) + StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
             AddonStreamGroup(
                 addonName = addon.addonName,
                 addonId = addon.addonId,

@@ -100,6 +100,7 @@ actual object CloudStreamRepository {
     }
 
     actual fun onProfileChanged(profileId: Int) {
+        CloudStreamSearchRouteIndex.clear()
         installGeneration.update { it + 1 }
         cancelInstalls()
         refreshJobs.values.forEach { it.cancel() }
@@ -642,8 +643,12 @@ actual object CloudStreamRepository {
             else -> "other"
         }
         RuntimeDiagnostics.recordLog("cs-load-start id=$providerId dataKind=$dataKind dataLength=${data.length}")
-        return providerResult(providerId) { load(data) }
+        return providerResult(providerId, data) { load(data) }
             .onSuccess { item ->
+                // Retain the original catalogue URL, never the extracted playback payload.
+                CloudStreamSearchRouteIndex.remember(providerId, item.name, listOf(
+                    CloudStreamSearchItem(providerId, data, item.name, item.type, year = item.year)
+                ))
                 loadResultCacheMutex.withLock {
                     val entry = CachedCloudStreamLoadItem(
                         item = item,
@@ -704,7 +709,7 @@ actual object CloudStreamRepository {
         val request = loadLinksRequestMutex.withLock {
             loadLinksRequests[requestKey]?.takeIf { it.isActive && !it.isCancelled }
                 ?: scope.async(start = CoroutineStart.DEFAULT) {
-                    providerResult(providerId) { loadLinks(data) }
+                    providerResult(providerId, data) { loadLinks(data) }
                 }.also { deferred ->
                     loadLinksRequests[requestKey] = deferred
                     created = true
@@ -1084,6 +1089,7 @@ actual object CloudStreamRepository {
 
     private suspend fun <T> providerResult(
         providerId: String,
+        route: String? = null,
         block: suspend CloudStreamProvider.() -> T,
     ): Result<T> {
         initialize()
@@ -1093,8 +1099,11 @@ actual object CloudStreamRepository {
         return runCatching {
             val plugin = _uiState.value.plugins.firstOrNull { it.metadata.id.value == providerId }
                 ?: error("CloudStream plugin was not found")
-            val provider = CloudStreamProviderRegistry.find(providerId)
-                ?: CloudStreamPlatformRuntime.provider(plugin)
+            val adapter = CloudStreamProviderRegistry.find(providerId)
+            // Existing adapter bookmarks still carry plain data. New Android searches
+            // and encoded native routes execute the installed extension directly.
+            val legacy = adapter != null && route != null && !route.startsWith("nuvio-cs-api:")
+            val provider = (if (legacy) adapter else CloudStreamPlatformRuntime.provider(plugin) ?: adapter)
                 ?: error("CloudStream provider adapter was not found")
             provider.block()
         }

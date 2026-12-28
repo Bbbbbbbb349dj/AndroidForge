@@ -162,6 +162,10 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
     return true
 }
 
+private val sourceResolutionPattern = Regex("""(?i)\b(360|480|540|720|1080|1440|2160)p\b""")
+internal fun sourceResolution(label: String): Int? =
+    sourceResolutionPattern.findAll(label).map { it.groupValues[1].toInt() }.distinct().singleOrNull()
+
 internal fun PlayerScreenRuntime.refreshTracks() {
     val ctrl = playerController ?: return
     val nativeQualities = ctrl.getVideoQualities()
@@ -170,6 +174,15 @@ internal fun PlayerScreenRuntime.refreshTracks() {
             PlayerQualityVariant("native:${it.id}", it.height?.let { height -> "${height}p" }.orEmpty(),
                 it.width, it.height, it.bandwidth, it.codec, null, activeSourceUrl, activeSourceUrl, runtimeSupported = true)
         })
+        if (!sourceQualityApplied && selectedPlayerQualityId == null && isControllerOnActivePlayback()) {
+            val height = sourceResolution(activeStreamTitle)
+            val match = nativeQualities.firstOrNull { height != null && it.height == height }
+            if (match != null) {
+                sourceQualityApplied = true
+                if (ctrl.selectVideoQuality(match.id)) selectedPlayerQualityId = "native:${match.id}"
+                else sourceQualityApplied = false
+            }
+        }
     } else if (playerQualityState.variants.any { it.id.startsWith("native:") }) {
         playerQualityState = PlayerQualitySelectionState(sourceUrl = activeSourceUrl)
         selectedPlayerQualityId = null

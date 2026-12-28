@@ -817,10 +817,22 @@ private class AndroidDexCloudStreamProvider(
             activeList.mapIndexed { index, api ->
                 async {
                     apiGate.withPermit {
-                        val effectiveQuery = sanitizedQuery.ifBlank { query }
+                        val effectiveQuery = query.trim()
                         runCatching {
                             withTimeout(stageTimeout(api.searchTimeoutMs, DEFAULT_DISCOVERY_TIMEOUT_MS)) {
-                                api.search(effectiveQuery, 1)?.items.orEmpty()
+                                val results = try {
+                                    api.search(effectiveQuery, 1)?.items.orEmpty()
+                                } catch (missing: NotImplementedError) {
+                                    if (!api.hasQuickSearch) throw missing
+                                    emptyList()
+                                }
+                                when {
+                                    results.isNotEmpty() -> results
+                                    api.hasQuickSearch -> api.quickSearch(effectiveQuery).orEmpty()
+                                    sanitizedQuery.isNotBlank() && sanitizedQuery != effectiveQuery ->
+                                        api.search(sanitizedQuery, 1)?.items.orEmpty()
+                                    else -> results
+                                }
                             }
                         }.onSuccess { items ->
                             log.d {
@@ -848,7 +860,7 @@ private class AndroidDexCloudStreamProvider(
             externalId.matches(IMDB_ID_REGEX) -> SyncIdName.Imdb
             else -> return@withContext null
         }
-        providers.firstNotNullOfOrNull { api ->
+        CloudStreamExtensionConfigStore.activeProviders(id, providers).firstNotNullOfOrNull { api ->
             if (syncName !in api.supportedSyncNames) return@firstNotNullOfOrNull null
             runCatching {
                 val url = withTimeout(stageTimeout(api.loadTimeoutMs, DEFAULT_LOAD_TIMEOUT_MS)) {

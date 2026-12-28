@@ -1040,6 +1040,7 @@ internal fun PlayerScreenRuntime.saveDirectStreamForReuse(
 
 
 internal fun PlayerScreenRuntime.selectPlayerQuality(qualityId: String?) {
+    sourceQualityApplied = true
     if (playerQualityState.variants.any { it.id.startsWith("native:") }) {
         val nativeId = qualityId?.takeUnless { it == PlayerQualityAutoId }?.removePrefix("native:")
         if (playerController?.selectVideoQuality(nativeId) == true) {

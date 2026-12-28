@@ -11,7 +11,7 @@ object CloudStreamCompatibilityResolver {
     ): CloudStreamCompatibility {
         val adapterId = crossPlatformAdapters[metadata.id.value]
         return when {
-            adapterId != null -> {
+            adapterId != null && !supportsAndroidDex -> {
             CloudStreamCompatibility(
                 runtimeKind = CloudStreamRuntimeKind.PrecompiledCrossPlatformAdapter,
                 platformSupport = CloudStreamPlatformSupport.AndroidAndIos,

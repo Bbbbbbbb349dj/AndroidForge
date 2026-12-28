@@ -890,6 +890,10 @@ internal fun StreamList(
                 }
             }
 
+            !hasAnyStreams && uiState.selectedFilter?.startsWith("cloudstream:") == true -> {
+                item { Text("No playable links from this extension. Try another provider or refresh.", Modifier.padding(16.dp)) }
+            }
+
             !hasAnyStreams && !uiState.isAnyLoading -> {
                 if (sharedStream == null) {
                     item {
@@ -1710,8 +1714,15 @@ internal fun StreamSearchEmptyBlock(modifier: Modifier = Modifier) {
 
 /** The source name to show; the downloaded copy is labelled here because it's built outside composition. */
 @Composable
-internal fun AddonStreamGroup.displayName(): String =
-    displayAddonName(addonId, addonName)
+internal fun AddonStreamGroup.displayName(): String {
+    val name = displayAddonName(addonId, addonName)
+    if (!addonId.startsWith("cloudstream:") || streams.isNotEmpty()) return name
+    return when {
+        isLoading -> "$name · Searching"
+        error.isNullOrBlank() || error == "No links found" -> "$name · No links"
+        else -> "$name · Failed"
+    }
+}
 
 @Composable
 internal fun StreamItem.displayAddonName(): String =

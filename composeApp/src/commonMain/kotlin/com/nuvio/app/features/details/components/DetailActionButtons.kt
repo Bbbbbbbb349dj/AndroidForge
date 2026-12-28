@@ -115,7 +115,7 @@ fun DetailActionButtons(
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
     val buttonHeight = if (isTablet) 56.dp else 52.dp
     val iconButtonSize = buttonHeight
-    val playShape = RoundedCornerShape(if (isTablet) 28.dp else 12.dp)
+    val playShape = RoundedCornerShape(40.dp)
     val hapticFeedback = LocalHapticFeedback.current
     var actionsExpanded by remember { mutableStateOf(false) }
     val menuProgress by animateFloatAsState(
@@ -132,43 +132,17 @@ fun DetailActionButtons(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (iconActionRow || !isTablet) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                if (!isTablet) {
-                    Surface(shape = CircleShape,
-                        color = if (playEnabled) Color(0xFFE4DDF5) else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (playEnabled) Color(0xFF20212B) else Color.White) {
-                        Box(Modifier.size(60.dp).combinedClickable(enabled = playEnabled,
-                            onClick = onPlayClick, onLongClick = onPlayLongClick, role = Role.Button),
-                            contentAlignment = Alignment.Center) {
-                            Icon(playPainter, contentDescription = playLabel, modifier = Modifier.size(28.dp))
-                        }
-                    }
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp)
-                        .clickable(enabled = playEnabled, onClick = onPlayClick),
-                        verticalArrangement = Arrangement.Center) {
-                        Text(playLabel, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 2)
-                        if (playEnabled && onPlayLongClick != null) Text("Choose a source",
-                            color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.bodySmall)
-                    }
-                } else {
-                    PlayButton(
-                        playLabel = playLabel, playEnabled = playEnabled, playPainter = playPainter,
-                        playShape = playShape, buttonHeight = buttonHeight, isTablet = isTablet,
-                        onPlayClick = onPlayClick, onPlayLongClick = onPlayLongClick,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (onPlayLongClick != null) {
-                    if (!isTablet) OutlinedButton(onClick = onPlayLongClick, enabled = playEnabled,
-                        modifier = Modifier.height(48.dp), shape = CircleShape) {
-                        Text("Sources", color = Color.White)
-                    } else FilledTonalButton(onClick = onPlayLongClick, enabled = playEnabled,
-                        modifier = Modifier.height(buttonHeight), shape = CircleShape) {
-                        Text("Sources")
-                    }
-                }
-            }
+            PlayButton(
+                playLabel = playLabel,
+                playEnabled = playEnabled,
+                playPainter = playPainter,
+                playShape = playShape,
+                buttonHeight = buttonHeight,
+                isTablet = isTablet,
+                onPlayClick = onPlayClick,
+                onPlayLongClick = onPlayLongClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (!isTablet) {
                 HorizontalDivider(color = Color.White.copy(alpha = .16f))
                 val rateAction = onRateClick?.let { rate ->
@@ -178,26 +152,26 @@ fun DetailActionButtons(
                 }
                 val actions = iconActions.take(3) + listOfNotNull(rateAction) + iconActions.drop(3)
                 // Keep every action reachable without a generic overflow menu.
-                actions.chunked(4).forEach { rowActions ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.Top) {
-                        rowActions.forEach { action ->
-                            Column(Modifier.weight(1f).heightIn(min = 68.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .combinedClickable(onClick = action.onClick, onLongClick = action.onLongClick, role = Role.Button)
-                                .padding(vertical = 8.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (action.drawable != null) Icon(painterResource(action.drawable), null,
-                                    tint = Color.White, modifier = Modifier.size(24.dp))
-                                else Icon(action.icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                                Text(action.label, color = Color.White.copy(alpha = .85f),
-                                    style = MaterialTheme.typography.labelMedium, maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                    actions.forEach { action ->
+                        Column(Modifier.width(88.dp).heightIn(min = 80.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .combinedClickable(onClick = action.onClick, onLongClick = action.onLongClick, role = Role.Button)
+                            .padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(shape = CircleShape, color = if (action.isActive)
+                                MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+                                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                                    if (action.drawable != null) Icon(painterResource(action.drawable), null,
+                                        tint = Color.White, modifier = Modifier.size(22.dp))
+                                    else Icon(action.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                }
                             }
+                            Text(action.label, color = Color.White, style = MaterialTheme.typography.labelMedium,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
-                        repeat(4 - rowActions.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             } else {

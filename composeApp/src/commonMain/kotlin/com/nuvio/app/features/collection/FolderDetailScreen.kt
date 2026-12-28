@@ -108,7 +108,6 @@ fun FolderDetailScreen(
     }.collectAsState()
     val folder = uiState.folder
     var directoryMode by remember(uiState.collectionId, folder?.id) { mutableStateOf(false) }
-    var showLayout by remember { mutableStateOf(false) }
     var storedLayout by browseOption("home.catalog.layout.v4", "3")
     val layout = storedLayout.takeIf { it in listOf("List", "2", "3", "4") } ?: "3"
     if (folder != null && directoryMode) {
@@ -169,7 +168,7 @@ fun FolderDetailScreen(
                 Text(folder?.title ?: uiState.collectionTitle, Modifier.weight(1f), fontSize = 22.sp,
                     fontWeight = FontWeight.Bold, maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
                 if (uiState.viewMode == FolderViewMode.TABBED_GRID) {
-                    FolderIcon(Icons.Rounded.GridView, "Change layout") { showLayout = true }
+                    com.nuvio.app.features.library.BrowseViewButton(layout) { storedLayout = it }
                 }
                 if (folder != null) FolderIcon(Icons.Rounded.Edit, "Manage collection") { directoryMode = true }
             }
@@ -221,10 +220,6 @@ fun FolderDetailScreen(
             )
         }
     }
-    if (showLayout) FolderSheet("Display layout", { showLayout = false }) {
-        BrowseLayoutChoices(layout) { storedLayout = it; showLayout = false }
-
-    }
 }
 
 private val NativeNavigationBarHeight = 44.dp
@@ -260,9 +255,10 @@ private fun TabbedGridContent(
     val selectedTab = uiState.selectedTab
     val entries = selectedTab?.items.orEmpty()
     val genres = remember(entries) { listOf("All genres") + entries.flatMap { it.genres }.distinct().sorted() }
-    val filtered = remember(entries, type, genre, shuffle) {
+    var query by remember(uiState.collectionId, uiState.folder?.id) { mutableStateOf("") }
+    val filtered = remember(entries, type, genre, shuffle, query) {
         val list = entries.filter { item ->
-            (type == "All titles" || when (type) {
+            item.name.contains(query.trim(), ignoreCase = true) && (type == "All titles" || when (type) {
                 "Movies" -> item.type.equals("movie", true)
                 "Series" -> item.type.equals("series", true)
                 "Anime" -> item.type.equals("anime", true) || item.genres.any { it.equals("anime", true) }
@@ -271,7 +267,7 @@ private fun TabbedGridContent(
         }
         if (shuffle != 0) list.shuffled(kotlin.random.Random(shuffle)) else list
     }
-    val filterActive = type != "All titles" || genre != "All genres" || shuffle != 0
+    val filterActive = query.isNotBlank() || type != "All titles" || genre != "All genres" || shuffle != 0
     val style = rememberPosterCardStyleUiState()
 
     LaunchedEffect(gridState, uiState.selectedTabIndex, uiState.selectedTabCanLoadMore, uiState.selectedTabIsLoadingMore, filterActive) {
@@ -297,6 +293,8 @@ private fun TabbedGridContent(
                 }
             }
         }
+        FolderSearch(query, "Search this collection", Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { query = it }
+        LaunchedEffect(query, type, genre, shuffle) { gridState.scrollToItem(0) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             BrowseFilterPill(type, listOf("All titles", "Movies", "Series", "Anime"), Modifier.weight(1f)) { type = it }
@@ -319,7 +317,7 @@ private fun TabbedGridContent(
                 if (filtered.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("No matching titles")
-                        TextButton(onClick = { type = "All titles"; genre = "All genres"; shuffle = 0 }) { Text("Clear filters") }
+                        TextButton(onClick = { query = ""; type = "All titles"; genre = "All genres"; shuffle = 0 }) { Text("Clear filters") }
                     }
                 }
                 items(filtered.withDuplicateSafeLazyKeys { it.stableKey() }, key = { it.lazyKey }, contentType = { layout }) { row ->

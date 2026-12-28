@@ -44,52 +44,11 @@ import org.jetbrains.compose.resources.getString
 
 private val cloudStreamFetchLog = Logger.withTag("CloudStreamFetch")
 private val cloudStreamProviderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-private val cloudStreamCacheMutex = Mutex()
-private val cloudStreamSearchCache = LinkedHashMap<String, List<CloudStreamSearchItem>>()
-private val cloudStreamLoadCache = LinkedHashMap<String, CloudStreamLoadItem>()
-
-private suspend fun cachedCloudStreamSearch(
-    providerId: String,
-    query: String,
-): List<CloudStreamSearchItem> {
-    val key = "$providerId::${query.trim().lowercase()}"
-    cloudStreamCacheMutex.withLock {
-        cloudStreamSearchCache[key]?.let { return it }
-    }
-    val fresh = CloudStreamRepository.search(query, providerId)
-        .firstOrNull()
-        ?.getOrThrow()
-        .orEmpty()
-        .distinctBy { item -> item.type to item.data }
-    if (fresh.isNotEmpty()) {
-        CloudStreamSearchRouteIndex.remember(providerId, query, fresh)
-        cloudStreamCacheMutex.withLock {
-            if (cloudStreamSearchCache.size >= 64) {
-                cloudStreamSearchCache.keys.firstOrNull()?.let(cloudStreamSearchCache::remove)
-            }
-            cloudStreamSearchCache[key] = fresh
-        }
-    }
-    return fresh
-}
-
-private suspend fun cachedCloudStreamLoad(
-    providerId: String,
-    data: String,
-): CloudStreamLoadItem {
-    val key = "$providerId::$data"
-    cloudStreamCacheMutex.withLock {
-        cloudStreamLoadCache[key]?.let { return it }
-    }
-    val loaded = CloudStreamRepository.load(providerId, data).getOrThrow()
-    cloudStreamCacheMutex.withLock {
-        if (cloudStreamLoadCache.size >= 64) {
-            cloudStreamLoadCache.keys.firstOrNull()?.let(cloudStreamLoadCache::remove)
-        }
-        cloudStreamLoadCache[key] = loaded
-    }
-    return loaded
-}
+// Repository.load already provides a bounded expiring cache. Never keep a second
+// indefinite copy of search responses or provider-specific episode tokens.
+private suspend fun searchNativeProvider(providerId: String, query: String): List<CloudStreamSearchItem> =
+    CloudStreamRepository.search(query, providerId).firstOrNull()?.getOrThrow().orEmpty()
+        .distinctBy { it.data }
 
 internal data class InstalledStreamAddonTarget(
     val addonName: String,
@@ -155,7 +114,9 @@ internal fun cloudStreamProviderGroupsForRequest(
     CloudStreamRepository.initialize()
     return CloudStreamRepository.uiState.value.plugins
         .filter(CloudStreamPluginItem::isRunnable)
-        .filter { plugin -> plugin.supportsCloudStreamRequest(type, request) }
+        // Package metadata is advisory. A single DEX may register several APIs.
+        .filter { plugin -> normalizeCloudStreamNuvioType(type) in setOf("movie", "series") ||
+            plugin.supportsCloudStreamRequest(type, request) }
         .sortedWith(
             compareBy<CloudStreamPluginItem> { plugin ->
                 plugin.cloudStreamTypePriority(type)
@@ -406,7 +367,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
                 allowProviderRankedFallback: Boolean,
             ): List<StreamItem>? {
                 val loaded = runCatchingUnlessCancelled {
-                    cachedCloudStreamLoad(providerGroup.providerId, match.data)
+                    CloudStreamRepository.load(providerGroup.providerId, match.data).getOrThrow()
                 }.onFailure { error -> lastError = error }
                     .getOrNull()
                     ?: return null
@@ -479,13 +440,13 @@ internal suspend fun resolveCloudStreamProviderStreams(
             }
             for (query in searchRequest.searchQueries()) {
                 val searchResults = runCatchingUnlessCancelled {
-                    cachedCloudStreamSearch(providerGroup.providerId, query)
+                    searchNativeProvider(providerGroup.providerId, query)
                 }.onFailure { error -> lastError = error }
                     .getOrDefault(emptyList())
 
                 val strictMatches = searchResults.bestCloudStreamMatches(searchRequest)
                 val matches = strictMatches.ifEmpty {
-                    searchResults.providerRankedCloudStreamFallbacks(searchRequest)
+                    listOfNotNull(searchResults.providerRankedCloudStreamFallbacks(searchRequest).singleOrNull())
                 }
                 if (matches.isEmpty()) continue
                 val isProviderRankedFallback = strictMatches.isEmpty()
@@ -624,9 +585,8 @@ internal fun buildCloudStreamSearchRequest(
     searchTitle: String?,
 ): CloudStreamSearchRequest? {
     val metaLookupType = parentMetaType?.takeIf { it.isNotBlank() } ?: type
-    val inferredParentId = parentMetaId?.takeIf { it.isNotBlank() }
-        ?: videoId.substringBefore(':').takeIf { it.isNotBlank() && it != videoId }
-    val metaLookupId = inferredParentId ?: videoId
+    val metaLookupId = parentMetaId?.takeIf { it.isNotBlank() }
+        ?: if (season != null && episode != null) videoId.removeSuffix(":$season:$episode") else videoId
     val meta = MetaDetailsRepository.peek(metaLookupType, metaLookupId)
         ?: MetaDetailsRepository.peek("series", metaLookupId)
         ?: MetaDetailsRepository.peek("movie", metaLookupId)
@@ -636,7 +596,7 @@ internal fun buildCloudStreamSearchRequest(
     val aliases = listOfNotNull(meta?.name, searchTitle)
         .cleanCloudStreamRequestAliases(primaryTitle = title)
     val year = meta?.releaseInfo.cloudStreamReleaseYear()
-        ?: title.cloudStreamReleaseYear()
+        ?: title.takeIf { it.endsWith(")") || it.endsWith("]") }?.takeLast(6).cloudStreamReleaseYear()
     val episodeTitle = meta
         ?.videos
         ?.firstOrNull { video ->
@@ -646,7 +606,7 @@ internal fun buildCloudStreamSearchRequest(
         ?.title
         ?.trim()
         ?.takeIf { it.isNotBlank() }
-    val externalId = sequenceOf(videoId, videoId.substringBefore(':'), parentMetaId, metaLookupId)
+    val externalId = sequenceOf(meta?.imdbId, videoId, videoId.substringBefore(':'), parentMetaId, metaLookupId)
         .filterNotNull()
         .map(String::trim)
         .firstOrNull { id -> id.matches(Regex("^tt\\d{5,12}$", RegexOption.IGNORE_CASE)) }
@@ -972,7 +932,9 @@ internal fun CloudStreamLoadItem.matchesCloudStreamRequest(
     allowProviderRankedFallback: Boolean = false,
 ): Boolean {
     val requestedType = normalizeCloudStreamNuvioType(request.type)
-    if (!type.matchesCloudStreamType(requestedType)) return false
+    val episodic = episodes.isNotEmpty()
+    if (episodic && requestedType == "movie") return false
+    if (!type.matchesCloudStreamType(requestedType) && !(episodic && requestedType == "series")) return false
 
     val requestedTitles = request.titleCandidates
         .map { title -> title.normalizedCloudStreamSearchTitle() }
@@ -982,26 +944,29 @@ internal fun CloudStreamLoadItem.matchesCloudStreamRequest(
     val titleMatches = requestedTitles.any { requestedTitle ->
         loadedTitle.matchesRequestedCloudStreamTitle(requestedTitle)
     }
-    if (!titleMatches && !allowProviderRankedFallback) {
-        return false
-    }
-
     val requestedYear = request.year
     val searchYear = searchItem.year ?: searchItem.name.normalizedCloudStreamSearchTitle().trailingCloudStreamReleaseYear()
     val loadedYear = year ?: loadedTitle.trailingCloudStreamReleaseYear()
     if (requestedYear != null) {
+        if (requestedType == "movie" && searchYear == null && loadedYear == null) return false
         if (searchYear != null && abs(searchYear - requestedYear) > 1) return false
         if (loadedYear != null && abs(loadedYear - requestedYear) > 1) return false
     }
 
-    return titleMatches || allowProviderRankedFallback
+    // Provider ranking alone cannot establish identity. Require a matching native
+    // card or corroboration for a localized provider title.
+    val card = searchItem.name.normalizedCloudStreamSearchTitle()
+    if (titleMatches || requestedTitles.any { card.matchesRequestedCloudStreamTitle(it) }) return true
+    return allowProviderRankedFallback && requestedYear != null && loadedYear == requestedYear &&
+        loadedTitle == card && card.isNotBlank()
 }
 
 private fun CloudStreamTvType.matchesCloudStreamType(type: String): Boolean =
     normalizeCloudStreamNuvioType(nuvioType) == type
 
 private fun normalizeCloudStreamNuvioType(type: String): String = when (type.trim().lowercase()) {
-    "tv", "show" -> "series"
+    "tv", "show", "anime", "tvseries", "ova", "cartoon", "asiandrama" -> "series"
+    "animemovie", "documentary" -> "movie"
     "livetv", "channel" -> "live"
     else -> type.trim().lowercase().ifBlank { "other" }
 }
@@ -1016,15 +981,17 @@ internal fun String?.cloudStreamReleaseYear(): Int? =
 private fun CloudStreamSearchRequest.searchQueries(): List<String> {
     return titleCandidates.flatMap { candidate ->
         val title = candidate.trim()
-        val yearQuery = year?.let { "$title $it" }
+        val yearQuery = year?.takeUnless { title.endsWith(it.toString()) }?.let { "$title $it" }
+        val bare = year?.let { title.removeSuffix("($it)").removeSuffix("[$it]").trim() }
+        val clean = title.normalizedCloudStreamSearchTitle()
         // Most CloudStream providers implement literal site searches. The unmodified
         // title must be attempted first; adding a year often turns a valid result into
         // an empty page on WordPress-style providers such as Bollyflix.
-        listOfNotNull(title, yearQuery)
+        listOfNotNull(title, bare, clean, yearQuery)
     }
         .map { it.trim() }
         .filter { it.isNotBlank() }
-        .distinctBy { it.normalizedCloudStreamSearchTitle() }
+        .distinctBy { it.lowercase() }
 }
 
 private fun String.normalizedCloudStreamSearchTitle(): String =

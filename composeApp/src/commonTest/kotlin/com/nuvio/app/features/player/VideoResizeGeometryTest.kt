@@ -3,6 +3,12 @@ package com.nuvio.app.features.player
 import kotlin.test.*
 
 class VideoResizeGeometryTest {
+    @Test fun onlyUnambiguousLabelsRequestAnExactTrack() {
+        assertEquals(1080, sourceResolution("Stream 1080P • AVC"))
+        assertNull(sourceResolution("720p / 1080p"))
+        assertNull(sourceResolution("2026 • Auto"))
+    }
+
     @Test fun fitCoverAndStretchForWideUltrawideAndFourThreeInBothOrientations() {
         listOf(1920f to 1080f, 2520f to 1080f, 1440f to 1080f).forEach { (w,h) ->
             listOf(1920f to 1080f, 1080f to 1920f).forEach { (vw,vh) ->

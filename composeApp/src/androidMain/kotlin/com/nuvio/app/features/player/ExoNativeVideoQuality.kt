@@ -33,6 +33,11 @@ internal fun ExoPlayer.selectNativeVideoQuality(id: String?): Boolean {
         val groupIndex = quality.id.substringBefore(':').toIntOrNull() ?: return false
         val index = quality.id.substringAfter(':').substringBefore(':').toIntOrNull() ?: return false
         val group = currentTracks.groups.getOrNull(groupIndex) ?: return false
+        // Remove the startup/low-buffer budget before locking a supported representation.
+        builder.setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+            .setMaxVideoBitrate(Int.MAX_VALUE)
+            .setMaxVideoFrameRate(Int.MAX_VALUE)
+            .setViewportSize(Int.MAX_VALUE, Int.MAX_VALUE, true)
         builder.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(index)))
     }
     trackSelectionParameters = builder.setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()

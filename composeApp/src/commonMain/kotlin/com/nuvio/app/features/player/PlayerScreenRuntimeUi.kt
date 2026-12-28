@@ -186,6 +186,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         val resolvingHeaders = activeSourceHeaders
         val resolvingTorrentInfoHash = activeTorrentInfoHash
 
+        videoZoom = 1f
+        sourceQualityApplied = false
         selectedPlayerQualityId = null
         val shouldInspectHls = activeTorrentInfoHash == null &&
             activeSourceAudioUrl == null &&
@@ -213,7 +215,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             if (playerController?.supportsNativeVideoQualitySelection == true) {
                 // Native HLS/DASH parsing has already obtained the master and its renditions.
                 // Reuse actual supported tracks rather than re-fetching/re-writing that playlist.
-                playerQualityState = PlayerQualitySelectionState(sourceUrl = resolvingSourceUrl)
                 refreshTracks()
                 return@LaunchedEffect
             }
@@ -250,7 +251,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
 
             playerQualityState = resolved
-            // Keep the master playing adaptively. Only explicit quality selection switches URLs.
+            if (!sourceQualityApplied && selectedPlayerQualityId == null) {
+                val height = sourceResolution(activeStreamTitle)
+                resolved.variants.firstOrNull { it.height == height && height != null && it.runtimeSupported != false }
+                    ?.let { selectPlayerQuality(it.id) }
+            }
             InAppLogger.info(
                 "Player/Quality",
                 "quality state ready variants=${resolved.variants.size} " +

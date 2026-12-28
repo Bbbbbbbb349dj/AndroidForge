@@ -19,6 +19,8 @@ internal object CloudStreamSearchRouteIndex {
 
     private val entries = MutableStateFlow<List<Entry>>(emptyList())
 
+    fun clear() { entries.value = emptyList() }
+
     fun remember(
         providerId: String,
         query: String,
@@ -48,9 +50,10 @@ internal object CloudStreamSearchRouteIndex {
             .filter { entry ->
                 val itemTitle = entry.item.name.normalizedRouteTitle()
                 itemTitle in normalizedTitles || normalizedTitles.any { title ->
-                    itemTitle.startsWith(title) || title.startsWith(itemTitle)
+                    entry.item.year != null && itemTitle == "$title ${entry.item.year}"
                 }
             }
+            .sortedByDescending { it.item.type.nuvioType == type }
             .map(Entry::item)
             .distinctBy(CloudStreamSearchItem::data)
             .take(MAX_MATCHES)

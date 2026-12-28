@@ -14,11 +14,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -270,7 +265,7 @@ private fun OriginalDetailHero(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isTablet) 360.dp else 220.dp)
+                        .height(if (isTablet) 360.dp else 320.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
@@ -287,28 +282,6 @@ private fun OriginalDetailHero(
                         ),
                 )
 
-                if (!isTablet) {
-                    val seasonCount = remember(meta.videos) {
-                        meta.videos.mapNotNull { it.season?.takeIf { season -> season > 0 } }.distinct().size
-                    }
-                    val metadata = listOfNotNull(
-                        com.nuvio.app.features.details.formatMetaReleaseLineForDetails(meta),
-                        meta.genres.firstOrNull(),
-                        if (seasonCount == 1) "1 season" else if (seasonCount > 1) stringResource(Res.string.details_total_seasons, seasonCount) else
-                            com.nuvio.app.features.details.formatRuntimeForDisplay(meta.runtime),
-                    ).joinToString(" · ")
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(meta.name, style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold, color = Color.White,
-                            maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        if (metadata.isNotBlank()) Text(metadata,
-                            style = MaterialTheme.typography.bodyMedium, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, color = Color.White.copy(alpha = .80f))
-                    }
-                } else {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -347,7 +320,6 @@ private fun OriginalDetailHero(
                         )
                     }
                 }
-                }
             }
         }
     }
@@ -357,7 +329,7 @@ private fun OriginalDetailHero(
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
-        (maxWidth * 0.82f).coerceIn(300.dp, 440.dp)
+        (maxWidth * 1.33f).coerceIn(420.dp, 760.dp)
     } else {
         (maxWidth * 0.42f).coerceIn(300.dp, 420.dp)
     }

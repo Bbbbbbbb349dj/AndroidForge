@@ -1260,19 +1260,6 @@ fun HomeScreen(
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
             Column(Modifier.fillMaxSize().padding(top = maxOf(
                 WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), platformPhysicalTopInset()))) {
-                if (onSearchClick != null) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                            .height(48.dp).clip(RoundedCornerShape(24.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable(onClick = onSearchClick).padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(Icons.Rounded.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onSurface)
-                        Text("Search movies and series", color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
             NuvioScreen(
                 modifier = Modifier.weight(1f).then(heroStretchModifier),
                 horizontalPadding = 0.dp,

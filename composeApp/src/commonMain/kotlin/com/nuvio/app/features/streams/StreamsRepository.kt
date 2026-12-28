@@ -166,11 +166,12 @@ object StreamsRepository {
             episode = episode,
             manualSelection = manualSelection,
         )
-        val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}::cloudTarget=${cloudStreamSearchRequest?.cacheKey.orEmpty()}"
+        val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}::cloudTarget=${cloudStreamSearchRequest?.cacheKey.orEmpty()}::providers=${cloudStreamProviderGroups.map { it.providerId }}"
         val currentState = _uiState.value
         if (
             !forceRefresh &&
             activeRequestKey == requestKey &&
+            (currentState.isAnyLoading || currentState.groups.none { it.addonId.startsWith("cloudstream:") && it.streams.isEmpty() }) &&
             (currentState.groups.isNotEmpty() || currentState.emptyStateReason != null || currentState.isAnyLoading)
         ) {
             log.d { "Skipping stream reload for unchanged request type=$type id=$videoId" }
@@ -233,26 +234,22 @@ object StreamsRepository {
         val downloadedGroup = findDownloadedStreamGroup(type, videoId, parentMetaId, season, episode)
 
         val embeddedStreams = MetaDetailsRepository.findEmbeddedStreams(videoId)
-        if (embeddedStreams.isNotEmpty()) {
-            log.d { "Using ${embeddedStreams.size} embedded streams for type=$type id=$videoId" }
-            InAppLogger.info("Streams/StreamsRepository", "Using embedded streams count=${embeddedStreams.size} type=$type id=$videoId")
+        // Embedded links are immediately usable while other providers resolve.
+        val embeddedGroup = if (embeddedStreams.isNotEmpty()) {
             val group = AddonStreamGroup(
                 addonName = embeddedStreams.first().addonName,
                 addonId = "embedded",
                 streams = embeddedStreams,
                 isLoading = false,
             )
-            val presentedGroup = StreamBadgePresentation.apply(
-                groups = listOf(group),
-                rules = streamBadgeRules,
-            ).firstOrNull() ?: group
-            val finalGroups = listOfNotNull(downloadedGroup, presentedGroup)
+            StreamBadgePresentation.apply(groups = listOf(group), rules = streamBadgeRules).firstOrNull() ?: group
+        } else null
+        if (embeddedGroup != null && (cloudStreamProviderGroups.isEmpty() || cloudStreamSearchRequest == null)) {
+            val available = listOfNotNull(downloadedGroup, embeddedGroup)
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
-                groups = finalGroups,
-                autoPlayDecided = true,
-                activeAddonIds = finalGroups.map { it.addonId }.toSet(),
-                isAnyLoading = false,
+                groups = available, activeAddonIds = available.map { it.addonId }.toSet(),
+                isAnyLoading = false, autoPlayDecided = true,
             )
             return
         }
@@ -448,7 +445,7 @@ object StreamsRepository {
             usenetName = usenetSource?.addonName,
             addonsAbove = UsenetRepository.sources().addonsAbove,
         )
-        val initialGroups = listOfNotNull(downloadedGroup) + StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
+        val initialGroups = listOfNotNull(downloadedGroup, embeddedGroup) + StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
             AddonStreamGroup(
                 addonName = addon.addonName,
                 addonId = addon.addonId,
