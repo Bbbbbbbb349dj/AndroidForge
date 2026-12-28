@@ -241,17 +241,35 @@ private val synopsisGate = kotlinx.coroutines.sync.Semaphore(3)
 }
 
 @Composable internal fun FolderSearch(query: String, hint: String, modifier: Modifier = Modifier, change: (String) -> Unit) {
-    OutlinedTextField(query, change, modifier.fillMaxWidth(), placeholder = { Text(hint) }, singleLine = true,
-        leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(16.dp),
-        trailingIcon = { if (query.isNotEmpty()) FolderIcon(Icons.Rounded.Close, "Clear") { change("") } })
+    TextField(
+        value = query,
+        onValueChange = change,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
+        placeholder = { Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingIcon = { if (query.isNotEmpty()) FolderIcon(Icons.Rounded.Close, "Clear") { change("") } },
+        shape = RoundedCornerShape(12.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    )
 }
 
 @Composable internal fun StackedCover(title: String, url: String?, count: String, tint: Color,
     stacked: Boolean = true, animateCover: Boolean = false, badge: @Composable BoxScope.() -> Unit = {}) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f/9f)
-            .clip(RoundedCornerShape(12.dp)).background(if (url.isNullOrBlank()) tint else MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))) {
+            .clip(RoundedCornerShape(10.dp)).background(if (url.isNullOrBlank()) tint else MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))) {
             // Read the animation only in the render layer. Keep badges and icons still.
             val motion = if (animateCover) {
                 rememberInfiniteTransition(label = "Cover").animateFloat(
@@ -265,10 +283,24 @@ private val synopsisGate = kotlinx.coroutines.sync.Semaphore(3)
             if (!url.isNullOrBlank()) {
                 AsyncImage(model = url, contentDescription = title, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
-                        val zoom = 1f + (motion?.value ?: 0f) * .065f
+                        val phase = motion?.value ?: 0f
+                        val zoom = 1.02f + phase * .065f
                         scaleX = zoom
                         scaleY = zoom
+                        translationX = (phase - 0.5f) * size.width * 0.025f
                     })
+                // Subtle bottom scrim so the count badge stays crisp on bright artwork.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.45f)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))
+                            )
+                        )
+                )
             } else {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     scaleX = 1.65f
@@ -278,12 +310,19 @@ private val synopsisGate = kotlinx.coroutines.sync.Semaphore(3)
                     lerp(tint, Color.Black, .45f), tint, lerp(tint, Color.White, .26f),
                     tint, lerp(tint, Color.Black, .36f)
                 ))))
-                Icon(Icons.Rounded.Folder, title, Modifier.size(36.dp).align(Alignment.Center), tint = Color.White)
+                Icon(Icons.Rounded.Folder, title, Modifier.size(34.dp).align(Alignment.Center), tint = Color.White.copy(alpha = 0.92f))
             }
 
-            if (count.isNotBlank()) Row(Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0xd9111619),RoundedCornerShape(9.dp))
-                .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text(count,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold)
+            if (count.isNotBlank()) Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(6.dp))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(count, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
             badge()
         }
