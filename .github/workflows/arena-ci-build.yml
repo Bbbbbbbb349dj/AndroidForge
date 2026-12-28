@@ -1,0 +1,125 @@
+name: Arena CI — Nuvio 1.70 (372) ARM64
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/7dd2ce34-androidforge]
+    paths:
+      - 'composeApp/**'
+      - 'androidApp/**'
+      - 'native/**'
+      - 'gradle/**'
+      - '.github/workflows/arena-ci-build.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: arena-nuvio-170-build
+  cancel-in-progress: true
+jobs:
+  build-arm64:
+    name: Build isolated Nuvio 1.70 (372) ARM64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      APK_NAME: Nuvio-1.70-Arena.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Cache Gradle and Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: arena-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          restore-keys: |
+            arena-apk-${{ runner.os }}-
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+            nuvio-enhanced-${{ runner.os }}-
+      - name: Configure build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 372
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.70
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          if [[ ! -d "$ANDROID_HOME/cmake/3.22.1" ]]; then
+            "$SDKM" 'cmake;3.22.1'
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android
+          mkdir -p "$HOME/.cargo/bin"
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            curl -fsSL 'https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz' \
+              | tar -xz -C "$HOME/.cargo/bin" cargo-ndk \
+              || cargo install cargo-ndk --locked
+          fi
+      - name: Compile isolated ARM64 APK
+        run: |
+          set -eo pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -Pnuvio.player330Apk=true -Pnuvio.preview170=true :androidApp:assembleFullDebug --no-daemon --max-workers=2 2>&1 | tee "$RUNNER_TEMP/arena-build.log"
+          mapfile -t apks < <(find androidApp/build/outputs/apk -type f -name '*.apk' -ipath '*debug*' ! -ipath '*androidTest*')
+          if [[ ${#apks[@]} -ne 1 ]]; then
+            printf 'Expected exactly one ARM64 debug APK; found %s\n' "${#apks[@]}"
+            exit 1
+          fi
+          cp "${apks[0]}" "$APK_NAME"
+      - name: Validate installable ARM64 package
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            apk="$APK_NAME"
+            signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+            test -x "$signer"
+            tools="$(dirname "$signer")"
+            "$signer" verify --verbose --print-certs --min-sdk-version 24 --max-sdk-version 36 "$apk"
+            "$tools/zipalign" -c -P 16 4 "$apk"
+            "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
+            grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-label:|launchable-activity:)" "$RUNNER_TEMP/apk-badging.txt"
+            grep -F "package: name='com.nuvio.enhanced.player330.preview170' versionCode='372' versionName='1.70'" "$RUNNER_TEMP/apk-badging.txt"
+            grep -Fx "sdkVersion:'24'" "$RUNNER_TEMP/apk-badging.txt"
+            grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/apk-badging.txt"
+            grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/apk-badging.txt"
+            "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/apk-manifest.txt"
+            if grep -Eq 'android:testOnly.*(0xffffffff|true)' "$RUNNER_TEMP/apk-manifest.txt"; then
+              echo 'APK is testOnly; normal Android installation would fail'
+              exit 1
+            fi
+            echo 'Package validation passed.'
+          } 2>&1 | tee "$RUNNER_TEMP/package-audit.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-170-Arena-ARM64
+          path: Nuvio-1.70-Arena.apk
+          if-no-files-found: error
+      - name: Preserve build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-build-logs
+          path: |
+            ${{ runner.temp }}/arena-build.log
+            ${{ runner.temp }}/package-audit.log
+            ${{ runner.temp }}/apk-badging.txt
+            ${{ runner.temp }}/apk-manifest.txt
+          if-no-files-found: ignore
