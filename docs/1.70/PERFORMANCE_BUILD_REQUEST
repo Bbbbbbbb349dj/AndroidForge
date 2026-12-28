@@ -4,3 +4,4 @@ STAGING_LOCAL_RESIGN_AUTHORIZED=true
 Source: 456dcc312d69b4697ccd737cf96756428470d6f6. Prior installed dedicated signing certificate recovered and verified locally. Do not replace that signer.
 EXPECTED_DEDICATED_CERT_SHA256=5c012e5684d0defa2ff914bd42b1faa9ffab511a1a52f53a0b6cfb8b43cae522
 2026-12-28: Rebuild explicitly requested after details hero/poster removal, subtitle redesign and compiler fixes for run 52165330447.
+2026-12-28: Build isolated ARM64 with animated covers and batch download redesign from 7617c605f183f4ff06b74684d705c314adb3c46c.
