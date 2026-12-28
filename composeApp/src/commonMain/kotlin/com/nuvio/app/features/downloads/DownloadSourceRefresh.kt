@@ -21,12 +21,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun DownloadItem.needsQueuedSourceRefresh(nowMs: Long): Boolean =
     sourceRefreshPreference != null && sourceProfileId != null && sourceAccountId != null &&
-        (sourceResolvedAtEpochMs <= 0L || nowMs - sourceResolvedAtEpochMs >= 300_000L)
+        (sourceResolvedAtEpochMs <= 0L || nowMs - sourceResolvedAtEpochMs >= 1_800_000L)
 
 /** Never use another profile's provider/account configuration to renew a queued link. */
 internal object DownloadSourceRefresh {
     private val slots = Semaphore(2)
     private val contextLock = Mutex()
+    private val inFlightLock = Mutex()
+    private val inFlight = mutableSetOf<String>()
 
     private suspend fun preparePersistedProviderContext() = contextLock.withLock {
         // A reboot/worker has no Activity. Initialize persisted identity/providers before matching,
@@ -45,6 +47,8 @@ internal object DownloadSourceRefresh {
         val preference = item.sourceRefreshPreference ?: return null
         fun ownsRecipe() = owner == ProfileRepository.activeProfileId && item.sourceAccountId != null &&
             item.sourceAccountId == downloadSourceAccountId()
+        val acquired = inFlightLock.withLock { inFlight.add(item.fileName) }
+        if (!acquired) return null
         return try {
             withTimeoutOrNull(90_000L) {
                 slots.withPermit {
@@ -72,6 +76,8 @@ internal object DownloadSourceRefresh {
             throw cancelled
         } catch (_: Exception) {
             null // Caller retains the old link or reports the access failure; never switches provider.
+        } finally {
+            inFlightLock.withLock { inFlight.remove(item.fileName) }
         }
     }
 }

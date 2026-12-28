@@ -437,7 +437,21 @@ internal class AndroidDownloadScheduler(
                 currentCoroutineContext().ensureActive()
                 if (!isActive(transfer)) return@withLock false
                 if (refreshed != null) {
-                    updateActive(transfer) { it.copy(item = refreshed, validator = null, retryCount = it.retryCount + 1) }
+                    val unchanged = refreshed.sourceUrl == current.item.sourceUrl &&
+                        refreshed.sourceHeaders == current.item.sourceHeaders
+                    if (unchanged) {
+                        fail(transfer, IOException("Source access failed (HTTP ${error.statusCode}); provider returned the same URL. Partial data was kept. Open sources to select a different link."))
+                        return@withLock false
+                    }
+                    val backoffMs = minOf(30_000L, 2_000L shl transfer.retryCount.coerceIn(0, 4))
+                    updateActive(transfer) {
+                        it.copy(
+                            item = refreshed,
+                            validator = null,
+                            retryCount = it.retryCount + 1,
+                            retryNotBeforeEpochMs = System.currentTimeMillis() + backoffMs,
+                        )
+                    }
                     return@withLock true
                 }
                 fail(transfer, IOException("Source access failed (HTTP ${error.statusCode}); no safe matching renewal was available. Partial data was kept. Open sources to reselect, or explicitly restart."))
