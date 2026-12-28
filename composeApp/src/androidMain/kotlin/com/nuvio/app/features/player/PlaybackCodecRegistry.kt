@@ -135,21 +135,27 @@ internal fun ExoPlayer.applyRuntimeQualityPolicy(registry: PlaybackCodecRegistry
     val constrained = PlaybackTransferStats.thermalStatus >= 3 || PlaybackTransferStats.memoryLow
     val buffered = (bufferedPosition - currentPosition).coerceAtLeast(0)
     val startup = playbackState != androidx.media3.common.Player.STATE_READY || currentPosition < 3_000
-    val supportedHeight = currentTracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }
+    val supportedFormats = currentTracks.groups
+        .filter { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }
         .flatMap { group -> (0 until group.length).filter { group.isTrackSupported(it) }.map(group::getTrackFormat) }
-        .filter { registry.supports(it, secure = it.drmInitData != null) }.map { it.height }.filter { it > 0 }.maxOrNull()
+        .filter { registry.supports(it, secure = it.drmInitData != null) }
+    val supportedHeight = supportedFormats.map { it.height }.filter { it > 0 }.maxOrNull()
     val policyHeight = when {
         constrained -> 720
         startup || buffered < 3_000 -> 720
         else -> supportedHeight ?: Int.MAX_VALUE
     }
     val maxHeight = minOf(policyHeight, supportedHeight ?: policyHeight)
+    val supportedWidthAtHeight = supportedFormats
+        .filter { it.height in 1..maxHeight && it.width > 0 }
+        .maxOfOrNull { it.width }
+    val maxWidth = supportedWidthAtHeight ?: if (maxHeight == Int.MAX_VALUE) Int.MAX_VALUE else maxHeight * 21 / 9
     val budget = PlaybackTransferStats.smoothedBytesPerSecond?.takeIf { it > 0 }?.let {
         (it * 8 * if (buffered < 5_000) 55 else 80) / 100
     }
     val bitrate = budget?.coerceIn(350_000L, Int.MAX_VALUE.toLong())?.toInt() ?: if (startup) 3_000_000 else Int.MAX_VALUE
     val old = trackSelectionParameters
-    val updated = old.buildUpon().setMaxVideoSize(Int.MAX_VALUE, maxHeight)
+    val updated = old.buildUpon().setMaxVideoSize(maxWidth, maxHeight)
         .setMaxVideoFrameRate(if (constrained) 30 else Int.MAX_VALUE)
         .setMaxVideoBitrate(bitrate).build()
     if (updated != old) trackSelectionParameters = updated
