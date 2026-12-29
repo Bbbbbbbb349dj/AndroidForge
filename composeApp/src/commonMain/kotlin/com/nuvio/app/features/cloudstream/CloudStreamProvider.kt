@@ -18,5 +18,6 @@ internal expect object CloudStreamPlatformRuntime {
     fun unload(pluginId: String)
     suspend fun registerNativeRepository(url: String, name: String, iconUrl: String?)
     suspend fun removeNativeRepository(url: String)
+    fun completeInitialLoad()
     fun clear()
 }

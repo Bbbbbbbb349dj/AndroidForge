@@ -1,5 +1,7 @@
 package com.lagradost.cloudstream3.utils
 
+import com.nuvio.app.core.diagnostics.Observability
+
 /** CloudStream's small observer primitive, retained for plugin binary compatibility. */
 class Event<T> {
     private val observers = mutableSetOf<(T) -> Unit>()
@@ -13,9 +15,21 @@ class Event<T> {
         synchronized(observers) { observers.remove(observer) }
     }
 
+    internal fun removeObserversFrom(loader: ClassLoader?) {
+        if (loader == null) return
+        synchronized(observers) { observers.removeAll { it.javaClass.classLoader === loader } }
+    }
+
     operator fun invoke(value: T) {
         val snapshot = synchronized(observers) { observers.toList() }
-        snapshot.forEach { it(value) }
+        snapshot.forEach { observer ->
+            try {
+                observer(value)
+            } catch (failure: Throwable) {
+                if (failure is VirtualMachineError || failure is ThreadDeath) throw failure
+                Observability.event("cloudstream", "native-event-failure", "WARN", code = failure.javaClass.simpleName)
+            }
+        }
     }
 }
 
@@ -33,6 +47,13 @@ class EmptyEvent {
 
     operator fun invoke() {
         val snapshot = synchronized(observers) { observers.toList() }
-        snapshot.forEach(Runnable::run)
+        snapshot.forEach { observer ->
+            try {
+                observer.run()
+            } catch (failure: Throwable) {
+                if (failure is VirtualMachineError || failure is ThreadDeath) throw failure
+                Observability.event("cloudstream", "native-event-failure", "WARN", code = failure.javaClass.simpleName)
+            }
+        }
     }
 }

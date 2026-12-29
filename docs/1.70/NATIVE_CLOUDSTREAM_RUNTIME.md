@@ -1,0 +1,67 @@
+# Nuvio 1.70 (372) — native CloudStream runtime parity pass
+
+Base: `ba9718ca1d819a91512391f0a2cd26accec9bd74` (372 stability). The official
+CloudStream runtime API already embedded in Android full is version 4.8.0,
+revision `3496e5f8d2ebae4c1b5bdf264782f58375c1eb06`. Its SHA-256 is
+`b67a4384bea1f4072123b86c5f164471422d9c6c12845d5067f12db44674d427`.
+Do not mix a newer API library with host code compiled against this snapshot.
+
+## Implemented in this pass
+- Typed native repository/repository-list APIs, real installed metadata and native
+  URL resolution, repository-registration notifications and coalesced reconciliation.
+- Upstream host ABI models for plugin metadata, `TextUtilKt` including nullable
+  factories and List-based resource arguments, generic JSON preferences, native
+  video action registration, ResultEpisode, LinkLoadingResult and SubtitleData.
+- Initial plugin lifecycle notifications and subsequent load events, plugin-owned
+  listener cleanup, exact package ownership for unloading, and idempotent
+  loadSinglePlugin instead of unconditional reload. Dependency requests made
+  inside initialization are deferred rather than blocking the loader mutex.
+- Stable application preference context; settings callback stays on main,
+  while package loading/capability discovery runs on IO. Existing per-viewer
+  preferences, verification, read-only DEX requirement and network guards remain.
+- Streaming SHA-256 on native packages instead of loading the entire package into
+  the heap; removed automatic seeding of 24-way provider concurrency on new
+  configurations (existing extension preferences are not overwritten).
+- Raw provider load routes are attempted before relative URL correction. Exact
+  numeric titles such as Blade Runner 2099 are not mistaken for release year
+  2099 when the catalogue independently supplies an actual release date.
+- Added host ABI and route regression tests (not executed in this environment).
+
+## Explicitly not complete
+This is not an assertion of full CloudStream host parity. The extension API
+binary and Android host ABI are distinct. Additional host services still need
+implementation, including the original GeneratorPlayer/Fragment hooks
+(StreamBoost currently retains an explicit incompatibility guard), account
+sync providers and their user authorization flows, external-player result
+callbacks, presentation of native custom video actions in Nuvio UI, optional
+player and navigation callbacks, and exhaustive binary dependency verification.
+The action API supports native registration/typed invocation, but Nuvio has not
+added a custom-action UI or mapped external player watched-position results.
+Native repository discovery does not authorize downloaded code execution or
+arbitrary plugin-driven package deletion.
+
+No external app, UI redesign, APK publication, player swap, new application ID,
+version change or data migration was performed. The full build still uses
+the official embedded API with Nuvio's existing Media3/VLC paths; the Play Store
+and iOS runtimes do not start executing Android DEX.
+
+## Verification status
+- Verified the embedded AAR hash matches its pinned manifest; verified key class
+  entries exist and the new host classes do not duplicate AAR classes.
+- `git diff --check` passed.
+- Attempted `./gradlew -Pnuvio.android.distribution=full :composeApp:compileAndroidMain --no-daemon --console=plain`.
+  Gradle bootstrap failed before compilation (network unreachable downloading
+  Gradle 9.8.2); this machine has no preinstalled Android SDK.
+- Compile, unit tests, plugin installation, native settings, playback and device
+  verification remain required. No claim of successful StreamPlay or StreamBoost
+  operation, no claim that the reported Blade Runner issue is fixed on device.
+
+## Next acceptance gate
+Build Android full on an isolated runner; execute
+`CloudStreamNativeHostAbiTest`, `CloudStreamMatchTest` and existing CloudStream
+host/regression suites. Use synthetic/native fixture plugins for registration,
+native resources, events, dependency lookup, repository discovery, opaque
+episode data, callback cancellation, and repeated install/disable/enable/unload.
+Test authorized sources on Android 16 with task-specific diagnostics, including
+matching an externally-originated catalogue item to the same native provider
+episode route, and build a signed APK for device validation only after approval.

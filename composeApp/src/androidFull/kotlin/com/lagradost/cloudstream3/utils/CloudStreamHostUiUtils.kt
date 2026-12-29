@@ -22,22 +22,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CommonActivity
 
-sealed class UiText {
-    data class DynamicString(val value: String) : UiText()
-    class StringResource(@StringRes val resId: Int, vararg val args: Any) : UiText()
-
-    fun asString(context: Context?): String = when (this) {
-        is DynamicString -> value
-        is StringResource -> {
-            val ctx = context ?: CommonActivity.activity ?: CloudStreamApp.context
-            runCatching { ctx?.getString(resId, *args) }.getOrNull() ?: ""
-        }
-    }
-}
-
-fun txt(value: String): UiText = UiText.DynamicString(value)
-fun txt(@StringRes resId: Int, vararg args: Any): UiText = UiText.StringResource(resId, *args)
-
 object DataStoreHelper {
     var currentAccount: String = "0"
 }

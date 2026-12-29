@@ -11,6 +11,19 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CloudStreamMatchTest {
+    @Test fun numberedTitleIsNotMistakenForReleaseYear() {
+        val request = CloudStreamSearchRequest("Blade Runner 2099", type = "series", year = 2026, season = 1, episode = 1)
+        val native = CloudStreamSearchItem("provider", "exact-route", "Blade Runner 2099", CloudStreamTvType.TvSeries)
+        val wrong = native.copy(data = "wrong-route", name = "Blade Runner 2049")
+        assertEquals(listOf(native), listOf(wrong, native).bestCloudStreamMatches(request))
+        val details = CloudStreamLoadItem(
+            providerId = "provider", data = "opaque", name = native.name, type = native.type,
+            episodes = listOf(CloudStreamEpisode("native-episode-payload", "Episode 1", season = 1, episode = 1)),
+        )
+        assertTrue(details.matchesCloudStreamRequest(request, native))
+        assertEquals("native-episode-payload", details.linkDataForCloudStreamRequest(request))
+    }
+
     @Test fun catalogueRoutesRespectProviderTitleAndYear() {
         val index = com.nuvio.app.features.cloudstream.CloudStreamSearchRouteIndex
         val item = CloudStreamSearchItem("route-test", "native", "Tank", CloudStreamTvType.Movie, year = 1984)

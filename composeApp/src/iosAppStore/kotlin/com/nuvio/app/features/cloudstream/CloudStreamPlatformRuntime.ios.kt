@@ -11,5 +11,7 @@ internal actual object CloudStreamPlatformRuntime {
     actual suspend fun registerNativeRepository(url: String, name: String, iconUrl: String?) = Unit
     actual suspend fun removeNativeRepository(url: String) = Unit
     actual fun unload(pluginId: String) = Unit
+    actual fun completeInitialLoad() = Unit
+
     actual fun clear() = Unit
 }

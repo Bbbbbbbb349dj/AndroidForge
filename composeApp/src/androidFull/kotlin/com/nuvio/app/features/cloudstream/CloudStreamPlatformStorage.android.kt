@@ -159,6 +159,9 @@ internal actual object CloudStreamPlatformStorage {
         return legacy.isFile && legacy.copyTo(destination, overwrite = false).isFile
     }
 
+    internal fun expectedPackagePath(storageKey: String): String =
+        File(packagesDirectory(), "$storageKey.cs3").absolutePath
+
     actual fun packagePath(storageKey: String): String? {
         if (!packageExists(storageKey)) return null
         return File(packagesDirectory(), "$storageKey.cs3").absolutePath

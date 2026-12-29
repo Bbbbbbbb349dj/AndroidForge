@@ -13,3 +13,13 @@ CloudStream is licensed under GPL-3.0. Nuvio Enhanced is also distributed
 under GPL-3.0; the repository root `LICENSE` contains the applicable license.
 The artifact is used only by the sideload-oriented Android full build. The
 Play Store build does not include or execute downloaded CloudStream DEX code.
+
+## Native host port (Nuvio 1.70 / 372)
+The Android full host additionally adapts the following files from the same pinned
+GPL-3.0 source revision; the upstream source is available at the revision URL above:
+`app/src/main/java/com/lagradost/cloudstream3/utils/TextUtil.kt`,
+`plugins/PluginManager.kt`, `plugins/RepositoryManager.kt`,
+`actions/VideoClickAction.kt`, `ui/result/ResultFragment.kt`,
+`ui/result/ResultViewModel2.kt`, and `ui/player/PlayerSubtitleHelper.kt`.
+Data/ABI models are retained; storage, application lifecycle, package verification,
+and navigation are adapted to Nuvio rather than importing its entire upstream UI.

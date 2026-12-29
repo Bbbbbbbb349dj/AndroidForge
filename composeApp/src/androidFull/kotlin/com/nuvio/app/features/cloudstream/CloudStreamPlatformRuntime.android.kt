@@ -32,6 +32,9 @@ import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.plugins.PluginData
 import com.lagradost.cloudstream3.plugins.PluginManager
+import com.lagradost.cloudstream3.plugins.RepositoryManager
+import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
+import com.lagradost.cloudstream3.MainActivity as NativeHostEvents
 import com.lagradost.cloudstream3.network.initClient
 import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -62,8 +65,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlin.reflect.full.callSuspend
-import kotlin.reflect.full.memberFunctions
 
 internal actual object CloudStreamPlatformRuntime {
     actual val supportsAndroidDex: Boolean = true
@@ -78,7 +79,11 @@ internal actual object CloudStreamPlatformRuntime {
     private val recentLoadFailures = linkedMapOf<String, LoadFailure>()
     private var appContext: Context? = null
     private var activityReference: WeakReference<Activity>? = null
-    private var hostInitialized = false
+    @Volatile private var hostInitialized = false
+    // Hold a profile-aware application context strongly; do not make a destroyed
+    // Activity the global preference/network context.
+    private var stableHostContext: Context? = null
+    private var stableHostProfile: Int? = null
 
     private fun getContext(): Context? {
         appContext?.let { return it }
@@ -150,11 +155,13 @@ internal actual object CloudStreamPlatformRuntime {
                 // Reconcile synchronous repository registrations immediately, then give
                 // asynchronous bootstrap plugins a bounded background window to publish
                 // RepositoryManager entries just like the real CloudStream host does.
+                publishPluginLoaded(loadedPlugin)
                 syncNativeRepositories()
                 if (loadedPlugin.providers.isEmpty()) {
                     backgroundScope.launch {
                         repeat(NATIVE_REPOSITORY_SYNC_ATTEMPTS - 1) {
                             delay(NATIVE_REPOSITORY_SYNC_DELAY_MS)
+                            if (!isCurrent(loadedPlugin)) return@launch
                             syncNativeRepositories()
                         }
                     }
@@ -213,41 +220,12 @@ internal actual object CloudStreamPlatformRuntime {
             prepareHostContext(context)
         }
         runCatching {
-            val managerClass = Class.forName(CLOUDSTREAM_REPOSITORY_MANAGER_CLASS).kotlin
-            val manager = managerClass.java.getField("INSTANCE").get(null) ?: return@runCatching
-            val dataClass = Class.forName(CLOUDSTREAM_REPOSITORY_DATA_CLASS)
-            val repository = dataClass.getDeclaredConstructor(
-                String::class.java,
-                String::class.java,
-                String::class.java,
-            ).newInstance(iconUrl, name, normalized)
-            val addRepository = managerClass.memberFunctions.firstOrNull {
-                it.name == "addRepository" && it.parameters.size == 2
-            } ?: return@runCatching
-            addRepository.callSuspend(manager, repository)
-            val registeredCount = managerClass.memberFunctions
-                .firstOrNull { it.name == "getRepositories" && it.parameters.size == 1 }
-                ?.call(manager)
-                ?.let { it as? Array<*> }
-                ?.count { entry ->
-                    entry?.javaClass?.getMethod("getUrl")?.invoke(entry)?.toString()?.trim() == normalized
-                }
-                ?: 0
-            RuntimeDiagnostics.updateCloudStreamNativeRepositories(
-                managerClass.memberFunctions
-                    .firstOrNull { it.name == "getRepositories" && it.parameters.size == 1 }
-                    ?.call(manager)
-                    ?.let { it as? Array<*> }
-                    ?.size
-                    ?: 0,
-            )
-            RuntimeDiagnostics.recordLog(
-                "CloudStream native-repository-register-success url=$normalized stored=$registeredCount",
-            )
-            log.i { "[CS-DYN] native repository registered url=$normalized" }
+            prepareHostContext(context)
+            RepositoryManager.addRepository(RepositoryData(iconUrl, name, normalized))
+            RuntimeDiagnostics.updateCloudStreamNativeRepositories(RepositoryManager.getRepositories().size)
         }.onFailure { error ->
-            RuntimeDiagnostics.recordLog("CloudStream native-repository-register-failure url=$normalized error=${error.message?.take(160)}")
-            log.w(error) { "[CS-DYN] native repository registration unavailable/failed url=$normalized" }
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            Observability.event("cloudstream", "native-repository-register-failure", "WARN", code = error.javaClass.simpleName)
         }
     }
 
@@ -255,27 +233,48 @@ internal actual object CloudStreamPlatformRuntime {
         val context = getContext() ?: return
         val normalized = url.trim()
         if (normalized.isBlank()) return
-        runCatching {
-            val managerClass = Class.forName(CLOUDSTREAM_REPOSITORY_MANAGER_CLASS).kotlin
-            val manager = managerClass.java.getField("INSTANCE").get(null) ?: return@runCatching
-            val repository = managerClass.memberFunctions
-                .firstOrNull { it.name == "getRepositories" && it.parameters.size == 1 }
-                ?.call(manager)
-                ?.let { it as? Array<*> }
-                ?.firstOrNull { entry ->
-                    entry?.javaClass?.getMethod("getUrl")?.invoke(entry)?.toString()?.trim() == normalized
-                }
-                ?: return@runCatching
-            val removeRepository = managerClass.memberFunctions.firstOrNull {
-                it.name == "removeRepository" && it.parameters.size == 3
-            } ?: return@runCatching
-            removeRepository.callSuspend(manager, context, repository)
-            RuntimeDiagnostics.recordLog("CloudStream native-repository-remove-success url=$normalized")
-            log.i { "[CS-DYN] native repository removed url=$normalized" }
-        }.onFailure { error ->
-            log.w(error) { "[CS-DYN] native repository removal unavailable/failed url=$normalized" }
+        prepareHostContext(context)
+        val repository = RepositoryManager.getRepositories().firstOrNull { it.url.trim() == normalized } ?: return
+        RepositoryManager.removeRepository(context, repository)
+        RuntimeDiagnostics.updateCloudStreamNativeRepositories(RepositoryManager.getRepositories().size)
+    }
+
+    private fun isCurrent(plugin: LoadedPlugin): Boolean =
+        synchronized(loadedLock) { loaded[plugin.id] === plugin }
+
+    private fun publishPluginLoaded(plugin: LoadedPlugin) {
+        if (plugin.settingsOnly) return
+        backgroundScope.launch(Dispatchers.Main.immediate) {
+            if (isCurrent(plugin) && PluginManager.loadedOnlinePlugins) NativeHostEvents.afterPluginsLoadedEvent(false)
         }
     }
+
+    private var repositorySyncJob: Job? = null
+    private var repositorySyncPending = false
+    @Synchronized
+    private fun scheduleRepositorySync() {
+        repositorySyncPending = true
+        if (repositorySyncJob?.isActive == true) return
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        repositorySyncJob = backgroundScope.launch {
+            while (true) {
+                delay(100)
+                val pending = synchronized(this@CloudStreamPlatformRuntime) {
+                    if (!repositorySyncPending) {
+                        repositorySyncJob = null
+                        false
+                    } else {
+                        repositorySyncPending = false
+                        true
+                    }
+                }
+                if (!pending || profile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) break
+                syncNativeRepositories()
+            }
+        }
+    }
+
+    internal fun nativeRepositoryChanged() = scheduleRepositorySync()
 
     actual fun unload(pluginId: String) {
         synchronized(loadedLock) { recentLoadFailures.remove(pluginId); loaded.remove(pluginId) }?.unload()
@@ -293,10 +292,10 @@ internal actual object CloudStreamPlatformRuntime {
         com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,"CloudStream") != null
 
     internal fun unloadByFilePath(filePath: String) {
-        val targetName = File(filePath).name
+        val target = File(filePath).absolutePath
         val matchedIds = synchronized(loadedLock) {
             loaded.entries
-                .filter { (_, lp) -> lp.path == filePath || File(lp.path).name == targetName }
+                .filter { (_, lp) -> lp.path == target }
                 .map { it.key }
         }
         matchedIds.forEach { unload(it) }
@@ -320,11 +319,11 @@ internal actual object CloudStreamPlatformRuntime {
     /** Settings use the extension's own instance/resources/preferences, even while disabled.
      * Disabled providers are removed from global registries and never exposed to source lookup. */
     private suspend fun settingsPlugin(item: CloudStreamPluginItem, activity: Activity): LoadedPlugin =
-        withContext(Dispatchers.Main.immediate) {
+        withContext(Dispatchers.IO) {
             loadMutex.withLock {
                 val existing = synchronized(loadedLock) { loaded[item.metadata.id.value] }
                 if (existing != null && existing.boundActivity?.get() === activity) return@withLock existing
-                existing?.unload()
+                synchronized(loadedLock) { loaded.remove(item.metadata.id.value) }?.unload()
                 val next = loadPlugin(item, settingsOnly = !item.enabled)
                 synchronized(loadedLock) { loaded[item.metadata.id.value] = next }
                 next
@@ -340,14 +339,27 @@ internal actual object CloudStreamPlatformRuntime {
                     item.metadata.internalName.equals(apiName, true) ||
                     File(CloudStreamPlatformStorage.packagePath(item.metadata.id.storageKey).orEmpty()).name == name)
         } ?: return@runCatching false
-        withContext(Dispatchers.Main.immediate) {
-            loadMutex.withLock {
-                synchronized(loadedLock) { recentLoadFailures.remove(item.metadata.id.value); loaded.remove(item.metadata.id.value) }?.unload()
-                val plugin = loadPlugin(item, settingsOnly = !item.enabled)
-                synchronized(loadedLock) { loaded[item.metadata.id.value] = plugin }
-                true
-            }
+        if (!item.enabled || CloudStreamRepository.uiState.value.providerRejection(item.metadata.id.value) != null) {
+            return@runCatching false
         }
+        // Upstream loadSinglePlugin is idempotent and may be called from another
+        // plugin's initialization. Do not deadlock/reload an already registered package.
+        val path = CloudStreamPlatformStorage.packagePath(item.metadata.id.storageKey) ?: return@runCatching false
+        if (PluginManager.plugins[path] != null) return@runCatching true
+        // A dependency request made synchronously inside load() must not wait for
+        // the same non-reentrant loader mutex. Queue the dependency after load.
+        if (PluginManager.currentlyLoading != null) {
+            val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+            backgroundScope.launch {
+                if (profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId &&
+                    CloudStreamRepository.uiState.value.providerRejection(item.metadata.id.value) == null) {
+                    runCatching { provider(item) }
+                }
+            }
+            return@runCatching false
+        }
+        provider(item)
+        PluginManager.plugins[path] != null
     }.onFailure { log.w(it) { "CloudStream requested plugin reload failed" } }.getOrDefault(false)
 
     internal suspend fun hasNativeSettings(item: CloudStreamPluginItem): Boolean {
@@ -363,6 +375,16 @@ internal actual object CloudStreamPlatformRuntime {
             .onFailure { log.w(it) { "Native settings capability unavailable for ${item.metadata.internalName}" } }.getOrDefault(false)
     }
 
+    actual fun completeInitialLoad() {
+        PluginManager.markInitialLoadFinished()
+        backgroundScope.launch(Dispatchers.Main.immediate) {
+            if (PluginManager.loadedOnlinePlugins) {
+                NativeHostEvents.mainPluginsLoadedEvent(PluginManager.plugins.isNotEmpty())
+                NativeHostEvents.afterPluginsLoadedEvent(false)
+            }
+        }
+    }
+
     actual fun clear() {
         val plugins = synchronized(loadedLock) {
             loaded.values.toList().also {
@@ -373,6 +395,13 @@ internal actual object CloudStreamPlatformRuntime {
         plugins.forEach(LoadedPlugin::unload)
         // The shared CloudStream HTTP client belongs to the host process, not the plugin registry.
         // Clearing/unloading plugins must not force the next provider load to recreate it.
+        synchronized(this) {
+            repositorySyncJob?.cancel()
+            repositorySyncJob = null
+            repositorySyncPending = false
+            stableHostContext = null
+            stableHostProfile = null
+        }
         PluginManager.clear()
     }
 
@@ -394,7 +423,7 @@ internal actual object CloudStreamPlatformRuntime {
             }
         }
         (item.installedFileHash ?: item.metadata.fileHash)?.let { expectedHash ->
-            require(expectedHash.matches(file.readBytes())) {
+            require(RepositoryManager.sha256(file).equals(expectedHash.wireValue, ignoreCase = true)) {
                 "Installed CloudStream package SHA-256 no longer matches metadata"
             }
         }
@@ -445,13 +474,10 @@ internal actual object CloudStreamPlatformRuntime {
         @Suppress("UNCHECKED_CAST")
         val instance = (pluginClass as Class<out BasePlugin>).getDeclaredConstructor().newInstance()
         instance.filename = file.absolutePath
-        PluginManager.currentlyLoading = item.metadata.internalName
         val identityContext = CloudStreamIdentityContext(context)
         val liveActivity = activityReference?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
             ?: CommonActivity.activity?.takeUnless { it.isFinishing || it.isDestroyed }
         val pluginHostContext: Context = if (sharedViewer()) identityContext else liveActivity ?: identityContext
-        CloudStreamApp.context = pluginHostContext
-        setContext(WeakReference(pluginHostContext))
         applyHostCompatibilityDefaults(pluginClassName)
         if (manifest.requiresResources || hasBundledResources) {
             runCatching { instance.attachResources(pluginHostContext, file) }
@@ -467,6 +493,7 @@ internal actual object CloudStreamPlatformRuntime {
         )
         // The real CloudStream host registers the plugin before invoking load(). Some
         // extensions inspect PluginManager during load(), so keep that lifecycle ordering.
+        PluginManager.currentlyLoading = item.metadata.internalName
         PluginManager.register(pluginData, instance)
         try {
             log.i { "[CS-DYN] plugin-load-start id=" + item.metadata.id.value }
@@ -505,12 +532,12 @@ internal actual object CloudStreamPlatformRuntime {
                 APIHolder.allProviders.removeAll(providers.toSet())
                 providers.forEach(APIHolder::removePluginMapping)
                 extractorApis.removeAll(registeredExtractors.toSet())
+                VideoClickActionHolder.removeOwnedBy(file.absolutePath)
             }
             return LoadedPlugin(
                 settingsOnly = settingsOnly,
                 id = item.metadata.id.value,
                 path = file.absolutePath,
-                context = pluginHostContext,
                 boundActivity = liveActivity?.let(::WeakReference),
                 instance = instance,
                 providers = providers,
@@ -522,11 +549,16 @@ internal actual object CloudStreamPlatformRuntime {
                 "CloudStream plugin-load-failure id=" + item.metadata.id.value + " error=" + error.message,
             )
             log.e(error) { "Failed to load ${item.metadata.internalName}" }
+            if (error !is VirtualMachineError && error !is ThreadDeath) {
+                runCatching { instance.beforeUnload() }
+            }
             APIHolder.allProviders.filter { it.sourcePlugin == file.absolutePath }.forEach { api ->
                 APIHolder.allProviders.remove(api)
                 APIHolder.removePluginMapping(api)
             }
-            extractorApis.removeAll { it.sourcePlugin == file.absolutePath }
+            extractorApis.withLock { extractorApis.removeAll { it.sourcePlugin == file.absolutePath } }
+            VideoClickActionHolder.removeOwnedBy(file.absolutePath)
+            NativeHostEvents.removePluginObservers(loader)
             PluginManager.unregister(file.absolutePath)
             throw error
         } finally {
@@ -534,10 +566,17 @@ internal actual object CloudStreamPlatformRuntime {
         }
     }
 
+    @Synchronized
     private fun prepareHostContext(context: Context) {
         activityReference?.get()?.let(CommonActivity::setActivityInstance)
-        CloudStreamApp.context = context
-        setContext(WeakReference(context))
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        val stable = stableHostContext?.takeIf { stableHostProfile == profile }
+            ?: (if (sharedViewer()) CloudStreamIdentityContext(context.applicationContext) else context.applicationContext).also {
+                stableHostContext = it
+                stableHostProfile = profile
+            }
+        CloudStreamApp.context = stable
+        setContext(WeakReference(stable))
 
         if (hostInitialized) return
 
@@ -562,22 +601,8 @@ internal actual object CloudStreamPlatformRuntime {
      * plugin loading and reconcile only repositories Mew does not already own.
      */
     private suspend fun syncNativeRepositories() {
-        val nativeRepositories: List<String> = runCatching {
-            val managerClass = Class.forName(CLOUDSTREAM_REPOSITORY_MANAGER_CLASS).kotlin
-            val manager = managerClass.java.getField("INSTANCE").get(null) ?: return@runCatching emptyList<String>()
-            managerClass.memberFunctions
-                .firstOrNull { it.name == "getRepositories" && it.parameters.size == 1 }
-                ?.call(manager)
-                ?.let { it as? Array<*> }
-                ?.mapNotNull { entry ->
-                    val url = entry?.javaClass?.getMethod("getUrl")?.invoke(entry)?.toString()?.trim()
-                    if (url.isNullOrBlank()) null else url
-                }
-                ?: emptyList()
-        }.getOrElse { error ->
-            log.d(error) { "[CS-DYN] native repository registry unavailable" }
-            return
-        }
+        val nativeRepositories = RepositoryManager.getRepositories()
+            .map { it.url.trim() }.filter(String::isNotBlank).distinct()
         RuntimeDiagnostics.updateCloudStreamNativeRepositories(nativeRepositories.size)
         RuntimeDiagnostics.recordLog("CloudStream native-repository-registry-count count=${nativeRepositories.size}")
         log.d { "[CS-DYN] native repository registry count=${nativeRepositories.size}" }
@@ -639,38 +664,12 @@ internal actual object CloudStreamPlatformRuntime {
     private fun applyHostCompatibilityDefaults(pluginClassName: String) {
         val ctx = getContext() ?: return
         if (pluginClassName == CINESTREAM_PLUGIN_CLASS) {
-            val preferences = ctx.getSharedPreferences(
+            val preferences = (stableHostContext ?: ctx).getSharedPreferences(
                 com.lagradost.cloudstream3.utils.PREFERENCES_NAME,
                 Context.MODE_PRIVATE,
             )
-            if (preferences.getString(CINESTREAM_SIMKL_PROVIDER_KEY, null) != "false") {
+            if (!preferences.contains(CINESTREAM_SIMKL_PROVIDER_KEY)) {
                 CloudStreamApp.setKey(CINESTREAM_SIMKL_PROVIDER_KEY, false)
-            }
-        }
-        // Seed smart high-throughput scraper concurrency (24) for multi-scraper extensions
-        // such as StreamPlay when the user has not explicitly customized provider_concurrency.
-        // All scrapers still execute (zero link reduction), finishing in ~2-3x fewer waves.
-        val loadingName = PluginManager.currentlyLoading
-        val candidateNames = listOfNotNull(
-            loadingName?.removeSuffix("Plugin"),
-            loadingName,
-            pluginClassName.substringAfterLast('.').removeSuffix("Plugin"),
-        ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (candidateNames.any { name ->
-                name.contains("StreamPlay", ignoreCase = true) ||
-                    name.contains("SuperStream", ignoreCase = true) ||
-                    name.contains("Sora", ignoreCase = true) ||
-                    name.contains("Ultima", ignoreCase = true) ||
-                    name.contains("CineStream", ignoreCase = true) ||
-                    name.contains("Codex", ignoreCase = true)
-            }
-        ) {
-            candidateNames.forEach { prefName ->
-                val sp = ctx.getSharedPreferences(prefName, Context.MODE_PRIVATE)
-                if (!sp.contains("provider_concurrency")) {
-                    sp.edit().putInt("provider_concurrency", 24).apply()
-                    CloudStreamApp.setKey(prefName, "provider_concurrency", 24)
-                }
             }
         }
     }
@@ -679,8 +678,9 @@ internal actual object CloudStreamPlatformRuntime {
     private fun BasePlugin.attachResources(context: Context, file: File) {
         val plugin = this as? Plugin ?: return
         val assets = AssetManager::class.java.getDeclaredConstructor().newInstance()
-        AssetManager::class.java.getMethod("addAssetPath", String::class.java)
-            .invoke(assets, file.absolutePath)
+        val cookie = AssetManager::class.java.getMethod("addAssetPath", String::class.java)
+            .invoke(assets, file.absolutePath) as Int
+        check(cookie != 0) { "Android rejected native extension resources" }
         plugin.resources = Resources(
             assets,
             context.resources.displayMetrics,
@@ -692,9 +692,6 @@ internal actual object CloudStreamPlatformRuntime {
     private const val NATIVE_REPOSITORY_SYNC_ATTEMPTS = 16
     private const val NATIVE_REPOSITORY_SYNC_DELAY_MS = 500L
 
-    private const val CLOUDSTREAM_REPOSITORY_MANAGER_CLASS = "com.lagradost.cloudstream3.plugins.RepositoryManager"
-    private const val CLOUDSTREAM_REPOSITORY_DATA_CLASS = "com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData"
-
     private const val CINESTREAM_PLUGIN_CLASS = "com.megix.CineStream"
     private const val CINESTREAM_SIMKL_PROVIDER_KEY = "ProviderSimkl"
 
@@ -702,7 +699,6 @@ internal actual object CloudStreamPlatformRuntime {
         val settingsOnly: Boolean = false,
         val id: String,
         val path: String,
-        @Suppress("unused") val context: Context,
         val boundActivity: WeakReference<Activity>? = null,
         val instance: BasePlugin,
         val providers: List<MainAPI>,
@@ -733,8 +729,9 @@ internal actual object CloudStreamPlatformRuntime {
                 APIHolder.allProviders.remove(api)
                 APIHolder.removePluginMapping(api)
             }
-            extractorApis.removeAll { it.sourcePlugin == path }
-            VideoClickActionHolder.allVideoClickActions.removeAll { it.sourcePlugin == path }
+            extractorApis.withLock { extractorApis.removeAll { it.sourcePlugin == path } }
+            VideoClickActionHolder.removeOwnedBy(path)
+            NativeHostEvents.removePluginObservers(instance.javaClass.classLoader)
             PluginManager.unregister(path)
             (CommonActivity.activity as? com.nuvio.app.MainActivity)?.let { activity ->
                 activity.runOnUiThread {
@@ -824,6 +821,8 @@ private class AndroidDexCloudStreamProvider(
                                     }
                                 }
                             }.onFailure { error ->
+                                if (error is kotlinx.coroutines.CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                                if (error is VirtualMachineError || error is ThreadDeath) throw error
                                 synchronized(orderedBuckets) { lastError = error }
                                 log.w(error) { "CloudStream main page failed api=${api.name} section=${data.name}" }
                             }
@@ -888,6 +887,8 @@ private class AndroidDexCloudStreamProvider(
                             CloudStreamSearchRouteIndex.remember(id, effectiveQuery, mappedItems)
                             orderedResults[index] = mappedItems
                         }.onFailure { error ->
+                            if (error is kotlinx.coroutines.CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                            if (error is VirtualMachineError || error is ThreadDeath) throw error
                             synchronized(orderedResults) { lastError = error }
                             log.w(error) { "CloudStream search failed api=${api.name}" }
                         }
@@ -915,6 +916,8 @@ private class AndroidDexCloudStreamProvider(
                     api.load(url)
                 }?.toNuvioLoadItem(api)
             }.onFailure { error ->
+                if (error is kotlinx.coroutines.CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                if (error is VirtualMachineError || error is ThreadDeath) throw error
                 log.w(error) { "CloudStream external-id load failed api=${api.name} id=$externalId" }
             }.getOrNull()
         }
@@ -935,14 +938,14 @@ private class AndroidDexCloudStreamProvider(
         }
         val response = withTimeout(effectiveTimeoutMs) {
             val primary = try {
-                api.load(fixedRouteData)
+                api.load(route.data)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (err: Throwable) {
-                if (fixedRouteData == route.data) throw err
+                if (err is VirtualMachineError || err is ThreadDeath || fixedRouteData == route.data) throw err
                 null
             }
-            primary ?: if (fixedRouteData != route.data) api.load(route.data) else null
+            primary ?: if (fixedRouteData != route.data) api.load(fixedRouteData) else null
         } ?: error("CloudStream provider returned no details")
         response.toNuvioLoadItem(api)
     }

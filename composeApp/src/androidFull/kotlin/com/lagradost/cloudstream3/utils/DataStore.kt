@@ -3,6 +3,7 @@ package com.lagradost.cloudstream3.utils
 import android.content.Context
 import android.content.SharedPreferences
 import com.lagradost.cloudstream3.mapper
+import com.fasterxml.jackson.module.kotlin.readValue
 
 const val PREFERENCES_NAME: String = "rebuild_preference"
 
@@ -29,9 +30,23 @@ object DataStore {
     inline fun <reified T : Any> Context.getKey(path: String): T? {
         return runCatching {
             val json = getSharedPrefs().getString(path, null) ?: return@runCatching null
-            mapper.readValue(json, T::class.java)
+            mapper.readValue<T>(json)
         }.getOrNull()
     }
+
+    // Retain the reified generic preference API that native Kotlin extensions
+    // inline against; raw Class<T> loses generic list/map element types.
+    inline fun <reified T : Any> Context.getKey(path: String, defVal: T?): T? =
+        getKey<T>(path) ?: defVal
+
+    inline fun <reified T : Any> Context.getKey(folder: String, path: String): T? =
+        getKey<T>(getFolderName(folder, path))
+
+    inline fun <reified T : Any> Context.getKey(folder: String, path: String, defVal: T?): T? =
+        getKey<T>(getFolderName(folder, path), defVal)
+
+    inline fun <reified T : Any> String.toKotlinObject(): T = mapper.readValue<T>(this)
+    fun <T : Any> String.toKotlinObject(valueType: Class<T>): T = mapper.readValue(this, valueType)
 
     fun <T> Context.setKey(path: String, value: T) {
         runCatching {

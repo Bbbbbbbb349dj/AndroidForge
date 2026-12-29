@@ -457,7 +457,7 @@ internal fun buildCloudStreamSearchRequest(
     val aliases = listOfNotNull(meta?.name, searchTitle)
         .cleanCloudStreamRequestAliases(primaryTitle = title)
     val year = meta?.releaseInfo.cloudStreamReleaseYear()
-        ?: title.takeIf { it.endsWith(")") || it.endsWith("]") }?.takeLast(6).cloudStreamReleaseYear()
+        ?: title.explicitCloudStreamTitleYear()
     val episodeTitle = meta
         ?.videos
         ?.firstOrNull { video ->
@@ -641,7 +641,7 @@ internal fun List<CloudStreamSearchItem>.bestCloudStreamMatch(
         CloudStreamSearchRequest(
             title = searchTitle,
             type = type,
-            year = searchTitle.cloudStreamReleaseYear(),
+            year = searchTitle.explicitCloudStreamTitleYear(),
             season = null,
             episode = null,
         ),
@@ -685,8 +685,7 @@ private fun List<CloudStreamSearchItem>.providerRankedCloudStreamFallbacks(
     request: CloudStreamSearchRequest,
 ): List<CloudStreamSearchItem> {
     return filter { item ->
-        val candidateYear = item.year
-            ?: item.name.normalizedCloudStreamSearchTitle().trailingCloudStreamReleaseYear()
+        val candidateYear = item.year ?: item.name.inferredCloudStreamTitleYear(request.titleCandidates, request.year)
         request.year == null || candidateYear == null || abs(candidateYear - request.year) <= 1
     }
         .distinctBy { item -> item.data }
@@ -699,7 +698,7 @@ private fun CloudStreamSearchItem.matchScore(requestedTitle: String, requestedYe
     val candidateCanonical = candidateTitle.cloudStreamCanonicalTitle()
     if (requestedCanonical.isBlank() || candidateCanonical.isBlank()) return null
 
-    val candidateYear = year ?: candidateTitle.trailingCloudStreamReleaseYear()
+    val candidateYear = year ?: name.inferredCloudStreamTitleYear(listOf(requestedTitle), requestedYear)
     if (requestedYear != null && candidateYear != null && abs(requestedYear - candidateYear) > 1) return null
 
     val yearBonus = when {
@@ -710,7 +709,7 @@ private fun CloudStreamSearchItem.matchScore(requestedTitle: String, requestedYe
     }
     return when {
         candidateTitle == requestedTitle -> 100 + yearBonus
-        candidateCanonical == requestedCanonical -> 90 + yearBonus
+        candidateTitle.matchesRequestedCloudStreamTitle(requestedTitle) -> 90 + yearBonus
         else -> null
     }
 }
@@ -806,8 +805,8 @@ internal fun CloudStreamLoadItem.matchesCloudStreamRequest(
         loadedTitle.matchesRequestedCloudStreamTitle(requestedTitle)
     }
     val requestedYear = request.year
-    val searchYear = searchItem.year ?: searchItem.name.normalizedCloudStreamSearchTitle().trailingCloudStreamReleaseYear()
-    val loadedYear = year ?: loadedTitle.trailingCloudStreamReleaseYear()
+    val searchYear = searchItem.year ?: searchItem.name.inferredCloudStreamTitleYear(request.titleCandidates, requestedYear)
+    val loadedYear = year ?: name.inferredCloudStreamTitleYear(request.titleCandidates, requestedYear)
     if (requestedYear != null) {
         if (requestedType == "movie" && searchYear == null && loadedYear == null) return false
         if (searchYear != null && abs(searchYear - requestedYear) > 1) return false
@@ -868,8 +867,33 @@ private fun String.cloudStreamCanonicalTitle(): String =
     withoutTrailingCloudStreamReleaseYear()
         .withoutLeadingCloudStreamArticle()
 
-private fun String.matchesRequestedCloudStreamTitle(requestedTitle: String): Boolean =
-    this == requestedTitle || cloudStreamCanonicalTitle() == requestedTitle.cloudStreamCanonicalTitle()
+private fun String.matchesRequestedCloudStreamTitle(requestedTitle: String): Boolean {
+    if (this == requestedTitle) return true
+    val leftNumber = trailingCloudStreamReleaseYear()
+    val rightNumber = requestedTitle.trailingCloudStreamReleaseYear()
+    // Distinct numbered titles must not collapse to the same franchise name.
+    if (leftNumber != null && rightNumber != null && leftNumber != rightNumber) {
+        return withoutTrailingCloudStreamReleaseYear() == requestedTitle ||
+            this == requestedTitle.withoutTrailingCloudStreamReleaseYear()
+    }
+    return cloudStreamCanonicalTitle() == requestedTitle.cloudStreamCanonicalTitle()
+}
+
+private fun String.explicitCloudStreamTitleYear(): Int? =
+    Regex("""(?:\((19\d{2}|20\d{2})\)|\[(19\d{2}|20\d{2})\])\s*$""")
+        .find(this)?.groupValues?.drop(1)?.firstOrNull(String::isNotBlank)?.toIntOrNull()
+
+private fun String.inferredCloudStreamTitleYear(requestTitles: List<String>, requestedYear: Int?): Int? {
+    explicitCloudStreamTitleYear()?.let { return it }
+    val normalized = normalizedCloudStreamSearchTitle()
+    // In an exact title match, a four-digit suffix is part of the title itself.
+    // Only infer an unbracketed release year when it is independently corroborated.
+    if (requestTitles.any {
+            it.normalizedCloudStreamSearchTitle().withoutLeadingCloudStreamArticle() == normalized.withoutLeadingCloudStreamArticle()
+        }) return null
+    return normalized.trailingCloudStreamReleaseYear()
+        ?.takeIf { requestedYear != null && abs(it - requestedYear) <= 1 }
+}
 
 private fun String.matchesRequestedCloudStreamEpisodeTitle(requestedTitle: String): Boolean {
     val candidate = cloudStreamCanonicalTitle()

@@ -103,8 +103,8 @@ actual object CloudStreamRepository {
                     if (initialRegistry != registryKey()) return@launch
                     runCatching { CloudStreamPlatformRuntime.provider(plugin) }
                         .onFailure { if (it is CancellationException) throw it }
-
                 }
+            if (initialRegistry == registryKey()) CloudStreamPlatformRuntime.completeInitialLoad()
         }
     }
 
@@ -1116,6 +1116,15 @@ actual object CloudStreamRepository {
                 log.w(it) { "CloudStream provider request failed id=$providerId" }
             }
     }
+
+    internal suspend fun resolveNativeRepositoryInput(rawUrl: String): String? =
+        try {
+            resolveCloudStreamRepositoryInput(rawUrl)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
 
     private suspend fun resolveCloudStreamRepositoryInput(rawUrl: String): String {
         val trimmed = rawUrl.trim()

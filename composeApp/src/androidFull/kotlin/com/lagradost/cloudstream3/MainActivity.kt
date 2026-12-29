@@ -12,5 +12,11 @@ class MainActivity {
         val reloadHomeEvent = Event<Boolean>()
         val reloadLibraryEvent = Event<Boolean>()
         val reloadAccountEvent = Event<Boolean>()
+
+        internal fun removePluginObservers(loader: ClassLoader?) {
+            listOf(afterPluginsLoadedEvent, mainPluginsLoadedEvent, afterRepositoryLoadedEvent,
+                bookmarksUpdatedEvent, reloadHomeEvent, reloadLibraryEvent, reloadAccountEvent)
+                .forEach { it.removeObserversFrom(loader) }
+        }
     }
 }
