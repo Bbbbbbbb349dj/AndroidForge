@@ -300,7 +300,7 @@ object StreamsRepository {
                         _uiState.update { current ->
                             if (current.requestToken != requestToken) return@update current
                             val existing = current.groups.firstOrNull { it.addonId == providerAddonId }
-                            if (existing != null && !existing.isLoading) return@update current
+                            if (existing != null && (!existing.isLoading || existing.streams == orderedPartial)) return@update current
                             current.copy(
                                 groups = presentedPartial,
                                 activeAddonIds = setOf(providerAddonId),
@@ -648,11 +648,12 @@ object StreamsRepository {
             }
 
             fun publishPartialCloudStreamGroup(partialGroup: AddonStreamGroup) {
-                if (partialGroup.streams.isEmpty()) return
+                if (partialGroup.streams.isEmpty() || activeRequestKey != requestKey) return
                 val presented = presentStreamGroup(partialGroup)
                 _uiState.update { current ->
                     val target = current.groups.firstOrNull { it.addonId == presented.addonId }
-                    if (target != null && !target.isLoading) return@update current
+                    if (current.requestToken != requestToken || target == null || !target.isLoading ||
+                        target.streams == presented.streams) return@update current
                     val updated = StreamAutoPlaySelector.orderAddonStreams(
                         groups = current.groups.map { g ->
                             if (g.addonId == presented.addonId) {

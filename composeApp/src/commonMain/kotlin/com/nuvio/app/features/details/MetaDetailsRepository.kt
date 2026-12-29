@@ -58,6 +58,7 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import com.nuvio.app.features.cloudstream.CloudStreamRepository
 import com.nuvio.app.features.cloudstream.parseCloudStreamRouteId
+import com.nuvio.app.features.cloudstream.providerRejection
 import com.nuvio.app.features.cloudstream.toMetaDetails
 
 object MetaDetailsRepository {
@@ -371,6 +372,8 @@ object MetaDetailsRepository {
         }
 
         parseCloudStreamRouteId(id)?.let { route ->
+            CloudStreamRepository.initialize()
+            if (CloudStreamRepository.uiState.value.providerRejection(route.providerId) != null) return null
             val cloudMeta = withTimeoutOrNull(CLOUDSTREAM_DETAIL_TIMEOUT_MS) {
                 CloudStreamRepository.load(route.providerId, route.data)
                     .getOrNull()

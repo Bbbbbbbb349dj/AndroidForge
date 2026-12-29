@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlin.time.TimeSource
@@ -73,7 +74,7 @@ internal object CloudStreamLiveLinkHub {
                 isComplete = isComplete,
                 revision = (previous?.revision ?: 0L) + 1L,
             )
-            while (next.size > MAX_SESSIONS) {
+            while (next.size > MAX_SESSIONS || next.values.sumOf { it.sources.size } > 1024) {
                 val eldest = next.keys.firstOrNull() ?: break
                 next.remove(eldest)
             }
@@ -96,9 +97,11 @@ internal object CloudStreamLiveLinkHub {
                 // Compare the raw link first; only build subtitles for the selected link.
                 snapshot.sources.firstOrNull { source ->
                     source.url.substringBefore('|').trim() == sourceUrl
-                }?.toStreamItem(snapshot.providerId, "CloudStream")?.externalSubtitles
+                }?.let { snapshot.providerId to it }
             }
-        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+        }.distinctUntilChanged()
+            .map { (providerId, source) -> source.toStreamItem(providerId, "CloudStream").externalSubtitles }
+            .distinctUntilChanged().flowOn(Dispatchers.Default)
 
     fun observe(providerId: String, routeData: String): Flow<CloudStreamLiveSnapshot> {
         val key = sessionKey(providerId, routeData)

@@ -8,6 +8,8 @@ import com.nuvio.app.features.cloudstream.CloudStreamLiveLinkHub
 import com.nuvio.app.features.cloudstream.CloudStreamLoadItem
 import com.nuvio.app.features.cloudstream.CloudStreamEpisode
 import com.nuvio.app.features.cloudstream.CloudStreamPluginItem
+import com.nuvio.app.features.cloudstream.CloudStreamProviderUnavailable
+import com.nuvio.app.features.cloudstream.providerRejection
 import com.nuvio.app.features.cloudstream.CloudStreamRepository
 import com.nuvio.app.features.cloudstream.CloudStreamSearchItem
 import com.nuvio.app.features.cloudstream.CloudStreamSearchRouteIndex
@@ -178,6 +180,10 @@ internal suspend fun loadCloudStreamRouteProgressive(
     forceRefresh: Boolean = false,
     onProgress: ((List<StreamItem>) -> Unit)? = null,
 ): Result<List<StreamItem>> = withContext(Dispatchers.Default) {
+    CloudStreamRepository.initialize()
+    CloudStreamRepository.uiState.value.providerRejection(providerId)?.let {
+        return@withContext Result.failure(CloudStreamProviderUnavailable(it))
+    }
     if (forceRefresh) {
         CloudStreamLiveLinkHub.invalidate(providerId, linkData)
     } else {
@@ -210,7 +216,7 @@ internal suspend fun loadCloudStreamRouteProgressive(
         val direct = withTimeoutOrNull(timeoutMs) {
             CloudStreamRepository.loadLinks(providerId, linkData)
         }
-        if (direct != null && direct.isSuccess) direct else {
+        if (direct != null && (direct.isSuccess || direct.exceptionOrNull() is CloudStreamProviderUnavailable)) direct else {
             val partial = CloudStreamLiveLinkHub.snapshot(providerId, linkData)?.sources.orEmpty()
             if (partial.isNotEmpty()) Result.success(partial)
             else direct ?: Result.failure(IllegalStateException("$providerName timed out"))
@@ -247,7 +253,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
             ): List<StreamItem>? {
                 val loaded = runCatchingUnlessCancelled {
                     CloudStreamRepository.load(providerGroup.providerId, match.data).getOrThrow()
-                }.onFailure { error -> lastError = error }
+                }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                     .getOrNull()
                     ?: return null
                 if (!loaded.matchesCloudStreamRequest(
@@ -271,7 +280,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
                         forceRefresh = forceRefresh,
                         onProgress = onProgress,
                     ).getOrThrow()
-                }.onFailure { error -> lastError = error }
+                }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                     .getOrNull()
                     ?: return null
                 return progressiveStreams.takeIf { streams -> streams.isNotEmpty() }
@@ -296,7 +308,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
             searchRequest.externalId?.let { externalId ->
                 val loaded = runCatchingUnlessCancelled {
                     CloudStreamRepository.loadByExternalId(providerGroup.providerId, externalId).getOrThrow()
-                }.onFailure { error -> lastError = error }
+                }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                     .getOrNull()
                 if (loaded != null) {
                     val linkData = loaded.linkDataForCloudStreamRequest(searchRequest)
@@ -309,7 +324,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
                                 forceRefresh = forceRefresh,
                                 onProgress = onProgress,
                             ).getOrThrow()
-                        }.onFailure { error -> lastError = error }
+                        }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                             .getOrNull()
                         if (!directStreams.isNullOrEmpty()) {
                             return@runCatchingUnlessCancelled directStreams
@@ -320,7 +338,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
             for (query in searchRequest.searchQueries()) {
                 val searchResults = runCatchingUnlessCancelled {
                     searchNativeProvider(providerGroup.providerId, query)
-                }.onFailure { error -> lastError = error }
+                }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                     .getOrDefault(emptyList())
 
                 val strictMatches = searchResults.bestCloudStreamMatches(searchRequest)

@@ -1381,6 +1381,8 @@ private fun ExoPlayerSurface(
         }
 
         val listener = object : Player.Listener {
+            private var lastDiagnosticTracks: androidx.media3.common.Tracks? = null
+
             override fun onPlayerError(error: PlaybackException) {
                 val errorMetrics = mutableMapOf("errorCode" to error.errorCode.toLong())
                 error.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
@@ -1562,6 +1564,8 @@ private fun ExoPlayerSurface(
             }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                if (lastDiagnosticTracks != tracks) {
+                    lastDiagnosticTracks = tracks
                 for (group in tracks.groups) {
                     for (i in 0 until minOf(group.length, 64)) {
                         val format = group.getTrackFormat(i)
@@ -1572,6 +1576,7 @@ private fun ExoPlayerSurface(
                             "bitrate" to format.bitrate.toLong(), "channels" to format.channelCount.toLong(),
                             "sampleRate" to format.sampleRate.toLong()), format.sampleMimeType)
                     }
+                }
                 }
                 if (!tracks.isEmpty) startupProgress.tracks()
                 if (!tracks.isEmpty) UsenetPlayback.markStartup(sourceUrl, "tracks_known")

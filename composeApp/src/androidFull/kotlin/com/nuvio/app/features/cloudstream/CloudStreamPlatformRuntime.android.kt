@@ -48,6 +48,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -123,7 +125,7 @@ internal actual object CloudStreamPlatformRuntime {
                         ) {
                             Observability.event("cloudstream", "plugin-init-backoff", "WARN",
                                 mapOf("pluginFingerprint" to pluginId.hashCode().toLong()), prior.kind)
-                            error("CloudStream extension initialization failed recently; retry after cooldown")
+                            throw CloudStreamProviderUnavailable(prior.kind)
                         }
                         try {
                             loadPlugin(plugin).also {
@@ -136,7 +138,7 @@ internal actual object CloudStreamPlatformRuntime {
                         } catch (failure: Throwable) {
                             if (failure is VirtualMachineError || failure is ThreadDeath) throw failure
                             recentLoadFailures[pluginId] = LoadFailure(plugin.installedVersion, hash,
-                                android.os.SystemClock.elapsedRealtime(), failure.javaClass.simpleName)
+                                android.os.SystemClock.elapsedRealtime(), (failure as? CloudStreamProviderUnavailable)?.reason ?: failure.javaClass.simpleName)
                             while (recentLoadFailures.size > 32) recentLoadFailures.remove(recentLoadFailures.keys.first())
                             throw failure
                         }
@@ -402,13 +404,13 @@ internal actual object CloudStreamPlatformRuntime {
         val manifest = ZipFile(file).use { archive ->
             hasBundledResources = archive.getEntry("resources.arsc") != null
             val entry = archive.getEntry("manifest.json")
-                ?: error("CloudStream package has no manifest.json")
+                ?: throw CloudStreamProviderUnavailable("package-manifest-missing")
             archive.getInputStream(entry).bufferedReader().use { reader ->
                 json.decodeFromString<CloudStreamCs3Manifest>(reader.readText())
             }
         }
         val pluginClassName = manifest.pluginClassName?.takeIf(String::isNotBlank)
-            ?: error("CloudStream manifest has no pluginClassName")
+            ?: throw CloudStreamProviderUnavailable("package-entrypoint-missing")
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
         val loader = PathClassLoader(file.absolutePath, nativeLibDir, context.applicationContext.classLoader)
         // StreamBoost registers a delayed Fragment callback during initialization.
@@ -428,12 +430,14 @@ internal actual object CloudStreamPlatformRuntime {
             if (needsPlayer && runCatching {
                     Class.forName("com.lagradost.cloudstream3.ui.player.GeneratorPlayer", false, loader)
                 }.isFailure) {
-                error("StreamBoost requires CloudStream GeneratorPlayer. This player hook is incompatible with Nuvio.")
+                Observability.event("cloudstream", "native-host-incompatible", "WARN",
+                    mapOf("pluginFingerprint" to item.metadata.id.value.hashCode().toLong()), code = "missing-generator-player")
+                throw CloudStreamProviderUnavailable("missing-generator-player")
             }
         }
-        Observability.event("cloudstream", "class-load-start", "DEBUG")
+        Observability.event("cloudstream", "class-load-start", "DEBUG", mapOf("pluginFingerprint" to item.metadata.id.value.hashCode().toLong()))
         val pluginClass = loader.loadClass(pluginClassName)
-        Observability.event("cloudstream", "class-load-success", "DEBUG")
+        Observability.event("cloudstream", "class-load-success", "DEBUG", mapOf("pluginFingerprint" to item.metadata.id.value.hashCode().toLong()))
         require(BasePlugin::class.java.isAssignableFrom(pluginClass)) {
             "CloudStream entry point does not extend BasePlugin"
         }
@@ -977,6 +981,7 @@ private class AndroidDexCloudStreamProvider(
         }
         val api = findProvider(route.providerClassName)
         val callbackLock = Any()
+        val routeJob = currentCoroutineContext()[Job]
         val subtitles = linkedSetOf<CloudStreamSubtitle>()
         val links = linkedMapOf<List<Any?>, ExtractorLink>()
         var lastPublishedAt = Long.MIN_VALUE
@@ -1034,7 +1039,7 @@ private class AndroidDexCloudStreamProvider(
                         isCasting = false,
                         subtitleCallback = { subtitle ->
                             synchronized(callbackLock) {
-                                if (acceptingCallbacks && subtitle.url.isNotBlank()) {
+                                if (acceptingCallbacks && routeJob?.isActive != false && subtitle.url.isNotBlank()) {
                                     val entry = CloudStreamSubtitle(
                                         url = subtitle.url,
                                         language = subtitle.langTag ?: subtitle.lang,
@@ -1052,7 +1057,7 @@ private class AndroidDexCloudStreamProvider(
                         },
                         callback = { link ->
                             synchronized(callbackLock) {
-                                if (acceptingCallbacks && link.url.isNotBlank() &&
+                                if (acceptingCallbacks && routeJob?.isActive != false && link.url.isNotBlank() &&
                                     parseCloudStreamPlaybackUrl(link.url).url.isNotBlank()) {
                                     val key = listOf(link.url, link.referer, link.quality, link.type, link.headers)
                                     if (key !in links) {

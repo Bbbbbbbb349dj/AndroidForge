@@ -42,6 +42,36 @@ data class CloudStreamUiState(
     val securityWarningAccepted: Boolean = false,
 )
 
+/** Exact restored IDs first; legacy URL aliases may resolve only within
+ * the same canonical repository and with the same extension internal name. */
+internal fun CloudStreamUiState.canonicalProviderId(providerId: String): String {
+    if (plugins.any { it.metadata.id.value == providerId }) return providerId
+    val delimiter = providerId.lastIndexOf('#')
+    if (delimiter <= 0 || delimiter >= providerId.lastIndex) return providerId
+    val repository = try { normalizeCloudStreamRepositoryUrl(providerId.substring(0, delimiter)) }
+        catch (_: IllegalArgumentException) { return providerId }
+    val name = providerId.substring(delimiter + 1)
+    return plugins.singleOrNull {
+        it.metadata.id.normalizedRepositoryUrl == repository && it.metadata.internalName == name
+    }?.metadata?.id?.value ?: providerId
+}
+
+internal fun CloudStreamUiState.providerRejection(providerId: String): String? {
+    val resolved = canonicalProviderId(providerId)
+    val entry = plugins.firstOrNull { it.metadata.id.value == resolved } ?: return "provider-not-found"
+    return when {
+        repositories.any { !it.enabled && it.manifest.sourceUrl == entry.metadata.repositoryManifestUrl } -> "repository-disabled"
+        !entry.isInstalled -> "plugin-not-installed"
+        !entry.verified -> "plugin-unverified"
+        !entry.compatibility.isRunnable -> "runtime-incompatible"
+        !entry.enabled -> "plugin-disabled"
+        else -> null
+    }
+}
+
+internal class CloudStreamProviderUnavailable(val reason: String) :
+    IllegalStateException("CloudStream provider unavailable: $reason")
+
 sealed interface AddCloudStreamRepositoryResult {
     data class Success(val repository: CloudStreamRepositoryManifest) : AddCloudStreamRepositoryResult
     data class Error(val message: String) : AddCloudStreamRepositoryResult

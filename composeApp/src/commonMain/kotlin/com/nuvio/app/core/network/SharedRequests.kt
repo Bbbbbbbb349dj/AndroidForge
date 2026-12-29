@@ -26,7 +26,11 @@ internal class SharedRequests<T>(
     private val recent = linkedMapOf<String, Entry<T>>()
 
     fun invalidate(key: String) {
-        synchronized(lock) { recent.remove(key) }
+        val previous = synchronized(lock) {
+            recent.remove(key)
+            pending.remove(key)
+        }
+        previous?.work?.cancel()
     }
 
     fun clear() {

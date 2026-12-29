@@ -45,8 +45,8 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
             maxRequests = 12
             maxRequestsPerHost = 4
         })
-        .addInterceptor(com.nuvio.app.core.network.MediaServerBackoffInterceptor())
         .addInterceptor(CloudStreamHttpAdmission())
+        .addInterceptor(com.nuvio.app.core.network.MediaServerBackoffInterceptor())
         .followRedirects(true)
         .followSslRedirects(true)
         .cache(
