@@ -28,6 +28,9 @@ class CloudStreamMatchTest {
             .matchesCloudStreamRequest(request, wrong, allowProviderRankedFallback = true))
         assertFalse(loaded.copy(name = "Blade Runner 2049", year = 2026)
             .matchesCloudStreamRequest(request, correct, allowProviderRankedFallback = true))
+        assertFalse(loaded.copy(name = "Blade Runner", year = 2026)
+            .matchesCloudStreamRequest(request, correct, allowProviderRankedFallback = true))
+        assertNull(loaded.copy(episodes = emptyList()).linkDataForCloudStreamRequest(request))
     }
 
     @Test fun catalogueAndOtherAddonUseSameNumberedTitleIdentity() {

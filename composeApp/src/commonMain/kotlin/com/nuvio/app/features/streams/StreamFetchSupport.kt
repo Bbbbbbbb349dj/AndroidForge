@@ -328,7 +328,12 @@ internal suspend fun resolveCloudStreamProviderStreams(
                         abs(loaded.year - searchRequest.year) <= 1) &&
                     (loaded.type.matchesCloudStreamType(normalizeCloudStreamNuvioType(searchRequest.type)) ||
                         (normalizeCloudStreamNuvioType(searchRequest.type) == "series" && loaded.episodes.isNotEmpty())) &&
-                    !(normalizeCloudStreamNuvioType(searchRequest.type) == "movie" && loaded.episodes.isNotEmpty())) {
+                    !(normalizeCloudStreamNuvioType(searchRequest.type) == "movie" && loaded.episodes.isNotEmpty()) &&
+                    (searchRequest.titleCandidates.none { title ->
+                        val number = title.normalizedCloudStreamSearchTitle().trailingCloudStreamReleaseYear()
+                        number != null && number != searchRequest.year
+                    } || loaded.matchesCloudStreamRequest(searchRequest,
+                        CloudStreamSearchItem(providerGroup.providerId, loaded.data, loaded.name, loaded.type, year = loaded.year)))) {
                     val linkData = loaded.linkDataForCloudStreamRequest(searchRequest)
                     if (linkData != null) {
                         val directStreams = runCatchingUnlessCancelled {
@@ -723,6 +728,10 @@ internal fun List<CloudStreamSearchItem>.bestCloudStreamMatches(
 private fun List<CloudStreamSearchItem>.providerRankedCloudStreamFallbacks(
     request: CloudStreamSearchRequest,
 ): List<CloudStreamSearchItem> {
+    if (request.titleCandidates.any { title ->
+            val number = title.normalizedCloudStreamSearchTitle().trailingCloudStreamReleaseYear()
+            number != null && number != request.year
+        }) return emptyList()
     return filter { item ->
         val candidateYear = item.year ?: item.name.explicitCloudStreamTitleYear()
         request.year == null || candidateYear == null || abs(candidateYear - request.year) <= 1
@@ -791,7 +800,12 @@ internal fun CloudStreamLoadItem.linkDataForCloudStreamRequest(
 ): String? {
     val requestedType = normalizeCloudStreamNuvioType(request.type)
     val sortedEpisodes = sortCloudStreamEpisodes(episodes)
-    if (requestedType != "series" || sortedEpisodes.isEmpty()) return data
+    if (requestedType != "series") return data
+    if (sortedEpisodes.isEmpty()) {
+        // The provider returned no episode identity, so a series detail route
+        // cannot safely stand in for an explicitly requested episode.
+        return data.takeIf { request.season == null && request.episode == null }
+    }
 
     if (request.season == null && request.episode == null) {
         return sortedEpisodes.firstOrNull()?.data
@@ -885,16 +899,25 @@ internal fun CloudStreamLoadItem.matchesCloudStreamRequest(
         if (loadedYear != null && abs(loadedYear - requestedYear) > 1) return false
     }
 
-    // Never let the localized fallback conflate different numbered installments.
-    if (requestedTitles.any { wanted -> listOf(card, loadedTitle).any { actual ->
-            wanted.trailingCloudStreamReleaseYear() != null &&
-                actual.trailingCloudStreamReleaseYear() != null &&
-                wanted.trailingCloudStreamReleaseYear() != actual.trailingCloudStreamReleaseYear() &&
-                wanted.withoutTrailingCloudStreamReleaseYear().sameFullCloudStreamTitle(actual.withoutTrailingCloudStreamReleaseYear())
-        } }) return false
+    // A semantic terminal number may not disappear or change in the loaded
+    // identity, even if the search card itself was correctly named.
+    val hasSemanticNumber = requestedTitles.any { wanted ->
+        val number = wanted.trailingCloudStreamReleaseYear()
+        number != null && number != requestedYear
+    }
+    if (requestedTitles.any { wanted ->
+            val number = wanted.trailingCloudStreamReleaseYear()
+            val base = wanted.withoutTrailingCloudStreamReleaseYear()
+            number != null && number != requestedYear && listOf(card, loadedTitle).any { actual ->
+                val actualNumber = actual.trailingCloudStreamReleaseYear()
+                actual.sameFullCloudStreamTitle(base) ||
+                    (actualNumber != null && actualNumber != number &&
+                        actual.withoutTrailingCloudStreamReleaseYear().sameFullCloudStreamTitle(base))
+            }
+        }) return false
     if (requestedTitles.any { loadedTitle.cloudStreamTitleMatchScore(it, requestedYear, loadedYear) != null ||
             card.cloudStreamTitleMatchScore(it, requestedYear, searchYear) != null }) return true
-    return allowProviderRankedFallback && requestedYear != null && loadedYear == requestedYear &&
+    return allowProviderRankedFallback && !hasSemanticNumber && requestedYear != null && loadedYear == requestedYear &&
         loadedTitle == card && card.isNotBlank()
 }
 
