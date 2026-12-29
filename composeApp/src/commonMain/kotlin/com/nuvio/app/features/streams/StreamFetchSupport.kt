@@ -19,7 +19,6 @@ import com.nuvio.app.features.cloudstream.sha256Hex
 import com.nuvio.app.features.cloudstream.sortCloudStreamEpisodes
 import com.nuvio.app.features.cloudstream.CloudStreamStreamItemMapper
 import com.nuvio.app.features.details.MetaDetailsRepository
-import com.nuvio.app.features.plugins.currentEpochMillis
 import com.nuvio.app.features.plugins.PluginRepositoryItem
 import com.nuvio.app.features.plugins.PluginRuntimeResult
 import com.nuvio.app.features.plugins.PluginScraper
@@ -38,6 +37,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlin.math.abs
+import kotlin.time.Clock
 import kotlin.time.TimeSource
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -774,7 +774,7 @@ private fun String.inferredAppendedReleaseYear(requestedTitle: String, requested
     // distant future setting numbers. The explicit-year path works for any year.
     if (requestedYear != null && abs(suffix - requestedYear) > 1) return null
     // Approximate UTC calendar year is enough for this two-year plausibility window.
-    val latestPlausibleReleaseYear = 1970 + (currentEpochMillis() / 31_557_600_000L).toInt() + 2
+    val latestPlausibleReleaseYear = 1970 + (Clock.System.now().toEpochMilliseconds() / 31_557_600_000L).toInt() + 2
     if (requestedYear == null && suffix > latestPlausibleReleaseYear) return null
     return suffix.takeIf { withoutTrailingCloudStreamReleaseYear().sameFullCloudStreamTitle(requestedTitle) }
 }
