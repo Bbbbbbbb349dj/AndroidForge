@@ -41,6 +41,12 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
     runCatching { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
 
     return OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("cloudstream"))
+        .dispatcher(okhttp3.Dispatcher().apply {
+            maxRequests = 12
+            maxRequestsPerHost = 4
+        })
+        .addInterceptor(com.nuvio.app.core.network.MediaServerBackoffInterceptor())
+        .addInterceptor(CloudStreamHttpAdmission())
         .followRedirects(true)
         .followSslRedirects(true)
         .cache(
@@ -59,4 +65,46 @@ fun getHeaders(headers: Map<String, String>, cookie: Map<String, String>): Heade
         mapOf("Cookie" to cookie.entries.joinToString(" ") { "${it.key}=${it.value};" })
     }
     return (defaultHeaders + headers + cookieHeader).toHeaders()
+}
+
+
+/** Covers synchronous extension calls as well as the asynchronous dispatcher. */
+private class CloudStreamHttpAdmission : okhttp3.Interceptor {
+    private class HostGate {
+        val permits = java.util.concurrent.Semaphore(4, true)
+        var callers = 0
+    }
+    private val hosts = mutableMapOf<String, HostGate>()
+    private val global = java.util.concurrent.Semaphore(12, true)
+
+    override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        val host = chain.request().url.host
+        val gate = synchronized(hosts) { hosts.getOrPut(host) { HostGate() }.also { it.callers++ } }
+        val deadline = android.os.SystemClock.elapsedRealtime() + 20_000L
+        var acquiredHost = false
+        var acquiredGlobal = false
+        try {
+            fun acquire(semaphore: java.util.concurrent.Semaphore) {
+                while (!chain.call().isCanceled() && android.os.SystemClock.elapsedRealtime() < deadline) {
+                    if (semaphore.tryAcquire(100L, java.util.concurrent.TimeUnit.MILLISECONDS)) return
+                }
+                throw java.io.InterruptedIOException("CloudStream HTTP admission canceled or timed out")
+            }
+            acquire(gate.permits)
+            acquiredHost = true
+            acquire(global)
+            acquiredGlobal = true
+            return chain.proceed(chain.request())
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw java.io.InterruptedIOException("CloudStream HTTP admission interrupted").apply { initCause(interrupted) }
+        } finally {
+            if (acquiredGlobal) global.release()
+            if (acquiredHost) gate.permits.release()
+            synchronized(hosts) {
+                gate.callers--
+                if (gate.callers == 0 && hosts[host] === gate) hosts.remove(host)
+            }
+        }
+    }
 }

@@ -33,8 +33,11 @@ internal class MediaServerBackoffInterceptor : Interceptor {
                 state.status = response.code
                 val retry = response.header("Retry-After")?.let(::retryDelay)
                 val delay = retry ?: if (response.code == 429) 5_000L else if (state.failures >= 3) 10_000L else 0L
-                state.until = if (delay > Long.MAX_VALUE - receivedAt) Long.MAX_VALUE else receivedAt + delay
-            } else if (response.isSuccessful) origins.remove(origin)
+                state.until = maxOf(state.until, if (delay > Long.MAX_VALUE - receivedAt) Long.MAX_VALUE else receivedAt + delay)
+            } else if (response.isSuccessful && (origins[origin]?.until ?: 0L) <= receivedAt) {
+                // A concurrent successful response must not clear a still-active Retry-After.
+                origins.remove(origin)
+            }
             while (origins.size > 128) origins.remove(origins.keys.first())
         }
         return response

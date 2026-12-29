@@ -377,6 +377,11 @@ private val LanguageNameAliases = mapOf(
     "zulu" to "zu",
 )
 
+// These immutable lookup structures used to be rebuilt for every subtitle
+// conversion, including every source on every incremental extraction update.
+private val LanguageWhitespace = Regex("\\s+")
+private val LanguageNamesByLength = LanguageNameAliases.entries.sortedByDescending { it.key.length }
+
 fun normalizeLanguageCode(language: String?): String? {
     val raw = language
         ?.trim()
@@ -389,7 +394,7 @@ fun normalizeLanguageCode(language: String?): String? {
         .replace('-', ' ')
         .replace('.', ' ')
         .replace('/', ' ')
-        .replace(Regex("\\s+"), " ")
+        .replace(LanguageWhitespace, " ")
         .trim()
 
     fun containsAny(vararg values: String): Boolean =
@@ -415,8 +420,7 @@ fun normalizeLanguageCode(language: String?): String? {
 
     LanguageCodeAliases[raw]?.let { return it.replace('_', '-').lowercase() }
     LanguageNameAliases[tokenized]?.let { return it }
-    LanguageNameAliases.entries
-        .sortedByDescending { it.key.length }
+    LanguageNamesByLength
         .firstOrNull { (name, _) ->
             tokenized == name ||
                 tokenized.startsWith("$name ") ||

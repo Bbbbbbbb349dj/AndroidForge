@@ -1,5 +1,7 @@
 package com.nuvio.app.features.cloudstream
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +29,7 @@ internal data class CloudStreamLiveSnapshot(
  * and `PlayerStreamsRepository` in real time.
  */
 internal object CloudStreamLiveLinkHub {
-    private const val MAX_SESSIONS = 48
+    private const val MAX_SESSIONS = 12
 
     private val sessions = MutableStateFlow<Map<String, CloudStreamLiveSnapshot>>(emptyMap())
     private val forceRefreshKeys = MutableStateFlow<Set<String>>(emptySet())
@@ -62,7 +64,7 @@ internal object CloudStreamLiveLinkHub {
                 return@update current
             }
             val next = LinkedHashMap<String, CloudStreamLiveSnapshot>(current.size + 1)
-            next.putAll(current)
+            current.forEach { (id, snapshot) -> if (snapshot.isFresh()) next[id] = snapshot }
             next.remove(key)
             next[key] = CloudStreamLiveSnapshot(
                 providerId = providerId,
@@ -87,13 +89,16 @@ internal object CloudStreamLiveLinkHub {
     /** Match both installed extension identity and the actual link, never language/title alone. */
     fun observePlaybackSubtitles(addonId: String, sourceUrl: String): Flow<List<com.nuvio.app.features.streams.StreamSubtitle>> =
         sessions.mapNotNull { all ->
-            all.values.filter { it.isFresh() }.firstNotNullOfOrNull { snapshot ->
+            all.values.firstNotNullOfOrNull { snapshot ->
+                if (!snapshot.isFresh() ||
+                    com.nuvio.app.features.streams.cloudStreamAddonId(snapshot.providerId) != addonId
+                ) return@firstNotNullOfOrNull null
+                // Compare the raw link first; only build subtitles for the selected link.
                 snapshot.sources.firstOrNull { source ->
-                    val stream = source.toStreamItem(snapshot.providerId, "CloudStream")
-                    stream.addonId == addonId && stream.url == sourceUrl
+                    source.url.substringBefore('|').trim() == sourceUrl
                 }?.toStreamItem(snapshot.providerId, "CloudStream")?.externalSubtitles
             }
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     fun observe(providerId: String, routeData: String): Flow<CloudStreamLiveSnapshot> {
         val key = sessionKey(providerId, routeData)
@@ -107,7 +112,7 @@ internal object CloudStreamLiveLinkHub {
         sessions.update { current ->
             if (key !in current) current else current - key
         }
-        forceRefreshKeys.update { it + key }
+        forceRefreshKeys.update { (it + key).toList().takeLast(MAX_SESSIONS).toSet() }
     }
 
     fun consumeForceRefresh(providerId: String, routeData: String): Boolean {

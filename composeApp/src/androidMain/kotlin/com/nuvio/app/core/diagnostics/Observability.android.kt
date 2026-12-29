@@ -122,7 +122,7 @@ internal actual object Observability {
                 resumedActivities.add(a)
                 if (showOverlay.value) attachOverlay(a)
                 event("lifecycle", "activity-resumed", code = a.javaClass.simpleName)
-                if (firstResume) { firstResume = false; event("performance", "first-activity-resume", metrics = mapOf("elapsedMs" to SystemClock.elapsedRealtime() - launchAt)) }
+                if (firstResume) { firstResume = false; event("performance", "first-activity-resume", metrics = mapOf("processAgeMs" to SystemClock.elapsedRealtime() - launchAt)) }
             }
             override fun onActivityPaused(a: Activity) {
                 resumedActivities.remove(a); detachOverlay(a)
@@ -238,7 +238,7 @@ internal actual object Observability {
 
     actual fun event(subsystem: String, operation: String, severity: String, metrics: Map<String, Long>, code: String?, correlation: String?) {
         if (context == null) return
-        if (recording.value == RecordingMode.Standard && severity in setOf("DEBUG", "TRACE") && !active.value) return
+        if (recording.value == RecordingMode.Standard && (severity == "DEBUG" || severity == "TRACE") && !active.value) return
         val eventSession = session
         val id = sequence.incrementAndGet()
         val time = System.currentTimeMillis()
@@ -282,7 +282,10 @@ internal actual object Observability {
     actual fun markIssue() { incident("manual-marker") }
 
     private fun incident(reason: String) {
-        event("incidents", reason, "WARN")
+        val capturedAt = SystemClock.elapsedRealtime()
+        val capturedHeartbeatAge = capturedAt - lastHeartbeat.get()
+        val capturedSession = session
+        event("incidents", reason, "WARN", mapOf("mainHeartbeatAgeMs" to capturedHeartbeatAge))
         val main = Looper.getMainLooper().thread.stackTrace.take(80)
         val deep = recording.value == RecordingMode.DeepProfiling
         enqueue {
@@ -290,7 +293,7 @@ internal actual object Observability {
             val dir = directory()
             val target = File(dir, "incident-latest.txt")
             // Class/method/file/line only, not exception messages or arbitrary thread names.
-            target.writeText("reason=$reason\nsession=$session\nelapsedMs=${SystemClock.elapsedRealtime()}\n" +
+            target.writeText("reason=$reason\nsession=$capturedSession\nelapsedRealtimeMs=$capturedAt\nmainHeartbeatAgeMs=$capturedHeartbeatAge\n" +
                 main.joinToString("\n") { "${it.className}.${it.methodName}:${it.lineNumber}" } +
                 threads.joinToString("\n") { (id, stack) -> "\nthreadId=$id\n" + stack.joinToString("\n") { "${it.className}.${it.methodName}:${it.lineNumber}" } })
             // Preserve the recent disk ring even if subsequent requests rotate it.
@@ -328,6 +331,8 @@ internal actual object Observability {
         }.toString())
     }
 
+    private var heapPressureReported = false
+
     private fun monitor(app: Application) {
         if (foreground.get() <= 0) { stallReported = false; return }
         val now = SystemClock.elapsedRealtime()
@@ -337,6 +342,12 @@ internal actual object Observability {
         if (now - sampledAt < 5000) return
         val cpu = Process.getElapsedCpuTime()
         val runtime = Runtime.getRuntime()
+        val heapUsed = runtime.totalMemory() - runtime.freeMemory()
+        val heapMax = runtime.maxMemory()
+        if (!heapPressureReported && heapUsed >= heapMax - heapMax / 10L) {
+            heapPressureReported = true
+            event("incidents", "heap-pressure", "WARN", mapOf("heapUsedBytes" to heapUsed, "heapMaxBytes" to heapMax))
+        } else if (heapUsed < heapMax * 3L / 4L) heapPressureReported = false
         val n = frames.getAndSet(0)
         val elapsed = now - sampledAt
         val cpuDelta = cpu - cpuMs

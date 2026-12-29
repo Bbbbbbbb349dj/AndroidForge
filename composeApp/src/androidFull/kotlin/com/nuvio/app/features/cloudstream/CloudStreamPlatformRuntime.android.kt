@@ -72,6 +72,8 @@ internal actual object CloudStreamPlatformRuntime {
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loadedLock = Any()
     private val loaded = linkedMapOf<String, LoadedPlugin>()
+    private data class LoadFailure(val version: Int?, val hash: String?, val at: Long, val kind: String)
+    private val recentLoadFailures = linkedMapOf<String, LoadFailure>()
     private var appContext: Context? = null
     private var activityReference: WeakReference<Activity>? = null
     private var hostInitialized = false
@@ -109,13 +111,38 @@ internal actual object CloudStreamPlatformRuntime {
             var loadedNow = false
             val loadedPlugin = loadMutex.withLock {
                 synchronized(loadedLock) {
-                    loaded[plugin.metadata.id.value]?.takeUnless { it.settingsOnly }.also { existing ->
-                        if (existing == null) loaded.remove(plugin.metadata.id.value)?.unload()
-                    } ?: loadPlugin(plugin).also {
-                            loaded[plugin.metadata.id.value] = it
-                            loadedNow = true
+                    val pluginId = plugin.metadata.id.value
+                    val previous = loaded[pluginId]?.takeUnless { it.settingsOnly }.also { existing ->
+                        if (existing == null) loaded.remove(pluginId)?.unload()
+                    }
+                    previous ?: run {
+                        val hash = plugin.installedFileHash?.wireValue ?: plugin.metadata.fileHash?.wireValue
+                        val prior = recentLoadFailures[pluginId]
+                        if (prior != null && prior.version == plugin.installedVersion && prior.hash == hash &&
+                            android.os.SystemClock.elapsedRealtime() - prior.at < 30_000L
+                        ) {
+                            Observability.event("cloudstream", "plugin-init-backoff", "WARN",
+                                mapOf("pluginFingerprint" to pluginId.hashCode().toLong()), prior.kind)
+                            error("CloudStream extension initialization failed recently; retry after cooldown")
                         }
+                        try {
+                            loadPlugin(plugin).also {
+                                recentLoadFailures.remove(pluginId)
+                                loaded[pluginId] = it
+                                loadedNow = true
+                            }
+                        } catch (cancel: kotlinx.coroutines.CancellationException) {
+                            throw cancel
+                        } catch (failure: Throwable) {
+                            if (failure is VirtualMachineError || failure is ThreadDeath) throw failure
+                            recentLoadFailures[pluginId] = LoadFailure(plugin.installedVersion, hash,
+                                android.os.SystemClock.elapsedRealtime(), failure.javaClass.simpleName)
+                            while (recentLoadFailures.size > 32) recentLoadFailures.remove(recentLoadFailures.keys.first())
+                            throw failure
+                        }
+                    }
                 }
+
             }
             if (loadedNow) {
                 // Reconcile synchronous repository registrations immediately, then give
@@ -249,7 +276,7 @@ internal actual object CloudStreamPlatformRuntime {
     }
 
     actual fun unload(pluginId: String) {
-        synchronized(loadedLock) { loaded.remove(pluginId) }?.unload()
+        synchronized(loadedLock) { recentLoadFailures.remove(pluginId); loaded.remove(pluginId) }?.unload()
     }
 
     internal data class PluginInspectionData(
@@ -313,7 +340,7 @@ internal actual object CloudStreamPlatformRuntime {
         } ?: return@runCatching false
         withContext(Dispatchers.Main.immediate) {
             loadMutex.withLock {
-                synchronized(loadedLock) { loaded.remove(item.metadata.id.value) }?.unload()
+                synchronized(loadedLock) { recentLoadFailures.remove(item.metadata.id.value); loaded.remove(item.metadata.id.value) }?.unload()
                 val plugin = loadPlugin(item, settingsOnly = !item.enabled)
                 synchronized(loadedLock) { loaded[item.metadata.id.value] = plugin }
                 true
@@ -338,6 +365,7 @@ internal actual object CloudStreamPlatformRuntime {
         val plugins = synchronized(loadedLock) {
             loaded.values.toList().also {
                 loaded.clear()
+                recentLoadFailures.clear()
             }
         }
         plugins.forEach(LoadedPlugin::unload)
@@ -677,6 +705,8 @@ internal actual object CloudStreamPlatformRuntime {
         val extractors: List<com.lagradost.cloudstream3.utils.ExtractorApi>,
     ) {
         private val initializedProviders = providers.toMutableSet()
+        private var adapterProviders: List<MainAPI> = emptyList()
+        private var adapter: CloudStreamProvider? = null
 
         // Bootstrap extensions can register APIs after load() returns. Re-read by
         // sourcePlugin instead of permanently caching the initial empty list.
@@ -685,7 +715,11 @@ internal actual object CloudStreamPlatformRuntime {
                 if (settingsOnly) return null
                 val current = APIHolder.allProviders.filter { it.sourcePlugin == path }.distinct()
                 current.forEach { api -> if (initializedProviders.add(api)) api.init() }
-                return current.takeIf { it.isNotEmpty() }?.let { AndroidDexCloudStreamProvider(id, it) }
+                if (current != adapterProviders) {
+                    adapterProviders = current
+                    adapter = current.takeIf { it.isNotEmpty() }?.let { AndroidDexCloudStreamProvider(id, it) }
+                }
+                return adapter
             }
 
         fun unload() {
@@ -943,18 +977,19 @@ private class AndroidDexCloudStreamProvider(
         }
         val api = findProvider(route.providerClassName)
         val callbackLock = Any()
-        val subtitles = mutableListOf<CloudStreamSubtitle>()
-        val links = mutableListOf<ExtractorLink>()
+        val subtitles = linkedSetOf<CloudStreamSubtitle>()
+        val links = linkedMapOf<List<Any?>, ExtractorLink>()
+        var lastPublishedAt = Long.MIN_VALUE
+        var rejectedLinks = 0L
+        var rejectedSubtitles = 0L
         var acceptingCallbacks = true
         var failure: Throwable? = null
 
         // Call only under callbackLock, so an older snapshot can never replace a
         // newer one when several extractor coroutines finish at the same time.
         fun snapshotSources(): List<CloudStreamPlaybackSource> {
-            val subSnap = subtitles.distinct()
-            return links.distinctBy { link ->
-                listOf(link.url, link.referer, link.quality, link.type, link.headers)
-            }.map { link ->
+            val subSnap = subtitles.toList()
+            return links.values.map { link ->
                 val parsed = parseCloudStreamPlaybackUrl(link.url)
                 val headers = cloudStreamRequestHeaders(parsed.headers, link.headers, link.referer)
                 // CS3IPlayer defaults to the runtime's USER_AGENT, not Nuvio's
@@ -980,6 +1015,10 @@ private class AndroidDexCloudStreamProvider(
         }
 
         fun publishPartial() {
+            if (links.isEmpty()) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastPublishedAt != Long.MIN_VALUE && now - lastPublishedAt < 200L) return
+            lastPublishedAt = now
             val partial = snapshotSources()
             if (partial.isNotEmpty()) {
                 CloudStreamLiveLinkHub.publish(id, data, partial, false)
@@ -996,13 +1035,18 @@ private class AndroidDexCloudStreamProvider(
                         subtitleCallback = { subtitle ->
                             synchronized(callbackLock) {
                                 if (acceptingCallbacks && subtitle.url.isNotBlank()) {
-                                    subtitles += CloudStreamSubtitle(
+                                    val entry = CloudStreamSubtitle(
                                         url = subtitle.url,
                                         language = subtitle.langTag ?: subtitle.lang,
                                         name = subtitle.lang,
                                         headers = subtitle.headers.orEmpty(),
                                     )
-                                    publishPartial()
+                                    if (entry !in subtitles) {
+                                        if (subtitles.size < 128) {
+                                            subtitles.add(entry)
+                                            publishPartial()
+                                        } else rejectedSubtitles++
+                                    }
                                 }
                             }
                         },
@@ -1010,9 +1054,14 @@ private class AndroidDexCloudStreamProvider(
                             synchronized(callbackLock) {
                                 if (acceptingCallbacks && link.url.isNotBlank() &&
                                     parseCloudStreamPlaybackUrl(link.url).url.isNotBlank()) {
-                                    CloudStreamExtractedLinkStore.put(link, id, providers.firstOrNull { it.name == link.source } ?: api)
-                                    links += link
-                                    publishPartial()
+                                    val key = listOf(link.url, link.referer, link.quality, link.type, link.headers)
+                                    if (key !in links) {
+                                        if (links.size < 512) {
+                                            CloudStreamExtractedLinkStore.put(link, id, providers.firstOrNull { it.name == link.source } ?: api)
+                                            links[key] = link
+                                            publishPartial()
+                                        } else rejectedLinks++
+                                    }
                                 }
                             }
                         },
@@ -1021,6 +1070,7 @@ private class AndroidDexCloudStreamProvider(
                     throw cancelled
                 } catch (error: Throwable) {
                     // Do not turn linking/network exceptions into an unexplained empty result.
+                    if (error is VirtualMachineError || error is ThreadDeath) throw error
                     failure = error
                     log.w(error) { "CloudStream loadLinks failed provider=${api.name} type=${error.javaClass.simpleName}" }
                     false
@@ -1031,6 +1081,10 @@ private class AndroidDexCloudStreamProvider(
         }
 
         val finalSources = synchronized(callbackLock) { snapshotSources() }
+        if (rejectedLinks > 0 || rejectedSubtitles > 0) {
+            Observability.event("cloudstream", "extraction-capacity-reached", "WARN",
+                mapOf("linksRejected" to rejectedLinks, "subtitlesRejected" to rejectedSubtitles))
+        }
         if (finalSources.isNotEmpty()) CloudStreamLiveLinkHub.publish(id, data, finalSources, true)
         RuntimeDiagnostics.recordLog(
             "cs-load-links-result provider=${api.name} returned=${completed ?: "timeout"} " +

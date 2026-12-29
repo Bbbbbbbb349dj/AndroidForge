@@ -2,16 +2,16 @@ name: Nuvio 372 Diagnostics APK (build only)
 on:
   workflow_dispatch:
   push:
-    branches: [fix/nuvio-170-372-diagnostics-apk]
+    branches: [fix/nuvio-170-372-diagnostics-apk, fix/nuvio-170-372-stability]
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: nuvio-diagnostics-build372
+  group: nuvio-diagnostics-build372-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   apk:
-    if: github.ref == 'refs/heads/fix/nuvio-170-372-diagnostics-apk'
+    if: github.ref == 'refs/heads/fix/nuvio-170-372-diagnostics-apk' || github.ref == 'refs/heads/fix/nuvio-170-372-stability'
     name: Assemble 372 diagnostics APK (no tests)
     runs-on: ubuntu-24.04
     timeout-minutes: 70

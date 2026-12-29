@@ -98,6 +98,60 @@ fun CloudStreamLoadItem.toMetaDetails(): MetaDetails {
 fun CloudStreamPlaybackSource.toStreamItem(
     providerId: String,
     providerName: String,
+): StreamItem = CloudStreamStreamItemMapper(providerId, providerName).map(this)
+
+/** A snapshot-local mapper: absolute subtitle lists and their headers are shared
+ * across sources instead of creating every subtitle again for every mirror. */
+internal class CloudStreamStreamItemMapper(providerId: String, private val providerName: String) {
+    private val addonId = com.nuvio.app.features.streams.cloudStreamAddonId(providerId)
+    private data class SubtitleKey(
+        val subtitles: List<CloudStreamSubtitle>, val baseUrl: String?, val referer: String?,
+    )
+    private val mappedSubtitles = mutableMapOf<SubtitleKey, List<StreamSubtitle>>()
+    private var lastRaw: List<CloudStreamSubtitle>? = null
+    private var lastAllAbsolute = false
+    private val normalizedLanguages = mutableMapOf<String, String>()
+
+    fun map(source: CloudStreamPlaybackSource): StreamItem =
+        source.mapStreamItem(providerName, addonId) { baseUrl ->
+            subtitles(source, baseUrl)
+        }
+
+    private fun subtitles(source: CloudStreamPlaybackSource, baseUrl: String): List<StreamSubtitle> {
+        val raw = source.subtitles
+        if (raw.isEmpty()) return emptyList()
+        if (lastRaw !== raw) {
+            lastRaw = raw
+            lastAllAbsolute = raw.all { it.url.trimStart().startsWith("https://") || it.url.trimStart().startsWith("http://") }
+        }
+        val key = SubtitleKey(raw, if (lastAllAbsolute) null else baseUrl, source.referer)
+        return mappedSubtitles.getOrPut(key) {
+            raw.mapNotNull { subtitle ->
+                val resolved = try {
+                    resolveCloudStreamUrl(baseUrl, subtitle.url)
+                } catch (_: IllegalArgumentException) {
+                    return@mapNotNull null
+                }
+                val parsed = parseCloudStreamPlaybackUrl(resolved)
+                if (parsed.url.isBlank()) return@mapNotNull null
+                StreamSubtitle(
+                    url = parsed.url,
+                    language = normalizedLanguages.getOrPut(subtitle.language) {
+                        com.nuvio.app.features.player.normalizeLanguageCode(subtitle.language) ?: subtitle.language
+                    },
+                    name = subtitle.name,
+                    headers = cloudStreamRequestHeaders(parsed.headers, subtitle.headers, source.referer).takeIf { it.isNotEmpty() },
+                    source = "CloudStream · $providerName",
+                )
+            }
+        }
+    }
+}
+
+private fun CloudStreamPlaybackSource.mapStreamItem(
+    providerName: String,
+    addonId: String,
+    mapSubtitles: (String) -> List<StreamSubtitle>,
 ): StreamItem {
     val parsedUrl = parseCloudStreamPlaybackUrl(url)
     val requestHeaders = cloudStreamRequestHeaders(parsedUrl.headers, headers, referer)
@@ -110,7 +164,7 @@ fun CloudStreamPlaybackSource.toStreamItem(
         url = parsedUrl.url,
         sourceName = name,
         addonName = providerName,
-        addonId = com.nuvio.app.features.streams.cloudStreamAddonId(providerId),
+        addonId = addonId,
         needsProviderTransport = needsProviderTransport,
         streamType = when {
             isHls -> "hls"
@@ -122,16 +176,7 @@ fun CloudStreamPlaybackSource.toStreamItem(
             notWebReady = requestHeaders.isNotEmpty(),
             proxyHeaders = requestHeaders.takeIf { it.isNotEmpty() }?.let { StreamProxyHeaders(request = it) },
         ),
-        externalSubtitles = subtitles.map { subtitle ->
-            val parsedSubtitle = parseCloudStreamPlaybackUrl(resolveCloudStreamUrl(parsedUrl.url, subtitle.url))
-            StreamSubtitle(
-                url = parsedSubtitle.url,
-                language = com.nuvio.app.features.player.normalizeLanguageCode(subtitle.language) ?: subtitle.language,
-                name = subtitle.name,
-                headers = cloudStreamRequestHeaders(parsedSubtitle.headers, subtitle.headers, referer).takeIf { it.isNotEmpty() },
-                source = "CloudStream · $providerName",
-            )
-        },
+        externalSubtitles = mapSubtitles(parsedUrl.url),
     )
 }
 

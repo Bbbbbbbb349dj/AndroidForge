@@ -29,7 +29,7 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
     private var cached = false
     private var duplicate = false
     private var tracked = false
-    private var key = ""
+    private var key = 0L
     private var observed = false
 
     override fun callStart(call: Call) {
@@ -46,7 +46,7 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
                 tracked = true
             }
         }
-        Observability.event("network", "call-start", "DEBUG", mapOf("concurrentDuplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key.take(15).toLong(16)), origin, id)
+        Observability.event("network", "call-start", "DEBUG", mapOf("concurrentDuplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key), origin, id)
     }
     override fun dnsStart(call: Call, domainName: String) { if (observed) dnsAt = System.nanoTime() }
     override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) { if (observed && dnsAt != 0L) { dnsNs += System.nanoTime() - dnsAt; dnsAt = 0 } }
@@ -68,29 +68,36 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
     override fun callFailed(call: Call, ioe: IOException) { finish(call, true, ioe.javaClass.simpleName) }
     private fun finish(call: Call, failed: Boolean, error: String?) {
         if (!observed) {
-            if (failed) Observability.event("network", "call-failed", "WARN", code = error)
+            if (failed && !call.isCanceled()) Observability.event("network", "call-failed", "WARN",
+                metrics = mapOf("originFingerprint" to origin.hashCode().toLong()), code = error)
             return
         }
         if (tracked) synchronized(inFlight) {
             val remaining = (inFlight[key] ?: 1) - 1
             if (remaining <= 0) inFlight.remove(key) else inFlight[key] = remaining
         }
-        Observability.event("network", if (failed) "call-failed" else "call-end", if (failed || status >= 400) "WARN" else "DEBUG",
-            mapOf("durationMs" to (System.nanoTime() - started) / 1_000_000,
+        Observability.event("network", if (failed) "call-failed" else "call-end", if ((failed && !call.isCanceled()) || status >= 400) "WARN" else "DEBUG",
+            mapOf("durationMs" to (System.nanoTime() - started) / 1_000_000, "originFingerprint" to origin.hashCode().toLong(),
                 "dnsMs" to dnsNs / 1_000_000, "connectMs" to connectNs / 1_000_000, "tlsMs" to tlsNs / 1_000_000,
                 "firstHeadersMs" to firstHeadersNs / 1_000_000, "bytes" to bytes, "status" to status,
                 "requestAttempts" to requests, "cacheHit" to if (cached) 1L else 0L,
-                "duplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key.take(15).toLong(16), "canceled" to if (call.isCanceled()) 1L else 0L),
+                "duplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key, "canceled" to if (call.isCanceled()) 1L else 0L),
             error ?: origin, id)
     }
 
     companion object {
-        private val inFlight = mutableMapOf<String, Int>()
+        private val inFlight = mutableMapOf<Long, Int>()
         private val salt = ByteArray(32).apply { java.security.SecureRandom().nextBytes(this) }
-        private fun fingerprint(input: String): String {
-            val mac = Mac.getInstance("HmacSHA256")
-            mac.init(SecretKeySpec(salt, "HmacSHA256"))
-            return mac.doFinal(input.toByteArray()).joinToString("") { "%02x".format(it) }
+        private val macByThread = object : ThreadLocal<Mac>() {
+            override fun initialValue(): Mac = Mac.getInstance("HmacSHA256").apply {
+                init(SecretKeySpec(salt, "HmacSHA256"))
+            }
+        }
+        private fun fingerprint(input: String): Long {
+            val digest = requireNotNull(macByThread.get()).doFinal(input.toByteArray())
+            var value = 0L
+            for (i in 0..7) value = (value shl 8) or (digest[i].toLong() and 0xffL)
+            return value ushr 4 // same first 15 hex digits, without per-byte formatting allocations
         }
         fun factory(origin: String) = EventListener.Factory { DiagnosticNetworkListener(origin) }
     }

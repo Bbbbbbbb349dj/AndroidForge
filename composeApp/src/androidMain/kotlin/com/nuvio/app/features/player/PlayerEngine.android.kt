@@ -1382,7 +1382,10 @@ private fun ExoPlayerSurface(
 
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                Observability.event("media3", "player-error", "ERROR", mapOf("errorCode" to error.errorCode.toLong()), error.cause?.javaClass?.simpleName)
+                val errorMetrics = mutableMapOf("errorCode" to error.errorCode.toLong())
+                error.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                    ?.let { errorMetrics["httpStatus"] = it.responseCode.toLong() }
+                Observability.event("media3", "player-error", "ERROR", errorMetrics, error.cause?.javaClass?.simpleName)
                 if (error.errorCode in setOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED)) {
                     val failedDecoder = error.findCause<androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException>()?.codecInfo?.name
                         ?: error.findCause<androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException>()?.codecInfo?.name

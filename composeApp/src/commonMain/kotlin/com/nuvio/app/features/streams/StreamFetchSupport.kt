@@ -15,14 +15,14 @@ import com.nuvio.app.features.cloudstream.CloudStreamTvType
 import com.nuvio.app.features.cloudstream.CloudStreamPlaybackSource
 import com.nuvio.app.features.cloudstream.sha256Hex
 import com.nuvio.app.features.cloudstream.sortCloudStreamEpisodes
-import com.nuvio.app.features.cloudstream.toStreamItem
+import com.nuvio.app.features.cloudstream.CloudStreamStreamItemMapper
 import com.nuvio.app.features.details.MetaDetailsRepository
-import com.nuvio.app.features.player.PlayerQualityResolver
-import com.nuvio.app.features.player.PlayerQualityVariant
 import com.nuvio.app.features.plugins.PluginRepositoryItem
 import com.nuvio.app.features.plugins.PluginRuntimeResult
 import com.nuvio.app.features.plugins.PluginScraper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +44,7 @@ import org.jetbrains.compose.resources.getString
 
 private val cloudStreamFetchLog = Logger.withTag("CloudStreamFetch")
 private val cloudStreamProviderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+private val cloudStreamProviderAdmission = Semaphore(4)
 // Repository.load already provides a bounded expiring cache. Never keep a second
 // indefinite copy of search responses or provider-specific episode tokens.
 private suspend fun searchNativeProvider(providerId: String, query: String): List<CloudStreamSearchItem> =
@@ -112,9 +113,11 @@ internal fun cloudStreamProviderGroupsForRequest(
     request: CloudStreamSearchRequest?,
 ): List<CloudStreamProviderGroup> {
     CloudStreamRepository.initialize()
-    val plugins = CloudStreamRepository.uiState.value.plugins
+    val registry = CloudStreamRepository.uiState.value
+    val plugins = registry.plugins
+    val disabledRepositories = registry.repositories.filterNot { it.enabled }.map { it.manifest.sourceUrl }.toSet()
     val groups = plugins
-        .filter(CloudStreamPluginItem::isRunnable)
+        .filter { it.isRunnable && it.metadata.repositoryManifestUrl !in disabledRepositories }
         // Package metadata is advisory. A single DEX may register several APIs.
         .filter { plugin -> normalizeCloudStreamNuvioType(type) in setOf("movie", "series") ||
             plugin.supportsCloudStreamRequest(type, request) }
@@ -140,27 +143,8 @@ internal fun cloudStreamProviderGroupsForRequest(
     return groups
 }
 
-private val hlsVariantCacheMutex = Mutex()
-private data class CachedHlsVariants(val items: List<StreamItem>, val storedAt: TimeSource.Monotonic.ValueTimeMark) {
-    fun fresh(): Boolean = storedAt.elapsedNow().inWholeMilliseconds < 60_000L
-}
-private val hlsVariantCache = LinkedHashMap<CloudStreamHlsCacheKey, CachedHlsVariants>()
-private val hlsExpandInFlight = HashSet<CloudStreamHlsCacheKey>()
-private val hlsExpandSemaphore = Semaphore(10)
-
 internal fun cloudStreamHeaderIdentity(stream: StreamItem): Map<String, String> =
     stream.behaviorHints.proxyHeaders?.request.orEmpty().mapKeys { it.key.lowercase() }
-
-private data class CloudStreamHlsCacheKey(val addonId: String, val source: String, val label: String, val url: String, val headers: Map<String, String>)
-
-private fun hlsCacheKeyForStream(stream: StreamItem): CloudStreamHlsCacheKey? {
-    if (stream.needsProviderTransport) return null
-    val sourceUrl = stream.playableDirectUrl?.takeIf { it.isNotBlank() } ?: return null
-    val normalizedType = normalizeStreamType(stream.streamType)
-    val shouldInspect = normalizedType == "hls" || sourceUrl.contains(".m3u8", ignoreCase = true)
-    if (!shouldInspect) return null
-    return CloudStreamHlsCacheKey(stream.addonId, stream.sourceName.orEmpty(), stream.streamLabel, sourceUrl, cloudStreamHeaderIdentity(stream))
-}
 
 private fun deduplicateCloudStreamItems(items: List<StreamItem>): List<StreamItem> =
     items.distinctBy { stream ->
@@ -179,68 +163,11 @@ internal fun fastCloudStreamSourcesToStreamItems(
     sources: List<CloudStreamPlaybackSource>,
 ): List<StreamItem> {
     if (sources.isEmpty()) return emptyList()
-    val cachedSnapshot: Map<CloudStreamHlsCacheKey, List<StreamItem>> = if (hlsVariantCacheMutex.tryLock()) {
-        try { hlsVariantCache.filterValues { it.fresh() }.mapValues { it.value.items } } finally { hlsVariantCacheMutex.unlock() }
-    } else {
-        emptyMap()
-    }
-    val mapped = sources.flatMap { source ->
-        val base = source.toStreamItem(
-            providerId = providerId,
-            providerName = providerName,
-        )
-        val key = hlsCacheKeyForStream(base)
-        if (key != null) {
-            // The adaptive master is still selectable; variants may omit alternate audio.
-            listOf(base) + cachedSnapshot[key].orEmpty().filter { it.url != base.url }.map {
-                it.copy(externalSubtitles = base.externalSubtitles, behaviorHints = base.behaviorHints)
-            }
-        } else listOf(base)
-    }
-    return deduplicateCloudStreamItems(mapped)
-}
-
-private fun scheduleBackgroundHlsExpansion(
-    providerId: String,
-    providerName: String,
-    sources: List<CloudStreamPlaybackSource>,
-    onVariantsExpanded: () -> Unit,
-) {
-    sources.forEach { source ->
-        val base = source.toStreamItem(providerId = providerId, providerName = providerName)
-        val key = hlsCacheKeyForStream(base) ?: return@forEach
-        cloudStreamProviderScope.launch {
-            val shouldStart = hlsVariantCacheMutex.withLock {
-                if (hlsVariantCache[key]?.fresh() == true || key in hlsExpandInFlight) {
-                    false
-                } else {
-                    hlsExpandInFlight.add(key)
-                    true
-                }
-            }
-            if (!shouldStart) return@launch
-            val expanded = try {
-                hlsExpandSemaphore.withPermit {
-                    withTimeoutOrNull(3_000L) { base.expandCloudStreamHlsVariants() }
-                        ?: listOf(base)
-                }
-            } catch (_: Throwable) {
-                listOf(base)
-            }
-            var hadMultiVariants = false
-            hlsVariantCacheMutex.withLock {
-                hlsExpandInFlight.remove(key)
-                if (hlsVariantCache.size >= 512) {
-                    hlsVariantCache.keys.firstOrNull()?.let(hlsVariantCache::remove)
-                }
-                hlsVariantCache[key] = CachedHlsVariants(expanded, TimeSource.Monotonic.markNow())
-                hadMultiVariants = expanded.size > 1
-            }
-            if (hadMultiVariants) {
-                onVariantsExpanded()
-            }
-        }
-    }
+    val mapper = CloudStreamStreamItemMapper(providerId, providerName)
+    // The player already resolves the chosen HLS master on demand. Probing every
+    // candidate here writes temporary playlists, fans out HTTP, and replays every
+    // progressive source snapshot. Preserve the master (and its audio/subtitles).
+    return deduplicateCloudStreamItems(sources.map(mapper::map))
 }
 
 internal suspend fun loadCloudStreamRouteProgressive(
@@ -250,102 +177,49 @@ internal suspend fun loadCloudStreamRouteProgressive(
     timeoutMs: Long = CLOUDSTREAM_PROVIDER_STREAM_TIMEOUT_MS,
     forceRefresh: Boolean = false,
     onProgress: ((List<StreamItem>) -> Unit)? = null,
-): Result<List<StreamItem>> = coroutineScope {
+): Result<List<StreamItem>> = withContext(Dispatchers.Default) {
     if (forceRefresh) {
         CloudStreamLiveLinkHub.invalidate(providerId, linkData)
     } else {
         CloudStreamLiveLinkHub.snapshot(providerId, linkData)?.let { snap ->
-            if (snap.sources.isNotEmpty()) {
-                val cachedItems = fastCloudStreamSourcesToStreamItems(
-                    providerId = providerId,
-                    providerName = providerName,
-                    sources = snap.sources,
-                )
+            if (snap.sources.isNotEmpty() && snap.isComplete) {
+                val cachedItems = fastCloudStreamSourcesToStreamItems(providerId, providerName, snap.sources)
                 if (cachedItems.isNotEmpty()) {
                     onProgress?.invoke(cachedItems)
-                    if (snap.isComplete) {
-                        return@coroutineScope Result.success(cachedItems)
-                    }
+                    return@withContext Result.success(cachedItems)
                 }
             }
         }
     }
 
-    var lastEmittedCount = 0
-    var lastEmitMark: TimeSource.Monotonic.ValueTimeMark? = null
-
-    fun emitSources(sources: List<CloudStreamPlaybackSource>, force: Boolean = false) {
-        if (sources.isEmpty()) return
-        if (onProgress != null) {
-            val nowMark = TimeSource.Monotonic.markNow()
-            val elapsedMs = lastEmitMark?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE
-            val shouldEmit = force || lastEmittedCount == 0 ||
-                (sources.size != lastEmittedCount && elapsedMs >= 140L) ||
-                elapsedMs >= 500L
-            if (shouldEmit) {
-                val items = fastCloudStreamSourcesToStreamItems(
-                    providerId = providerId,
-                    providerName = providerName,
-                    sources = sources,
-                )
-                if (items.isNotEmpty()) {
-                    lastEmittedCount = sources.size
-                    lastEmitMark = nowMark
-                    onProgress.invoke(items)
+    // One child collector per route. No detached jobs or callbacks may survive
+    // its cancellation. StateFlow conflates revisions while the collector delays.
+    val liveJob = onProgress?.let { progress ->
+        launch {
+            var previousSources: List<CloudStreamPlaybackSource>? = null
+            CloudStreamLiveLinkHub.observe(providerId, linkData).collect { snap ->
+                if (snap.sources.isNotEmpty() && previousSources != snap.sources) {
+                    previousSources = snap.sources
+                    progress(fastCloudStreamSourcesToStreamItems(providerId, providerName, snap.sources))
                 }
-            }
-        }
-        scheduleBackgroundHlsExpansion(providerId, providerName, sources) {
-            if (onProgress != null) {
-                val latest = CloudStreamLiveLinkHub.snapshot(providerId, linkData)?.sources ?: return@scheduleBackgroundHlsExpansion
-                val updated = fastCloudStreamSourcesToStreamItems(providerId, providerName, latest)
-                if (updated.isNotEmpty()) {
-                    onProgress.invoke(updated)
-                }
+                kotlinx.coroutines.delay(250L)
             }
         }
     }
-
-    val liveJob = launch {
-        CloudStreamLiveLinkHub.observe(providerId, linkData).collect { snap ->
-            emitSources(snap.sources, force = true)
-            // StateFlow conflates rapid revisions while this collector is suspended.
-            // Keep first results responsive without recomposing the player on each extractor callback.
-            kotlinx.coroutines.delay(150L)
-        }
-    }
-
     val loadedSourcesResult = try {
         val direct = withTimeoutOrNull(timeoutMs) {
             CloudStreamRepository.loadLinks(providerId, linkData)
         }
-        when {
-            direct != null && direct.isSuccess -> direct
-            else -> {
-                val partial = CloudStreamLiveLinkHub.snapshot(providerId, linkData)?.sources.orEmpty()
-                if (partial.isNotEmpty()) {
-                    Result.success(partial)
-                } else {
-                    direct ?: Result.failure(IllegalStateException("$providerName timed out"))
-                }
-            }
+        if (direct != null && direct.isSuccess) direct else {
+            val partial = CloudStreamLiveLinkHub.snapshot(providerId, linkData)?.sources.orEmpty()
+            if (partial.isNotEmpty()) Result.success(partial)
+            else direct ?: Result.failure(IllegalStateException("$providerName timed out"))
         }
     } finally {
-        liveJob.cancel()
+        liveJob?.cancelAndJoin()
     }
-
-    loadedSourcesResult.map { finalSources ->
-        val fastFinal = fastCloudStreamSourcesToStreamItems(
-            providerId = providerId,
-            providerName = providerName,
-            sources = finalSources,
-        )
-        if (fastFinal.isNotEmpty()) {
-            onProgress?.invoke(fastFinal)
-        }
-        scheduleBackgroundHlsExpansion(providerId, providerName, finalSources) {}
-        fastFinal
-    }
+    // The caller publishes the final result; avoid another identical progress update.
+    loadedSourcesResult.map { fastCloudStreamSourcesToStreamItems(providerId, providerName, it) }
 }
 
 internal suspend fun resolveCloudStreamProviderStreams(
@@ -364,6 +238,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
     // Run them in a detached supervisor so a timed-out plugin cannot retain the caller's
     // semaphore permit and prevent every provider behind it from being scanned.
     val providerTask = cloudStreamProviderScope.async {
+        cloudStreamProviderAdmission.withPermit {
         runCatchingUnlessCancelled {
             var lastError: Throwable? = null
             suspend fun resolveMatch(
@@ -464,6 +339,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
 
             throw lastError ?: IllegalStateException("No verified CloudStream search result found")
         }
+        }
     }
     val resolved = try {
         withTimeoutOrNull(CLOUDSTREAM_PROVIDER_STREAM_TIMEOUT_MS) {
@@ -497,50 +373,8 @@ internal suspend fun cloudStreamSourcesToStreamItems(
     providerId: String,
     providerName: String,
     sources: List<CloudStreamPlaybackSource>,
-): List<StreamItem> = coroutineScope {
-    deduplicateCloudStreamItems(sources.map { source ->
-        source.toStreamItem(providerId = providerId, providerName = providerName)
-    }.map { stream ->
-        async {
-            listOf(stream) + withTimeoutOrNull(4_000L) { stream.expandCloudStreamHlsVariants() }.orEmpty()
-        }
-    }.awaitAll().flatten())
-}
-
-private suspend fun StreamItem.expandCloudStreamHlsVariants(): List<StreamItem> {
-    if (needsProviderTransport) return listOf(this)
-    val sourceUrl = playableDirectUrl?.takeIf { it.isNotBlank() } ?: return listOf(this)
-    val normalizedType = normalizeStreamType(streamType)
-    val shouldInspectHls = normalizedType == "hls" || sourceUrl.contains(".m3u8", ignoreCase = true)
-    if (!shouldInspectHls) return listOf(this)
-
-    val resolved = runCatchingUnlessCancelled {
-        PlayerQualityResolver.resolve(
-            sourceUrl = sourceUrl,
-            requestHeaders = behaviorHints.proxyHeaders?.request.orEmpty(),
-            forceHls = normalizedType == "hls",
-        )
-    }.getOrNull()
-
-    val variants = resolved
-        ?.variants
-        .orEmpty()
-        .distinctBy { variant -> variant.qualityName to variant.absoluteUri }
-    if (variants.size <= 1) return listOf(this)
-
-    return variants
-        .sortedWith(compareByDescending<PlayerQualityVariant> { it.sortHeight }.thenByDescending { it.bandwidth ?: 0L })
-        .map { variant ->
-            copy(
-                name = listOfNotNull(
-                    sourceName?.takeIf { it.isNotBlank() } ?: name?.substringBefore(" · ")?.takeIf { it.isNotBlank() },
-                    variant.qualityName.takeIf { it.isNotBlank() },
-                ).joinToString(" · "),
-                title = title,
-                url = variant.playbackUrl,
-                streamType = "hls",
-            )
-        }
+): List<StreamItem> = withContext(Dispatchers.Default) {
+    fastCloudStreamSourcesToStreamItems(providerId, providerName, sources)
 }
 
 internal fun List<PluginScraper>.toPluginProviderGroups(

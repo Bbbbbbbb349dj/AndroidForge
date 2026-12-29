@@ -211,13 +211,13 @@ object TmdbService {
         return resultId
     }
 
-    private val responses = SharedRequests<String?>(4, 48, 60_000, 12_000) { (it?.length ?: 0) <= 200_000 }
+    private val responses = SharedRequests<String?>(3, 48, 120_000, 15_000) { (it?.length ?: 0) <= 200_000 }
 
     // Only public title/season metadata goes to disk. Never persist account, search or addon responses.
     private val publicDetail = Regex("(movie|tv)/[0-9]+(/season/[0-9]+)?")
     internal suspend fun response(endpoint: String, url: String): String? = responses.get(url) {
         val key = if (publicDetail.matches(endpoint)) sha256Hex(url.encodeToByteArray()) else null
-        val path = "tmdb372/${key?.take(2)}"
+        val path = "tmdb372/v2/${key?.take(2)}-${key?.get(2)?.digitToInt(16)?.rem(2)}"
         val now = WatchedClock.nowEpochMs()
         if (key != null) {
             val saved = AppFileCache.read(path)
@@ -342,7 +342,7 @@ internal fun buildTmdbUrl(
     query: Map<String, String> = emptyMap(),
 ): String {
     val params = linkedMapOf("api_key" to apiKey)
-    query.forEach { (key, value) ->
+    query.entries.sortedBy { it.key }.forEach { (key, value) ->
         if (value.isNotBlank()) {
             params[key] = value
         }
