@@ -25,6 +25,10 @@ internal class SharedRequests<T>(
     private val pending = mutableMapOf<String, Flight<T>>()
     private val recent = linkedMapOf<String, Entry<T>>()
 
+    fun invalidate(key: String) {
+        synchronized(lock) { recent.remove(key) }
+    }
+
     fun clear() {
         val old = synchronized(lock) {
             recent.clear()

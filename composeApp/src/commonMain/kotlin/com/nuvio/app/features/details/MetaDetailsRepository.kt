@@ -1,5 +1,9 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.network.SharedRequests
+import com.nuvio.app.features.profiles.ProfileRepository
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -69,7 +73,22 @@ object MetaDetailsRepository {
     val uiState: StateFlow<MetaDetailsUiState> = _uiState.asStateFlow()
     private var activeRequestKey: String? = null
     private val enrichmentJobs = mutableMapOf<String, Job>()
-    private val cachedMetaByRequestKey = mutableMapOf<String, CachedMetaEntry>()
+    private val addonRequests = SharedRequests<MetaDetails?>(4, 36, 90_000, 5_000) {
+        it == null || it.videos.size <= 500
+    }
+    private object cachedMetaByRequestKey {
+        private val lock = SynchronizedObject()
+        private val entries = linkedMapOf<String, CachedMetaEntry>()
+        operator fun get(key: String) = synchronized(lock) { entries[key] }
+        operator fun set(key: String, entry: CachedMetaEntry) {
+            synchronized(lock) {
+                entries.remove(key)
+                entries[key] = entry
+                while (entries.size > 64) entries.remove(entries.keys.first())
+            }
+        }
+        fun clear() = synchronized(lock) { entries.clear() }
+    }
 
     fun load(type: String, id: String) {
         log.d { "load() called — type=$type id=$id" }
@@ -321,6 +340,7 @@ object MetaDetailsRepository {
     }
 
     fun clearCachedMetadata() {
+        addonRequests.clear()
         cachedMetaByRequestKey.clear()
     }
 
@@ -328,6 +348,7 @@ object MetaDetailsRepository {
         activeRequestKey = null
         enrichmentJobs.values.forEach { it.cancel() }
         enrichmentJobs.clear()
+        addonRequests.clear()
         cachedMetaByRequestKey.clear()
         _uiState.value = MetaDetailsUiState()
     }
@@ -366,13 +387,13 @@ object MetaDetailsRepository {
 
         for (manifest in manifests) {
             val result = withTimeoutOrNull(FETCH_TIMEOUT_MS) {
-                tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false)
+                fetchAddonMeta(manifest, type, metaLookupId, refresh = !useCache)
             }
             if (result != null) {
-                if (cacheResult) {
-                    cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = result)
-                }
-                return result
+                // Enrichment has its own deadline. Never lose a usable response to a slow secondary API.
+                val meta = if (cacheResult) enrichFetchedMeta(manifest, result, metaLookupId, false) else result
+                if (cacheResult) cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = meta)
+                return meta
             }
         }
 
@@ -548,20 +569,11 @@ object MetaDetailsRepository {
         enriched
     }
 
-    private suspend fun tryFetchMeta(
-        manifest: AddonManifest,
-        type: String,
-        id: String,
-        includeMdbList: Boolean,
-    ): MetaDetails? {
-        val meta = fetchAddonMeta(manifest, type, id) ?: return null
-        return enrichFetchedMeta(manifest, meta, id, includeMdbList)
-    }
-
     private suspend fun fetchAddonMeta(
         manifest: AddonManifest,
         type: String,
         id: String,
+        refresh: Boolean = false,
     ): MetaDetails? {
         val url = buildAddonResourceUrl(
             manifestUrl = manifest.transportUrl,
@@ -570,11 +582,16 @@ object MetaDetailsRepository {
             id = id,
         )
 
+        val key = "${ProfileRepository.activeProfileId}|$url"
+        if (refresh) addonRequests.invalidate(key)
+        return addonRequests.get(key) { readAddonMeta(manifest, type, id, url) }
+    }
+
+    private suspend fun readAddonMeta(manifest: AddonManifest, type: String, id: String, url: String): MetaDetails? {
         return try {
-            log.d { "Fetching meta from: $url" }
             InAppLogger.info("Metadata/AddonFetch", "Fetching meta type=$type id=$id url=${InAppLogger.redactUrl(url)}")
             val payload = fetchAddonResponseText(url)
-            log.d { "Raw payload length=${payload.length}, first 500 chars: ${payload.take(500)}" }
+
             InAppLogger.debug("Metadata/AddonFetch", "Meta payload length=${payload.length} type=$type id=$id")
             withContext(Dispatchers.Default) { MetaDetailsParser.parse(payload) }
         } catch (e: Throwable) {
@@ -676,6 +693,7 @@ object MetaDetailsRepository {
     }
 
     private suspend fun tryFetchTmdbFallbackMeta(type: String, id: String): MetaDetails? {
+        if (!id.startsWith("tmdb:", true) && !id.startsWith("tt", true)) return null
         InAppLogger.info("Metadata/TMDB", "Fetching standalone fallback meta type=$type id=$id")
         val result = withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
             TmdbMetadataService.fetchStandaloneMeta(
@@ -704,7 +722,7 @@ object MetaDetailsRepository {
                 mediaType = meta.type,
                 year = cleaned.year,
             )
-        }.getOrNull() ?: return meta
+        }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return meta
 
         val (tmdbId, imdbId) = searchResult
         val metaWithImdb = meta.copy(imdbId = imdbId ?: meta.imdbId)

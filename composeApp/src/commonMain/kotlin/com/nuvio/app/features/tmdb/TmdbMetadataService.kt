@@ -709,7 +709,7 @@ object TmdbMetadataService {
 
         val tmdbType = normalizeMetaType(meta.type)
         val tmdbId = TmdbService.ensureTmdbId(meta.id, tmdbType, fallbackImdbId = meta.imdbId)
-            ?: TmdbService.ensureTmdbId(fallbackItemId, tmdbType, fallbackImdbId = meta.imdbId)
+            ?: fallbackItemId.takeIf { it != meta.id }?.let { TmdbService.ensureTmdbId(it, tmdbType) }
             ?: return meta
 
         val needsEpisodes = (
@@ -773,6 +773,8 @@ object TmdbMetadataService {
             ?.substringAfter(':')
             ?.substringBefore(':')
             ?.toIntOrNull()
+            ?: id.takeIf { it.startsWith("tt", true) && settings.enabled }
+                ?.let { TmdbService.ensureTmdbId(it, type)?.toIntOrNull() }
             ?: return null
         val tmdbType = normalizeMetaType(type)
         val enrichment = fetchEnrichment(
@@ -1281,8 +1283,10 @@ object TmdbMetadataService {
         val apiKey = TmdbSettingsRepository.effectiveApiKey().takeIf(String::isNotBlank) ?: return null
         val url = buildTmdbUrl(endpoint = endpoint, apiKey = apiKey, query = query)
         return runCatching {
-            json.decodeFromString<T>(httpGetText(url))
+            val body = TmdbService.response(endpoint, url) ?: return null
+            withContext(Dispatchers.Default) { json.decodeFromString<T>(body) }
         }.onFailure { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
             log.w { "TMDB request failed for $endpoint: ${error.message}" }
         }.getOrNull()
     }

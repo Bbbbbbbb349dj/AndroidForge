@@ -1,5 +1,11 @@
 package com.nuvio.app.features.tmdb
 
+import com.nuvio.app.core.network.SharedRequests
+import com.nuvio.app.core.storage.AppFileCache
+import com.nuvio.app.features.cloudstream.sha256Hex
+import com.nuvio.app.features.watched.WatchedClock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.addons.httpGetText
@@ -152,6 +158,7 @@ object TmdbService {
             val imdbId = line.substringAfter('=', "")
             if (key.isNotEmpty() && imdbId.startsWith("tt") && key !in tmdbToImdbCache) {
                 tmdbToImdbCache[key] = imdbId
+                imdbToTmdbCache["$imdbId:${key.substringAfter(':')}"] = key.substringBefore(':')
             }
         }
     }
@@ -170,6 +177,7 @@ object TmdbService {
         val normalizedType = normalizeMediaType(mediaType)
         val cacheKey = "$imdbId:$normalizedType"
         cacheMutex.withLock {
+            loadSavedImdbIds()
             imdbToTmdbCache[cacheKey]?.let {
                 InAppLogger.debug("Metadata/TMDB", "cache hit imdbToTmdb key=$cacheKey")
                 return it
@@ -192,6 +200,7 @@ object TmdbService {
             cacheMutex.withLock {
                 imdbToTmdbCache[cacheKey] = resultId
                 tmdbToImdbCache["$resultId:$normalizedType"] = imdbId
+                saveImdbIds()
             }
             InAppLogger.info("Metadata/TMDB", "imdbToTmdb imdb=$imdbId type=$normalizedType tmdb=$resultId")
         } else {
@@ -202,6 +211,35 @@ object TmdbService {
         return resultId
     }
 
+    private val responses = SharedRequests<String?>(4, 48, 60_000, 12_000) { (it?.length ?: 0) <= 200_000 }
+
+    // Only public title/season metadata goes to disk. Never persist account, search or addon responses.
+    private val publicDetail = Regex("(movie|tv)/[0-9]+(/season/[0-9]+)?")
+    internal suspend fun response(endpoint: String, url: String): String? = responses.get(url) {
+        val key = if (publicDetail.matches(endpoint)) sha256Hex(url.encodeToByteArray()) else null
+        val path = "tmdb372/${key?.take(2)}"
+        val now = WatchedClock.nowEpochMs()
+        if (key != null) {
+            val saved = AppFileCache.read(path)
+            val stamp = saved?.substringBefore(':')?.toLongOrNull()
+            if (stamp != null && now - stamp in 0L..3_599_999L && saved.startsWith("$stamp:$key\n")) {
+                return@get saved.substringAfter('\n')
+            }
+        }
+        val payload = try {
+            withTimeoutOrNull(4_500L) { httpGetText(url) }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            InAppLogger.warn("Metadata/TMDB", "GET endpoint=$endpoint failed ${error::class.simpleName}")
+            null
+        } ?: return@get null
+        if (key != null && payload.length <= 200_000 && payload.trimStart().startsWith("{")) {
+            runCatching { AppFileCache.write(path, "$now:$key\n$payload") }
+        }
+        payload
+    }
+
     private suspend inline fun <reified T> fetch(
         endpoint: String,
         apiKey: String,
@@ -210,10 +248,11 @@ object TmdbService {
         val url = buildTmdbUrl(endpoint = endpoint, apiKey = apiKey, query = query)
         InAppLogger.info("Metadata/TMDB", "GET endpoint=$endpoint url=${InAppLogger.redactUrl(url)}")
         return runCatching {
-            val payload = httpGetText(url)
+            val payload = response(endpoint, url) ?: return null
             InAppLogger.info("Metadata/TMDB", "GET endpoint=$endpoint ok chars=${payload.length}")
             json.decodeFromString<T>(payload)
         }.onFailure { error ->
+            if (error is CancellationException) throw error
             log.w { "TMDB request failed for $endpoint: ${error.message}" }
             InAppLogger.warn("Metadata/TMDB", "GET endpoint=$endpoint failed: ${InAppLogger.throwableSummary(error)}")
         }.getOrNull()
