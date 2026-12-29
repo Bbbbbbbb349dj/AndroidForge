@@ -88,6 +88,9 @@ android {
     namespace = "com.nuvio.android"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
     compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
+    // Build-only CI may use an already installed compatible NDK when the AGP
+    // default archive is unavailable. Regular builds retain the AGP default.
+    providers.gradleProperty("nuvio.ndk.version").orNull?.let { ndkVersion = it }
 
     signingConfigs {
         if (performancePreview) create("performancePreview") {

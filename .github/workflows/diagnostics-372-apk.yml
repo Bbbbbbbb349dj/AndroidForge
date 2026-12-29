@@ -8,12 +8,12 @@ permissions:
   actions: read
 concurrency:
   group: nuvio-diagnostics-build372
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   apk:
     if: github.ref == 'refs/heads/fix/nuvio-170-372-diagnostics-apk'
     name: Assemble 372 diagnostics APK (no tests)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 70
     env:
       APK_NAME: Nuvio-1.70-Diagnostics.apk
@@ -58,6 +58,26 @@ jobs:
           if [[ ! -d "$ANDROID_HOME/cmake/3.22.1" ]]; then
             "$SDKM" 'cmake;3.22.1'
           fi
+          # Prefer AGP's required r28.2, then use a locally installed compatible
+          # NDK rather than downloading a corrupt archive during Gradle configuration.
+          pinned=28.2.13676358
+          if [[ -x "$ANDROID_HOME/ndk/$pinned/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+            ndk="$pinned"
+          else
+            ndk=""
+            for candidate in $(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -Vr); do
+              if [[ "$candidate" =~ ^(28|29|30)\.[0-9]+\.[0-9]+$ && -x "$ANDROID_HOME/ndk/$candidate/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+                ndk="$candidate"
+                break
+              fi
+            done
+            if [[ -z "$ndk" ]]; then
+              "$SDKM" "ndk;$pinned"
+              ndk="$pinned"
+            fi
+          fi
+          echo "Installed Android NDK: $ndk"
+          echo "nuvio.ndk.version=$ndk" >> ~/.gradle/gradle.properties
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
           rustup target add aarch64-linux-android
