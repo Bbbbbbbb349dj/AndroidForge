@@ -44,6 +44,8 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_plugin_repository_fallback
 import org.jetbrains.compose.resources.getString
 
+private class CloudStreamSourceResolutionFailure(val reason: String, message: String) : IllegalStateException(message)
+
 private val cloudStreamFetchLog = Logger.withTag("CloudStreamFetch")
 private val cloudStreamProviderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 // Repository.load already provides a bounded expiring cache. Never keep a second
@@ -250,6 +252,10 @@ internal suspend fun loadCloudStreamRouteProgressive(
     forceRefresh: Boolean = false,
     onProgress: ((List<StreamItem>) -> Unit)? = null,
 ): Result<List<StreamItem>> = coroutineScope {
+    CloudStreamRepository.initialize()
+    CloudStreamRepository.uiState.value.providerRejection(providerId)?.let {
+        return@coroutineScope Result.failure(CloudStreamProviderUnavailable(it))
+    }
     if (forceRefresh) {
         CloudStreamLiveLinkHub.invalidate(providerId, linkData)
     } else {
@@ -397,7 +403,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
 
                 val linkData = loaded.linkDataForCloudStreamRequest(searchRequest)
                 if (linkData == null) {
-                    lastError = IllegalStateException("CloudStream episode not found")
+                    lastError = CloudStreamSourceResolutionFailure("episode-not-found", "CloudStream episode not found")
                     return null
                 }
 
@@ -417,7 +423,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
                     ?: return null
                 return progressiveStreams.takeIf { streams -> streams.isNotEmpty() }
                     ?: run {
-                        lastError = IllegalStateException("No links found")
+                        lastError = CloudStreamSourceResolutionFailure("no-links", "No links found")
                         null
                     }
             }
@@ -487,13 +493,13 @@ internal suspend fun resolveCloudStreamProviderStreams(
                 }
             }
 
-            throw lastError ?: IllegalStateException("No verified CloudStream search result found")
+            throw lastError ?: CloudStreamSourceResolutionFailure("no-verified-match", "No verified CloudStream search result found")
         }
     }
     val resolved = try {
         withTimeoutOrNull(CLOUDSTREAM_PROVIDER_STREAM_TIMEOUT_MS) {
             providerTask.await()
-        } ?: Result.failure(IllegalStateException("CloudStream provider timed out"))
+        } ?: Result.failure(CloudStreamSourceResolutionFailure("provider-timeout", "CloudStream provider timed out"))
     } finally {
         if (!providerTask.isCompleted) providerTask.cancel()
     }
@@ -508,7 +514,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
             )
         },
         onFailure = { error ->
-            com.nuvio.app.core.diagnostics.Observability.event("cloudstream", "source-picker-failed", "WARN", mapOf("pluginFingerprint" to providerGroup.providerId.hashCode().toLong()), (error as? CloudStreamProviderUnavailable)?.reason ?: error.cause?.let { it::class.simpleName } ?: error::class.simpleName)
+            com.nuvio.app.core.diagnostics.Observability.event("cloudstream", "source-picker-failed", "WARN", mapOf("pluginFingerprint" to providerGroup.providerId.hashCode().toLong()), (error as? CloudStreamProviderUnavailable)?.reason ?: (error as? CloudStreamSourceResolutionFailure)?.reason ?: error.cause?.let { it::class.simpleName } ?: error::class.simpleName)
             cloudStreamFetchLog.w(error) { "Provider produced no streams provider=${providerGroup.addonName}" }
             providerGroup.toCloudStreamGroup(
                 streams = emptyList(),

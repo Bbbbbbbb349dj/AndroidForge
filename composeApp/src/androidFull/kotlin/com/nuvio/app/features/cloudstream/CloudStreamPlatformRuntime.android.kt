@@ -72,6 +72,8 @@ internal actual object CloudStreamPlatformRuntime {
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loadedLock = Any()
     private val loaded = linkedMapOf<String, LoadedPlugin>()
+    private data class StaticLoadFailure(val version: Int?, val reason: String, val retryAtMs: Long)
+    private val staticLoadFailures = linkedMapOf<String, StaticLoadFailure>()
     private var appContext: Context? = null
     private var activityReference: WeakReference<Activity>? = null
     private var hostInitialized = false
@@ -109,12 +111,28 @@ internal actual object CloudStreamPlatformRuntime {
             var loadedNow = false
             val loadedPlugin = loadMutex.withLock {
                 synchronized(loadedLock) {
-                    loaded[plugin.metadata.id.value]?.takeUnless { it.settingsOnly }.also { existing ->
-                        if (existing == null) loaded.remove(plugin.metadata.id.value)?.unload()
-                    } ?: loadPlugin(plugin).also {
-                            loaded[plugin.metadata.id.value] = it
+                    val pluginId = plugin.metadata.id.value
+                    val failure = staticLoadFailures[pluginId]
+                    if (failure != null && failure.version == plugin.installedVersion &&
+                        android.os.SystemClock.elapsedRealtime() < failure.retryAtMs) {
+                        throw CloudStreamProviderUnavailable(failure.reason)
+                    }
+                    staticLoadFailures.remove(pluginId)
+                    loaded[pluginId]?.takeUnless { it.settingsOnly }.also { existing ->
+                        if (existing == null) loaded.remove(pluginId)?.unload()
+                    } ?: try {
+                        loadPlugin(plugin).also {
+                            loaded[pluginId] = it
                             loadedNow = true
                         }
+                    } catch (failure: CloudStreamProviderUnavailable) {
+                        staticLoadFailures[pluginId] = StaticLoadFailure(
+                            plugin.installedVersion, failure.reason,
+                            android.os.SystemClock.elapsedRealtime() + 30_000L,
+                        )
+                        while (staticLoadFailures.size > 64) staticLoadFailures.remove(staticLoadFailures.keys.first())
+                        throw failure
+                    }
                 }
             }
             if (loadedNow) {
@@ -249,7 +267,10 @@ internal actual object CloudStreamPlatformRuntime {
     }
 
     actual fun unload(pluginId: String) {
-        synchronized(loadedLock) { loaded.remove(pluginId) }?.unload()
+        synchronized(loadedLock) {
+            staticLoadFailures.remove(pluginId)
+            loaded.remove(pluginId)
+        }?.unload()
     }
 
     internal data class PluginInspectionData(
@@ -338,6 +359,7 @@ internal actual object CloudStreamPlatformRuntime {
         val plugins = synchronized(loadedLock) {
             loaded.values.toList().also {
                 loaded.clear()
+                staticLoadFailures.clear()
             }
         }
         plugins.forEach(LoadedPlugin::unload)
@@ -374,13 +396,13 @@ internal actual object CloudStreamPlatformRuntime {
         val manifest = ZipFile(file).use { archive ->
             hasBundledResources = archive.getEntry("resources.arsc") != null
             val entry = archive.getEntry("manifest.json")
-                ?: error("CloudStream package has no manifest.json")
+                ?: throw CloudStreamProviderUnavailable("package-manifest-missing")
             archive.getInputStream(entry).bufferedReader().use { reader ->
                 json.decodeFromString<CloudStreamCs3Manifest>(reader.readText())
             }
         }
         val pluginClassName = manifest.pluginClassName?.takeIf(String::isNotBlank)
-            ?: error("CloudStream manifest has no pluginClassName")
+            ?: throw CloudStreamProviderUnavailable("package-entrypoint-missing")
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
         val loader = PathClassLoader(file.absolutePath, nativeLibDir, context.applicationContext.classLoader)
         // StreamBoost registers a delayed Fragment callback during initialization.
@@ -400,12 +422,17 @@ internal actual object CloudStreamPlatformRuntime {
             if (needsPlayer && runCatching {
                     Class.forName("com.lagradost.cloudstream3.ui.player.GeneratorPlayer", false, loader)
                 }.isFailure) {
-                error("StreamBoost requires CloudStream GeneratorPlayer. This player hook is incompatible with Nuvio.")
+                Observability.event("cloudstream", "native-host-incompatible", "WARN",
+                    mapOf("pluginFingerprint" to item.metadata.id.value.hashCode().toLong()),
+                    code = "missing-generator-player")
+                throw CloudStreamProviderUnavailable("missing-generator-player")
             }
         }
-        Observability.event("cloudstream", "class-load-start", "DEBUG")
+        Observability.event("cloudstream", "class-load-start", "DEBUG",
+            mapOf("pluginFingerprint" to item.metadata.id.value.hashCode().toLong()))
         val pluginClass = loader.loadClass(pluginClassName)
-        Observability.event("cloudstream", "class-load-success", "DEBUG")
+        Observability.event("cloudstream", "class-load-success", "DEBUG",
+            mapOf("pluginFingerprint" to item.metadata.id.value.hashCode().toLong()))
         require(BasePlugin::class.java.isAssignableFrom(pluginClass)) {
             "CloudStream entry point does not extend BasePlugin"
         }
