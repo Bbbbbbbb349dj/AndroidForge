@@ -152,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          "$signer" verify --print-certs Nuvio-1.70-Diagnostics.apk | tee "$RUNNER_TEMP/perf-cert.txt"
+          "$signer" verify --verbose --print-certs Nuvio-1.70-Diagnostics.apk | tee "$RUNNER_TEMP/perf-cert.txt"
           python3 scripts/verify-preview-cert.py "$RUNNER_TEMP/perf-cert.txt" "$PERF_CERT_SHA256"
           "$(dirname "$signer")/aapt" dump badging Nuvio-1.70-Diagnostics.apk > "$RUNNER_TEMP/apk-badging.txt"
           grep -F "package: name='com.nuvio.enhanced.player330.preview170perf' versionCode='372' versionName='1.70'" "$RUNNER_TEMP/apk-badging.txt"
