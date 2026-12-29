@@ -42,6 +42,8 @@ internal class AndroidDownloadStore(
         if ("bytes" !in columns) execSQL("ALTER TABLE transfers ADD COLUMN bytes INTEGER NOT NULL DEFAULT 0")
         if ("phase" !in columns) execSQL("ALTER TABLE transfers ADD COLUMN phase TEXT")
         execSQL("CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        com.nuvio.app.core.diagnostics.Observability.event("database", "download-schema", metrics = mapOf(
+            "previousColumnCount" to columns.size.toLong(), "schemaUserVersion" to version.toLong()))
     }
     private val state = MutableStateFlow(load())
     val transfers = state.asStateFlow()
@@ -126,6 +128,7 @@ internal class AndroidDownloadStore(
     }
 
     private fun writeRow(transfer: AndroidDownloadTransfer) {
+        val start = System.nanoTime()
         val row = android.content.ContentValues().apply {
             put("filename", transfer.item.fileName)
             put("payload", encrypt(json.encodeToString(transfer)))
@@ -135,6 +138,9 @@ internal class AndroidDownloadStore(
         }
         check(database.insertWithOnConflict("transfers", null, row,
             android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE) >= 0) { "Could not persist the download queue" }
+        val elapsed = (System.nanoTime() - start) / 1_000_000
+        com.nuvio.app.core.diagnostics.Observability.event("database", "download-row-write",
+            if (elapsed >= 100) "WARN" else "DEBUG", mapOf("durationMs" to elapsed))
     }
     private fun save(transfer: AndroidDownloadTransfer) {
         writeRow(transfer)
@@ -157,12 +163,17 @@ internal class AndroidDownloadStore(
             } finally { database.endTransaction() }
             // Keep the legacy records as migration backups; never delete media during migration.
         }
+        val start = System.nanoTime()
         return database.rawQuery("SELECT payload FROM transfers", null).use { cursor -> buildMap {
             while (cursor.moveToNext()) {
                 val transfer = json.decodeFromString<AndroidDownloadTransfer>(decrypt(cursor.getString(0)))
                 put(transfer.item.fileName, transfer)
             }
-        } }
+        } }.also { values ->
+            com.nuvio.app.core.diagnostics.Observability.event("database", "download-queue-load", metrics = mapOf(
+                "durationMs" to (System.nanoTime() - start) / 1_000_000, "count" to values.size.toLong(),
+                "dbBytes" to File(directory, "queue-v2.db").length()))
+        }
     }
 
 }

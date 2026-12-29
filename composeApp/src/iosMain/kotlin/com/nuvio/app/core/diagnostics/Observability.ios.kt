@@ -8,6 +8,8 @@ internal actual object Observability {
     actual val mode: StateFlow<RecordingMode> = MutableStateFlow(RecordingMode.Standard)
     actual val sessionActive: StateFlow<Boolean> = MutableStateFlow(false)
     actual val liveSample: StateFlow<DiagnosticLiveSample?> = MutableStateFlow(null)
+    actual val overlayEnabled: StateFlow<Boolean> = MutableStateFlow(false)
+    actual fun setOverlayEnabled(enabled: Boolean) = Unit
     actual fun setMode(mode: RecordingMode) = Unit
     actual fun startSession() = Unit
     actual fun stopSession() = Unit

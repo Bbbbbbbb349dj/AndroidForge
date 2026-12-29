@@ -1162,6 +1162,15 @@ private fun NuvioEnhancedSettingsPageContent(
                 SettingsGroup(isTablet = isTablet) {
                     if (Observability.supported) {
                         val diagnosticLiveSample by Observability.liveSample.collectAsStateWithLifecycle()
+                        val diagnosticOverlayEnabled by Observability.overlayEnabled.collectAsStateWithLifecycle()
+                        SettingsNavigationRow(
+                            title = if (diagnosticOverlayEnabled) "Hide live performance overlay" else "Show live performance overlay",
+                            description = "Optional in-app window frame and memory monitor.",
+                            icon = Icons.Rounded.CheckCircle,
+                            isTablet = isTablet,
+                            onClick = { Observability.setOverlayEnabled(!diagnosticOverlayEnabled) },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
                         diagnosticLiveSample?.let { sample ->
                             Text(
                                 text = "Last sample: ${sample.frames} window frames · ${sample.jankyFrames} janky · ${sample.frozenFrames} frozen\nHeap ${sample.heapMb} MB · main heartbeat ${sample.heartbeatAgeMs} ms",

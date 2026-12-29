@@ -1,0 +1,182 @@
+name: Nuvio 372 Diagnostics APK (build only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/nuvio-170-372-diagnostics-apk]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: nuvio-diagnostics-build372
+  cancel-in-progress: false
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/fix/nuvio-170-372-diagnostics-apk'
+    name: Assemble 372 diagnostics APK (no tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      APK_NAME: Nuvio-1.70-Diagnostics.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Cache Gradle and Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+            nuvio-enhanced-${{ runner.os }}-
+      - name: Configure build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 372
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.70
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          if [[ ! -d "$ANDROID_HOME/cmake/3.22.1" ]]; then
+            "$SDKM" 'cmake;3.22.1'
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android
+          mkdir -p "$HOME/.cargo/bin"
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            curl -fsSL 'https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz' \
+              | tar -xz -C "$HOME/.cargo/bin" cargo-ndk \
+              || cargo install cargo-ndk --locked
+          fi
+      - name: Restore dedicated signer or prepare local-resign staging key
+        id: signing
+        env:
+          PERF_KEYSTORE_B64: ${{ secrets.NUVIO_PERF_KEYSTORE_BASE64 }}
+          PERF_STORE_PASSWORD: ${{ secrets.NUVIO_PERF_STORE_PASSWORD }}
+          PERF_KEY_ALIAS: ${{ secrets.NUVIO_PERF_KEY_ALIAS }}
+          PERF_KEY_PASSWORD: ${{ secrets.NUVIO_PERF_KEY_PASSWORD }}
+          PERF_CERT_SHA256: ${{ secrets.NUVIO_PERF_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/nuvio-performance.jks"
+          der="$RUNNER_TEMP/nuvio-performance.der"
+          if [[ -n "$PERF_KEYSTORE_B64" && -n "$PERF_STORE_PASSWORD" && -n "$PERF_KEY_ALIAS" && -n "$PERF_KEY_PASSWORD" && -n "$PERF_CERT_SHA256" ]]; then
+            printf '%s' "$PERF_KEYSTORE_B64" | base64 --decode > "$key"
+            expected="$(printf '%s' "$PERF_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+            [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+            grep -Fxq "EXPECTED_DEDICATED_CERT_SHA256=$expected" docs/1.70/PERFORMANCE_BUILD_REQUEST
+          elif [[ -z "$PERF_KEYSTORE_B64" && -z "$PERF_STORE_PASSWORD" && -z "$PERF_KEY_ALIAS" && -z "$PERF_KEY_PASSWORD" && -z "$PERF_CERT_SHA256" ]]; then
+            # The original dedicated key has been recovered and verified outside CI.
+            # A CI-only temporary signing key makes a staging package; it is never
+            # distributed as the final update and is destroyed with the runner.
+            [[ "$GITHUB_EVENT_NAME" == push ]]
+            grep -Fxq 'STAGING_LOCAL_RESIGN_AUTHORIZED=true' docs/1.70/PERFORMANCE_BUILD_REQUEST
+            PERF_STORE_PASSWORD="$(openssl rand -hex 32)"
+            PERF_KEY_PASSWORD="$PERF_STORE_PASSWORD"
+            PERF_KEY_ALIAS=nuvio170staging
+            echo "::add-mask::$PERF_STORE_PASSWORD"
+            export PERF_STORE_PASSWORD PERF_KEY_PASSWORD
+            keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass:env PERF_STORE_PASSWORD -keypass:env PERF_KEY_PASSWORD -alias "$PERF_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 7 -dname 'CN=Nuvio CI staging only'
+            expected=""
+            echo "staged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo 'Dedicated signer configuration is incomplete; refusing to generate a replacement.'
+            exit 1
+          fi
+          export PERF_STORE_PASSWORD
+          keytool -exportcert -keystore "$key" -storepass:env PERF_STORE_PASSWORD -alias "$PERF_KEY_ALIAS" -file "$der"
+          actual="$(sha256sum "$der" | cut -d' ' -f1)"
+          if [[ -n "$expected" ]]; then test "$actual" = "$expected"; fi
+          {
+            printf 'NUVIO_PERF_STORE_FILE=%s\n' "$key"
+            printf 'NUVIO_PERF_STORE_PASSWORD=%s\n' "$PERF_STORE_PASSWORD"
+            printf 'NUVIO_PERF_KEY_ALIAS=%s\n' "$PERF_KEY_ALIAS"
+            printf 'NUVIO_PERF_KEY_PASSWORD=%s\n' "$PERF_KEY_PASSWORD"
+            printf 'PERF_CERT_SHA256=%s\n' "$actual"
+          } >> "$GITHUB_ENV"
+          printf '%s\n' "$actual" > "$RUNNER_TEMP/nuvio-performance-certificate-sha256.txt"
+      - name: Compile isolated non-debug APK
+        run: |
+          set -eo pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -Pnuvio.player330Apk=true -Pnuvio.performancePreview=true :androidApp:assembleFullPreviewRelease --no-daemon --max-workers=2 2>&1 | tee "$RUNNER_TEMP/player330-build.log"
+          find androidApp/build/outputs/apk -type f -name '*.apk' -print
+          mapfile -t apks < <(find androidApp/build/outputs/apk -type f -name '*.apk' -ipath '*previewrelease*' ! -ipath '*androidTest*')
+          if [[ ${#apks[@]} -ne 1 ]]; then
+            printf 'Expected exactly one ARM64 performance APK; found %s\n' "${#apks[@]}"
+            exit 1
+          fi
+          cp "${apks[0]}" Nuvio-1.70-Diagnostics.apk
+      - name: Report APK package and signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          "$signer" verify --print-certs Nuvio-1.70-Diagnostics.apk | tee "$RUNNER_TEMP/perf-cert.txt"
+          python3 scripts/verify-preview-cert.py "$RUNNER_TEMP/perf-cert.txt" "$PERF_CERT_SHA256"
+          "$(dirname "$signer")/aapt" dump badging Nuvio-1.70-Diagnostics.apk > "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "package: name='com.nuvio.enhanced.player330.preview170perf' versionCode='372' versionName='1.70'" "$RUNNER_TEMP/apk-badging.txt"
+      - name: Upload dedicated-signer APK (only when configured)
+        if: steps.signing.outputs.staged != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-170-diagnostics
+          path: Nuvio-1.70-Diagnostics.apk
+          if-no-files-found: error
+      - name: Prepare local-resign staging artifacts
+        if: steps.signing.outputs.staged == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mv Nuvio-1.70-Diagnostics.apk Nuvio-1.70-Diagnostics-STAGING.apk
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          tools="$(dirname "$signer")"
+          mkdir -p "$RUNNER_TEMP/local-resign-tools"
+          cp "$tools/lib/apksigner.jar" "$RUNNER_TEMP/local-resign-tools/"
+          cp "$tools/aapt" "$tools/zipalign" "$RUNNER_TEMP/local-resign-tools/"
+          if [[ -d "$tools/lib64" ]]; then cp -a "$tools/lib64" "$RUNNER_TEMP/local-resign-tools/"; fi
+          echo 'STAGING ONLY. Must be signed locally with the recovered dedicated certificate before installation.' > "$RUNNER_TEMP/local-resign-tools/README.txt"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/local-resign-tools.tar.gz" local-resign-tools
+      - name: Upload staging APK and Android signing tools
+        if: steps.signing.outputs.staged == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-170-diagnostics-STAGING
+          path: |
+            Nuvio-1.70-Diagnostics-STAGING.apk
+            ${{ runner.temp }}/local-resign-tools.tar.gz
+          if-no-files-found: error
+      - name: Preserve build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build372-log
+          path: |
+            ${{ runner.temp }}/player330-build.log
+            ${{ runner.temp }}/perf-cert.txt
+            ${{ runner.temp }}/apk-badging.txt
+            ${{ runner.temp }}/apk-manifest.txt
+          if-no-files-found: ignore
+      - name: Remove restored key from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nuvio-performance.jks" "$RUNNER_TEMP/perf-signer.tar"

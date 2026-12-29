@@ -139,6 +139,7 @@ internal class SidecarSubtitleController(
 
         sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
             try {
+                val diagnosticStart = System.nanoTime()
                 val rawBody = rawBodyLoader?.invoke() ?: withContext(Dispatchers.IO) {
                     if (url.isLocalSubtitleUri()) InternetSubtitlePlatform.readSubtitle(url)
                     else httpGetTextWithHeaders(url = url, headers = headers)
@@ -151,6 +152,9 @@ internal class SidecarSubtitleController(
                 }
                 if (!isCurrent()) return@launch
 
+                com.nuvio.app.core.diagnostics.Observability.event("subtitles", "media3-sidecar-parse",
+                    if (parseResult.cues.isEmpty()) "WARN" else "DEBUG", mapOf("cueCount" to parseResult.cues.size.toLong(),
+                        "durationMs" to (System.nanoTime() - diagnosticStart) / 1_000_000, "bodyChars" to rawBody.length.toLong()), resolvedMime)
                 if (parseResult.cues.isEmpty()) {
                     Log.w(
                         SIDECAR_TAG,
@@ -181,6 +185,7 @@ internal class SidecarSubtitleController(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                com.nuvio.app.core.diagnostics.Observability.event("subtitles", "media3-sidecar-failure", "WARN", code = e.javaClass.simpleName)
                 if (!isCurrent()) return@launch
                 Log.w(
                     SIDECAR_TAG,

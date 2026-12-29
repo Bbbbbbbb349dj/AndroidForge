@@ -61,7 +61,7 @@ internal object MatroskaChapterLoader {
         data class TransientFailure(val reason: String) : ElementFetchResult
     }
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("matroska"))
         .dns(IPv4FirstDns())
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)

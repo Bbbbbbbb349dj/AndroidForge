@@ -115,6 +115,17 @@ open class MainActivity : AppCompatActivity() {
     private val startupScope = MainScope()
     protected var contentReady = false
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked != android.view.MotionEvent.ACTION_DOWN && event.actionMasked != android.view.MotionEvent.ACTION_UP) {
+            return super.dispatchTouchEvent(event)
+        }
+        val started = System.nanoTime()
+        val queueMs = android.os.SystemClock.uptimeMillis() - event.eventTime
+        return try { super.dispatchTouchEvent(event) } finally {
+            com.nuvio.app.core.diagnostics.Observability.touchDispatch(queueMs, System.nanoTime() - started)
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         com.nuvio.app.features.cloudstream.CloudStreamPlatformRuntime.initialize(this)

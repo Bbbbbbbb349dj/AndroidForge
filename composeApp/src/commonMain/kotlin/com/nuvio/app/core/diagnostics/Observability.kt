@@ -28,6 +28,8 @@ internal expect object Observability {
     val mode: StateFlow<RecordingMode>
     val sessionActive: StateFlow<Boolean>
     val liveSample: StateFlow<DiagnosticLiveSample?>
+    val overlayEnabled: StateFlow<Boolean>
+    fun setOverlayEnabled(enabled: Boolean)
     fun setMode(mode: RecordingMode)
     fun startSession()
     fun stopSession()

@@ -642,6 +642,8 @@ private class VlcPlaybackSession(
                 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
             if (closed || subtitleUri != url) return@launch
+            Observability.event("subtitles", "vlc-sidecar-parse", if (timeline.isEmpty() && !nativeAttached) "WARN" else "DEBUG",
+                mapOf("cueCount" to timeline.size.toLong(), "nativeAttached" to if (nativeAttached) 1L else 0L))
             if (timeline.isEmpty()) {
                 if (!nativeAttached) {
                     subtitleUri = previousUri

@@ -42,6 +42,20 @@ internal actual object Observability {
     actual val sessionActive: StateFlow<Boolean> = active
     private val sample = MutableStateFlow<DiagnosticLiveSample?>(null)
     actual val liveSample: StateFlow<DiagnosticLiveSample?> = sample
+    private val showOverlay = MutableStateFlow(false)
+    actual val overlayEnabled: StateFlow<Boolean> = showOverlay
+    private val overlayViews = mutableMapOf<Activity, android.widget.TextView>()
+    private val resumedActivities = mutableSetOf<Activity>()
+    private val touchCount = AtomicLong()
+    private val touchDispatchNs = AtomicLong()
+    private val touchQueueDelayMs = AtomicLong()
+    private val maxTouchDispatchNs = AtomicLong()
+    private val frameGpuNs = AtomicLong()
+    private val gpuFrameCount = AtomicLong()
+    private val tracing = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val traceLock = Any()
+    @Volatile private var traceGeneration = 0L
+    private var traceTask: java.util.concurrent.ScheduledFuture<*>? = null
     @Volatile private var refreshRate = 0f
     @Volatile private var session = UUID.randomUUID().toString()
     private val sequence = AtomicLong()
@@ -89,6 +103,10 @@ internal actual object Observability {
                             val deadline = if (Build.VERSION.SDK_INT >= 31) metrics.getMetric(FrameMetrics.DEADLINE) else budget
                             if (ns > (if (deadline > 0) deadline else budget)) jank.incrementAndGet()
                             if (ns >= 700_000_000) frozen.incrementAndGet()
+                            if (Build.VERSION.SDK_INT >= 31) {
+                                val gpu = metrics.getMetric(FrameMetrics.GPU_DURATION)
+                                if (gpu >= 0) { frameGpuNs.addAndGet(gpu); gpuFrameCount.incrementAndGet() }
+                            }
                         }
                         missedFrameCallbacks.addAndGet(missed.toLong())
                     }
@@ -101,14 +119,28 @@ internal actual object Observability {
             }
             override fun onActivityStarted(a: Activity) { foreground.incrementAndGet(); lastHeartbeat.set(SystemClock.elapsedRealtime()) }
             override fun onActivityResumed(a: Activity) {
+                resumedActivities.add(a)
+                if (showOverlay.value) attachOverlay(a)
                 event("lifecycle", "activity-resumed", code = a.javaClass.simpleName)
                 if (firstResume) { firstResume = false; event("performance", "first-activity-resume", metrics = mapOf("elapsedMs" to SystemClock.elapsedRealtime() - launchAt)) }
             }
-            override fun onActivityPaused(a: Activity) { event("lifecycle", "activity-paused", code = a.javaClass.simpleName) }
+            override fun onActivityPaused(a: Activity) {
+                resumedActivities.remove(a); detachOverlay(a)
+                event("lifecycle", "activity-paused", code = a.javaClass.simpleName)
+            }
             override fun onActivityStopped(a: Activity) { foreground.decrementAndGet() }
             override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
             override fun onActivityDestroyed(a: Activity) {
+                resumedActivities.remove(a); detachOverlay(a)
                 if (Build.VERSION.SDK_INT >= 24) listeners.remove(a)?.let { runCatching { a.window.removeOnFrameMetricsAvailableListener(it) } }
+                if (recording.value == RecordingMode.DeepProfiling) {
+                    val weak = java.lang.ref.WeakReference(a)
+                    val name = a.javaClass.simpleName
+                    scheduler.schedule({
+                        event("memory", "destroyed-activity-reachability", "DEBUG",
+                            mapOf("stillReachable" to if (weak.get() != null) 1L else 0L), name)
+                    }, 30, TimeUnit.SECONDS)
+                }
             }
         })
         main.post(object : Runnable {
@@ -120,6 +152,82 @@ internal actual object Observability {
         scheduler.scheduleWithFixedDelay({ runCatching { monitor(app) } }, 2, 2, TimeUnit.SECONDS)
         event("lifecycle", "process-start")
         enqueue { recordExits(app) }
+    }
+
+    actual fun setOverlayEnabled(enabled: Boolean) {
+        showOverlay.value = enabled
+        if (context == null) return
+        Handler(Looper.getMainLooper()).post {
+            if (enabled) resumedActivities.toList().forEach(::attachOverlay)
+            else overlayViews.keys.toList().forEach(::detachOverlay)
+        }
+    }
+
+    private fun attachOverlay(activity: Activity) {
+        if (overlayViews.containsKey(activity)) return
+        val root = activity.window.decorView as? android.widget.FrameLayout ?: return
+        val view = android.widget.TextView(activity).apply {
+            setTextColor(android.graphics.Color.WHITE); setBackgroundColor(0xd9101612.toInt())
+            textSize = 11f; setPadding(12, 8, 12, 8); isClickable = false; isFocusable = false
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            text = "Nuvio diagnostics: collecting"
+        }
+        val params = android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.END)
+        params.topMargin = (48 * activity.resources.displayMetrics.density).toInt()
+        params.marginEnd = (8 * activity.resources.displayMetrics.density).toInt()
+        root.addView(view, params)
+        overlayViews[activity] = view
+    }
+
+    private fun detachOverlay(activity: Activity) {
+        overlayViews.remove(activity)?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+    }
+
+    fun touchDispatch(queueMs: Long, durationNs: Long) {
+        if (context == null || (!active.value && recording.value == RecordingMode.Standard)) return
+        touchCount.incrementAndGet(); touchQueueDelayMs.addAndGet(queueMs.coerceAtLeast(0))
+        touchDispatchNs.addAndGet(durationNs.coerceAtLeast(0))
+        maxTouchDispatchNs.accumulateAndGet(durationNs) { old, new -> maxOf(old, new) }
+    }
+
+    // Sampling is opt-in and bounded. Only method/class/line and anonymous thread IDs
+    // are captured; native VM trace files can expose arbitrary thread names.
+    private fun startCpuTrace() = synchronized(traceLock) {
+        if (tracing.get()) return@synchronized
+        runCatching {
+            val output = File(directory(), "cpu-stack-samples.txt")
+            output.writeText("Nuvio Java stack samples; wall-clock sampling, not CPU time\n")
+            tracing.set(true); traceGeneration++
+            val generation = traceGeneration
+            val start = SystemClock.elapsedRealtime()
+            traceTask = scheduler.scheduleWithFixedDelay({
+                synchronized(traceLock) {
+                    if (tracing.get() && traceGeneration == generation) {
+                        runCatching {
+                            if (SystemClock.elapsedRealtime() - start >= 30_000 || output.length() >= 2L * 1024 * 1024) {
+                                stopCpuTrace()
+                            } else {
+                                val record = buildString {
+                                    appendLine("elapsedMs=${SystemClock.elapsedRealtime() - start}")
+                                    Thread.getAllStackTraces().entries.take(48).forEach { (thread, stack) ->
+                                        appendLine("threadId=${thread.id} state=${thread.state.name}")
+                                        stack.take(24).forEach { appendLine("${it.className}.${it.methodName}:${it.lineNumber}") }
+                                    }
+                                }
+                                if (output.length() + record.toByteArray().size <= 2L * 1024 * 1024) output.appendText(record) else stopCpuTrace()
+                            }
+                        }.onFailure { stopCpuTrace(); writeFailures.incrementAndGet() }
+                    }
+                }
+            }, 0, 500, TimeUnit.MILLISECONDS)
+            event("performance", "java-stack-sampling-start")
+        }.onFailure { tracing.set(false); event("performance", "java-stack-sampling-unavailable", "WARN", code = it.javaClass.simpleName) }
+    }
+
+    private fun stopCpuTrace() = synchronized(traceLock) {
+        if (!tracing.getAndSet(false)) return@synchronized
+        traceTask?.cancel(false); traceTask = null
+        event("performance", "java-stack-sampling-stop")
     }
 
     private fun directory(): File = File(requireNotNull(context).noBackupFilesDir, "diagnostics-v1").apply { mkdirs() }
@@ -155,6 +263,7 @@ internal actual object Observability {
 
     actual fun setMode(mode: RecordingMode) {
         recording.value = mode
+        if (mode != RecordingMode.DeepProfiling) scheduler.execute { stopCpuTrace() }
         event("diagnostics", "mode-changed", code = mode.name)
     }
     actual fun startSession() {
@@ -162,23 +271,28 @@ internal actual object Observability {
         session = UUID.randomUUID().toString()
         active.value = true
         event("diagnostics", "session-start")
+        if (recording.value == RecordingMode.DeepProfiling) scheduler.execute { if (active.value && recording.value == RecordingMode.DeepProfiling) startCpuTrace() }
     }
     actual fun stopSession() {
         if (!active.value) return
         event("diagnostics", "session-stop")
         active.value = false
+        scheduler.execute { stopCpuTrace() }
     }
     actual fun markIssue() { incident("manual-marker") }
 
     private fun incident(reason: String) {
         event("incidents", reason, "WARN")
         val main = Looper.getMainLooper().thread.stackTrace.take(80)
+        val deep = recording.value == RecordingMode.DeepProfiling
         enqueue {
+            val threads = if (deep) runCatching { Thread.getAllStackTraces().entries.take(64).map { it.key.id to it.value.take(40) } }.getOrDefault(emptyList()) else emptyList()
             val dir = directory()
             val target = File(dir, "incident-latest.txt")
             // Class/method/file/line only, not exception messages or arbitrary thread names.
             target.writeText("reason=$reason\nsession=$session\nelapsedMs=${SystemClock.elapsedRealtime()}\n" +
-                main.joinToString("\n") { "${it.className}.${it.methodName}:${it.lineNumber}" })
+                main.joinToString("\n") { "${it.className}.${it.methodName}:${it.lineNumber}" } +
+                threads.joinToString("\n") { (id, stack) -> "\nthreadId=$id\n" + stack.joinToString("\n") { "${it.className}.${it.methodName}:${it.lineNumber}" } })
             // Preserve the recent disk ring even if subsequent requests rotate it.
             for (i in 0 until LOG_COUNT) {
                 val dst = File(dir, "incident-events-$i.jsonl")
@@ -231,10 +345,19 @@ internal actual object Observability {
             "frames" to n, "jankyFrames" to jank.getAndSet(0), "frozenFrames" to frozen.getAndSet(0),
             "totalFrameNs" to totalFrameNs.getAndSet(0), "missedCallbacks" to missedFrameCallbacks.getAndSet(0),
             "mainHeartbeatAgeMs" to delay)
+        metrics["touchDispatchEvents"] = touchCount.getAndSet(0)
+        metrics["touchDispatchTotalNs"] = touchDispatchNs.getAndSet(0)
+        metrics["touchQueueDelayTotalMs"] = touchQueueDelayMs.getAndSet(0)
+        metrics["touchDispatchMaxNs"] = maxTouchDispatchNs.getAndSet(0)
+        metrics["gpuFrames"] = gpuFrameCount.getAndSet(0)
+        metrics["gpuTotalNs"] = frameGpuNs.getAndSet(0)
         if (sampledAt != 0L) { metrics["intervalMs"] = elapsed; metrics["processCpuMs"] = cpuDelta }
         cpuMs = cpu; sampledAt = now
         if (recording.value != RecordingMode.Standard || active.value) {
             metrics["pssKb"] = Debug.getPss()
+            Debug.getRuntimeStat("art.gc.gc-count")?.toLongOrNull()?.let { metrics["gcCount"] = it }
+            Debug.getRuntimeStat("art.gc.gc-time")?.toLongOrNull()?.let { metrics["gcTimeMs"] = it }
+            Debug.getRuntimeStat("art.gc.bytes-allocated")?.toLongOrNull()?.let { metrics["allocatedBytes"] = it }
             if (Build.VERSION.SDK_INT >= 29) metrics["thermalStatus"] = app.getSystemService(PowerManager::class.java).currentThermalStatus.toLong()
         }
         sample.value = DiagnosticLiveSample(
@@ -244,6 +367,14 @@ internal actual object Observability {
             heapMb = metrics.getValue("heapUsedBytes") / 1_048_576, pssMb = metrics["pssKb"]?.div(1024),
             heartbeatAgeMs = delay,
         )
+        if (showOverlay.value) {
+            val value = sample.value
+            Handler(Looper.getMainLooper()).post {
+                overlayViews.values.forEach { view ->
+                    view.text = "Nuvio QA · ${value?.frames ?: 0} frames/sample\nJank ${value?.jankyFrames ?: 0}  Frozen ${value?.frozenFrames ?: 0}\nHeap ${value?.heapMb ?: 0} MB  PSS ${value?.pssMb ?: "-"} MB"
+                }
+            }
+        }
         event("performance", "sample", metrics = metrics)
     }
 
@@ -366,6 +497,7 @@ internal actual object Observability {
         val app = context ?: return false
         val file = withContext(Dispatchers.IO) {
             runCatching {
+                stopCpuTrace()
                 writer.submit(Callable {
                     val dir = directory()
                     val outputDir = File(app.cacheDir, "diagnostic-exports").apply { mkdirs() }
@@ -375,7 +507,7 @@ internal actual object Observability {
                             fun addText(name: String, contents: String) {
                                 zip.putNextEntry(ZipEntry(name)); zip.write(contents.toByteArray()); zip.closeEntry()
                             }
-                            val files = dir.listFiles().orEmpty().filter { it.isFile && (it.name.matches(Regex("(?:incident-)?events-[0-3]\\.jsonl")) || it.name in setOf("incident-latest.txt", "crash-latest.txt", "process-exits.json", "self-checks.json")) }
+                            val files = dir.listFiles().orEmpty().filter { it.isFile && (it.name.matches(Regex("(?:incident-)?events-[0-3]\\.jsonl")) || it.name in setOf("incident-latest.txt", "crash-latest.txt", "process-exits.json", "self-checks.json") || (it.name == "cpu-stack-samples.txt" && !tracing.get() && it.length() in 1L..(2L * 1024 * 1024))) }
                             val sections = linkedMapOf<String, StringBuilder>()
                             var invalidRecords = 0
                             files.filter { it.name.matches(Regex("events-[0-3]\\.jsonl")) }
@@ -389,6 +521,8 @@ internal actual object Observability {
                                             "media3", "vlc", "playback", "playback-quality", "subtitles" -> "playback/events.jsonl"
                                             "downloads", "local-metadata" -> "downloads/events.jsonl"
                                             "cache", "metadata" -> "metadata/events.jsonl"
+                                            "database" -> "database/events.jsonl"
+                                            "memory" -> "performance/memory.jsonl"
                                             "lifecycle", "navigation", "incidents", "diagnostics", "app-log" -> "logs/application.jsonl"
                                             else -> null
                                         }
@@ -412,7 +546,7 @@ internal actual object Observability {
                                     listOf("incident-latest.txt", "crash-latest.txt", "process-exits.json", "self-checks.json").filter { name -> files.none { it.name == name } }.forEach { add(JsonPrimitive(it)) }
                                 }
                                 putJsonArray("unavailable") {
-                                    listOf("system-wide logcat", "Perfetto system trace", "raw ANR/native tombstones", "GPU timing and complete device-wide FPS", "third-party private HTTP clients", "full end-to-end QA", "database query tracing", "native VLC decoder identity", "full subtitle rendering geometry", "per-title/filename diagnostic identity", "touch-to-render latency", "Compose recomposition counters", "floating live overlay", "CPU sampling profiler", "all-thread traces", "historical incident data already rotated").forEach { add(JsonPrimitive(it)) }
+                                    listOf("system-wide logcat", "Perfetto system trace", "raw ANR/native tombstones", "device-wide FPS and GPU metrics where unsupported", "third-party private HTTP clients", "full end-to-end QA", "database tracing beyond download SQLite store", "native VLC decoder identity", "full subtitle rendering geometry", "per-title/filename diagnostic identity", "touch-to-render latency (dispatch measured separately)", "Compose recomposition counters", "system CPU/native sampling (bounded Java wall-clock stacks available)", "historical incident data already rotated").forEach { add(JsonPrimitive(it)) }
                                 }
                                 put("privacy", "Only structured counters, operation codes and stack frames; no HTTP URLs, headers or bodies.")
                             }.toString())

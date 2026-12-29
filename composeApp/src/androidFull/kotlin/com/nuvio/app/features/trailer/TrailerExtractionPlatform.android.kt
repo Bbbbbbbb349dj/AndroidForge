@@ -25,7 +25,7 @@ internal object TrailerExtractionPlatform {
             "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
     )
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("trailer"))
         .dns(IPv4FirstDns())
         .callTimeout(TRAILER_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .connectTimeout(TRAILER_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -35,7 +35,7 @@ internal object TrailerExtractionPlatform {
         .followSslRedirects(true)
         .build()
 
-    private val probeClient = OkHttpClient.Builder()
+    private val probeClient = OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("trailer"))
         .dns(IPv4FirstDns())
         .callTimeout(PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .connectTimeout(PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
