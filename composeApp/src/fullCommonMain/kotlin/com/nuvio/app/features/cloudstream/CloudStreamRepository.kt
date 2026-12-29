@@ -135,6 +135,7 @@ actual object CloudStreamRepository {
     }
 
     actual fun clearLocalState(): Unit = synchronized(initializationLock) {
+        CloudStreamSearchRouteIndex.clear()
         installGeneration.update { it + 1 }
         cancelInstalls()
         refreshJobs.values.forEach { it.cancel() }
@@ -556,6 +557,10 @@ actual object CloudStreamRepository {
             if (revisionKey != registryKey()) unavailable<List<Pair<String, List<CloudStreamSearchItem>>>>(providerId, "registry-changed") else result
         }
             .onSuccess { sections ->
+                if (revisionKey == registryKey()) {
+                    val canonical = state.canonicalProviderId(providerId)
+                    sections.forEach { (section, items) -> CloudStreamSearchRouteIndex.remember(canonical, section, items) }
+                }
                 RuntimeDiagnostics.recordLog(
                     "cs-mainpage-success id=$providerId sections=${sections.size} items=${sections.sumOf { it.second.size }}",
                 )
@@ -599,7 +604,10 @@ actual object CloudStreamRepository {
                             RuntimeDiagnostics.recordLog("cs-search-provider-timeout id=$id timeoutMs=$PROVIDER_SEARCH_TIMEOUT_MS")
                         }
                         providerResult
-                            .onSuccess { items -> RuntimeDiagnostics.recordLog("cs-search-provider-success id=$id count=${items.size}") }
+                            .onSuccess { items ->
+                                if (revisionKey == registryKey()) CloudStreamSearchRouteIndex.remember(id, query, items)
+                                RuntimeDiagnostics.recordLog("cs-search-provider-success id=$id count=${items.size}")
+                            }
                             .onFailure { error -> RuntimeDiagnostics.recordLog("cs-search-provider-failure id=$id error=${error.message?.take(160)}") }
                     }
                 }
@@ -656,8 +664,8 @@ actual object CloudStreamRepository {
                     revision != _uiState.value.registryRevision
                 ) return@onSuccess
                 // Retain the original catalogue URL, never the extracted playback payload.
-                CloudStreamSearchRouteIndex.remember(providerId, item.name, listOf(
-                    CloudStreamSearchItem(providerId, data, item.name, item.type, year = item.year)
+                CloudStreamSearchRouteIndex.remember(state.canonicalProviderId(providerId), item.name, listOf(
+                    CloudStreamSearchItem(state.canonicalProviderId(providerId), data, item.name, item.type, year = item.year)
                 ))
                 loadResultCacheMutex.withLock {
                     val entry = CachedCloudStreamLoadItem(
@@ -1099,14 +1107,22 @@ actual object CloudStreamRepository {
             val adapter = CloudStreamProviderRegistry.find(resolvedId)
             // Existing adapter bookmarks still carry plain data. New Android searches
             // and encoded native routes execute the installed extension directly.
-            val legacy = adapter != null && route != null && !route.startsWith("nuvio-cs-api:")
-            val provider = (if (legacy) adapter else CloudStreamPlatformRuntime.provider(plugin) ?: adapter)
-                ?: throw CloudStreamProviderUnavailable("provider-adapter-missing")
+            val nativeRoute = route?.startsWith("nuvio-cs-api:") == true ||
+                route?.let { decodeLanguageVariants(it) }?.any { (_, data) -> data.startsWith("nuvio-cs-api:") } == true
+            val legacy = adapter != null && route != null && !nativeRoute
+            val native = if (!legacy) CloudStreamPlatformRuntime.provider(plugin) else null
+            val provider = if (legacy) adapter else native ?: adapter.takeUnless { nativeRoute }
+            if (provider == null) throw CloudStreamProviderUnavailable(
+                if (plugin.compatibility.runtimeKind == CloudStreamRuntimeKind.AndroidDex) "native-no-runnable-mainapi"
+                else "provider-adapter-missing")
             if (revisionKey != registryKey()) throw CloudStreamProviderUnavailable("registry-changed")
-            provider.block()
+            provider.block().also {
+                if (revisionKey != registryKey()) throw CloudStreamProviderUnavailable("registry-changed")
+            }
         }
             .onSuccess { Observability.event("cloudstream", "provider-complete", "DEBUG", mapOf("durationMs" to currentEpochMillis() - started)) }
             .onFailure {
+                if (it is Error && (it::class.simpleName == "OutOfMemoryError" || it::class.simpleName == "ThreadDeath")) throw it
                 if (it is CancellationException) {
                     currentCoroutineContext().ensureActive()
                 }

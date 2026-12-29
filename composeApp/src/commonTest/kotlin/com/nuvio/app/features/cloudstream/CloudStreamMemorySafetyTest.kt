@@ -6,6 +6,30 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 class CloudStreamMemorySafetyTest {
+    @Test fun subtitleDuplicatesAndPreferredLanguageAreHandledWithinCapacity() {
+        val accumulator = CloudStreamSubtitleAccumulator(listOf("en"), capacity = 4, perLanguageLimit = 2)
+        assertEquals(true, accumulator.offer(CloudStreamSubtitle("https://captions.example/a", "French", "French")))
+        assertEquals(false, accumulator.offer(CloudStreamSubtitle("https://captions.example/a", "fr", "Français")))
+        assertEquals(1L, accumulator.duplicates)
+        assertEquals(true, accumulator.offer(CloudStreamSubtitle("https://captions.example/b", "fr")))
+        assertEquals(true, accumulator.offer(CloudStreamSubtitle("https://captions.example/c", "es")))
+        assertEquals(true, accumulator.offer(CloudStreamSubtitle("https://captions.example/d", "de")))
+        assertEquals(true, accumulator.offer(CloudStreamSubtitle("https://captions.example/e", "English")))
+        assertEquals(4, accumulator.size)
+        assertEquals(1L, accumulator.replaced)
+        assertEquals(setOf("en", "fr", "es", "de"), accumulator.snapshot().map { it.language }.toSet())
+        assertSame(accumulator.snapshot(), accumulator.snapshot())
+    }
+
+    @Test fun subtitleDeduplicationPreservesDistinctCredentials() {
+        val accumulator = CloudStreamSubtitleAccumulator(emptyList())
+        val subtitle = CloudStreamSubtitle("https://captions.example/a", "en", headers = mapOf("Cookie" to "one"))
+        assertEquals(true, accumulator.offer(subtitle))
+        assertEquals(false, accumulator.offer(subtitle.copy(headers = mapOf("cookie" to "one"))))
+        assertEquals(true, accumulator.offer(subtitle.copy(headers = mapOf("Cookie" to "two"))))
+        assertEquals(2, accumulator.size)
+    }
+
     @Test fun sharedAbsoluteSubtitleListIsConvertedOncePerSnapshot() {
         val subtitles = listOf(CloudStreamSubtitle("https://captions.example/en.vtt", "English"))
         val sources = List(269) { index ->

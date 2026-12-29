@@ -50,6 +50,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.DeviceLanguagePreferences
+import com.nuvio.app.features.player.resolvePreferredSubtitleLanguageTargets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -160,7 +164,23 @@ internal actual object CloudStreamPlatformRuntime {
                     }
                 }
             }
-            loadedPlugin.provider
+            fun currentProvider(): CloudStreamProvider? {
+                return synchronized(loadedLock) {
+                    if (loaded[plugin.metadata.id.value] !== loadedPlugin)
+                        throw CloudStreamProviderUnavailable("registry-changed")
+                    loadedPlugin.provider
+                }
+            }
+            currentProvider()?.let { return@withContext it }
+            // Async registration is legitimate for native plugins; give an empty
+            // registration a brief bounded window without retaining the load mutex.
+            repeat(4) {
+                delay(250L)
+                currentProvider()?.let { return@withContext it }
+            }
+            Observability.event("cloudstream", "native-no-mainapi", "INFO",
+                mapOf("pluginFingerprint" to plugin.metadata.id.value.hashCode().toLong()))
+            null
         }
     }
 
@@ -492,7 +512,6 @@ internal actual object CloudStreamPlatformRuntime {
             RuntimeDiagnostics.recordLog(
                 "CloudStream plugin-load-success id=" + item.metadata.id.value + " providers=" + providers.size,
             )
-            if (!settingsOnly) providers.forEach(MainAPI::init)
             val registeredExtractors = extractorApis
                 .filter { it.sourcePlugin == file.absolutePath }
                 .distinct()
@@ -515,7 +534,9 @@ internal actual object CloudStreamPlatformRuntime {
                 instance = instance,
                 providers = providers,
                 extractors = registeredExtractors,
-            )
+            ).also { plugin ->
+                if (!settingsOnly) plugin.provider
+            }
         } catch (error: Throwable) {
             Observability.event("cloudstream", "plugin-initialization-failure", "ERROR", code = error.javaClass.simpleName)
             RuntimeDiagnostics.recordLog(
@@ -708,7 +729,8 @@ internal actual object CloudStreamPlatformRuntime {
         val providers: List<MainAPI>,
         val extractors: List<com.lagradost.cloudstream3.utils.ExtractorApi>,
     ) {
-        private val initializedProviders = providers.toMutableSet()
+        private val initializedProviders = mutableSetOf<MainAPI>()
+        private val initFailures = mutableMapOf<MainAPI, Long>()
         private var adapterProviders: List<MainAPI> = emptyList()
         private var adapter: CloudStreamProvider? = null
 
@@ -717,8 +739,27 @@ internal actual object CloudStreamPlatformRuntime {
         val provider: CloudStreamProvider?
             @Synchronized get() {
                 if (settingsOnly) return null
-                val current = APIHolder.allProviders.filter { it.sourcePlugin == path }.distinct()
-                current.forEach { api -> if (initializedProviders.add(api)) api.init() }
+                val registered = APIHolder.allProviders.filter { it.sourcePlugin == path }.distinct()
+                val now = android.os.SystemClock.elapsedRealtime()
+                initializedProviders.retainAll(registered.toSet())
+                initFailures.keys.retainAll(registered.toSet())
+                registered.forEach { api ->
+                    if (api !in initializedProviders && (initFailures[api]?.let { now - it >= 30_000L } != false)) {
+                        try {
+                            api.init()
+                            initializedProviders.add(api)
+                            initFailures.remove(api)
+                        } catch (error: Throwable) {
+                            if (error is VirtualMachineError || error is ThreadDeath ||
+                                error is kotlinx.coroutines.CancellationException) throw error
+                            initFailures[api] = now
+                            Observability.event("cloudstream", "native-api-init-failed", "WARN",
+                                mapOf("pluginFingerprint" to id.hashCode().toLong(),
+                                    "apiFingerprint" to api.javaClass.name.hashCode().toLong()), error.javaClass.simpleName)
+                        }
+                    }
+                }
+                val current = registered.filter { it in initializedProviders }
                 if (current != adapterProviders) {
                     adapterProviders = current
                     adapter = current.takeIf { it.isNotEmpty() }?.let { AndroidDexCloudStreamProvider(id, it) }
@@ -819,11 +860,14 @@ private class AndroidDexCloudStreamProvider(
                                     val title = if (apiPlans.size > 1) "${api.name} · ${section.name}" else section.name
                                     val items = section.list.map { it.toNuvioSearchItem(api) }
                                     if (items.isNotEmpty()) {
-                                        CloudStreamSearchRouteIndex.remember(id, section.name, items)
                                         apiSections += title to items
                                     }
                                 }
                             }.onFailure { error ->
+                                currentCoroutineContext().ensureActive()
+                                if (error is VirtualMachineError || error is ThreadDeath) throw error
+                                Observability.event("cloudstream", "native-mainpage-failed", "WARN",
+                                    mapOf("pluginFingerprint" to id.hashCode().toLong(), "apiFingerprint" to api.javaClass.name.hashCode().toLong()), error.javaClass.simpleName)
                                 synchronized(orderedBuckets) { lastError = error }
                                 log.w(error) { "CloudStream main page failed api=${api.name} section=${data.name}" }
                             }
@@ -885,9 +929,12 @@ private class AndroidDexCloudStreamProvider(
                                     "sample=${items.take(3).joinToString { it.name }}"
                             }
                             val mappedItems = items.map { it.toNuvioSearchItem(api) }
-                            CloudStreamSearchRouteIndex.remember(id, effectiveQuery, mappedItems)
                             orderedResults[index] = mappedItems
                         }.onFailure { error ->
+                            currentCoroutineContext().ensureActive()
+                            if (error is VirtualMachineError || error is ThreadDeath) throw error
+                            Observability.event("cloudstream", "native-search-failed", "WARN",
+                                mapOf("pluginFingerprint" to id.hashCode().toLong(), "apiFingerprint" to api.javaClass.name.hashCode().toLong()), error.javaClass.simpleName)
                             synchronized(orderedResults) { lastError = error }
                             log.w(error) { "CloudStream search failed api=${api.name}" }
                         }
@@ -915,6 +962,10 @@ private class AndroidDexCloudStreamProvider(
                     api.load(url)
                 }?.toNuvioLoadItem(api)
             }.onFailure { error ->
+                currentCoroutineContext().ensureActive()
+                if (error is VirtualMachineError || error is ThreadDeath) throw error
+                Observability.event("cloudstream", "native-external-id-failed", "WARN",
+                    mapOf("pluginFingerprint" to id.hashCode().toLong(), "apiFingerprint" to api.javaClass.name.hashCode().toLong()), error.javaClass.simpleName)
                 log.w(error) { "CloudStream external-id load failed api=${api.name} id=$externalId" }
             }.getOrNull()
         }
@@ -927,23 +978,37 @@ private class AndroidDexCloudStreamProvider(
         RuntimeDiagnostics.recordLog(
             "cs-load-timeout-config provider=${api.name} hintMs=${api.loadTimeoutMs} effectiveMs=$effectiveTimeoutMs",
         )
-        val trimmedRouteData = route.data.trimStart()
-        val fixedRouteData = if (trimmedRouteData.startsWith("{") || trimmedRouteData.startsWith("[")) {
-            route.data
-        } else {
-            api.fixUrl(route.data)
+        val raw = route.data
+        val fixed = if (raw.startsWith("/") || (raw.contains('/') &&
+            !raw.contains("://") && !raw.trimStart().startsWith("{") && !raw.trimStart().startsWith("["))) {
+            api.fixUrl(raw)
+        } else raw
+        val response = try {
+            withTimeout(effectiveTimeoutMs) {
+                var primaryFailure: Throwable? = null
+                val primary = try {
+                    api.load(raw)
+                } catch (error: Throwable) {
+                    if (error is kotlinx.coroutines.CancellationException || error is VirtualMachineError ||
+                        error is ThreadDeath || fixed == raw) throw error
+                    primaryFailure = error
+                    null
+                }
+                primary ?: if (fixed != raw) {
+                    Observability.event("cloudstream", "detail-relative-route-fallback", "DEBUG",
+                        mapOf("pluginFingerprint" to id.hashCode().toLong()), primaryFailure?.javaClass?.simpleName)
+                    api.load(fixed) ?: primaryFailure?.let { throw it }
+                } else null
+            } ?: error("CloudStream provider returned no details")
+        } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
+            if (error is VirtualMachineError || error is ThreadDeath) throw error
+            Observability.event("cloudstream", "native-detail-failed", "WARN",
+                mapOf("pluginFingerprint" to id.hashCode().toLong(), "apiFingerprint" to api.javaClass.name.hashCode().toLong(),
+                    "routeLength" to raw.length.toLong()), error.javaClass.simpleName)
+            throw error
         }
-        val response = withTimeout(effectiveTimeoutMs) {
-            val primary = try {
-                api.load(fixedRouteData)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (err: Throwable) {
-                if (fixedRouteData == route.data) throw err
-                null
-            }
-            primary ?: if (fixedRouteData != route.data) api.load(route.data) else null
-        } ?: error("CloudStream provider returned no details")
+        currentCoroutineContext().ensureActive()
         response.toNuvioLoadItem(api)
     }
 
@@ -982,41 +1047,40 @@ private class AndroidDexCloudStreamProvider(
         val api = findProvider(route.providerClassName)
         val callbackLock = Any()
         val routeJob = currentCoroutineContext()[Job]
-        val subtitles = linkedSetOf<CloudStreamSubtitle>()
-        val links = linkedMapOf<List<Any?>, ExtractorLink>()
+        val settings = PlayerSettingsRepository.uiState.value
+        val subtitles = CloudStreamSubtitleAccumulator(resolvePreferredSubtitleLanguageTargets(
+            settings.preferredSubtitleLanguage, settings.secondaryPreferredSubtitleLanguage,
+            DeviceLanguagePreferences.preferredLanguageCodes(),
+        ))
+        val links = linkedMapOf<List<Any?>, CloudStreamPlaybackSource>()
         var lastPublishedAt = Long.MIN_VALUE
         var rejectedLinks = 0L
-        var rejectedSubtitles = 0L
         var acceptingCallbacks = true
         var failure: Throwable? = null
 
         // Call only under callbackLock, so an older snapshot can never replace a
         // newer one when several extractor coroutines finish at the same time.
+        fun sourceFromLink(link: ExtractorLink): CloudStreamPlaybackSource {
+            val parsed = parseCloudStreamPlaybackUrl(link.url)
+            val headers = cloudStreamRequestHeaders(parsed.headers, link.headers, link.referer)
+            val mediaHeaders = if (headers.keys.any { it.equals("User-Agent", true) }) headers
+                else headers + ("User-Agent" to USER_AGENT)
+            return CloudStreamPlaybackSource(
+                name = link.name.ifBlank { link.source },
+                url = link.url,
+                quality = link.quality.takeIf { it > 0 },
+                referer = link.referer.takeIf(String::isNotBlank),
+                headers = mediaHeaders,
+                isHls = link.type == ExtractorLinkType.M3U8,
+                isDash = link.type == ExtractorLinkType.DASH,
+                needsProviderTransport = CloudStreamExtractedLinkStore.requiresProviderTransport(
+                    providers.firstOrNull { it.name == link.source } ?: api),
+            )
+        }
+
         fun snapshotSources(): List<CloudStreamPlaybackSource> {
-            val subSnap = subtitles.toList()
-            return links.values.map { link ->
-                val parsed = parseCloudStreamPlaybackUrl(link.url)
-                val headers = cloudStreamRequestHeaders(parsed.headers, link.headers, link.referer)
-                // CS3IPlayer defaults to the runtime's USER_AGENT, not Nuvio's
-                // unrelated mobile browser UA; explicit extension headers win.
-                val mediaHeaders = if (headers.keys.any { it.equals("User-Agent", true) }) {
-                    headers
-                } else {
-                    headers + ("User-Agent" to USER_AGENT)
-                }
-                CloudStreamPlaybackSource(
-                    name = link.name.ifBlank { link.source },
-                    url = link.url,
-                    quality = link.quality.takeIf { it > 0 },
-                    referer = link.referer.takeIf(String::isNotBlank),
-                    headers = mediaHeaders,
-                    subtitles = subSnap,
-                    isHls = link.type == ExtractorLinkType.M3U8,
-                    isDash = link.type == ExtractorLinkType.DASH,
-                    needsProviderTransport = CloudStreamExtractedLinkStore.requiresProviderTransport(
-                        providers.firstOrNull { it.name == link.source } ?: api),
-                )
-            }
+            val subSnap = subtitles.snapshot()
+            return links.values.map { source -> source.copy(subtitles = subSnap) }
         }
 
         fun publishPartial() {
@@ -1042,16 +1106,11 @@ private class AndroidDexCloudStreamProvider(
                                 if (acceptingCallbacks && routeJob?.isActive != false && subtitle.url.isNotBlank()) {
                                     val entry = CloudStreamSubtitle(
                                         url = subtitle.url,
-                                        language = subtitle.langTag ?: subtitle.lang,
+                                        language = subtitle.langTag?.takeUnless { it.isBlank() || it.equals("und", true) } ?: subtitle.lang,
                                         name = subtitle.lang,
                                         headers = subtitle.headers.orEmpty(),
                                     )
-                                    if (entry !in subtitles) {
-                                        if (subtitles.size < 128) {
-                                            subtitles.add(entry)
-                                            publishPartial()
-                                        } else rejectedSubtitles++
-                                    }
+                                    if (subtitles.offer(entry)) publishPartial()
                                 }
                             }
                         },
@@ -1063,7 +1122,7 @@ private class AndroidDexCloudStreamProvider(
                                     if (key !in links) {
                                         if (links.size < 512) {
                                             CloudStreamExtractedLinkStore.put(link, id, providers.firstOrNull { it.name == link.source } ?: api)
-                                            links[key] = link
+                                            links[key] = sourceFromLink(link)
                                             publishPartial()
                                         } else rejectedLinks++
                                     }
@@ -1085,10 +1144,15 @@ private class AndroidDexCloudStreamProvider(
             synchronized(callbackLock) { acceptingCallbacks = false }
         }
 
+        currentCoroutineContext().ensureActive()
         val finalSources = synchronized(callbackLock) { snapshotSources() }
-        if (rejectedLinks > 0 || rejectedSubtitles > 0) {
+        Observability.event("cloudstream", "extraction-subtitle-summary", "INFO",
+            mapOf("retained" to subtitles.size.toLong(), "duplicates" to subtitles.duplicates,
+                "replaced" to subtitles.replaced, "rejected" to subtitles.rejected,
+                "pluginFingerprint" to id.hashCode().toLong()))
+        if (rejectedLinks > 0 || subtitles.rejected > 0) {
             Observability.event("cloudstream", "extraction-capacity-reached", "WARN",
-                mapOf("linksRejected" to rejectedLinks, "subtitlesRejected" to rejectedSubtitles))
+                mapOf("linksRejected" to rejectedLinks, "subtitlesRejected" to subtitles.rejected))
         }
         if (finalSources.isNotEmpty()) CloudStreamLiveLinkHub.publish(id, data, finalSources, true)
         RuntimeDiagnostics.recordLog(
@@ -1107,8 +1171,11 @@ private class AndroidDexCloudStreamProvider(
 
     private fun findProvider(className: String): MainAPI =
         providers.firstOrNull { it.javaClass.name == className }
-            ?.also { api -> CloudStreamExtensionConfigStore.applyOverrideToApi(id, api) }
-            ?: error("CloudStream provider is no longer registered")
+            ?.let { registered ->
+                CloudStreamExtensionConfigStore.activeProviders(id, listOf(registered)).firstOrNull()
+                    ?: throw CloudStreamProviderUnavailable("provider-route-disabled")
+            }
+            ?: throw CloudStreamProviderUnavailable("provider-route-unregistered")
 
     private fun SearchResponse.toNuvioSearchItem(api: MainAPI): CloudStreamSearchItem =
         CloudStreamSearchItem(

@@ -35,27 +35,41 @@ fun buildDefaultClient(context: Context): OkHttpClient = buildDefaultClient(cont
 
 @Suppress("UNUSED_PARAMETER")
 fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClient {
-    // Match CloudStream's Android networking setup. Conscrypt is important for
-    // modern TLS interoperability on Android and is installed before OkHttp
-    // creates connections.
-    runCatching { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
+    return CloudStreamHttpClientPool.get(context)
+}
 
-    return OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("cloudstream"))
-        .dispatcher(okhttp3.Dispatcher().apply {
-            maxRequests = 12
-            maxRequestsPerHost = 4
-        })
-        .addInterceptor(CloudStreamHttpAdmission())
-        .addInterceptor(com.nuvio.app.core.network.MediaServerBackoffInterceptor())
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .cache(
-            Cache(
-                directory = File(context.cacheDir, "cloudstream_http_cache"),
-                maxSize = 50L * 1024L * 1024L,
-            ),
-        )
-        .build()
+private object CloudStreamHttpClientPool {
+    private var client: OkHttpClient? = null
+
+    @Synchronized fun get(context: Context): OkHttpClient {
+        client?.let { return it }
+        return create(context.applicationContext).also { client = it }
+    }
+
+    private fun create(context: Context): OkHttpClient {
+        // Match CloudStream's Android networking setup. Conscrypt is important for
+        // modern TLS interoperability on Android and is installed before OkHttp
+        // creates connections.
+        runCatching { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
+
+        return OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("cloudstream"))
+            .dispatcher(okhttp3.Dispatcher().apply {
+                maxRequests = 12
+                maxRequestsPerHost = 4
+            })
+            .addInterceptor(CloudStreamHttpAdmission())
+            .addInterceptor(com.nuvio.app.core.network.MediaServerBackoffInterceptor())
+            .retryOnConnectionFailure(true)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .cache(
+                Cache(
+                    directory = File(context.cacheDir, "cloudstream_http_cache"),
+                    maxSize = 50L * 1024L * 1024L,
+                ),
+            )
+            .build()
+    }
 }
 
 fun getHeaders(headers: Map<String, String>, cookie: Map<String, String>): Headers {
@@ -80,7 +94,8 @@ private class CloudStreamHttpAdmission : okhttp3.Interceptor {
     override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
         val host = chain.request().url.host
         val gate = synchronized(hosts) { hosts.getOrPut(host) { HostGate() }.also { it.callers++ } }
-        val deadline = android.os.SystemClock.elapsedRealtime() + 20_000L
+        val start = android.os.SystemClock.elapsedRealtime()
+        val deadline = start + 20_000L
         var acquiredHost = false
         var acquiredGlobal = false
         try {
@@ -88,13 +103,22 @@ private class CloudStreamHttpAdmission : okhttp3.Interceptor {
                 while (!chain.call().isCanceled() && android.os.SystemClock.elapsedRealtime() < deadline) {
                     if (semaphore.tryAcquire(100L, java.util.concurrent.TimeUnit.MILLISECONDS)) return
                 }
-                throw java.io.InterruptedIOException("CloudStream HTTP admission canceled or timed out")
+                if (chain.call().isCanceled()) throw java.io.InterruptedIOException("CloudStream HTTP admission canceled")
+                throw CloudStreamAdmissionTimeout()
             }
             acquire(gate.permits)
             acquiredHost = true
             acquire(global)
             acquiredGlobal = true
+            if (chain.call().isCanceled()) throw java.io.InterruptedIOException("CloudStream HTTP admission canceled")
+            val waited = android.os.SystemClock.elapsedRealtime() - start
+            if (waited >= 1000L) com.nuvio.app.core.diagnostics.Observability.event(
+                "network", "cloudstream-admission-wait", "INFO", mapOf("durationMs" to waited))
             return chain.proceed(chain.request())
+        } catch (timeout: CloudStreamAdmissionTimeout) {
+            com.nuvio.app.core.diagnostics.Observability.event("network", "cloudstream-admission-timeout", "WARN",
+                mapOf("durationMs" to (android.os.SystemClock.elapsedRealtime() - start)))
+            throw timeout
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             throw java.io.InterruptedIOException("CloudStream HTTP admission interrupted").apply { initCause(interrupted) }
@@ -108,3 +132,5 @@ private class CloudStreamHttpAdmission : okhttp3.Interceptor {
         }
     }
 }
+
+private class CloudStreamAdmissionTimeout : java.io.InterruptedIOException("CloudStream HTTP admission timed out")
