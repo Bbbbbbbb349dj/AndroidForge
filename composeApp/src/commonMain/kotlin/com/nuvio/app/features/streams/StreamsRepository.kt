@@ -652,7 +652,7 @@ object StreamsRepository {
                 val presented = presentStreamGroup(partialGroup)
                 _uiState.update { current ->
                     val target = current.groups.firstOrNull { it.addonId == presented.addonId }
-                    if (target != null && !target.isLoading) return@update current
+                    if (target == null || !target.isLoading || target.streams == presented.streams) return@update current
                     val updated = StreamAutoPlaySelector.orderAddonStreams(
                         groups = current.groups.map { g ->
                             if (g.addonId == presented.addonId) {
@@ -1135,3 +1135,4 @@ object StreamsRepository {
 }
 
 private const val SMART_AUTOPLAY_UNLIMITED_WAIT_MS = 60_000L
+

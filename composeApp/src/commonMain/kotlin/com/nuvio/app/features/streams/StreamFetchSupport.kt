@@ -9,6 +9,8 @@ import com.nuvio.app.features.cloudstream.CloudStreamLoadItem
 import com.nuvio.app.features.cloudstream.CloudStreamEpisode
 import com.nuvio.app.features.cloudstream.CloudStreamPluginItem
 import com.nuvio.app.features.cloudstream.CloudStreamRepository
+import com.nuvio.app.features.cloudstream.CloudStreamProviderUnavailable
+import com.nuvio.app.features.cloudstream.providerRejection
 import com.nuvio.app.features.cloudstream.CloudStreamSearchItem
 import com.nuvio.app.features.cloudstream.CloudStreamSearchRouteIndex
 import com.nuvio.app.features.cloudstream.CloudStreamTvType
@@ -46,9 +48,12 @@ private val cloudStreamFetchLog = Logger.withTag("CloudStreamFetch")
 private val cloudStreamProviderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 // Repository.load already provides a bounded expiring cache. Never keep a second
 // indefinite copy of search responses or provider-specific episode tokens.
-private suspend fun searchNativeProvider(providerId: String, query: String): List<CloudStreamSearchItem> =
-    CloudStreamRepository.search(query, providerId).firstOrNull()?.getOrThrow().orEmpty()
-        .distinctBy { it.data }
+private suspend fun searchNativeProvider(providerId: String, query: String): List<CloudStreamSearchItem> {
+    CloudStreamRepository.uiState.value.providerRejection(providerId)?.let { throw CloudStreamProviderUnavailable(it) }
+    val result = CloudStreamRepository.search(query, providerId).firstOrNull()
+    CloudStreamRepository.uiState.value.providerRejection(providerId)?.let { throw CloudStreamProviderUnavailable(it) }
+    return result?.getOrThrow().orEmpty().distinctBy { it.data }
+}
 
 internal data class InstalledStreamAddonTarget(
     val addonName: String,
@@ -112,9 +117,10 @@ internal fun cloudStreamProviderGroupsForRequest(
     request: CloudStreamSearchRequest?,
 ): List<CloudStreamProviderGroup> {
     CloudStreamRepository.initialize()
-    val plugins = CloudStreamRepository.uiState.value.plugins
+    val registry = CloudStreamRepository.uiState.value
+    val plugins = registry.plugins
     val groups = plugins
-        .filter(CloudStreamPluginItem::isRunnable)
+        .filter { registry.providerRejection(it.metadata.id.value) == null }
         // Package metadata is advisory. A single DEX may register several APIs.
         .filter { plugin -> normalizeCloudStreamNuvioType(type) in setOf("movie", "series") ||
             plugin.supportsCloudStreamRequest(type, request) }
@@ -146,7 +152,7 @@ private data class CachedHlsVariants(val items: List<StreamItem>, val storedAt: 
 }
 private val hlsVariantCache = LinkedHashMap<CloudStreamHlsCacheKey, CachedHlsVariants>()
 private val hlsExpandInFlight = HashSet<CloudStreamHlsCacheKey>()
-private val hlsExpandSemaphore = Semaphore(10)
+private val hlsExpandSemaphore = Semaphore(4)
 
 internal fun cloudStreamHeaderIdentity(stream: StreamItem): Map<String, String> =
     stream.behaviorHints.proxyHeaders?.request.orEmpty().mapKeys { it.key.lowercase() }
@@ -179,23 +185,16 @@ internal fun fastCloudStreamSourcesToStreamItems(
     sources: List<CloudStreamPlaybackSource>,
 ): List<StreamItem> {
     if (sources.isEmpty()) return emptyList()
-    val cachedSnapshot: Map<CloudStreamHlsCacheKey, List<StreamItem>> = if (hlsVariantCacheMutex.tryLock()) {
-        try { hlsVariantCache.filterValues { it.fresh() }.mapValues { it.value.items } } finally { hlsVariantCacheMutex.unlock() }
-    } else {
-        emptyMap()
-    }
     val mapped = sources.flatMap { source ->
-        val base = source.toStreamItem(
-            providerId = providerId,
-            providerName = providerName,
-        )
+        val base = source.toStreamItem(providerId = providerId, providerName = providerName)
         val key = hlsCacheKeyForStream(base)
-        if (key != null) {
-            // The adaptive master is still selectable; variants may omit alternate audio.
-            listOf(base) + cachedSnapshot[key].orEmpty().filter { it.url != base.url }.map {
-                it.copy(externalSubtitles = base.externalSubtitles, behaviorHints = base.behaviorHints)
-            }
-        } else listOf(base)
+        val cached = if (key != null && hlsVariantCacheMutex.tryLock()) {
+            try { hlsVariantCache[key]?.takeIf { it.fresh() }?.items.orEmpty() }
+            finally { hlsVariantCacheMutex.unlock() }
+        } else emptyList()
+        listOf(base) + cached.filter { it.url != base.url }.map {
+            it.copy(externalSubtitles = base.externalSubtitles, behaviorHints = base.behaviorHints)
+        }
     }
     return deduplicateCloudStreamItems(mapped)
 }
@@ -354,6 +353,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
     forceRefresh: Boolean = false,
     onProgress: ((List<StreamItem>) -> Unit)? = null,
 ): AddonStreamGroup {
+    CloudStreamRepository.initialize()
+    CloudStreamRepository.uiState.value.providerRejection(providerGroup.providerId)?.let { reason ->
+        return providerGroup.toCloudStreamGroup(streams = emptyList(), error = "CloudStream provider unavailable: $reason")
+    }
     val searchRequest = request?.takeIf { it.title.isNotBlank() }
         ?: return providerGroup.toCloudStreamGroup(
             streams = emptyList(),
@@ -363,16 +366,26 @@ internal suspend fun resolveCloudStreamProviderStreams(
     // Third-party plugins can execute blocking code that ignores coroutine cancellation.
     // Run them in a detached supervisor so a timed-out plugin cannot retain the caller's
     // semaphore permit and prevent every provider behind it from being scanned.
+    val owner = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+    val guardedProgress: ((List<StreamItem>) -> Unit)? = onProgress?.let { callback ->
+        { streams -> if (owner?.isActive != false) callback(streams) }
+    }
     val providerTask = cloudStreamProviderScope.async {
         runCatchingUnlessCancelled {
             var lastError: Throwable? = null
+            val attemptedRoutes = mutableSetOf<String>()
             suspend fun resolveMatch(
                 match: CloudStreamSearchItem,
                 allowProviderRankedFallback: Boolean,
             ): List<StreamItem>? {
+                // A route may appear in the catalogue index and in several alias searches.
+                if (!attemptedRoutes.add(match.data)) return null
                 val loaded = runCatchingUnlessCancelled {
                     CloudStreamRepository.load(providerGroup.providerId, match.data).getOrThrow()
-                }.onFailure { error -> lastError = error }
+                }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                     .getOrNull()
                     ?: return null
                 if (!loaded.matchesCloudStreamRequest(
@@ -394,9 +407,12 @@ internal suspend fun resolveCloudStreamProviderStreams(
                         providerName = providerGroup.addonName,
                         linkData = linkData,
                         forceRefresh = forceRefresh,
-                        onProgress = onProgress,
+                        onProgress = guardedProgress,
                     ).getOrThrow()
-                }.onFailure { error -> lastError = error }
+                }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                     .getOrNull()
                     ?: return null
                 return progressiveStreams.takeIf { streams -> streams.isNotEmpty() }
@@ -421,7 +437,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
             searchRequest.externalId?.let { externalId ->
                 val loaded = runCatchingUnlessCancelled {
                     CloudStreamRepository.loadByExternalId(providerGroup.providerId, externalId).getOrThrow()
-                }.onFailure { error -> lastError = error }
+                }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                     .getOrNull()
                 if (loaded != null) {
                     val linkData = loaded.linkDataForCloudStreamRequest(searchRequest)
@@ -432,9 +451,12 @@ internal suspend fun resolveCloudStreamProviderStreams(
                                 providerName = providerGroup.addonName,
                                 linkData = linkData,
                                 forceRefresh = forceRefresh,
-                                onProgress = onProgress,
+                                onProgress = guardedProgress,
                             ).getOrThrow()
-                        }.onFailure { error -> lastError = error }
+                        }.onFailure { error ->
+                            if (error is CloudStreamProviderUnavailable) throw error
+                            lastError = error
+                        }
                             .getOrNull()
                         if (!directStreams.isNullOrEmpty()) {
                             return@runCatchingUnlessCancelled directStreams
@@ -445,7 +467,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
             for (query in searchRequest.searchQueries()) {
                 val searchResults = runCatchingUnlessCancelled {
                     searchNativeProvider(providerGroup.providerId, query)
-                }.onFailure { error -> lastError = error }
+                }.onFailure { error ->
+                    if (error is CloudStreamProviderUnavailable) throw error
+                    lastError = error
+                }
                     .getOrDefault(emptyList())
 
                 val strictMatches = searchResults.bestCloudStreamMatches(searchRequest)
@@ -483,7 +508,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
             )
         },
         onFailure = { error ->
-            com.nuvio.app.core.diagnostics.Observability.event("cloudstream", "source-picker-failed", "WARN", mapOf("pluginFingerprint" to providerGroup.providerId.hashCode().toLong()), error::class.simpleName)
+            com.nuvio.app.core.diagnostics.Observability.event("cloudstream", "source-picker-failed", "WARN", mapOf("pluginFingerprint" to providerGroup.providerId.hashCode().toLong()), (error as? CloudStreamProviderUnavailable)?.reason ?: error.cause?.let { it::class.simpleName } ?: error::class.simpleName)
             cloudStreamFetchLog.w(error) { "Provider produced no streams provider=${providerGroup.addonName}" }
             providerGroup.toCloudStreamGroup(
                 streams = emptyList(),

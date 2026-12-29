@@ -78,6 +78,7 @@ internal actual object Observability {
     private var sampledAt = 0L
     private var launchAt = 0L
     private var firstResume = true
+    private var firstActivityCreatedAt = 0L
     private const val MAX_LOG_BYTES = 512 * 1024L
     private const val LOG_COUNT = 4
 
@@ -91,6 +92,7 @@ internal actual object Observability {
         val listeners = mutableMapOf<Activity, Window.OnFrameMetricsAvailableListener>()
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: Activity, b: Bundle?) {
+                if (firstResume && firstActivityCreatedAt == 0L) firstActivityCreatedAt = SystemClock.elapsedRealtime()
                 if (Build.VERSION.SDK_INT >= 24) {
                     val refresh = a.window.decorView.display?.refreshRate?.takeIf { it > 0 } ?: 60f
                     refreshRate = refresh
@@ -122,7 +124,13 @@ internal actual object Observability {
                 resumedActivities.add(a)
                 if (showOverlay.value) attachOverlay(a)
                 event("lifecycle", "activity-resumed", code = a.javaClass.simpleName)
-                if (firstResume) { firstResume = false; event("performance", "first-activity-resume", metrics = mapOf("elapsedMs" to SystemClock.elapsedRealtime() - launchAt)) }
+                if (firstResume) {
+                    firstResume = false
+                    val now = SystemClock.elapsedRealtime()
+                    event("performance", "first-activity-resume", metrics = mapOf(
+                        "elapsedMs" to (now - firstActivityCreatedAt.takeIf { it > 0L }.let { it ?: now }),
+                        "processAgeMs" to (now - launchAt)))
+                }
             }
             override fun onActivityPaused(a: Activity) {
                 resumedActivities.remove(a); detachOverlay(a)
@@ -283,14 +291,16 @@ internal actual object Observability {
 
     private fun incident(reason: String) {
         event("incidents", reason, "WARN")
-        val main = Looper.getMainLooper().thread.stackTrace.take(80)
+        val incidentSession = session
+        val incidentElapsed = SystemClock.elapsedRealtime()
+        val main = if (reason == "manual-marker") emptyList() else Looper.getMainLooper().thread.stackTrace.take(80)
         val deep = recording.value == RecordingMode.DeepProfiling
         enqueue {
             val threads = if (deep) runCatching { Thread.getAllStackTraces().entries.take(64).map { it.key.id to it.value.take(40) } }.getOrDefault(emptyList()) else emptyList()
             val dir = directory()
             val target = File(dir, "incident-latest.txt")
             // Class/method/file/line only, not exception messages or arbitrary thread names.
-            target.writeText("reason=$reason\nsession=$session\nelapsedMs=${SystemClock.elapsedRealtime()}\n" +
+            target.writeText("reason=$reason\nsession=$incidentSession\nelapsedMs=$incidentElapsed\n" +
                 main.joinToString("\n") { "${it.className}.${it.methodName}:${it.lineNumber}" } +
                 threads.joinToString("\n") { (id, stack) -> "\nthreadId=$id\n" + stack.joinToString("\n") { "${it.className}.${it.methodName}:${it.lineNumber}" } })
             // Preserve the recent disk ring even if subsequent requests rotate it.

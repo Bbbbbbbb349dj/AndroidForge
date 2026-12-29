@@ -1,6 +1,9 @@
 package com.nuvio.app.features.cloudstream
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.network.SharedRequests
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import com.nuvio.app.features.addons.httpGetBytesWithHeaders
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.addons.httpRequestRaw
@@ -43,6 +46,7 @@ actual object CloudStreamRepository {
     private val _uiState = MutableStateFlow(CloudStreamUiState())
     actual val uiState: StateFlow<CloudStreamUiState> = _uiState.asStateFlow()
 
+    private val initializationLock = SynchronizedObject()
     private var initialized = false
     private var currentProfileId = 1
     private val refreshJobs = mutableMapOf<String, Job>()
@@ -72,6 +76,9 @@ actual object CloudStreamRepository {
     private val loadLinksCacheMutex = Mutex()
     private val loadResultCache = linkedMapOf<String, CachedCloudStreamLoadItem>()
     private val loadResultCacheMutex = Mutex()
+    private val detailRequests = SharedRequests<Result<CloudStreamLoadItem>>(4, 32, 10_000, cacheable = { it.isSuccess })
+    private fun registryKey(state: CloudStreamUiState = _uiState.value): String =
+        "$currentProfileId|${installGeneration.value}|${state.registryRevision}"
     private const val LOAD_LINKS_CACHE_MAX_ENTRIES = 32
     private const val LOAD_LINKS_CACHE_TTL_MS = CLOUDSTREAM_LINK_CACHE_TTL_MS
     private const val LOAD_RESULT_CACHE_MAX_ENTRIES = 32
@@ -81,26 +88,30 @@ actual object CloudStreamRepository {
     // A single slow/blocked extension must not hold the complete search open.
     private const val PROVIDER_SEARCH_TIMEOUT_MS = 28_000L
 
-    actual fun initialize() {
+    actual fun initialize(): Unit = synchronized(initializationLock) {
         val profileId = ProfileRepository.activeProfileId.coerceAtLeast(1)
         if (initialized && currentProfileId == profileId) return
         currentProfileId = profileId
         CloudStreamPlatformStorage.setActiveProfile(profileId)
-        initialized = true
         val restored = restoreState(profileId)
         _uiState.value = restored
+        initialized = true
         // Starting any player is not a cancellation signal for all extension
         // requests: callbacks may still supply alternative sources and subtitles.
+        val initialRegistry = registryKey(restored)
         scope.launch {
             restored.plugins
                 .filter(CloudStreamPluginItem::isRunnable)
                 .forEach { plugin ->
+                    if (initialRegistry != registryKey()) return@launch
                     runCatching { CloudStreamPlatformRuntime.provider(plugin) }
+                        .onFailure { if (it is CancellationException) throw it }
                 }
         }
     }
 
-    actual fun onProfileChanged(profileId: Int) {
+    actual fun onProfileChanged(profileId: Int): Unit = synchronized(initializationLock) {
+        detailRequests.clear()
         CloudStreamSearchRouteIndex.clear()
         installGeneration.update { it + 1 }
         cancelInstalls()
@@ -126,7 +137,8 @@ actual object CloudStreamRepository {
         _uiState.value = CloudStreamUiState()
     }
 
-    actual fun clearLocalState() {
+    actual fun clearLocalState(): Unit = synchronized(initializationLock) {
+        detailRequests.clear()
         installGeneration.update { it + 1 }
         cancelInstalls()
         refreshJobs.values.forEach { it.cancel() }
@@ -535,7 +547,7 @@ actual object CloudStreamRepository {
         page: Int,
     ): Result<List<Pair<String, List<CloudStreamSearchItem>>>> {
         val normalizedPage = page.coerceAtLeast(1)
-        val requestKey = providerId + ":" + normalizedPage
+        val requestKey = "${registryKey()}|$providerId:$normalizedPage"
         RuntimeDiagnostics.recordLog("cs-mainpage-start id=$providerId page=$normalizedPage")
 
         val request = mainPageRequestMutex.withLock {
@@ -616,7 +628,10 @@ actual object CloudStreamRepository {
 
     actual suspend fun load(providerId: String, data: String): Result<CloudStreamLoadItem> {
         initialize()
-        val cacheKey = "$providerId|cs|$data"
+        val state = _uiState.value
+        state.providerRejection(providerId)?.let { return unavailable(providerId, it) }
+        val revisionKey = registryKey(state)
+        val cacheKey = "$revisionKey|$providerId|cs|$data"
         val now = currentEpochMillis()
         loadResultCacheMutex.withLock {
             val entry = loadResultCache[cacheKey]
@@ -630,6 +645,7 @@ actual object CloudStreamRepository {
                 null
             }
         }?.let { cached ->
+            if (revisionKey != registryKey()) return unavailable(providerId, "registry-changed")
             RuntimeDiagnostics.recordLog("cs-load-cache-hit id=$providerId dataLength=${data.length}")
             return Result.success(cached)
         }
@@ -644,7 +660,12 @@ actual object CloudStreamRepository {
             else -> "other"
         }
         RuntimeDiagnostics.recordLog("cs-load-start id=$providerId dataKind=$dataKind dataLength=${data.length}")
-        return providerResult(providerId, data) { load(data) }
+        return detailRequests.get(cacheKey) {
+            providerResult(providerId, data) { load(data) }
+        }.let { result ->
+            if (revisionKey != registryKey()) Result.failure(CloudStreamProviderUnavailable("registry-changed"))
+            else result
+        }
             .onSuccess { item ->
                 // Retain the original catalogue URL, never the extracted playback payload.
                 CloudStreamSearchRouteIndex.remember(providerId, item.name, listOf(
@@ -656,7 +677,7 @@ actual object CloudStreamRepository {
                         expiresAtEpochMs = currentEpochMillis() + LOAD_RESULT_CACHE_TTL_MS,
                     )
                     loadResultCache[cacheKey] = entry
-                    loadResultCache["$providerId|cs|${item.data}"] = entry
+                    loadResultCache["$revisionKey|$providerId|cs|${item.data}"] = entry
                     while (loadResultCache.size > LOAD_RESULT_CACHE_MAX_ENTRIES) {
                         loadResultCache.remove(loadResultCache.entries.first().key)
                     }
@@ -677,9 +698,10 @@ actual object CloudStreamRepository {
 
     actual suspend fun loadLinks(providerId: String, data: String): Result<List<CloudStreamPlaybackSource>> {
         initialize()
-        val profile = currentProfileId
-        val generation = installGeneration.value
-        val requestKey = "$profile|$generation|${_uiState.value.registryRevision}|$providerId|cs|$data"
+        val state = _uiState.value
+        state.providerRejection(providerId)?.let { return unavailable(providerId, it) }
+        val revisionKey = registryKey(state)
+        val requestKey = "$revisionKey|$providerId|cs|$data"
         val bypassCache = CloudStreamLiveLinkHub.consumeForceRefresh(providerId, data)
         if (bypassCache) {
             loadLinksCacheMutex.withLock { loadLinksCache.remove(requestKey) }
@@ -696,6 +718,7 @@ actual object CloudStreamRepository {
                 null
             }
         }?.let { cached ->
+            if (revisionKey != registryKey()) return unavailable(providerId, "registry-changed")
             CloudStreamLiveLinkHub.publish(
                 providerId = providerId,
                 routeData = data,
@@ -730,7 +753,7 @@ actual object CloudStreamRepository {
         }
         return request.await().onSuccess { sources ->
             Observability.event("cloudstream", "source-extraction-complete", metrics = mapOf("links" to sources.size.toLong()))
-            if (generation != installGeneration.value || profile != currentProfileId || sources.isEmpty()) return@onSuccess
+            if (revisionKey != registryKey() || sources.isEmpty()) return@onSuccess
             loadLinksCacheMutex.withLock {
                 loadLinksCache[requestKey] = CachedCloudStreamLinks(
                     sources = sources,
@@ -1077,10 +1100,14 @@ actual object CloudStreamRepository {
     }
 
     private fun runnableProviderIds(): List<String> {
-        val disabledRepoUrls = _uiState.value.repositories.filterNot { it.enabled }.map { it.manifest.sourceUrl }.toSet()
-        return _uiState.value.plugins
-            .filter { it.isRunnable && it.metadata.repositoryManifestUrl !in disabledRepoUrls }
-            .map { it.metadata.id.value }
+        val state = _uiState.value
+        return state.plugins.map { it.metadata.id.value }.filter { state.providerRejection(it) == null }
+    }
+
+    private fun <T> unavailable(providerId: String, reason: String): Result<T> {
+        Observability.event("cloudstream", "provider-rejected", "WARN",
+            mapOf("pluginFingerprint" to providerId.hashCode().toLong()), code = reason)
+        return Result.failure(CloudStreamProviderUnavailable(reason))
     }
 
     private fun resolveCompatibility(metadata: CloudStreamPluginMetadata): CloudStreamCompatibility =
@@ -1095,36 +1122,30 @@ actual object CloudStreamRepository {
         block: suspend CloudStreamProvider.() -> T,
     ): Result<T> {
         initialize()
-        if (providerId !in runnableProviderIds()) {
-            val entry = _uiState.value.plugins.firstOrNull { it.metadata.id.value == providerId }
-            val reason = when {
-                entry == null -> "provider-not-found"
-                _uiState.value.repositories.any { !it.enabled && it.manifest.sourceUrl == entry.metadata.repositoryManifestUrl } -> "repository-disabled"
-                !entry.isInstalled -> "plugin-not-installed"
-                !entry.verified -> "plugin-unverified"
-                !entry.compatibility.isRunnable -> "runtime-incompatible"
-                !entry.enabled -> "plugin-disabled"
-                else -> "provider-not-runnable"
-            }
-            Observability.event("cloudstream", "provider-rejected", "WARN", mapOf("pluginFingerprint" to providerId.hashCode().toLong()), code = reason)
-            return Result.failure(IllegalStateException("CloudStream provider unavailable: $reason"))
-        }
+        val state = _uiState.value
+        state.providerRejection(providerId)?.let { return unavailable(providerId, it) }
+        val revisionKey = registryKey(state)
+        val plugin = state.plugins.first { it.metadata.id.value == providerId }
         val started = currentEpochMillis()
         return runCatching {
-            val plugin = _uiState.value.plugins.firstOrNull { it.metadata.id.value == providerId }
-                ?: error("CloudStream plugin was not found")
+            if (revisionKey != registryKey()) throw CloudStreamProviderUnavailable("registry-changed")
             val adapter = CloudStreamProviderRegistry.find(providerId)
             // Existing adapter bookmarks still carry plain data. New Android searches
             // and encoded native routes execute the installed extension directly.
             val legacy = adapter != null && route != null && !route.startsWith("nuvio-cs-api:")
             val provider = (if (legacy) adapter else CloudStreamPlatformRuntime.provider(plugin) ?: adapter)
                 ?: error("CloudStream provider adapter was not found")
-            provider.block()
+            if (revisionKey != registryKey()) throw CloudStreamProviderUnavailable("registry-changed")
+            provider.block().also {
+                if (revisionKey != registryKey()) throw CloudStreamProviderUnavailable("registry-changed")
+            }
         }
             .onSuccess { Observability.event("cloudstream", "provider-complete", "DEBUG", mapOf("durationMs" to currentEpochMillis() - started)) }
             .onFailure {
-                Observability.event("cloudstream", "provider-failure", "WARN", mapOf("durationMs" to currentEpochMillis() - started), it::class.simpleName)
                 if (it is CancellationException) currentCoroutineContext().ensureActive()
+                Observability.event("cloudstream", "provider-failure", "WARN",
+                    mapOf("durationMs" to currentEpochMillis() - started, "pluginFingerprint" to providerId.hashCode().toLong()),
+                    (it as? CloudStreamProviderUnavailable)?.reason ?: it.cause?.let { cause -> cause::class.simpleName } ?: it::class.simpleName)
                 log.w(it) { "CloudStream provider request failed id=$providerId" }
             }
     }

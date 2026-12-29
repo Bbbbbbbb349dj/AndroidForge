@@ -979,7 +979,12 @@ private class AndroidDexCloudStreamProvider(
             }
         }
 
+        var lastPartialAt = 0L
         fun publishPartial() {
+            if (links.isEmpty()) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastPartialAt != 0L && now - lastPartialAt < 150L) return
+            lastPartialAt = now
             val partial = snapshotSources()
             if (partial.isNotEmpty()) {
                 CloudStreamLiveLinkHub.publish(id, data, partial, false)

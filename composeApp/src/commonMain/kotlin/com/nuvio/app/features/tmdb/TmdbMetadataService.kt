@@ -44,20 +44,34 @@ object TmdbMetadataService {
         }
     }
 
-    private val enrichmentCache = mutableMapOf<String, TmdbEnrichment>()
+    private val enrichmentCache = linkedMapOf<String, TmdbEnrichment>()
     private val enrichmentCacheLock = SynchronizedObject()
 
     internal fun clearEnrichmentCache() {
         synchronized(enrichmentCacheLock) { enrichmentCache.clear() }
     }
-    private val episodeCache = mutableMapOf<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>()
-    private val moreLikeThisCache = mutableMapOf<String, MoreLikeThisPage>()
-    private val collectionCache = mutableMapOf<String, Pair<String?, List<MetaPreview>>>()
-    private val trailerCache = mutableMapOf<String, List<MetaTrailer>>()
-    private val personCache = mutableMapOf<String, PersonDetail>()
-    private val entityBrowseCache = mutableMapOf<String, TmdbEntityBrowseData>()
-    private val entityHeaderCache = mutableMapOf<String, TmdbEntityHeader>()
-    private val entityRailCache = mutableMapOf<String, List<MetaPreview>>()
+
+    private class BoundedCache<V>(private val capacity: Int) {
+        private val lock = SynchronizedObject()
+        private val entries = linkedMapOf<String, V>()
+        operator fun get(key: String): V? = synchronized(lock) {
+            entries.remove(key)?.also { entries[key] = it }
+        }
+        operator fun set(key: String, value: V) = synchronized(lock) {
+            entries.remove(key)
+            entries[key] = value
+            while (entries.size > capacity) entries.remove(entries.keys.first())
+        }
+    }
+
+    private val episodeCache = BoundedCache<Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>(32)
+    private val moreLikeThisCache = BoundedCache<MoreLikeThisPage>(64)
+    private val collectionCache = BoundedCache<Pair<String?, List<MetaPreview>>>(32)
+    private val trailerCache = BoundedCache<List<MetaTrailer>>(64)
+    private val personCache = BoundedCache<PersonDetail>(32)
+    private val entityBrowseCache = BoundedCache<TmdbEntityBrowseData>(32)
+    private val entityHeaderCache = BoundedCache<TmdbEntityHeader>(64)
+    private val entityRailCache = BoundedCache<List<MetaPreview>>(64)
     private val backdropCache = linkedMapOf<String, String?>()
     private val backdropCacheMutex = Mutex()
     private val backdropRequests = Semaphore(4)
@@ -1166,7 +1180,11 @@ object TmdbMetadataService {
         )
 
         if (!enrichment.hasContent()) return@withContext null
-        synchronized(enrichmentCacheLock) { enrichmentCache[cacheKey] = enrichment }
+        synchronized(enrichmentCacheLock) {
+            enrichmentCache.remove(cacheKey)
+            enrichmentCache[cacheKey] = enrichment
+            while (enrichmentCache.size > 96) enrichmentCache.remove(enrichmentCache.keys.first())
+        }
         enrichment
     }
 

@@ -42,6 +42,22 @@ data class CloudStreamUiState(
     val securityWarningAccepted: Boolean = false,
 )
 
+/** Resolve only an exact installed provider from one immutable registry snapshot. */
+internal fun CloudStreamUiState.providerRejection(providerId: String): String? {
+    val entry = plugins.firstOrNull { it.metadata.id.value == providerId } ?: return "provider-not-found"
+    return when {
+        repositories.any { !it.enabled && it.manifest.sourceUrl == entry.metadata.repositoryManifestUrl } -> "repository-disabled"
+        !entry.isInstalled -> "plugin-not-installed"
+        !entry.verified -> "plugin-unverified"
+        !entry.compatibility.isRunnable -> "runtime-incompatible"
+        !entry.enabled -> "plugin-disabled"
+        else -> null
+    }
+}
+
+internal class CloudStreamProviderUnavailable(val reason: String) :
+    IllegalStateException("CloudStream provider unavailable: $reason")
+
 sealed interface AddCloudStreamRepositoryResult {
     data class Success(val repository: CloudStreamRepositoryManifest) : AddCloudStreamRepositoryResult
     data class Error(val message: String) : AddCloudStreamRepositoryResult
