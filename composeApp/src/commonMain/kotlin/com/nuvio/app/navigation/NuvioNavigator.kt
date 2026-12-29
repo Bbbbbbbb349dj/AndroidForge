@@ -44,6 +44,7 @@ internal class NuvioNavigator(
         }
 
         if (resolvedOptions.launchSingleTop && currentRoute == route) return
+        com.nuvio.app.core.diagnostics.Observability.event("navigation", "navigate", "DEBUG", code = route::class.simpleName)
         if (onExternalNavigate != null) {
             onExternalNavigate.invoke(route, resolvedOptions.launchSingleTop)
         } else {
@@ -55,6 +56,7 @@ internal class NuvioNavigator(
     fun popBackStack(expectedRoute: AppRoute? = null): Boolean {
         if (expectedRoute != null && currentRoute != expectedRoute) return false
         if (backStack.size > 1) {
+            com.nuvio.app.core.diagnostics.Observability.event("navigation", "back", "DEBUG", code = currentRoute?.let { it::class.simpleName })
             onLocalPop?.invoke()
             backStack.removeAt(backStack.lastIndex)
             return true

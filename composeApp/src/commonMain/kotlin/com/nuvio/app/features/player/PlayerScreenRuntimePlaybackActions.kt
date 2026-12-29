@@ -48,6 +48,19 @@ internal fun PlayerScreenRuntime.updatePlaybackSnapshot(
         reported
     }
     playbackSnapshotKey = playbackKey
+    if (!snapshot.isLoading && (snapshot.videoHeight ?: 0) > 0) {
+        val manual = !selectedPlayerQualityId.isNullOrBlank() && selectedPlayerQualityId != PlayerQualityAutoId
+        val requested = if (manual) playerQualityState.selectedVariantFor(selectedPlayerQualityId) else null
+        val dims = listOf(requested?.height, requested?.width, snapshot.videoHeight, snapshot.videoWidth, if (manual) 1 else 0)
+        if (dims != lastObservedDiagnosticQuality) {
+            lastObservedDiagnosticQuality = dims
+            val differs = manual && requested?.height != null && requested.height != snapshot.videoHeight
+            com.nuvio.app.core.diagnostics.Observability.event("playback-quality", "observed-dimensions", if (differs) "WARN" else "INFO",
+                mapOf("manual" to if (manual) 1L else 0L, "requestedHeight" to (requested?.height ?: 0).toLong(),
+                    "requestedWidth" to (requested?.width ?: 0).toLong(), "observedHeight" to (snapshot.videoHeight ?: 0).toLong(),
+                    "observedWidth" to (snapshot.videoWidth ?: 0).toLong()), if (differs) "height-differs" else "observation")
+        }
+    } else if (snapshot.isLoading) { lastObservedDiagnosticQuality = null }
     playbackSnapshotMark = TimeSource.Monotonic.markNow()
     val targetPositionMs = scrubbingPositionMs ?: return true
     if (!isScrubbingTimeline && playerSeekAcknowledged(

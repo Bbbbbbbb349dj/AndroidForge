@@ -223,9 +223,11 @@ object TmdbService {
             val saved = AppFileCache.read(path)
             val stamp = saved?.substringBefore(':')?.toLongOrNull()
             if (stamp != null && now - stamp in 0L..3_599_999L && saved.startsWith("$stamp:$key\n")) {
+                com.nuvio.app.core.diagnostics.Observability.event("metadata", "tmdb-disk-cache-hit", "DEBUG")
                 return@get saved.substringAfter('\n')
             }
         }
+        com.nuvio.app.core.diagnostics.Observability.event("metadata", "tmdb-fetch", "DEBUG")
         val payload = try {
             withTimeoutOrNull(4_500L) { httpGetText(url) }
         } catch (cancel: CancellationException) {

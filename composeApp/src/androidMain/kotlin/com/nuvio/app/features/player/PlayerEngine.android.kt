@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.diagnostics.Observability
+
 import com.nuvio.app.core.auth.findCause
 
 import androidx.compose.foundation.layout.Box
@@ -1380,6 +1382,7 @@ private fun ExoPlayerSurface(
 
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                Observability.event("media3", "player-error", "ERROR", mapOf("errorCode" to error.errorCode.toLong()), error.cause?.javaClass?.simpleName)
                 if (error.errorCode in setOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED)) {
                     val failedDecoder = error.findCause<androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException>()?.codecInfo?.name
                         ?: error.findCause<androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException>()?.codecInfo?.name
@@ -1507,6 +1510,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onRenderedFirstFrame() {
+                Observability.event("media3", "first-rendered-frame", metrics = mapOf("elapsedMs" to diagnosticElapsedSince(playbackDiagnostics.prepareStartedAtMs)))
                 startupProgress.firstFrame()
                 playbackCallScope.playing()
                 matroskaIndexGate?.playbackEstablished()
@@ -1534,6 +1538,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
+                Observability.event("media3", "video-size", metrics = mapOf("width" to videoSize.width.toLong(), "height" to videoSize.height.toLong()))
                 InAppLogger.info("ExoPlayer/Android", "videoSize=${videoSize.toLogSummary()}")
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     // Include anamorphic pixel width so fitted subtitle geometry follows
@@ -1554,6 +1559,17 @@ private fun ExoPlayerSurface(
             }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                for (group in tracks.groups) {
+                    for (i in 0 until minOf(group.length, 64)) {
+                        val format = group.getTrackFormat(i)
+                        Observability.event("media3", "track", "DEBUG", mapOf(
+                            "type" to group.type.toLong(), "selected" to if (group.isTrackSelected(i)) 1L else 0L,
+                            "supported" to if (group.isTrackSupported(i)) 1L else 0L,
+                            "width" to format.width.toLong(), "height" to format.height.toLong(),
+                            "bitrate" to format.bitrate.toLong(), "channels" to format.channelCount.toLong(),
+                            "sampleRate" to format.sampleRate.toLong()), format.sampleMimeType)
+                    }
+                }
                 if (!tracks.isEmpty) startupProgress.tracks()
                 if (!tracks.isEmpty) UsenetPlayback.markStartup(sourceUrl, "tracks_known")
                 Log.d(TAG, "onTracksChanged: ${tracks.groups.size} groups total")
@@ -1611,6 +1627,7 @@ private fun ExoPlayerSurface(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
+                Observability.event("media3", "video-decoder-initialized", metrics = mapOf("durationMs" to initializationDurationMs), code = decoderName)
                 startupProgress.decoder(video = true, initializedAtMs = initializedTimestampMs)
                 initializedVideoDecoderName = decoderName
                 PlaybackCodecRegistry.get(context).outcome(decoderName, true, exoPlayer.videoFormat)
@@ -1627,6 +1644,7 @@ private fun ExoPlayerSurface(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
+                Observability.event("media3", "audio-decoder-initialized", metrics = mapOf("durationMs" to initializationDurationMs), code = decoderName)
                 startupProgress.decoder(video = false, initializedAtMs = initializedTimestampMs)
                 initializedAudioDecoderName = decoderName
                 PlaybackCodecRegistry.get(context).outcome(decoderName, true, exoPlayer.audioFormat)
@@ -1678,6 +1696,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                Observability.event("media3", "dropped-frames", "WARN", mapOf("droppedFrames" to droppedFrames.toLong(), "intervalMs" to elapsedMs))
                 PlaybackTransferStats.droppedFrames += droppedFrames
                 animeTracker.onDroppedFrames(droppedFrames, elapsedMs)
                 // One-way, per source. Remove expensive GPU/effect round-trips only
@@ -5332,6 +5351,7 @@ private class CueNormalizingTextOutput(
     private val videoBoundsFractionProvider: () -> RectF?,
 ) : TextOutput {
     override fun onCues(cueGroup: CueGroup) {
+        Observability.event("subtitles", "media3-cue-delivery", "DEBUG", mapOf("cueCount" to cueGroup.cues.size.toLong()))
         val processed = cueGroup.cues.mapNotNull(::processCue)
         delegate.onCues(CueGroup(presentCues(processed), cueGroup.presentationTimeUs))
     }

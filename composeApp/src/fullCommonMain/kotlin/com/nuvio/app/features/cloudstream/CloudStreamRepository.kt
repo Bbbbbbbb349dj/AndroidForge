@@ -6,6 +6,7 @@ import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.plugins.currentEpochMillis
 import com.nuvio.app.core.diagnostics.RuntimeDiagnostics
+import com.nuvio.app.core.diagnostics.Observability
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -728,6 +729,7 @@ actual object CloudStreamRepository {
             }
         }
         return request.await().onSuccess { sources ->
+            Observability.event("cloudstream", "source-extraction-complete", metrics = mapOf("links" to sources.size.toLong()))
             if (generation != installGeneration.value || profile != currentProfileId || sources.isEmpty()) return@onSuccess
             loadLinksCacheMutex.withLock {
                 loadLinksCache[requestKey] = CachedCloudStreamLinks(
@@ -1094,8 +1096,20 @@ actual object CloudStreamRepository {
     ): Result<T> {
         initialize()
         if (providerId !in runnableProviderIds()) {
-            return Result.failure(IllegalStateException("CloudStream provider is disabled or incompatible"))
+            val entry = _uiState.value.plugins.firstOrNull { it.metadata.id.value == providerId }
+            val reason = when {
+                entry == null -> "provider-not-found"
+                _uiState.value.repositories.any { !it.enabled && it.manifest.sourceUrl == entry.metadata.repositoryManifestUrl } -> "repository-disabled"
+                !entry.isInstalled -> "plugin-not-installed"
+                !entry.verified -> "plugin-unverified"
+                !entry.compatibility.isRunnable -> "runtime-incompatible"
+                !entry.enabled -> "plugin-disabled"
+                else -> "provider-not-runnable"
+            }
+            Observability.event("cloudstream", "provider-rejected", "WARN", mapOf("pluginFingerprint" to providerId.hashCode().toLong()), code = reason)
+            return Result.failure(IllegalStateException("CloudStream provider unavailable: $reason"))
         }
+        val started = currentEpochMillis()
         return runCatching {
             val plugin = _uiState.value.plugins.firstOrNull { it.metadata.id.value == providerId }
                 ?: error("CloudStream plugin was not found")
@@ -1107,7 +1121,9 @@ actual object CloudStreamRepository {
                 ?: error("CloudStream provider adapter was not found")
             provider.block()
         }
+            .onSuccess { Observability.event("cloudstream", "provider-complete", "DEBUG", mapOf("durationMs" to currentEpochMillis() - started)) }
             .onFailure {
+                Observability.event("cloudstream", "provider-failure", "WARN", mapOf("durationMs" to currentEpochMillis() - started), it::class.simpleName)
                 if (it is CancellationException) currentCoroutineContext().ensureActive()
                 log.w(it) { "CloudStream provider request failed id=$providerId" }
             }

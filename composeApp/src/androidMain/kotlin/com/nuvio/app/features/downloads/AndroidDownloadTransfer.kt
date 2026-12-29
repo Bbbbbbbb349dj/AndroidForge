@@ -29,7 +29,7 @@ private val hlsBufferPermits = Semaphore(4)
 // Transfers must not inherit playback admission, cache single-flight or playback network cancellation.
 // In particular opaque Worker URLs are classified as BACKGROUND by the player scheduler and can wait
 // there indefinitely before socket timeouts begin. Keep playback's client entirely unchanged.
-internal val downloadHttpClient = OkHttpClient.Builder()
+internal val downloadHttpClient = OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("downloads"))
     .dns(com.nuvio.app.core.network.NuvioDns)
     .addInterceptor(downloadIdleInterceptor())
     .connectTimeout(60, TimeUnit.SECONDS)
@@ -58,6 +58,9 @@ internal suspend fun transferAndroidDownload(
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     onPhase: (String?) -> Unit = {},
 ): Unit = coroutineScope {
+    val diagnosticStart = System.nanoTime()
+    val diagnosticId = java.util.UUID.randomUUID().toString()
+    com.nuvio.app.core.diagnostics.Observability.event("downloads", "transfer-start", correlation = diagnosticId)
     val activeCall = AtomicReference<Call?>()
     val transfer = async(Dispatchers.IO) {
         try {
@@ -233,6 +236,10 @@ internal suspend fun transferAndroidDownload(
     }
     try {
         transfer.await()
+        com.nuvio.app.core.diagnostics.Observability.event("downloads", "transfer-complete", metrics = mapOf("durationMs" to (System.nanoTime() - diagnosticStart) / 1_000_000), correlation = diagnosticId)
+    } catch (error: Exception) {
+        com.nuvio.app.core.diagnostics.Observability.event("downloads", "transfer-failed", if (error is kotlinx.coroutines.CancellationException) "INFO" else "WARN", code = error.javaClass.simpleName, correlation = diagnosticId)
+        throw error
     } finally {
         activeCall.get()?.cancel()
     }

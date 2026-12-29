@@ -20,14 +20,16 @@ internal object RuntimeDiagnostics : SynchronizedObject() {
     }
 
     fun recordLog(message: String) = synchronized(this) {
-        val line = message.trim().takeIf { it.isNotEmpty() } ?: return@synchronized
+        val line = message.sanitizeDiagnosticText().trim().takeIf { it.isNotEmpty() } ?: return@synchronized
         if (recentLogs.size >= 100) recentLogs.removeFirst()
         recentLogs.addLast(line)
+        Observability.event("cloudstream", DiagnosticPrivacy.legacyStage(message),
+            if ("failure" in message || "timeout" in message) "WARN" else "DEBUG", DiagnosticPrivacy.counters(line))
     }
 
     fun snapshotText(): String = synchronized(this) {
         buildString {
-            appendLine("Runtime state: OK")
+            appendLine("Runtime state: recent event snapshot (not a health verdict)")
             appendLine("CloudStream native repositories: $cloudStreamNativeRepositories")
             if (recentLogs.isNotEmpty()) {
                 appendLine("Recent logs:")
@@ -37,7 +39,7 @@ internal object RuntimeDiagnostics : SynchronizedObject() {
     }
 }
 
-internal fun String.sanitizeDiagnosticText(): String = this
+internal fun String.sanitizeDiagnosticText(): String = com.nuvio.app.core.logging.InAppLogger.sanitize(this)
 
 internal fun localCrashReport(
     id: String,

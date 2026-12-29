@@ -36,6 +36,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // > Diagnostics can show them. Without this, no report is saved.
         com.nuvio.app.core.storage.PlaybackPrivateStorage.initialize(this)
         CrashDiagnostics.initialize(this)
+        com.nuvio.app.core.diagnostics.Observability.initialize(this)
         com.nuvio.app.features.player.PlaybackTransferStats.initialize(this)
         // The removed application updater registered no jobs/alarms/work requests.
         // Drop only its legacy data; extension updates and media downloads are unrelated.

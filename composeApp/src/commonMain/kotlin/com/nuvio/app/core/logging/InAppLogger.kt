@@ -71,6 +71,10 @@ object InAppLogger {
             append("] ")
             append(trimmedMessage)
         }
+        com.nuvio.app.core.diagnostics.Observability.event(
+            "app-log", deriveCategory(safeTag).takeIf { it in setOf("Player", "Streams", "Addon", "Plugin", "Metadata", "Network", "App", "Downloads") } ?: "Other",
+            level.name.uppercase(), com.nuvio.app.core.diagnostics.DiagnosticPrivacy.counters(trimmedMessage),
+        )
         appendEntry(
             InAppLogEntry(
                 timestamp = timestamp,

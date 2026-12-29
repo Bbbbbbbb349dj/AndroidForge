@@ -1,0 +1,337 @@
+package com.nuvio.app.core.diagnostics
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.Debug
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
+import android.view.FrameMetrics
+import android.view.Window
+import androidx.core.content.FileProvider
+import com.nuvio.app.core.build.AppVersionConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+internal actual object Observability {
+    actual val supported = true
+    private val recording = MutableStateFlow(RecordingMode.Standard)
+    actual val mode: StateFlow<RecordingMode> = recording
+    private val active = MutableStateFlow(false)
+    actual val sessionActive: StateFlow<Boolean> = active
+    @Volatile private var session = UUID.randomUUID().toString()
+    private val sequence = AtomicLong()
+    private val dropped = AtomicLong()
+    private val writeFailures = AtomicLong()
+    @Volatile private var context: Application? = null
+    private val writer = ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, ArrayBlockingQueue(512),
+        { runnable -> Thread(runnable, "nuvio-diagnostics-io").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy()).apply { allowCoreThreadTimeOut(true) }
+    private val scheduler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "nuvio-diagnostics-monitor").apply { isDaemon = true } }
+    private val foreground = AtomicLong()
+    private val lastHeartbeat = AtomicLong()
+    private val frames = AtomicLong()
+    private val jank = AtomicLong()
+    private val frozen = AtomicLong()
+    private val totalFrameNs = AtomicLong()
+    private val missedFrameCallbacks = AtomicLong()
+    private var stallReported = false
+    private var cpuMs = 0L
+    private var sampledAt = 0L
+    private var launchAt = 0L
+    private var firstResume = true
+    private const val MAX_LOG_BYTES = 512 * 1024L
+    private const val LOG_COUNT = 4
+
+    fun initialize(app: Application) {
+        if (context != null) return
+        context = app
+        launchAt = SystemClock.elapsedRealtime()
+        val main = Handler(Looper.getMainLooper())
+        val frameThread = HandlerThread("nuvio-frame-metrics").apply { start() }
+        val frameHandler = Handler(frameThread.looper)
+        val listeners = mutableMapOf<Activity, Window.OnFrameMetricsAvailableListener>()
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: Activity, b: Bundle?) {
+                if (Build.VERSION.SDK_INT >= 24) {
+                    val refresh = a.window.decorView.display?.refreshRate?.takeIf { it > 0 } ?: 60f
+                    val budget = (1e9 / refresh).toLong()
+                    val listener = Window.OnFrameMetricsAvailableListener { _, metrics, missed ->
+                        val ns = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+                        if (ns >= 0) {
+                            frames.incrementAndGet()
+                            totalFrameNs.addAndGet(ns)
+                            val deadline = if (Build.VERSION.SDK_INT >= 31) metrics.getMetric(FrameMetrics.DEADLINE) else budget
+                            if (ns > (if (deadline > 0) deadline else budget)) jank.incrementAndGet()
+                            if (ns >= 700_000_000) frozen.incrementAndGet()
+                        }
+                        missedFrameCallbacks.addAndGet(missed.toLong())
+                    }
+                    runCatching {
+                        a.window.addOnFrameMetricsAvailableListener(listener, frameHandler)
+                        listeners[a] = listener
+                    }
+                }
+                event("lifecycle", "activity-created", code = a.javaClass.simpleName)
+            }
+            override fun onActivityStarted(a: Activity) { foreground.incrementAndGet(); lastHeartbeat.set(SystemClock.elapsedRealtime()) }
+            override fun onActivityResumed(a: Activity) {
+                event("lifecycle", "activity-resumed", code = a.javaClass.simpleName)
+                if (firstResume) { firstResume = false; event("performance", "first-activity-resume", metrics = mapOf("elapsedMs" to SystemClock.elapsedRealtime() - launchAt)) }
+            }
+            override fun onActivityPaused(a: Activity) { event("lifecycle", "activity-paused", code = a.javaClass.simpleName) }
+            override fun onActivityStopped(a: Activity) { foreground.decrementAndGet() }
+            override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
+            override fun onActivityDestroyed(a: Activity) {
+                if (Build.VERSION.SDK_INT >= 24) listeners.remove(a)?.let { runCatching { a.window.removeOnFrameMetricsAvailableListener(it) } }
+            }
+        })
+        main.post(object : Runnable {
+            override fun run() {
+                lastHeartbeat.set(SystemClock.elapsedRealtime())
+                main.postDelayed(this, 1000)
+            }
+        })
+        scheduler.scheduleWithFixedDelay({ runCatching { monitor(app) } }, 2, 2, TimeUnit.SECONDS)
+        event("lifecycle", "process-start")
+        enqueue { recordExits(app) }
+    }
+
+    private fun directory(): File = File(requireNotNull(context).noBackupFilesDir, "diagnostics-v1").apply { mkdirs() }
+    private fun enqueue(block: () -> Unit) {
+        try { writer.execute { runCatching(block).onFailure { writeFailures.incrementAndGet() } } }
+        catch (_: java.util.concurrent.RejectedExecutionException) { dropped.incrementAndGet() }
+    }
+
+    actual fun event(subsystem: String, operation: String, severity: String, metrics: Map<String, Long>, code: String?, correlation: String?) {
+        if (context == null) return
+        if (recording.value == RecordingMode.Standard && severity in setOf("DEBUG", "TRACE") && !active.value) return
+        val eventSession = session
+        val id = sequence.incrementAndGet()
+        val time = System.currentTimeMillis()
+        val monotonic = SystemClock.elapsedRealtime()
+        val threadId = Thread.currentThread().id
+        // No free-form messages, thread names, paths, headers or request URLs are written.
+        enqueue {
+            val line = buildJsonObject {
+                put("timestampMs", time); put("elapsedRealtimeMs", monotonic); put("sessionId", eventSession)
+                put("eventId", id); put("threadId", threadId); put("pid", Process.myPid())
+                put("subsystem", DiagnosticPrivacy.safeCode(subsystem)); put("operation", DiagnosticPrivacy.safeCode(operation))
+                put("severity", DiagnosticPrivacy.safeCode(severity))
+                code?.let { put("code", DiagnosticPrivacy.safeCode(it)) }
+                correlation?.let { put("correlationId", DiagnosticPrivacy.safeCode(it)) }
+                putJsonObject("metrics") { metrics.entries.take(32).forEach { (key, value) -> put(DiagnosticPrivacy.safeCode(key), value) } }
+            }.toString()
+            append(line)
+        }
+    }
+
+    private fun append(line: String) {
+        val dir = directory()
+        val current = File(dir, "events-0.jsonl")
+        if (current.length() + line.toByteArray().size + 1 > MAX_LOG_BYTES) {
+            File(dir, "events-${LOG_COUNT - 1}.jsonl").delete()
+            for (i in LOG_COUNT - 2 downTo 0) {
+                val from = File(dir, "events-$i.jsonl")
+                if (from.exists()) check(from.renameTo(File(dir, "events-${i + 1}.jsonl")))
+            }
+        }
+        current.appendText(line + "\n")
+    }
+
+    actual fun setMode(mode: RecordingMode) {
+        recording.value = mode
+        event("diagnostics", "mode-changed", code = mode.name)
+    }
+    actual fun startSession() {
+        if (active.value) return
+        session = UUID.randomUUID().toString()
+        active.value = true
+        event("diagnostics", "session-start")
+    }
+    actual fun stopSession() {
+        if (!active.value) return
+        event("diagnostics", "session-stop")
+        active.value = false
+    }
+    actual fun markIssue() { incident("manual-marker") }
+
+    private fun incident(reason: String) {
+        event("incidents", reason, "WARN")
+        val main = Looper.getMainLooper().thread.stackTrace.take(80)
+        enqueue {
+            val dir = directory()
+            val target = File(dir, "incident-latest.txt")
+            // Class/method/file/line only, not exception messages or arbitrary thread names.
+            target.writeText("reason=$reason\nsession=$session\nelapsedMs=${SystemClock.elapsedRealtime()}\n" +
+                main.joinToString("\n") { "${it.className}.${it.methodName}:${it.lineNumber}" })
+            // Preserve the recent disk ring even if subsequent requests rotate it.
+            for (i in 0 until LOG_COUNT) {
+                val dst = File(dir, "incident-events-$i.jsonl")
+                val src = File(dir, "events-$i.jsonl")
+                if (src.isFile) src.copyTo(dst, overwrite = true) else dst.delete()
+            }
+        }
+    }
+
+    fun captureCrash(error: Throwable) {
+        // Emergency, separate bounded file. Do not wait for the normal writer, which may have crashed.
+        runCatching {
+            val causes = generateSequence(error) { it.cause?.takeUnless { cause -> cause === it } }.take(8)
+            File(directory(), "crash-latest.txt").writeText(buildString {
+                appendLine("session=$session timestampMs=${System.currentTimeMillis()}")
+                causes.forEach { e ->
+                    appendLine(e.javaClass.name)
+                    e.stackTrace.take(100).forEach { appendLine("${it.className}.${it.methodName}:${it.lineNumber}") }
+                }
+            }.take(64_000))
+        }
+    }
+
+    private fun recordExits(app: Application) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val am = app.getSystemService(ActivityManager::class.java)
+        val entries = am.getHistoricalProcessExitReasons(app.packageName, 0, 16)
+        File(directory(), "process-exits.json").writeText(buildJsonArray {
+            entries.forEach { e -> add(buildJsonObject {
+                put("timeMs", e.timestamp); put("reason", e.reason); put("status", e.status)
+                put("importance", e.importance); put("pssKb", e.pss); put("rssKb", e.rss)
+            }) }
+        }.toString())
+    }
+
+    private fun monitor(app: Application) {
+        if (foreground.get() <= 0) { stallReported = false; return }
+        val now = SystemClock.elapsedRealtime()
+        val delay = now - lastHeartbeat.get()
+        if (delay >= 3000 && !stallReported) { stallReported = true; incident("main-thread-stall") }
+        else if (delay < 2000 && stallReported) { stallReported = false; event("incidents", "main-thread-recovered") }
+        if (now - sampledAt < 5000) return
+        val cpu = Process.getElapsedCpuTime()
+        val runtime = Runtime.getRuntime()
+        val n = frames.getAndSet(0)
+        val elapsed = now - sampledAt
+        val cpuDelta = cpu - cpuMs
+        val metrics = mutableMapOf("heapUsedBytes" to runtime.totalMemory() - runtime.freeMemory(),
+            "heapMaxBytes" to runtime.maxMemory(), "nativeHeapBytes" to Debug.getNativeHeapAllocatedSize(),
+            "frames" to n, "jankyFrames" to jank.getAndSet(0), "frozenFrames" to frozen.getAndSet(0),
+            "totalFrameNs" to totalFrameNs.getAndSet(0), "missedCallbacks" to missedFrameCallbacks.getAndSet(0),
+            "mainHeartbeatAgeMs" to delay)
+        if (sampledAt != 0L) { metrics["intervalMs"] = elapsed; metrics["processCpuMs"] = cpuDelta }
+        cpuMs = cpu; sampledAt = now
+        if (recording.value != RecordingMode.Standard || active.value) {
+            metrics["pssKb"] = Debug.getPss()
+            if (Build.VERSION.SDK_INT >= 29) metrics["thermalStatus"] = app.getSystemService(PowerManager::class.java).currentThermalStatus.toLong()
+        }
+        event("performance", "sample", metrics = metrics)
+    }
+
+    private fun deviceInfo(app: Application) = buildJsonObject {
+        put("version", AppVersionConfig.VERSION_NAME); put("build", AppVersionConfig.VERSION_CODE); put("gitSha", AppVersionConfig.GIT_SHA)
+        put("debuggable", app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+        put("package", app.packageName); put("androidApi", Build.VERSION.SDK_INT); put("android", Build.VERSION.RELEASE)
+        put("manufacturer", Build.MANUFACTURER); put("model", Build.MODEL); put("abis", Build.SUPPORTED_ABIS.joinToString())
+        put("cpuCores", Runtime.getRuntime().availableProcessors())
+        val ram = ActivityManager.MemoryInfo()
+        app.getSystemService(ActivityManager::class.java).getMemoryInfo(ram)
+        put("totalRamBytes", ram.totalMem); put("availableRamBytes", ram.availMem)
+        put("availableStorageBytes", app.filesDir.usableSpace)
+        val cloud = com.nuvio.app.features.cloudstream.CloudStreamRepository.uiState.value
+        put("cloudStreamRepositories", cloud.repositories.size)
+        put("cloudStreamInstalledPlugins", cloud.plugins.count { it.isInstalled })
+        put("cloudStreamRunnablePlugins", cloud.plugins.count { it.isRunnable })
+        putJsonArray("extensionVersions") {
+            cloud.plugins.filter { it.isInstalled }.take(256).forEach { plugin ->
+                add(buildJsonObject {
+                    put("pluginFingerprint", plugin.metadata.id.value.hashCode()); put("version", plugin.installedVersion ?: -1)
+                    put("enabled", plugin.enabled); put("verified", plugin.verified)
+                    put("runtime", plugin.compatibility.runtimeKind.name)
+                })
+            }
+        }
+        val downloads = com.nuvio.app.features.downloads.DownloadsRepository.uiState.value.items
+        putJsonObject("downloadQueueCounts") {
+            downloads.groupingBy { it.status.name }.eachCount().forEach { (status, count) -> put(status, count) }
+        }
+        put("screenWidthPx", app.resources.displayMetrics.widthPixels); put("screenHeightPx", app.resources.displayMetrics.heightPixels)
+    }
+
+    actual suspend fun runSelfChecks(): String = withContext(Dispatchers.IO) {
+        val checks = linkedMapOf<String, String>()
+        checks["privacy-counters"] = if (DiagnosticPrivacy.counters("token=123 count=5 https://secret/path") == mapOf("count" to 5L)) "PASS" else "FAIL"
+        checks["private-storage"] = runCatching {
+            val temp = File.createTempFile("selfcheck", ".tmp", directory())
+            try { temp.writeText("test"); check(temp.readText() == "test") } finally { temp.delete() }
+            "PASS"
+        }.getOrDefault("FAIL")
+        checks["playback-ui-extension-network-device-tests"] = "SKIPPED"
+        val report = buildJsonObject { checks.forEach { (k, v) -> put(k, v) } }
+        runCatching { File(directory(), "self-checks.json").writeText(report.toString()) }
+        checks.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+    }
+
+    actual suspend fun exportAndShare(): Boolean {
+        val app = context ?: return false
+        val file = withContext(Dispatchers.IO) {
+            runCatching {
+                writer.submit(Callable {
+                    val dir = directory()
+                    val outputDir = File(app.cacheDir, "diagnostic-exports").apply { mkdirs() }
+                    val output = File(outputDir, "Nuvio-Diagnostics-1.70-372-${System.currentTimeMillis()}.zip")
+                    try {
+                        ZipOutputStream(output.outputStream().buffered()).use { zip ->
+                            fun addText(name: String, contents: String) {
+                                zip.putNextEntry(ZipEntry(name)); zip.write(contents.toByteArray()); zip.closeEntry()
+                            }
+                            val files = dir.listFiles().orEmpty().filter { it.isFile && (it.name.matches(Regex("(?:incident-)?events-[0-3]\\.jsonl")) || it.name in setOf("incident-latest.txt", "crash-latest.txt", "process-exits.json", "self-checks.json")) }
+                            addText("manifest.json", buildJsonObject {
+                                put("schemaVersion", 1); put("sessionId", session); put("mode", recording.value.name)
+                                put("droppedQueueEvents", dropped.get()); put("writeFailures", writeFailures.get())
+                                put("exportTimeMs", System.currentTimeMillis())
+                                putJsonArray("files") { files.forEach { add(JsonPrimitive(it.name)) }; add(JsonPrimitive("device-info.json")) }
+                                putJsonArray("unavailable") {
+                                    listOf("system-wide logcat", "Perfetto system trace", "raw ANR/native tombstones", "GPU timing and complete device-wide FPS", "third-party private HTTP clients", "full end-to-end QA", "database query tracing", "native VLC decoder identity", "full subtitle rendering geometry", "download filename/poster matching", "touch-to-render latency", "Compose recomposition counters", "live overlay", "CPU sampling profiler", "all-thread traces", "historical incident data already rotated").forEach { add(JsonPrimitive(it)) }
+                                }
+                                put("privacy", "Only structured counters, operation codes and stack frames; no HTTP URLs, headers or bodies.")
+                            }.toString())
+                            addText("device-info.json", deviceInfo(app).toString())
+                            files.forEach { f -> zip.putNextEntry(ZipEntry(f.name)); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
+                        }
+                    } catch (e: Throwable) { output.delete(); throw e }
+                    outputDir.listFiles().orEmpty().filter { it.extension == "zip" }.sortedByDescending { it.lastModified() }.drop(3).forEach { it.delete() }
+                    output
+                }).get(30, TimeUnit.SECONDS)
+            }.getOrNull()
+        } ?: return false
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                app.startActivity(Intent.createChooser(intent, "Export Nuvio diagnostics").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }.getOrDefault(false)
+        }
+    }
+}

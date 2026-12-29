@@ -40,7 +40,7 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
     // creates connections.
     runCatching { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
 
-    return OkHttpClient.Builder()
+    return OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("cloudstream"))
         .followRedirects(true)
         .followSslRedirects(true)
         .cache(

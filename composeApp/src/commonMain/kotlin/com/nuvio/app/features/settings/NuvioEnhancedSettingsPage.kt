@@ -72,6 +72,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.diagnostics.CrashDiagnostics
+import com.nuvio.app.core.diagnostics.Observability
+import com.nuvio.app.core.diagnostics.RecordingMode
 import com.nuvio.app.features.livetv.LiveTvRepository
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.ui.NuvioToastController
@@ -148,6 +150,10 @@ private fun NuvioEnhancedSettingsPageContent(
     val lastCrashReport by remember {
         CrashDiagnostics.lastReport
     }.collectAsStateWithLifecycle()
+    val diagnosticMode by Observability.mode.collectAsStateWithLifecycle()
+    val diagnosticSession by Observability.sessionActive.collectAsStateWithLifecycle()
+    var diagnosticsBusy by remember { mutableStateOf(false) }
+    var diagnosticChecks by remember { mutableStateOf<String?>(null) }
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
     var backupPayload by remember { mutableStateOf<String?>(null) }
@@ -1154,6 +1160,63 @@ private fun NuvioEnhancedSettingsPageContent(
                 isTablet = isTablet,
             ) {
                 SettingsGroup(isTablet = isTablet) {
+                    if (Observability.supported) {
+                        SettingsNavigationRow(
+                            title = "Recording mode: ${diagnosticMode.name}",
+                            description = "Standard, Debug, Deep profiling or Automated QA. Tap to cycle.",
+                            icon = Icons.Rounded.CheckCircle,
+                            isTablet = isTablet,
+                            onClick = { Observability.setMode(RecordingMode.entries[(diagnosticMode.ordinal + 1) % RecordingMode.entries.size]) },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = if (diagnosticSession) "Stop test session" else "Start test session",
+                            description = "Capture structured diagnostics while reproducing an issue.",
+                            icon = Icons.Rounded.CheckCircle,
+                            isTablet = isTablet,
+                            onClick = { if (diagnosticSession) Observability.stopSession() else Observability.startSession() },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = "Mark issue",
+                            description = "Preserve recent events and a main-thread snapshot.",
+                            icon = Icons.Rounded.CheckCircle,
+                            isTablet = isTablet,
+                            onClick = { Observability.markIssue(); NuvioToastController.show("Issue marker recorded") },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = "Run diagnostic self-checks",
+                            description = diagnosticChecks ?: "Check local storage and diagnostic privacy; device QA is separate.",
+                            icon = Icons.Rounded.CheckCircle,
+                            enabled = !diagnosticsBusy,
+                            isTablet = isTablet,
+                            onClick = {
+                                diagnosticsBusy = true
+                                appIconScope.launch {
+                                    try { diagnosticChecks = Observability.runSelfChecks() }
+                                    finally { diagnosticsBusy = false }
+                                }
+                            },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = "Export diagnostic ZIP",
+                            description = "Review and share a local, bounded diagnostic bundle.",
+                            icon = Icons.Rounded.Download,
+                            enabled = !diagnosticsBusy,
+                            isTablet = isTablet,
+                            onClick = {
+                                diagnosticsBusy = true
+                                appIconScope.launch {
+                                    try {
+                                        if (!Observability.exportAndShare()) NuvioToastController.show("Could not export diagnostics")
+                                    } finally { diagnosticsBusy = false }
+                                }
+                            },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                    }
                     SettingsNavigationRow(
                         title = stringResource(Res.string.nuvio_enhanced_copy_diagnostics_title),
                         description = stringResource(Res.string.nuvio_enhanced_copy_diagnostics_desc),

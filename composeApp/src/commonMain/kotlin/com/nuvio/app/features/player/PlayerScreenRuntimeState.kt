@@ -137,6 +137,7 @@ internal class PlayerScreenRuntime(
     var activeSourceUrl by mutableStateOf(sourceUrl)
     var sourceQualityApplied by mutableStateOf(false)
     var selectedPlayerQualityId by mutableStateOf<String?>(null)
+    internal var lastObservedDiagnosticQuality: List<Int?>? = null
     var activeSourceAudioUrl by mutableStateOf(sourceAudioUrl)
 
     var activePlaybackSourceUrl by mutableStateOf<String?>(

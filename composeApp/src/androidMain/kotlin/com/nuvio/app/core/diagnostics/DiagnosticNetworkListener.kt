@@ -1,0 +1,97 @@
+package com.nuvio.app.core.diagnostics
+
+import okhttp3.Call
+import okhttp3.EventListener
+import okhttp3.Response
+import okhttp3.Handshake
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.util.UUID
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/** Observes call lifecycle without touching requests, headers, bodies, DNS or scheduling. */
+internal class DiagnosticNetworkListener(private val origin: String) : EventListener() {
+    private val id = UUID.randomUUID().toString()
+    private var started = 0L
+    private var dnsAt = 0L
+    private var connectAt = 0L
+    private var tlsAt = 0L
+    private var dnsNs = 0L
+    private var connectNs = 0L
+    private var tlsNs = 0L
+    private var firstHeadersNs = 0L
+    private var bytes = 0L
+    private var requests = 0L
+    private var status = 0L
+    private var cached = false
+    private var duplicate = false
+    private var tracked = false
+    private var key = ""
+    private var observed = false
+
+    override fun callStart(call: Call) {
+        observed = Observability.mode.value != RecordingMode.Standard || Observability.sessionActive.value
+        if (!observed) return
+        started = System.nanoTime()
+        // Keyed digest is process-local, not reversible by guessing titles/IDs from an export.
+        key = fingerprint(call.request().method + " " + call.request().url)
+        synchronized(inFlight) {
+            if (key in inFlight || inFlight.size < 2048) {
+                val prior = inFlight[key] ?: 0
+                duplicate = prior > 0
+                inFlight[key] = prior + 1
+                tracked = true
+            }
+        }
+        Observability.event("network", "call-start", "DEBUG", mapOf("concurrentDuplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key.take(15).toLong(16)), origin, id)
+    }
+    override fun dnsStart(call: Call, domainName: String) { if (observed) dnsAt = System.nanoTime() }
+    override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) { if (observed && dnsAt != 0L) { dnsNs += System.nanoTime() - dnsAt; dnsAt = 0 } }
+    override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) { if (observed) connectAt = System.nanoTime() }
+    override fun secureConnectStart(call: Call) { if (observed) tlsAt = System.nanoTime() }
+    override fun secureConnectEnd(call: Call, handshake: Handshake?) { if (observed && tlsAt != 0L) { tlsNs += System.nanoTime() - tlsAt; tlsAt = 0 } }
+    override fun connectEnd(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy, protocol: okhttp3.Protocol?) { finishConnect() }
+    override fun connectFailed(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy, protocol: okhttp3.Protocol?, ioe: IOException) { finishConnect() }
+    private fun finishConnect() { if (observed && connectAt != 0L) { connectNs += System.nanoTime() - connectAt; connectAt = 0 } }
+    override fun requestHeadersStart(call: Call) { if (observed) requests++ }
+    override fun responseHeadersEnd(call: Call, response: Response) {
+        if (!observed) return
+        if (firstHeadersNs == 0L) firstHeadersNs = System.nanoTime() - started
+        status = response.code.toLong()
+    }
+    override fun cacheHit(call: Call, response: Response) { if (observed) { cached = true; status = response.code.toLong() } }
+    override fun responseBodyEnd(call: Call, byteCount: Long) { if (observed) bytes += byteCount }
+    override fun callEnd(call: Call) { finish(call, false, null) }
+    override fun callFailed(call: Call, ioe: IOException) { finish(call, true, ioe.javaClass.simpleName) }
+    private fun finish(call: Call, failed: Boolean, error: String?) {
+        if (!observed) {
+            if (failed) Observability.event("network", "call-failed", "WARN", code = error)
+            return
+        }
+        if (tracked) synchronized(inFlight) {
+            val remaining = (inFlight[key] ?: 1) - 1
+            if (remaining <= 0) inFlight.remove(key) else inFlight[key] = remaining
+        }
+        Observability.event("network", if (failed) "call-failed" else "call-end", if (failed || status >= 400) "WARN" else "DEBUG",
+            mapOf("durationMs" to (System.nanoTime() - started) / 1_000_000,
+                "dnsMs" to dnsNs / 1_000_000, "connectMs" to connectNs / 1_000_000, "tlsMs" to tlsNs / 1_000_000,
+                "firstHeadersMs" to firstHeadersNs / 1_000_000, "bytes" to bytes, "status" to status,
+                "requestAttempts" to requests, "cacheHit" to if (cached) 1L else 0L,
+                "duplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key.take(15).toLong(16), "canceled" to if (call.isCanceled()) 1L else 0L),
+            error ?: origin, id)
+    }
+
+    companion object {
+        private val inFlight = mutableMapOf<String, Int>()
+        private val salt = ByteArray(32).apply { java.security.SecureRandom().nextBytes(this) }
+        private fun fingerprint(input: String): String {
+            val mac = Mac.getInstance("HmacSHA256")
+            mac.init(SecretKeySpec(salt, "HmacSHA256"))
+            return mac.doFinal(input.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+        fun factory(origin: String) = EventListener.Factory { DiagnosticNetworkListener(origin) }
+    }
+}

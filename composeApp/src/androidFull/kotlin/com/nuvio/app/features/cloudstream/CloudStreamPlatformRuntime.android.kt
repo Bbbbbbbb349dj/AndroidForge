@@ -38,6 +38,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.extractorApis
 import com.nuvio.app.core.diagnostics.RuntimeDiagnostics
+import com.nuvio.app.core.diagnostics.Observability
 import dalvik.system.PathClassLoader
 import java.io.File
 import java.lang.ref.WeakReference
@@ -165,6 +166,7 @@ internal actual object CloudStreamPlatformRuntime {
         }
         RuntimeDiagnostics.recordLog("CloudStream plugin-settings-opened id=${plugin.metadata.id.value}")
     }.onFailure { error ->
+        Observability.event("cloudstream", "settings-failure", "WARN", code = (error.cause ?: error).javaClass.simpleName)
         RuntimeDiagnostics.recordLog(
             "CloudStream plugin-settings-failure id=${plugin.metadata.id.value} error=${error.message?.take(180)}",
         )
@@ -351,6 +353,7 @@ internal actual object CloudStreamPlatformRuntime {
             "Installed CloudStream package is missing"
         }
         val file = File(filePath)
+        Observability.event("cloudstream", "package-validation", "DEBUG", mapOf("bytes" to file.length(), "version" to (item.installedVersion ?: -1).toLong(), "pluginFingerprint" to item.metadata.id.value.hashCode().toLong()))
         require(file.isFile) { "Installed CloudStream package is missing" }
         item.metadata.fileSize?.let { expectedSize ->
             if (file.length() != expectedSize) {
@@ -400,7 +403,9 @@ internal actual object CloudStreamPlatformRuntime {
                 error("StreamBoost requires CloudStream GeneratorPlayer. This player hook is incompatible with Nuvio.")
             }
         }
+        Observability.event("cloudstream", "class-load-start", "DEBUG")
         val pluginClass = loader.loadClass(pluginClassName)
+        Observability.event("cloudstream", "class-load-success", "DEBUG")
         require(BasePlugin::class.java.isAssignableFrom(pluginClass)) {
             "CloudStream entry point does not extend BasePlugin"
         }
@@ -459,6 +464,7 @@ internal actual object CloudStreamPlatformRuntime {
             val registeredExtractors = extractorApis
                 .filter { it.sourcePlugin == file.absolutePath }
                 .distinct()
+            Observability.event("cloudstream", "plugin-registration", metrics = mapOf("providers" to providers.size.toLong(), "extractors" to registeredExtractors.size.toLong(), "version" to (item.installedVersion ?: -1).toLong(), "pluginFingerprint" to item.metadata.id.value.hashCode().toLong()))
             log.i {
                 "Loaded ${item.metadata.internalName}: ${providers.size} provider(s), " +
                     "${registeredExtractors.size} extractor(s)"
@@ -479,6 +485,7 @@ internal actual object CloudStreamPlatformRuntime {
                 extractors = registeredExtractors,
             )
         } catch (error: Throwable) {
+            Observability.event("cloudstream", "plugin-initialization-failure", "ERROR", code = error.javaClass.simpleName)
             RuntimeDiagnostics.recordLog(
                 "CloudStream plugin-load-failure id=" + item.metadata.id.value + " error=" + error.message,
             )

@@ -1041,6 +1041,11 @@ internal fun PlayerScreenRuntime.saveDirectStreamForReuse(
 
 internal fun PlayerScreenRuntime.selectPlayerQuality(qualityId: String?) {
     sourceQualityApplied = true
+    val requested = playerQualityState.selectedVariantFor(qualityId)
+    com.nuvio.app.core.diagnostics.Observability.event("playback-quality", "selection-request", metrics = mapOf(
+        "manual" to if (qualityId.isNullOrBlank() || qualityId == PlayerQualityAutoId) 0L else 1L,
+        "requestedWidth" to (requested?.width ?: 0).toLong(), "requestedHeight" to (requested?.height ?: 0).toLong(),
+        "availableVariants" to playerQualityState.variants.size.toLong()))
     if (playerQualityState.variants.any { it.id.startsWith("native:") }) {
         val nativeId = qualityId?.takeUnless { it == PlayerQualityAutoId }?.removePrefix("native:")
         if (playerController?.selectVideoQuality(nativeId) == true) {
@@ -1049,6 +1054,7 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(qualityId: String?) {
             controlsVisible = true
             return
         }
+        com.nuvio.app.core.diagnostics.Observability.event("playback-quality", "track-unavailable", "WARN")
         com.nuvio.app.core.ui.NuvioToastController.show("This video track is no longer available; reopen Quality")
         return
     }

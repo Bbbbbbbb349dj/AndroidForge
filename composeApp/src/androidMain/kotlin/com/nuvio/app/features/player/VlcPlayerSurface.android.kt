@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.diagnostics.Observability
+
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
@@ -232,7 +234,7 @@ private class VlcPlaybackSession(
         player.setAudioDigitalOutputEnabled(false)
         player.setEventListener { event ->
             if (!closed) when (event.type) {
-                MediaPlayer.Event.Opening -> { opening = true; progress.stage(PlaybackStartupStage.READING_MEDIA_HEADER) }
+                MediaPlayer.Event.Opening -> { Observability.event("vlc", "opening"); opening = true; progress.stage(PlaybackStartupStage.READING_MEDIA_HEADER) }
                 MediaPlayer.Event.Buffering -> { buffering = event.buffering < 100f; if (buffering) progress.stage(PlaybackStartupStage.BUFFERING) }
                 MediaPlayer.Event.Playing -> {
                     val wasOpening = opening
@@ -252,7 +254,10 @@ private class VlcPlaybackSession(
                 }
                 MediaPlayer.Event.ESAdded -> applySelections()
                 MediaPlayer.Event.EndReached -> { ended = true; progress.stage(PlaybackStartupStage.COMPLETED) }
-                MediaPlayer.Event.EncounteredError -> if (!softwareRetry) retry() else fail("VLC decoder failed after hardware/software recovery")
+                MediaPlayer.Event.EncounteredError -> {
+                    Observability.event("vlc", "player-error", "ERROR", mapOf("softwareRetry" to if (softwareRetry) 1L else 0L))
+                    if (!softwareRetry) retry() else fail("VLC decoder failed after hardware/software recovery")
+                }
             }
         }
     }
@@ -409,6 +414,7 @@ private class VlcPlaybackSession(
     }
 
     private val performance = PlaybackPerformanceWindow("VLC")
+    private var lastDiagnosticSample = 0L
 
     fun snapshot(): PlayerPlaybackSnapshot {
         if (closed) return PlayerPlaybackSnapshot(isLoading = false)
@@ -425,6 +431,15 @@ private class VlcPlaybackSession(
         val now = SystemClock.elapsedRealtime()
         val pictures = stats?.displayedPictures ?: 0
         val lost = stats?.lostPictures ?: 0
+        if (now - lastDiagnosticSample >= 5000) {
+            lastDiagnosticSample = now
+            Observability.event("vlc", "playback-sample", "DEBUG", mapOf(
+                "trackWidth" to (video?.width ?: 0).toLong(), "trackHeight" to (video?.height ?: 0).toLong(),
+                "decodedVideo" to (stats?.decodedVideo ?: 0).toLong(), "displayedFrames" to pictures.toLong(),
+                "lostFrames" to lost.toLong(), "audioChannels" to (audio?.channels ?: 0).toLong(),
+                "audioSampleRate" to (audio?.rate ?: 0).toLong(), "subtitleTrack" to player.spuTrack.toLong(),
+                "buffering" to if (buffering) 1L else 0L))
+        }
         performance.observe(
             active = !opening && !buffering && player.isPlaying && now >= seekingUntil,
             input = (stats?.decodedVideo ?: 0).toLong(),

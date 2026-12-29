@@ -49,6 +49,7 @@ actual object CrashDiagnostics {
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             if (throwable is OutOfMemoryError) emergencyMemory = null
             try {
+                Observability.captureCrash(throwable)
                 saveCrashReport(appContext, thread, throwable)
             } catch (captureFailure: Throwable) {
                 Log.e("CrashDiagnostics", "Failed to save local crash report", captureFailure)
@@ -132,7 +133,12 @@ actual object CrashDiagnostics {
         timestamp: Long,
     ): String {
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date(timestamp))
-        val stackTrace = Log.getStackTraceString(throwable).sanitizeCrashReport()
+        val stackTrace = generateSequence(throwable) { it.cause?.takeUnless { cause -> cause === it } }
+            .take(8).joinToString("\nCaused by: ") { failure ->
+                failure.javaClass.name + "\n" + failure.stackTrace.take(100).joinToString("\n") { frame ->
+                    "  at ${frame.className}.${frame.methodName}:${frame.lineNumber}"
+                }
+            }
         val rawReport = buildString {
             appendLine("Nuvio Enhanced local crash report")
             appendLine("Time: $time")
@@ -144,9 +150,9 @@ actual object CrashDiagnostics {
             appendLine(heapSummary())
             appendLine("Thread: ${thread.name}")
             appendLine("Exception: ${throwable.javaClass.name}")
-            appendLine("Message: ${throwable.message?.sanitizeCrashReport().orEmpty()}")
+            appendLine("Message: omitted from persistent crash report for privacy")
             appendLine()
-            appendLine(RuntimeDiagnostics.snapshotText())
+            appendLine("For correlated recent events, export the diagnostic ZIP.")
             appendLine()
             appendLine(stackTrace)
         }
@@ -154,8 +160,7 @@ actual object CrashDiagnostics {
     }
 
     private fun Throwable.summary(): String {
-        val message = message?.sanitizeCrashReport()?.takeIf(String::isNotBlank)
-        return if (message == null) javaClass.name else "${javaClass.name}: $message"
+        return javaClass.name
     }
 
     private fun String.sanitizeCrashReport(): String = sanitizeDiagnosticText()
