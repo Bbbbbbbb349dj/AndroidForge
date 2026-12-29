@@ -802,6 +802,10 @@ object DownloadsRepository {
     private fun publish(items: List<DownloadItem>, synchronize: Boolean = true) {
         if (synchronize) DownloadsPlatformDownloader.synchronizeQueue(items, _uiState.value.items)
         val previousStatuses = _uiState.value.items.associate { it.id to it.status }
+        if (previousStatuses.size != items.size || items.any { previousStatuses[it.id] != it.status }) {
+            val counts = items.groupingBy { it.status.name }.eachCount().mapValues { it.value.toLong() }
+            com.nuvio.app.core.diagnostics.Observability.event("downloads", "queue-state", metrics = counts)
+        }
         if (items.any { it.status == DownloadStatus.Completed && previousStatuses[it.id].let { status -> status != null && status != DownloadStatus.Completed } }) {
             _hasUnseenCompleted.value = true
         }

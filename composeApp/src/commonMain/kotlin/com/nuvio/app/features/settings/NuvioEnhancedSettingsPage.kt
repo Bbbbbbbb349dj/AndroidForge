@@ -1161,6 +1161,15 @@ private fun NuvioEnhancedSettingsPageContent(
             ) {
                 SettingsGroup(isTablet = isTablet) {
                     if (Observability.supported) {
+                        val diagnosticLiveSample by Observability.liveSample.collectAsStateWithLifecycle()
+                        diagnosticLiveSample?.let { sample ->
+                            Text(
+                                text = "Last sample: ${sample.frames} window frames · ${sample.jankyFrames} janky · ${sample.frozenFrames} frozen\nHeap ${sample.heapMb} MB · main heartbeat ${sample.heartbeatAgeMs} ms",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            SettingsGroupDivider(isTablet = isTablet)
+                        }
                         SettingsNavigationRow(
                             title = "Recording mode: ${diagnosticMode.name}",
                             description = "Standard, Debug, Deep profiling or Automated QA. Tap to cycle.",

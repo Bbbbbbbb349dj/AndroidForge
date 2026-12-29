@@ -584,6 +584,7 @@ internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
 
 internal fun PlayerScreenRuntime.switchPlaybackEngine() {
     val target = playerController?.playbackEngine?.switchTarget ?: return
+    com.nuvio.app.core.diagnostics.Observability.event("playback", "manual-engine-switch", code = target.name)
     flushWatchProgress()
     if (initialSeekApplied) {
         activeInitialPositionMs = playbackSnapshot.itemPositionMs.coerceAtLeast(0L)
@@ -647,6 +648,7 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
         AndroidPlaybackEngine.VLC
     }
 
+    com.nuvio.app.core.diagnostics.Observability.event("playback", "automatic-engine-switch", "WARN", code = target.name)
     engineFailoverTriggered = true
     engineFailoverSourceIdentity = sourceIdentity
     flushWatchProgress()

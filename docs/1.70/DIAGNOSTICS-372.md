@@ -28,3 +28,12 @@ No build/version/package changes, release uploads, database migration or data re
 `ObservabilityRuntime372Test` adds pure privacy/stage tests to the existing `*Runtime372Test*` CI filter. The existing runtime372 workflow compiles and runs host tests, does not publish APKs. Local Gradle startup failed at downloading the distribution (network unavailable) and no Android SDK is installed. Until CI and phone validation succeed, compilation and runtime behavior are **unverified**. Test on Moto g85, API 36, with both engines, interrupted network, crashes/ANRs, 120 Hz scrolling and export after restart. Verify zip opens, timestamps and counts correlate, no raw credentials or media URLs, bounded storage after sustained use, and no measurable logging-induced lag.
 
 Precise touch latency, Compose recompositions, leak detection, full automated UI/device tests, long stress test, and live performance overlay are future increments. No unexecuted tests are marked passed.
+
+
+## Follow-up increment
+
+- Settings diagnostics includes the latest window-frame/jank/freeze, heap and heartbeat sample. This is not a floating overlay.
+- Device export now includes sticky battery status, validated network transport, latest observed refresh rate, advertised GLES version, video decoder capability ranges and an allowlisted subset of player config. Width and height capability maxima are independent advertised bounds, not proof a combination is decodable. Some platform queries may be unavailable.
+- Added SharedRequests in-memory hit/miss/coalescing counters, local filename parse shape and poster-match/cache decisions (no filename/title), source picker candidate counts and provider fingerprints, queue status transitions, manual/automatic engine-switch decisions and network observation for local metadata.
+- ZIP includes summary, manifest, raw ring and categorized views derived from recent event files; they must not be added together when counting events. Missing incident/crash/test artifacts are explicitly listed.
+- Extracted bounded disk journal and added host tests for rotation, reopen and oversized records. Diagnostic self-checks additionally check journal rotation and ZIP round-trip. Full device UI, playback and extension QA remains unexecuted.

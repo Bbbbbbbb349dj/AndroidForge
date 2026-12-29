@@ -52,7 +52,7 @@ internal actual object LocalFolderVideosPlatform {
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 
     private val httpClient by lazy {
-        OkHttpClient.Builder()
+        OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("local-metadata"))
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .build()
@@ -402,6 +402,10 @@ internal actual object LocalFolderVideosPlatform {
                 grandParentFolderName = parentFolderLabel,
             )
 
+            com.nuvio.app.core.diagnostics.Observability.event("local-metadata", "filename-parsed", "DEBUG", mapOf(
+                "filenameLength" to row.name.length.toLong(), "titleLength" to parsed.cleanTitle.length.toLong(),
+                "series" to if (parsed.isSeries) 1L else 0L, "yearDetected" to if (parsed.year != null) 1L else 0L,
+                "episodeDetected" to if (parsed.episodeNumber != null) 1L else 0L, "localPoster" to if (stemPosterUri != null) 1L else 0L))
             out += LocalVideoFileItem(
                 id = uriStr,
                 uri = uriStr,
@@ -494,6 +498,7 @@ internal actual object LocalFolderVideosPlatform {
         items.map { item ->
             val mediaType = if (item.isSeries) "series" else "movie"
             managedMatch(item)?.let { original ->
+                com.nuvio.app.core.diagnostics.Observability.event("local-metadata", "managed-download-match", "DEBUG")
                 val oldRecord = OfflineMetadataRepository[original.parentMetaId]
                 val record = oldRecord?.takeIf { it.showId == original.parentMetaId && it.type.equals(original.parentMetaType,true) && normalizedLocalTitle(it.title)==normalizedLocalTitle(original.title) }
                 val video = record?.videos?.singleOrNull { it.season == original.seasonNumber && it.episode == original.episodeNumber }
@@ -505,7 +510,12 @@ internal actual object LocalFolderVideosPlatform {
                     episodeThumbnailUrl=video?.thumbnail ?: record?.background ?: record?.poster)
             }
             val keySlug = identity(item)
-            val meta = resolvedMap["$mediaType::$keySlug"] ?: return@map item
+            val meta = resolvedMap["$mediaType::$keySlug"] ?: run {
+                com.nuvio.app.core.diagnostics.Observability.event("local-metadata", "no-confident-match", "DEBUG")
+                return@map item
+            }
+            com.nuvio.app.core.diagnostics.Observability.event("local-metadata", "metadata-match", "DEBUG", mapOf(
+                "posterAvailable" to if (meta.poster != null) 1L else 0L, "episodeEntries" to meta.episodes.size.toLong()))
             val epInfo = if (item.isSeries && item.seasonNumber != null && item.episodeNumber != null) {
                 meta.episodes["${item.seasonNumber}:${item.episodeNumber}"]
             } else {
@@ -534,13 +544,17 @@ internal actual object LocalFolderVideosPlatform {
         val cacheKey = "v372safe3::$mediaType::$keySlug::${queryYear ?: 0}"
         val cachedJson = prefs.getString(cacheKey, null)
         if (cachedJson != null && cachedJson != "NONE") {
-            runCatching { parseCachedEntry(JSONObject(cachedJson)) }.getOrNull()?.let { return it }
+            runCatching { parseCachedEntry(JSONObject(cachedJson)) }.getOrNull()?.let {
+                com.nuvio.app.core.diagnostics.Observability.event("local-metadata", "poster-cache-hit", "DEBUG")
+                return it
+            }
         }
         // Cache only completed, confidently negative searches for a short period.
         // Network failures remain retryable; a manual correction still overrides artwork.
         val missedAt = prefs.getLong("$cacheKey.miss", 0L)
         if (System.currentTimeMillis() - missedAt in 0L until 15 * 60 * 1000L) return null
         fun noConfidentMatch(): CachedCinemetaEntry? {
+            com.nuvio.app.core.diagnostics.Observability.event("local-metadata", "poster-match-rejected", "DEBUG")
             prefs.edit().putLong("$cacheKey.miss", System.currentTimeMillis()).apply()
             return null
         }

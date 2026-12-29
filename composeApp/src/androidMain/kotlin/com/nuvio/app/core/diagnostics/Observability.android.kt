@@ -40,6 +40,9 @@ internal actual object Observability {
     actual val mode: StateFlow<RecordingMode> = recording
     private val active = MutableStateFlow(false)
     actual val sessionActive: StateFlow<Boolean> = active
+    private val sample = MutableStateFlow<DiagnosticLiveSample?>(null)
+    actual val liveSample: StateFlow<DiagnosticLiveSample?> = sample
+    @Volatile private var refreshRate = 0f
     @Volatile private var session = UUID.randomUUID().toString()
     private val sequence = AtomicLong()
     private val dropped = AtomicLong()
@@ -76,6 +79,7 @@ internal actual object Observability {
             override fun onActivityCreated(a: Activity, b: Bundle?) {
                 if (Build.VERSION.SDK_INT >= 24) {
                     val refresh = a.window.decorView.display?.refreshRate?.takeIf { it > 0 } ?: 60f
+                    refreshRate = refresh
                     val budget = (1e9 / refresh).toLong()
                     val listener = Window.OnFrameMetricsAvailableListener { _, metrics, missed ->
                         val ns = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
@@ -147,18 +151,7 @@ internal actual object Observability {
         }
     }
 
-    private fun append(line: String) {
-        val dir = directory()
-        val current = File(dir, "events-0.jsonl")
-        if (current.length() + line.toByteArray().size + 1 > MAX_LOG_BYTES) {
-            File(dir, "events-${LOG_COUNT - 1}.jsonl").delete()
-            for (i in LOG_COUNT - 2 downTo 0) {
-                val from = File(dir, "events-$i.jsonl")
-                if (from.exists()) check(from.renameTo(File(dir, "events-${i + 1}.jsonl")))
-            }
-        }
-        current.appendText(line + "\n")
-    }
+    private fun append(line: String) = DiagnosticJournal(directory(), MAX_LOG_BYTES, LOG_COUNT).append(line)
 
     actual fun setMode(mode: RecordingMode) {
         recording.value = mode
@@ -244,12 +237,19 @@ internal actual object Observability {
             metrics["pssKb"] = Debug.getPss()
             if (Build.VERSION.SDK_INT >= 29) metrics["thermalStatus"] = app.getSystemService(PowerManager::class.java).currentThermalStatus.toLong()
         }
+        sample.value = DiagnosticLiveSample(
+            frames = n, jankyFrames = metrics.getValue("jankyFrames"), frozenFrames = metrics.getValue("frozenFrames"),
+            averageFrameMs = if (n > 0) metrics.getValue("totalFrameNs").toDouble() / n / 1_000_000 else null,
+            processCpuPercent = metrics["intervalMs"]?.takeIf { it > 0 }?.let { cpuDelta * 100.0 / it },
+            heapMb = metrics.getValue("heapUsedBytes") / 1_048_576, pssMb = metrics["pssKb"]?.div(1024),
+            heartbeatAgeMs = delay,
+        )
         event("performance", "sample", metrics = metrics)
     }
 
     private fun deviceInfo(app: Application) = buildJsonObject {
         put("version", AppVersionConfig.VERSION_NAME); put("build", AppVersionConfig.VERSION_CODE); put("gitSha", AppVersionConfig.GIT_SHA)
-        put("debuggable", app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+        put("debuggable", (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
         put("package", app.packageName); put("androidApi", Build.VERSION.SDK_INT); put("android", Build.VERSION.RELEASE)
         put("manufacturer", Build.MANUFACTURER); put("model", Build.MODEL); put("abis", Build.SUPPORTED_ABIS.joinToString())
         put("cpuCores", Runtime.getRuntime().availableProcessors())
@@ -257,6 +257,54 @@ internal actual object Observability {
         app.getSystemService(ActivityManager::class.java).getMemoryInfo(ram)
         put("totalRamBytes", ram.totalMem); put("availableRamBytes", ram.availMem)
         put("availableStorageBytes", app.filesDir.usableSpace)
+        put("lastWindowRefreshHz", refreshRate.toDouble())
+        put("openGlEsVersion", app.getSystemService(ActivityManager::class.java).deviceConfigurationInfo.glEsVersion)
+        runCatching {
+            val battery = app.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            if (battery != null) {
+                put("batteryLevel", battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1))
+                put("batteryScale", battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1))
+                put("batteryStatus", battery.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1))
+            }
+        }
+        runCatching {
+            val manager = app.getSystemService(android.net.ConnectivityManager::class.java)
+            val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+            put("network", when {
+                caps == null -> "none-or-unavailable"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                else -> "other"
+            })
+            put("networkValidated", caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
+        }
+        runCatching {
+            putJsonArray("videoDecoderCapabilities") {
+                android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS).codecInfos
+                    .filterNot { it.isEncoder }.take(128).forEach { codec ->
+                        codec.supportedTypes.filter { it.startsWith("video/") }.forEach { mime ->
+                            runCatching {
+                                val video = codec.getCapabilitiesForType(mime).videoCapabilities ?: return@runCatching
+                                add(buildJsonObject {
+                                    put("name", codec.name); put("mime", mime)
+                                    put("maxWidth", video.supportedWidths.upper); put("maxHeight", video.supportedHeights.upper)
+                                    if (Build.VERSION.SDK_INT >= 29) put("hardwareAccelerated", codec.isHardwareAccelerated)
+                                })
+                            }
+                        }
+                    }
+            }
+        }
+        val settings = com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value
+        putJsonObject("playbackConfiguration") {
+            put("engine", settings.androidPlaybackEngine.name); put("resize", settings.resizeMode.name)
+            put("autoFallback", settings.autoSwitchPlaybackEngineOnError); put("tunneling", settings.tunnelingEnabled)
+            put("decoderPriority", settings.decoderPriority); put("customBuffers", settings.customPlaybackBuffersEnabled)
+            put("vodDiskCache", settings.vodDiskCacheEnabled); put("minBufferSeconds", settings.playbackMinBufferSeconds)
+            put("maxBufferSeconds", settings.playbackMaxBufferSeconds)
+        }
         val cloud = com.nuvio.app.features.cloudstream.CloudStreamRepository.uiState.value
         put("cloudStreamRepositories", cloud.repositories.size)
         put("cloudStreamInstalledPlugins", cloud.plugins.count { it.isInstalled })
@@ -285,6 +333,29 @@ internal actual object Observability {
             try { temp.writeText("test"); check(temp.readText() == "test") } finally { temp.delete() }
             "PASS"
         }.getOrDefault("FAIL")
+        checks["journal-rotation"] = runCatching {
+            val temp = File.createTempFile("journal-check", ".tmp", directory())
+            check(temp.delete() && temp.mkdir())
+            try {
+                DiagnosticJournal(temp, 4, 2).apply { append("one"); append("two"); append("tri") }
+                check(File(temp, "events-0.jsonl").readText() == "tri\n")
+                check(File(temp, "events-1.jsonl").readText() == "two\n")
+                check(temp.listFiles()?.size == 2)
+            } finally { temp.deleteRecursively() }
+            "PASS"
+        }.getOrDefault("FAIL")
+        checks["zip-roundtrip"] = runCatching {
+            val temp = File.createTempFile("zip-check", ".zip", directory())
+            try {
+                ZipOutputStream(temp.outputStream()).use { stream ->
+                    stream.putNextEntry(ZipEntry("check.txt")); stream.write("test".toByteArray()); stream.closeEntry()
+                }
+                java.util.zip.ZipFile(temp).use { archive ->
+                    check(archive.getInputStream(archive.getEntry("check.txt")).bufferedReader().use { it.readText() } == "test")
+                }
+            } finally { temp.delete() }
+            "PASS"
+        }.getOrDefault("FAIL")
         checks["playback-ui-extension-network-device-tests"] = "SKIPPED"
         val report = buildJsonObject { checks.forEach { (k, v) -> put(k, v) } }
         runCatching { File(directory(), "self-checks.json").writeText(report.toString()) }
@@ -305,17 +376,48 @@ internal actual object Observability {
                                 zip.putNextEntry(ZipEntry(name)); zip.write(contents.toByteArray()); zip.closeEntry()
                             }
                             val files = dir.listFiles().orEmpty().filter { it.isFile && (it.name.matches(Regex("(?:incident-)?events-[0-3]\\.jsonl")) || it.name in setOf("incident-latest.txt", "crash-latest.txt", "process-exits.json", "self-checks.json")) }
+                            val sections = linkedMapOf<String, StringBuilder>()
+                            var invalidRecords = 0
+                            files.filter { it.name.matches(Regex("events-[0-3]\\.jsonl")) }
+                                .sortedByDescending { it.name }.forEach { log ->
+                                    log.useLines { lines -> lines.forEach { record ->
+                                        val subsystem = runCatching { Json.parseToJsonElement(record).jsonObject["subsystem"]?.jsonPrimitive?.content }.getOrNull()
+                                        val name = when (subsystem) {
+                                            "network" -> "network/requests.jsonl"
+                                            "performance" -> "performance/samples.jsonl"
+                                            "cloudstream" -> "extensions/events.jsonl"
+                                            "media3", "vlc", "playback", "playback-quality", "subtitles" -> "playback/events.jsonl"
+                                            "downloads", "local-metadata" -> "downloads/events.jsonl"
+                                            "cache", "metadata" -> "metadata/events.jsonl"
+                                            "lifecycle", "navigation", "incidents", "diagnostics", "app-log" -> "logs/application.jsonl"
+                                            else -> null
+                                        }
+                                        if (name == null) invalidRecords++ else sections.getOrPut(name) { StringBuilder() }.appendLine(record)
+                                    } }
+                                }
+                            addText("summary.txt", "Nuvio ${AppVersionConfig.VERSION_NAME} (${AppVersionConfig.VERSION_CODE}) diagnostic export\n" +
+                                "Session: $session\nMode: ${recording.value.name}\nDropped events: ${dropped.get()}\nWrite failures: ${writeFailures.get()}\nUnclassified/invalid records: $invalidRecords\n" +
+                                "Raw ring records are retained with session IDs. Categorized files are derived views, not additional observations.\n")
                             addText("manifest.json", buildJsonObject {
                                 put("schemaVersion", 1); put("sessionId", session); put("mode", recording.value.name)
                                 put("droppedQueueEvents", dropped.get()); put("writeFailures", writeFailures.get())
                                 put("exportTimeMs", System.currentTimeMillis())
-                                putJsonArray("files") { files.forEach { add(JsonPrimitive(it.name)) }; add(JsonPrimitive("device-info.json")) }
+                                putJsonArray("files") {
+                                    files.forEach { add(JsonPrimitive(it.name)) }
+                                    sections.keys.forEach { add(JsonPrimitive(it)) }
+                                    listOf("manifest.json", "summary.txt", "device-info.json").forEach { add(JsonPrimitive(it)) }
+                                }
+                                put("invalidOrUnclassifiedRecords", invalidRecords)
+                                putJsonArray("notCaptured") {
+                                    listOf("incident-latest.txt", "crash-latest.txt", "process-exits.json", "self-checks.json").filter { name -> files.none { it.name == name } }.forEach { add(JsonPrimitive(it)) }
+                                }
                                 putJsonArray("unavailable") {
-                                    listOf("system-wide logcat", "Perfetto system trace", "raw ANR/native tombstones", "GPU timing and complete device-wide FPS", "third-party private HTTP clients", "full end-to-end QA", "database query tracing", "native VLC decoder identity", "full subtitle rendering geometry", "download filename/poster matching", "touch-to-render latency", "Compose recomposition counters", "live overlay", "CPU sampling profiler", "all-thread traces", "historical incident data already rotated").forEach { add(JsonPrimitive(it)) }
+                                    listOf("system-wide logcat", "Perfetto system trace", "raw ANR/native tombstones", "GPU timing and complete device-wide FPS", "third-party private HTTP clients", "full end-to-end QA", "database query tracing", "native VLC decoder identity", "full subtitle rendering geometry", "per-title/filename diagnostic identity", "touch-to-render latency", "Compose recomposition counters", "floating live overlay", "CPU sampling profiler", "all-thread traces", "historical incident data already rotated").forEach { add(JsonPrimitive(it)) }
                                 }
                                 put("privacy", "Only structured counters, operation codes and stack frames; no HTTP URLs, headers or bodies.")
                             }.toString())
                             addText("device-info.json", deviceInfo(app).toString())
+                            sections.forEach { (name, records) -> addText(name, records.toString()) }
                             files.forEach { f -> zip.putNextEntry(ZipEntry(f.name)); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
                         }
                     } catch (e: Throwable) { output.delete(); throw e }

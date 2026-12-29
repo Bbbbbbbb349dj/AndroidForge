@@ -18,10 +18,16 @@ internal object DiagnosticPrivacy {
     fun safeCode(code: String): String = code.takeIf { it.length <= 100 && (it.matches(Regex("[A-Za-z0-9_.-]+")) || it.matches(Regex("(?:video|audio|text|application)/[A-Za-z0-9_.+-]+"))) } ?: "unclassified"
 }
 
+internal data class DiagnosticLiveSample(
+    val frames: Long, val jankyFrames: Long, val frozenFrames: Long, val averageFrameMs: Double?,
+    val processCpuPercent: Double?, val heapMb: Long, val pssMb: Long?, val heartbeatAgeMs: Long,
+)
+
 internal expect object Observability {
     val supported: Boolean
     val mode: StateFlow<RecordingMode>
     val sessionActive: StateFlow<Boolean>
+    val liveSample: StateFlow<DiagnosticLiveSample?>
     fun setMode(mode: RecordingMode)
     fun startSession()
     fun stopSession()

@@ -112,7 +112,8 @@ internal fun cloudStreamProviderGroupsForRequest(
     request: CloudStreamSearchRequest?,
 ): List<CloudStreamProviderGroup> {
     CloudStreamRepository.initialize()
-    return CloudStreamRepository.uiState.value.plugins
+    val plugins = CloudStreamRepository.uiState.value.plugins
+    val groups = plugins
         .filter(CloudStreamPluginItem::isRunnable)
         // Package metadata is advisory. A single DEX may register several APIs.
         .filter { plugin -> normalizeCloudStreamNuvioType(type) in setOf("movie", "series") ||
@@ -134,6 +135,9 @@ internal fun cloudStreamProviderGroupsForRequest(
             )
         }
         .distinctBy { it.providerId }
+    com.nuvio.app.core.diagnostics.Observability.event("cloudstream", "source-picker-provider-groups", "DEBUG",
+        mapOf("installed" to plugins.count { it.isInstalled }.toLong(), "runnable" to plugins.count { it.isRunnable }.toLong(), "visibleGroups" to groups.size.toLong()))
+    return groups
 }
 
 private val hlsVariantCacheMutex = Mutex()
@@ -471,6 +475,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
 
     return resolved.fold(
         onSuccess = { streams ->
+            com.nuvio.app.core.diagnostics.Observability.event("cloudstream", "source-picker-resolved", "DEBUG", mapOf("links" to streams.size.toLong(), "pluginFingerprint" to providerGroup.providerId.hashCode().toLong()))
             cloudStreamFetchLog.i { "Resolved ${streams.size} stream(s) provider=${providerGroup.addonName}" }
             providerGroup.toCloudStreamGroup(
                 streams = streams,
@@ -478,6 +483,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
             )
         },
         onFailure = { error ->
+            com.nuvio.app.core.diagnostics.Observability.event("cloudstream", "source-picker-failed", "WARN", mapOf("pluginFingerprint" to providerGroup.providerId.hashCode().toLong()), error::class.simpleName)
             cloudStreamFetchLog.w(error) { "Provider produced no streams provider=${providerGroup.addonName}" }
             providerGroup.toCloudStreamGroup(
                 streams = emptyList(),

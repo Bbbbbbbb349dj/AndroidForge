@@ -43,9 +43,12 @@ internal class SharedRequests<T>(
             val hit = recent.remove(key)
             if (hit != null && hit.created.elapsedNow().inWholeMilliseconds < hit.lifetime) {
                 recent[key] = hit
+                com.nuvio.app.core.diagnostics.Observability.event("cache", "shared-request-hit", "DEBUG", mapOf("entries" to recent.size.toLong()))
                 return hit.value
             }
+            if (key in pending) com.nuvio.app.core.diagnostics.Observability.event("cache", "shared-request-coalesced", "DEBUG", mapOf("pending" to pending.size.toLong()))
             pending.getOrPut(key) {
+                com.nuvio.app.core.diagnostics.Observability.event("cache", "shared-request-miss", "DEBUG")
                 Flight(scope.async(start = CoroutineStart.LAZY) { permits.withPermit { fetch() } })
             }.also { it.callers++ }
         }
