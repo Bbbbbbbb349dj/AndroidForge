@@ -33,9 +33,9 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
     private var observed = false
 
     override fun callStart(call: Call) {
+        started = System.nanoTime()
         observed = Observability.mode.value != RecordingMode.Standard || Observability.sessionActive.value
         if (!observed) return
-        started = System.nanoTime()
         // Keyed digest is process-local, not reversible by guessing titles/IDs from an export.
         key = fingerprint(call.request().method + " " + call.request().url)
         synchronized(inFlight) {
@@ -58,18 +58,22 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
     private fun finishConnect() { if (observed && connectAt != 0L) { connectNs += System.nanoTime() - connectAt; connectAt = 0 } }
     override fun requestHeadersStart(call: Call) { if (observed) requests++ }
     override fun responseHeadersEnd(call: Call, response: Response) {
+        status = response.code.toLong()
         if (!observed) return
         if (firstHeadersNs == 0L) firstHeadersNs = System.nanoTime() - started
-        status = response.code.toLong()
     }
-    override fun cacheHit(call: Call, response: Response) { if (observed) { cached = true; status = response.code.toLong() } }
+    override fun cacheHit(call: Call, response: Response) { cached = true; status = response.code.toLong() }
     override fun responseBodyEnd(call: Call, byteCount: Long) { if (observed) bytes += byteCount }
     override fun callEnd(call: Call) { finish(call, false, null) }
     override fun callFailed(call: Call, ioe: IOException) { finish(call, true, ioe.javaClass.simpleName) }
     private fun finish(call: Call, failed: Boolean, error: String?) {
         if (!observed) {
-            if (failed && !call.isCanceled()) Observability.event("network", "call-failed", "WARN",
-                metrics = mapOf("originFingerprint" to origin.hashCode().toLong()), code = error)
+            val canceled = call.isCanceled()
+            val durationMs = ((System.nanoTime() - started) / 1_000_000).coerceAtLeast(0L)
+            if (failed && !canceled) Observability.event("network", "call-failed", "WARN",
+                metrics = mapOf("originFingerprint" to origin.hashCode().toLong(), "durationMs" to durationMs,
+                    "status" to status), code = error)
+            recordStandardOutcome(origin, failed, canceled, status, durationMs, cached)
             return
         }
         if (tracked) synchronized(inFlight) {
@@ -87,6 +91,26 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
 
     companion object {
         private val inFlight = mutableMapOf<Long, Int>()
+        private data class Outcomes(var complete: Long = 0, var failed: Long = 0,
+            var canceled: Long = 0, var httpErrors: Long = 0, var cached: Long = 0, var duration: Long = 0)
+        private val outcomes = mutableMapOf<String, Outcomes>()
+        private fun recordStandardOutcome(origin: String, failed: Boolean, canceled: Boolean,
+            status: Long, durationMs: Long, cached: Boolean) {
+            val batch = synchronized(outcomes) {
+                if (origin !in outcomes && outcomes.size >= 32) outcomes.remove(outcomes.keys.first())
+                val bucket = outcomes.getOrPut(origin) { Outcomes() }
+                bucket.complete++
+                if (canceled) bucket.canceled++ else if (failed) bucket.failed++
+                if (status >= 400) bucket.httpErrors++
+                if (cached) bucket.cached++
+                bucket.duration += durationMs
+                if (bucket.complete >= 16) outcomes.remove(origin) else null
+            } ?: return
+            Observability.event("network", "standard-call-batch", "INFO",
+                mapOf("originFingerprint" to origin.hashCode().toLong(), "completedCalls" to batch.complete,
+                    "transportFailures" to batch.failed, "canceledCalls" to batch.canceled,
+                    "httpErrors" to batch.httpErrors, "cacheHits" to batch.cached, "durationTotalMs" to batch.duration))
+        }
         private val salt = ByteArray(32).apply { java.security.SecureRandom().nextBytes(this) }
         private val macByThread = object : ThreadLocal<Mac>() {
             override fun initialValue(): Mac = Mac.getInstance("HmacSHA256").apply {

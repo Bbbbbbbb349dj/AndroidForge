@@ -11,17 +11,36 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CloudStreamMatchTest {
-    @Test fun numberedTitleIsNotMistakenForReleaseYear() {
-        val request = CloudStreamSearchRequest("Blade Runner 2099", type = "series", year = 2026, season = 1, episode = 1)
-        val native = CloudStreamSearchItem("provider", "exact-route", "Blade Runner 2099", CloudStreamTvType.TvSeries)
-        val wrong = native.copy(data = "wrong-route", name = "Blade Runner 2049")
-        assertEquals(listOf(native), listOf(wrong, native).bestCloudStreamMatches(request))
-        val details = CloudStreamLoadItem(
-            providerId = "provider", data = "opaque", name = native.name, type = native.type,
-            episodes = listOf(CloudStreamEpisode("native-episode-payload", "Episode 1", season = 1, episode = 1)),
-        )
-        assertTrue(details.matchesCloudStreamRequest(request, native))
-        assertEquals("native-episode-payload", details.linkDataForCloudStreamRequest(request))
+    @Test fun numberedSeriesUsesMetadataReleaseYearNotTitleNumber() {
+        val request = CloudStreamSearchRequest("Blade Runner 2099", type = "series",
+            year = 2026, season = 1, episode = 1)
+        val correct = CloudStreamSearchItem("route-numbered", "native-2099", "Blade Runner 2099",
+            CloudStreamTvType.TvSeries)
+        val wrong = correct.copy(data = "native-2049", name = "Blade Runner 2049", year = 2026)
+        val exact = correct.copy(data = "native-year", year = 2026)
+        assertEquals(setOf("native-2099", "native-year"),
+            listOf(wrong, correct, exact).bestCloudStreamMatches(request).map { it.data }.toSet())
+        val loaded = CloudStreamLoadItem("route-numbered", "series-data", "Blade Runner 2099",
+            CloudStreamTvType.TvSeries, episodes = listOf(CloudStreamEpisode("episode-data", "Episode 1", 1, 1)))
+        assertTrue(loaded.matchesCloudStreamRequest(request, correct))
+        assertEquals("episode-data", loaded.linkDataForCloudStreamRequest(request))
+        assertFalse(loaded.copy(name = "Blade Runner 2049", year = 2026)
+            .matchesCloudStreamRequest(request, wrong, allowProviderRankedFallback = true))
+        assertFalse(loaded.copy(name = "Blade Runner 2049", year = 2026)
+            .matchesCloudStreamRequest(request, correct, allowProviderRankedFallback = true))
+        assertFalse(loaded.copy(name = "Blade Runner", year = 2026)
+            .matchesCloudStreamRequest(request, correct, allowProviderRankedFallback = true))
+        assertNull(loaded.copy(episodes = emptyList()).linkDataForCloudStreamRequest(request))
+    }
+
+    @Test fun catalogueAndOtherAddonUseSameNumberedTitleIdentity() {
+        val index = com.nuvio.app.features.cloudstream.CloudStreamSearchRouteIndex
+        val card = CloudStreamSearchItem("route-numbered-index", "exact-provider-url", "Blade Runner 2099",
+            CloudStreamTvType.TvSeries)
+        index.remember(card.providerId, "catalogue", listOf(card,
+            card.copy(data = "wrong-installment", name = "Blade Runner 2049")))
+        assertEquals(listOf(card), index.find(card.providerId, listOf("BladeRunner 2099"), "series", 2026))
+        assertTrue(index.find(card.providerId, listOf("Blade Runner 2048"), "series", 2026).isEmpty())
     }
 
     @Test fun catalogueRoutesRespectProviderTitleAndYear() {

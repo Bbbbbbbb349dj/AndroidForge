@@ -1,5 +1,6 @@
 package com.nuvio.app.features.cloudstream
 
+import com.nuvio.app.features.streams.bestCloudStreamMatches
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -43,26 +44,19 @@ internal object CloudStreamSearchRouteIndex {
         type: String,
         year: Int?,
     ): List<CloudStreamSearchItem> {
-        val normalizedTitles = titles.map { title -> title.normalizedRouteTitle() }.filter(String::isNotBlank).toSet()
+        val primaryTitle = titles.firstOrNull { it.isNotBlank() } ?: return emptyList()
+        // Use exactly the same identity rules as provider search. Native catalogue
+        // routes and external metadata must not disagree about numbered titles.
+        val request = com.nuvio.app.features.streams.CloudStreamSearchRequest(
+            title = primaryTitle, aliases = titles.filterNot { it == primaryTitle },
+            type = type, year = year, season = null, episode = null,
+        )
         return entries.value.asSequence()
-            .filter { entry -> entry.providerId == providerId }
-            .filter { entry ->
-                year == null || entry.item.year == null || kotlin.math.abs(entry.item.year - year) <= 1
-            }
-            .filter { entry ->
-                val itemTitle = entry.item.name.normalizedRouteTitle()
-                itemTitle in normalizedTitles || normalizedTitles.any { title ->
-                    entry.item.year != null && itemTitle == "$title ${entry.item.year}"
-                }
-            }
-            .sortedWith(
-                compareByDescending<Entry> { it.item.type.nuvioType == type }
-                    .thenByDescending { year == null || it.item.year == year }
-            )
+            .filter { it.providerId == providerId }
             .map(Entry::item)
-            .distinctBy(CloudStreamSearchItem::data)
-            .take(MAX_MATCHES)
             .toList()
+            .bestCloudStreamMatches(request)
+            .take(MAX_MATCHES)
     }
 
     private fun String.normalizedRouteTitle(): String = lowercase()

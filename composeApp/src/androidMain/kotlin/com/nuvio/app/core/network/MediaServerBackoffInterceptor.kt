@@ -28,7 +28,7 @@ internal class MediaServerBackoffInterceptor : Interceptor {
         synchronized(origins) {
             if (response.code == 429 || response.code in 500..599) {
                 val state = origins.getOrPut(origin) { State() }
-                if (receivedAt - state.firstFailure > 30_000) { state.failures = 0; state.firstFailure = receivedAt }
+                if (state.failures == 0 || receivedAt - state.firstFailure > 30_000) { state.failures = 0; state.firstFailure = receivedAt }
                 state.failures++
                 state.status = response.code
                 val retry = response.header("Retry-After")?.let(::retryDelay)
