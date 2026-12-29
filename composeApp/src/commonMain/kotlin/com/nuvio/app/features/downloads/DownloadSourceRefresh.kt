@@ -32,7 +32,8 @@ internal object DownloadSourceRefresh {
     private val slots = Semaphore(2)
     private val contextLock = Mutex()
     private val inFlightLock = Mutex()
-    private val inFlight = mutableSetOf<String>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val inFlight = mutableMapOf<String, Deferred<DownloadItem?>>()
 
     private suspend fun preparePersistedProviderContext() = contextLock.withLock {
         // A reboot/worker has no Activity. Initialize persisted identity/providers before matching,
