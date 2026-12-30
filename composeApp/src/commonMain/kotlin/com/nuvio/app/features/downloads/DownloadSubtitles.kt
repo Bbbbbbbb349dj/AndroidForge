@@ -22,6 +22,9 @@ import kotlinx.serialization.json.Json
 internal object DownloadSubtitles {
     private val json = Json { ignoreUnknownKeys = true }
     private val preparationPermit = Semaphore(1)
+    private const val FAILURE_COOLDOWN_MS = 15 * 60 * 1000L
+    private const val DISCOVERY_COOLDOWN_MS = 60_000L
+    private const val MAX_FAILURE_IDENTITIES = 256
     private val manifestLocks = Array(32) { kotlinx.coroutines.sync.Mutex() }
     private fun manifestLock(uri: String) = manifestLocks[(uri.hashCode() and Int.MAX_VALUE) % manifestLocks.size]
 
@@ -38,6 +41,27 @@ internal object DownloadSubtitles {
         if (manifest.complete && manifest.languagePolicyVersion >= 2 && manifest.downloadLanguage == languagePolicy && saved.size == manifest.tracks.size) {
             DownloadEvidence.event(item, "subtitle-manifest-reused", mapOf("saved" to saved.size.toLong()), subsystem = "media-assets")
             return@withLock
+        }
+        val now = DownloadsClock.nowEpochMs()
+        val samePolicy = manifest.downloadLanguage == languagePolicy
+        // Never classify a transient failure as success. Persist only hashed track identities
+        // with an expiry so a transfer restart does not immediately repeat failed HTTP calls.
+        val failures = (if (samePolicy) manifest.failedAtMs else emptyMap())
+            .filterValues { now - it in 0L until FAILURE_COOLDOWN_MS }
+            .toMutableMap()
+        if (samePolicy && saved.size == manifest.tracks.size &&
+            manifest.discoveryFinishedAtMs > 0 && now - manifest.discoveryFinishedAtMs in 0L until DISCOVERY_COOLDOWN_MS) {
+            DownloadEvidence.event(item, "subtitle-discovery-cooled-down", subsystem = "media-assets")
+            return@withLock
+        }
+        fun trackKey(subtitle: StreamSubtitle) = com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray())
+        fun checkpoint(complete: Boolean = false, finishedAt: Long = 0L) {
+            storage.write("manifest.json", json.encodeToString(SubtitleManifest(
+                complete = complete, languagePolicyVersion = 2, downloadLanguage = languagePolicy,
+                contentKey = contentKey, tracks = saved.toList(),
+                failedAtMs = failures.entries.sortedByDescending { it.value }.take(MAX_FAILURE_IDENTITIES).associate { it.key to it.value },
+                discoveryFinishedAtMs = finishedAt,
+            )))
         }
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
         val requests = (item.subtitleRequests + listOfNotNull(com.nuvio.app.features.player.builtInEnglishSubtitleRequest(item.contentType, item.videoId))).distinctBy { it.url }
@@ -64,8 +88,12 @@ internal object DownloadSubtitles {
         DownloadEvidence.event(item, "subtitle-discovery", mapOf("sourceTracks" to item.sourceSubtitles.size.toLong(),
             "addonRequests" to requests.size.toLong(), "addonTracks" to addonSubtitles.size.toLong(),
             "internetTracks" to internet.size.toLong(), "pending" to pending.size.toLong(), "alreadySaved" to saved.size.toLong()), subsystem = "media-assets")
-        var failedCount = 0
+        val cooledDown = pending.count { trackKey(it) in failures }
+        var failedCount = cooledDown
+        if (cooledDown > 0) DownloadEvidence.event(item, "subtitle-failure-cooldown", mapOf("skipped" to cooledDown.toLong()), subsystem = "media-assets")
         for (subtitle in pending) {
+            val key = trackKey(subtitle)
+            if (key in failures) continue
             currentCoroutineContext().ensureActive()
             val subtitleId = Observability.privateId("subtitle", subtitle.url)
             Observability.event("media-assets", "subtitle-fetch", "DEBUG", mapOf("attempt" to 0L),
@@ -83,6 +111,10 @@ internal object DownloadSubtitles {
             }
             if (body == null) {
                 failedCount++
+                failures[key] = DownloadsClock.nowEpochMs()
+                // Checkpoint before any later suspension or cancellation can discard this failure.
+                // If storage is broken, stop this optional worker rather than repeatedly fetching.
+                checkpoint()
                 Observability.event("media-assets", "subtitle-fetch-or-parse-failed", "WARN", mapOf("attempt" to 0L),
                     correlation = subtitleId, parent = DownloadEvidence.task(item.id))
                 continue
@@ -92,7 +124,8 @@ internal object DownloadSubtitles {
             try {
                 storage.write(fileName, body)
                 saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs)
-                storage.write("manifest.json", json.encodeToString(SubtitleManifest(languagePolicyVersion = 2, downloadLanguage = languagePolicy, contentKey = contentKey, tracks = saved.toList())))
+                failures.remove(key)
+                checkpoint()
                 DownloadEvidence.event(item, "subtitle-stored", mapOf("characters" to body.length.toLong(), "saved" to saved.size.toLong()),
                     code = when (extension.lowercase()) { "srt", "vtt", "ass", "ssa", "ttml" -> extension.lowercase(); else -> "other" }, subsystem = "media-assets")
             } catch (error: Exception) {
@@ -107,18 +140,7 @@ internal object DownloadSubtitles {
         // An empty addon response may be a timeout, not a permanent absence of subtitles.
         val allFetched = failedCount == 0 && (requests.isEmpty() || addonSubtitles.isNotEmpty())
         val written = runCatching {
-            storage.write(
-                "manifest.json",
-                json.encodeToString(
-                    SubtitleManifest(
-                        complete = allFetched,
-                        languagePolicyVersion = 2,
-                        downloadLanguage = languagePolicy,
-                        contentKey = contentKey,
-                        tracks = saved,
-                    ),
-                ),
-            )
+            checkpoint(complete = allFetched, finishedAt = DownloadsClock.nowEpochMs())
         }
         DownloadEvidence.event(item, "subtitle-preparation-result", mapOf("available" to (item.sourceSubtitles.size + addonSubtitles.size + internet.size).toLong(),
             "pending" to pending.size.toLong(), "failed" to failedCount.toLong(), "saved" to saved.size.toLong(),
@@ -179,6 +201,8 @@ private data class SubtitleManifest(
     /** Logical content identity (videoId, falling back to the download file name). */
     val contentKey: String? = null,
     val tracks: List<DownloadedSubtitle> = emptyList(),
+    val failedAtMs: Map<String, Long> = emptyMap(),
+    val discoveryFinishedAtMs: Long = 0L,
 )
 
 @Serializable

@@ -119,19 +119,31 @@ internal class AndroidDownloadScheduler(
     ) = withContext(Dispatchers.IO) {
         if (!isActive(initial)) return@withContext
         val owner = requireNotNull(currentCoroutineContext()[Job])
-        val admitted = synchronized(executions) {
-            if (executions.containsKey(initial.generation)) 0
-            else {
-                val policy = DownloadQueuePolicy.current().let {
-                    it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.runtimeActiveLimit()),
-                        isNetworkAllowed = networkAllowed())
+        var admitted: Int
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            if (!isActive(initial)) return@withContext
+            var predecessor: Job? = null
+            admitted = synchronized(executions) {
+                predecessor = executions[initial.generation]
+                if (predecessor != null) 0
+                else {
+                    val policy = DownloadQueuePolicy.current().let {
+                        it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.runtimeActiveLimit()),
+                            isNetworkAllowed = networkAllowed())
+                    }
+                    val active = store.transfers.value.values.filter { executions.containsKey(it.generation) }.map { it.item }
+                    if (executions.size >= policy.maxDownloads || !policy.canStart(initial.item.showKey, active)) -1
+                    else { executions[initial.generation] = owner; 1 }
                 }
-                val active = store.transfers.value.values.filter { executions.containsKey(it.generation) }.map { it.item }
-                if (executions.size >= policy.maxDownloads || !policy.canStart(initial.item.showKey, active)) -1
-                else { executions[initial.generation] = owner; 1 }
             }
+            if (admitted != 0) break
+            // A new OS execution can arrive while the old worker is still releasing
+            // sockets/cache. Wait for that owner instead of finishing the replacement job.
+            val previous = predecessor ?: continue
+            if (previous === owner) return@withContext
+            previous.join()
         }
-        if (admitted == 0) return@withContext
         if (admitted < 0) {
             deferExecution(initial, "Waiting for available download resources")
             return@withContext
@@ -184,6 +196,7 @@ internal class AndroidDownloadScheduler(
         catch (error: Exception) { fail(initial, error) }
         finally {
             executions.remove(initial.generation, owner)
+            DownloadEvidence.event(initial.item, "worker-owner-released", subsystem = "download-recovery")
             if (store.get(initial.item.fileName)?.item?.status == DownloadStatus.Completed) {
                 withContext(NonCancellable + Dispatchers.IO) { CloudStreamDownloadBackend.cleanup(context, initial.item.fileName) }
             }
@@ -220,7 +233,8 @@ internal class AndroidDownloadScheduler(
         ?.copy(offlineSkip = item.offlineSkip ?: store.get(item.fileName)?.item?.offlineSkip)?.restoreOfflineSkipCompanion() ?: item
 
     internal suspend fun hasExecutionOwner(transfer: AndroidDownloadTransfer): Boolean {
-        if (executions[transfer.generation]?.isActive == true) return true
+        // Cancelling owners still own their generation until backend cleanup finishes.
+        if (executions.containsKey(transfer.generation)) return true
         if (Build.VERSION.SDK_INT >= 34 && jobScheduler().getPendingJob(transfer.jobId) != null) return true
         return try {
             WorkManager.getInstance(context).getWorkInfosForUniqueWork(workName(transfer))
@@ -295,7 +309,8 @@ internal class AndroidDownloadScheduler(
         var transfer = store.get(fileName)?.takeIf { it.generation == initialTransfer.generation } ?: return@withLock false
         if (!isActive(transfer)) return@withLock false
         updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Connecting to source…")) }?.let(onProgress)
-        if (!transfer.item.recoveryAttempted && transfer.item.needsQueuedSourceRefresh(System.currentTimeMillis())) {
+        if (!transfer.item.recoveryAttempted && transfer.item.downloadedBytes == 0L &&
+            transfer.item.needsQueuedSourceRefresh(System.currentTimeMillis())) {
             DownloadEvidence.event(transfer.item, "queued-source-refresh-start", subsystem = "download-recovery")
             updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Refreshing the selected source…")) }?.let(onProgress)
             val refreshedQueuedSource = DownloadSourceRefresh.resolve(transfer.item)
@@ -349,7 +364,7 @@ internal class AndroidDownloadScheduler(
             var previousPhase: String? = null
             val reportPhase: (String?) -> Unit = { message ->
                 val now = SystemClock.elapsedRealtime()
-                if (message == null || previousPhase == null || now - lastPhaseAt >= 1_000L) {
+                if (message != previousPhase && (message == null || previousPhase == null || now - lastPhaseAt >= 1_000L)) {
                     previousPhase = message
                     lastPhaseAt = now
                     updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = message)) }?.let(onProgress)
@@ -373,7 +388,7 @@ internal class AndroidDownloadScheduler(
                         "estimatedRemainingMs" to if (total != null && speed > 0) (total - bytes).coerceAtLeast(0) * 1000 / speed else -1L), "DEBUG")
                     lastEvidenceAt = now; lastEvidenceBytes = bytes
                 }
-                if (now - lastProgressAt >= 1_000L || bytes == total) {
+                if (now - lastProgressAt >= 2_000L || bytes == total) {
                     lastProgressAt = now
                     updateActive(transfer) {
                         it.copy(

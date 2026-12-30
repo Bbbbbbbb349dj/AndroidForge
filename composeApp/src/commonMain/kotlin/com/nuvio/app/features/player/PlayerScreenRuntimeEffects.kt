@@ -751,10 +751,10 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             val item = com.nuvio.app.features.downloads.DownloadsRepository.uiState.value.items.firstOrNull {
                 it.localFileUri == activeSourceUrl && it.videoId == activeVideoId
             }
-            if (item != null) {
+            if (item != null && playbackSnapshot.durationMs > 0) {
                 apiSkipIntervals = item.offlineSkip?.forPlayback(item, playbackSnapshot.durationMs).orEmpty()
                 recomputeMergedSkipIntervals()
-                if (!isNetworkOffline()) {
+                if (item.offlineSkip == null && !isNetworkOffline()) {
                     com.nuvio.app.core.diagnostics.DownloadEvidence.event(item, "offline-marker-network-refresh", subsystem = "offline-playback")
                     com.nuvio.app.features.downloads.DownloadsRepository.refreshOfflineSkipMetadata(item.id)
                 }

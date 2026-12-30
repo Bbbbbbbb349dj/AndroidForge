@@ -53,8 +53,9 @@ internal object DownloadSourceRefresh {
         val preference = item.sourceRefreshPreference ?: return null
         fun ownsRecipe() = owner == ProfileRepository.activeProfileId && item.sourceAccountId != null &&
             item.sourceAccountId == downloadSourceAccountId()
+        val refreshKey = "${item.id}:$replacement"
         val deferred = inFlightLock.withLock {
-            inFlight[item.id]?.takeIf { !it.isCompleted && !it.isCancelled } ?: scope.async {
+            inFlight[refreshKey]?.takeIf { !it.isCompleted && !it.isCancelled } ?: scope.async {
                 try {
                     withTimeoutOrNull(90_000L) {
                         slots.withPermit {
@@ -84,10 +85,10 @@ internal object DownloadSourceRefresh {
                     null // Caller retains the old link or reports the access failure; never switches provider.
                 }
             }.also { created ->
-                inFlight[item.id] = created
+                inFlight[refreshKey] = created
                 created.invokeOnCompletion {
                     scope.launch {
-                        inFlightLock.withLock { if (inFlight[item.id] === created) inFlight.remove(item.id) }
+                        inFlightLock.withLock { if (inFlight[refreshKey] === created) inFlight.remove(refreshKey) }
                     }
                 }
             }
