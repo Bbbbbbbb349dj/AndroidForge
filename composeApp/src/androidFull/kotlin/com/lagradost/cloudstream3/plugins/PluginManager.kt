@@ -49,6 +49,7 @@ object PluginManager {
     private val localPluginData = linkedMapOf<String, PluginData>()
     private val onlinePluginData = linkedMapOf<String, PluginData>()
     private val loadedPlugins = linkedMapOf<String, BasePlugin>()
+    private val completedPaths = mutableSetOf<String>()
 
     @Volatile var currentlyLoading: String? = null
     val plugins: Map<String, BasePlugin> get() = synchronized(this) { loadedPlugins.toMap() }
@@ -73,11 +74,19 @@ object PluginManager {
     val loadedOnlinePlugins: Boolean get() = initialLoadFinished
 
     fun register(data: PluginData, plugin: BasePlugin) = synchronized(this) {
+        completedPaths.remove(data.filePath)
         loadedPlugins[data.filePath] = plugin
         if (data.isOnline) onlinePluginData[data.filePath] = data else localPluginData[data.filePath] = data
     }
 
+    internal fun markReady(filePath: String): Unit = synchronized(this) {
+        if (filePath in loadedPlugins) completedPaths.add(filePath)
+        Unit
+    }
+    internal fun isReady(filePath: String): Boolean = synchronized(this) { filePath in completedPaths }
+
     fun unregister(filePath: String) = synchronized(this) {
+        completedPaths.remove(filePath)
         loadedPlugins.remove(filePath)
         localPluginData.remove(filePath)
         onlinePluginData.remove(filePath)
@@ -107,6 +116,7 @@ object PluginManager {
         currentlyLoading = null
         initialLoadFinished = false
         loadedPlugins.clear()
+        completedPaths.clear()
         localPluginData.clear()
         onlinePluginData.clear()
     }

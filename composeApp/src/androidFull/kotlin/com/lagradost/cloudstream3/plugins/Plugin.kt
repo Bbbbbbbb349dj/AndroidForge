@@ -19,4 +19,9 @@ abstract class Plugin : BasePlugin() {
 
     var resources: Resources? = null
     var openSettings: ((Context) -> Unit)? = null
+        set(value) {
+            val changed = (field == null) != (value == null)
+            field = value
+            if (changed) com.nuvio.app.features.cloudstream.CloudStreamExtensionConfigBridge.notifyNativeSettingsChanged()
+        }
 }

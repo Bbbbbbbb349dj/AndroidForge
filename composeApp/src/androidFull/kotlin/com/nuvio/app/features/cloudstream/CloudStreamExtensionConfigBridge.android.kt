@@ -5,17 +5,17 @@ import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.utils.ExtractorApi
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.ZipFile
+import java.util.WeakHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal object CloudStreamExtensionConfigStore {
     private const val CONFIG_PREFS = "nuvio_cloudstream_ext_overrides"
     private const val KEY_PREFER_NUVIO_UI = "prefer_nuvio_settings_ui"
-    private val defaultMainUrls = ConcurrentHashMap<String, String>()
+    private val defaultMainUrls = WeakHashMap<MainAPI, String>()
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(if (com.nuvio.app.features.profiles.ProfileRepository.activeProfileId == 1) CONFIG_PREFS else CONFIG_PREFS + "_p" + com.nuvio.app.features.profiles.ProfileRepository.activeProfileId, Context.MODE_PRIVATE)
@@ -36,8 +36,11 @@ internal object CloudStreamExtensionConfigStore {
         prefs(ctx).edit().putBoolean(KEY_PREFER_NUVIO_UI, enabled).apply()
     }
 
-    fun recordDefaultUrl(pluginId: String, api: MainAPI): String =
-        defaultMainUrls.getOrPut("$pluginId::${api.javaClass.name}") { api.mainUrl }
+    fun recordDefaultUrl(pluginId: String, api: MainAPI): String = synchronized(defaultMainUrls) {
+        // A new package instance may have a changed upstream default URL.
+        // Keep only weak instance identities, not permanent old URLs across updates.
+        defaultMainUrls.getOrPut(api) { api.mainUrl }
+    }
 
     fun isSubProviderEnabled(context: Context?, pluginId: String, apiClassName: String): Boolean {
         val ctx = context ?: return true
@@ -83,15 +86,11 @@ internal object CloudStreamExtensionConfigStore {
 
 internal actual object CloudStreamExtensionConfigBridge {
     actual val isSupported: Boolean = true
+    private val revision = MutableStateFlow(0L)
+    actual val configurationRevision: kotlinx.coroutines.flow.StateFlow<Long> = revision
+    internal fun notifyNativeSettingsChanged() { revision.update { it + 1 } }
 
     private const val KEY_DISABLED_PROVIDERS = "disabled_providers"
-
-    private val HINT_KEYWORDS = listOf(
-        "token", "cookie", "febbox", "superstream", "wyzie", "debrid", "realdebrid", "torbox",
-        "alldebrid", "premiumize", "tmdb", "imdb", "api_key", "apikey", "proxy",
-        "domain", "base_url", "baseurl", "custom_url", "host", "mirror", "server",
-        "concurrency", "stremio", "quality", "adult", "nsfw", "sub", "dub", "prefer",
-    )
 
     private val HIDDEN_RAW_PREF_KEYS = setOf(
         "disabled_providers",
@@ -148,7 +147,7 @@ internal actual object CloudStreamExtensionConfigBridge {
                     )
                 }
 
-                val dexScan = scanCs3DexForPrefs(plugin)
+                val dexScan = CloudStreamDexSettingsIndex.forPlugin(plugin)
                 val internalClean = plugin.metadata.internalName.removeSuffix("Plugin").trim()
                     .ifBlank { plugin.metadata.name.trim() }
                 val sharedPrefsDir = File(ctx.applicationInfo.dataDir, "shared_prefs")
@@ -165,12 +164,13 @@ internal actual object CloudStreamExtensionConfigBridge {
                 val candidateFiles = (
                     existingMatchingFiles +
                         listOf(internalClean) +
-                        dexScan.prefFileCandidates +
+                        dexScan.preferenceFiles +
                         listOf(plugin.metadata.internalName, plugin.metadata.name)
                     )
                     .map { it.trim() }
-                    .filter { it.isNotBlank() && !it.startsWith("nuvio_") && !it.startsWith("androidx.") }
+                    .filter(::safePreferenceFile)
                     .distinct()
+                    .take(24)
 
                 val primaryPrefFile = candidateFiles.firstOrNull() ?: internalClean.ifBlank { "PluginPrefs" }
                 val disabledSet = candidateFiles
@@ -195,12 +195,15 @@ internal actual object CloudStreamExtensionConfigBridge {
 
                 for (prefName in candidateFiles) {
                     val sp = ctx.getSharedPreferences(prefName, Context.MODE_PRIVATE)
-                    sp.all.entries.sortedBy { it.key }.forEach { (key, rawVal) ->
-                        if (key in HIDDEN_RAW_PREF_KEYS || rawVal is Set<*>) return@forEach
+                    sp.all.entries.sortedBy { it.key }.take(128).forEach { (key, rawVal) ->
+                        if (entries.size >= 256 || key in HIDDEN_RAW_PREF_KEYS || rawVal is Set<*>) return@forEach
                         val valueType = when (rawVal) {
                             is Boolean -> "boolean"
-                            is Int, is Long -> "int"
-                            else -> "string"
+                            is Int -> "int"
+                            is Long -> "long"
+                            is Float -> "float"
+                            is String -> "string"
+                            else -> return@forEach
                         }
                         if (seenKeys.add("$prefName::$key")) {
                             entries += CloudStreamPreferenceEntry(
@@ -214,22 +217,32 @@ internal actual object CloudStreamExtensionConfigBridge {
                     }
                 }
 
-                CloudStreamApp.getKeys(internalClean).orEmpty().forEach { fullKey ->
-                    val shortKey = fullKey.substringAfter('/', fullKey)
-                    if (shortKey in HIDDEN_RAW_PREF_KEYS) return@forEach
-                    val raw = CloudStreamApp.getKey<String>(fullKey)
-                    if (raw != null && seenKeys.add("$primaryPrefFile::$shortKey")) {
-                        entries += CloudStreamPreferenceEntry(
-                            prefFile = primaryPrefFile,
-                            key = shortKey,
-                            value = raw,
-                            valueType = "string",
-                            isDiscoveredHint = false,
-                        )
+                // DataStore entries are JSON-backed and folder-qualified. Preserve
+                // their actual storage provenance rather than writing to SharedPreferences.
+                if (safePreferenceFile(internalClean)) {
+                    val dataStoreTarget = DATASTORE_PREFIX + internalClean
+                    CloudStreamApp.getKeys(internalClean).orEmpty().take(128).forEach { fullKey ->
+                        val shortKey = fullKey.removePrefix("$internalClean/")
+                        if (entries.size >= 256 || shortKey in HIDDEN_RAW_PREF_KEYS || shortKey.isBlank()) return@forEach
+                        val raw = CloudStreamApp.getKey<Any>(fullKey)
+                        val valueType = when (raw) {
+                            is Boolean -> "boolean"
+                            is Int -> "int"
+                            is Long -> "long"
+                            is Float, is Double -> "double"
+                            is String -> "string"
+                            else -> return@forEach
+                        }
+                        if (seenKeys.add("$dataStoreTarget::$shortKey")) {
+                            entries += CloudStreamPreferenceEntry(
+                                prefFile = dataStoreTarget, key = shortKey, value = raw.toString(),
+                                valueType = valueType, isDiscoveredHint = false,
+                            )
+                        }
                     }
                 }
 
-                dexScan.keyCandidates
+                dexScan.preferenceKeys
                     .filterNot { it in HIDDEN_RAW_PREF_KEYS }
                     .take(14)
                     .forEach { hintKey ->
@@ -270,7 +283,7 @@ internal actual object CloudStreamExtensionConfigBridge {
                     internalSources = internalSources,
                     preferences = entries,
                 )
-            }
+            }.onFailure { if (it is CancellationException || it is VirtualMachineError || it is ThreadDeath) throw it }
         }
 
     private fun discoverInternalSources(
@@ -292,22 +305,28 @@ internal actual object CloudStreamExtensionConfigBridge {
                 add("$pkg.ProviderListKt")
             }
             addAll(dexClassCandidates)
-        }.distinct()
+        }.distinct().take(8)
 
-        if (loader != null) {
+        if (loader != null && pkg.isNotBlank()) {
             for (clsName in classNames) {
-                val listObj = runCatching {
-                    val cls = Class.forName(clsName, true, loader)
+                if (!clsName.startsWith("$pkg.") && clsName.substringBeforeLast('.') != pkg.substringBeforeLast('.')) continue
+                val listObj = try {
+                    val cls = Class.forName(clsName, false, loader)
+                    if (cls.classLoader !== loader) continue
                     val getter = cls.declaredMethods.firstOrNull { m ->
-                        m.parameterCount == 0 &&
+                        java.lang.reflect.Modifier.isStatic(m.modifiers) && m.parameterCount == 0 &&
                             (m.name == "getProviders" || m.name == "buildProviders") &&
                             List::class.java.isAssignableFrom(m.returnType)
                     }
                     getter?.isAccessible = true
                     getter?.invoke(null) as? List<*>
-                }.getOrNull()
+                } catch (failure: Throwable) {
+                    if (failure is VirtualMachineError || failure is ThreadDeath || failure is CancellationException) throw failure
+                    CloudStreamHostLinkage.report("settings-discovery", failure)
+                    null
+                }
 
-                listObj?.forEach { item ->
+                listObj?.asSequence()?.take(256)?.forEach { item ->
                     if (item == null) return@forEach
                     val id = runCatching {
                         item.javaClass.getMethod("getId").invoke(item) as? String
@@ -389,6 +408,7 @@ internal actual object CloudStreamExtensionConfigBridge {
         enabled: Boolean,
     ): Result<CloudStreamPluginConfigSnapshot> = withContext(Dispatchers.IO) {
         runCatching {
+            val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
             val ctx = requireNotNull(CloudStreamPlatformRuntime.currentAppContext()) {
                 "Android context is not ready"
             }
@@ -409,11 +429,9 @@ internal actual object CloudStreamExtensionConfigBridge {
                 return@runCatching inspect(plugin).getOrThrow()
             }
 
-            val targets = listOf(
-                prefFile,
-                plugin.metadata.internalName.removeSuffix("Plugin"),
-                plugin.metadata.name,
-            ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            val target = validatedTarget(plugin, prefFile, profile)
+            require(!target.startsWith(DATASTORE_PREFIX)) { "Scraper settings require a preference file" }
+            val targets = listOf(target)
 
             targets.forEach { fileName ->
                 val sp = ctx.getSharedPreferences(fileName, Context.MODE_PRIVATE)
@@ -432,6 +450,7 @@ internal actual object CloudStreamExtensionConfigBridge {
         enabled: Boolean,
     ): Result<CloudStreamPluginConfigSnapshot> = withContext(Dispatchers.IO) {
         runCatching {
+            val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
             val ctx = requireNotNull(CloudStreamPlatformRuntime.currentAppContext()) {
                 "Android context is not ready"
             }
@@ -454,11 +473,9 @@ internal actual object CloudStreamExtensionConfigBridge {
             }
 
             if (scraperIds.isNotEmpty()) {
-                val targets = listOf(
-                    prefFile,
-                    plugin.metadata.internalName.removeSuffix("Plugin"),
-                    plugin.metadata.name,
-                ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                val target = validatedTarget(plugin, prefFile, profile)
+                require(!target.startsWith(DATASTORE_PREFIX)) { "Scraper settings require a preference file" }
+                val targets = listOf(target)
 
                 targets.forEach { fileName ->
                     val sp = ctx.getSharedPreferences(fileName, Context.MODE_PRIVATE)
@@ -479,41 +496,32 @@ internal actual object CloudStreamExtensionConfigBridge {
         valueType: String,
     ): Result<CloudStreamPluginConfigSnapshot> = withContext(Dispatchers.IO) {
         runCatching {
-            val ctx = requireNotNull(CloudStreamPlatformRuntime.currentAppContext()) {
-                "Android context is not ready"
+            val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+            val ctx = requireNotNull(CloudStreamPlatformRuntime.currentAppContext()) { "Android context is not ready" }
+            val cleanKey = key.trim().takeIf { it.isNotEmpty() && it.length <= 256 }
+                ?: error("Invalid preference key")
+            val target = validatedTarget(plugin, prefFile, profile)
+            val parsed: Any = when (valueType.lowercase()) {
+                "boolean" -> when (value.lowercase()) { "true", "1" -> true; "false", "0" -> false; else -> error("Invalid boolean") }
+                "int" -> value.trim().toIntOrNull() ?: error("Invalid integer")
+                "long" -> value.trim().toLongOrNull() ?: error("Invalid long integer")
+                "float" -> value.trim().toFloatOrNull()?.takeIf { it.isFinite() } ?: error("Invalid number")
+                "double" -> value.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: error("Invalid number")
+                else -> value
             }
-            val cleanKey = key.trim()
-            require(cleanKey.isNotEmpty()) { "Preference key cannot be empty" }
-            val targetPref = prefFile.trim().ifBlank {
-                plugin.metadata.internalName.removeSuffix("Plugin").ifBlank { plugin.metadata.name }
-            }
-            val targets = listOf(
-                targetPref,
-                plugin.metadata.internalName.removeSuffix("Plugin"),
-                plugin.metadata.internalName,
-                plugin.metadata.name,
-            ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
-
-            targets.forEach { fileName ->
-                val editor = ctx.getSharedPreferences(fileName, Context.MODE_PRIVATE).edit()
-                when (valueType.lowercase()) {
-                    "boolean" -> {
-                        val b = value.equals("true", ignoreCase = true) || value == "1"
-                        editor.putBoolean(cleanKey, b)
-                        CloudStreamApp.setKey(cleanKey, b)
-                        CloudStreamApp.setKey(fileName, cleanKey, b)
-                    }
-                    "int" -> {
-                        val n = value.trim().toIntOrNull() ?: 0
-                        editor.putInt(cleanKey, n)
-                        CloudStreamApp.setKey(cleanKey, n)
-                        CloudStreamApp.setKey(fileName, cleanKey, n)
-                    }
-                    else -> {
-                        editor.putString(cleanKey, value)
-                        CloudStreamApp.setKey(cleanKey, value)
-                        CloudStreamApp.setKey(fileName, cleanKey, value)
-                    }
+            check(profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) { "Profile changed" }
+            if (target.startsWith(DATASTORE_PREFIX)) {
+                // Use the original JSON folder/key, not an unqualified global key.
+                with(com.lagradost.cloudstream3.utils.DataStore) { ctx.setKey(target.removePrefix(DATASTORE_PREFIX), cleanKey, parsed) }
+            } else {
+                val editor = ctx.getSharedPreferences(target, Context.MODE_PRIVATE).edit()
+                when (parsed) {
+                    is Boolean -> editor.putBoolean(cleanKey, parsed)
+                    is Int -> editor.putInt(cleanKey, parsed)
+                    is Long -> editor.putLong(cleanKey, parsed)
+                    is Float -> editor.putFloat(cleanKey, parsed)
+                    is Double -> error("SharedPreferences does not support Double; choose a supported type")
+                    is String -> editor.putString(cleanKey, parsed)
                 }
                 editor.apply()
             }
@@ -528,25 +536,40 @@ internal actual object CloudStreamExtensionConfigBridge {
         key: String,
     ): Result<CloudStreamPluginConfigSnapshot> = withContext(Dispatchers.IO) {
         runCatching {
-            val ctx = requireNotNull(CloudStreamPlatformRuntime.currentAppContext()) {
-                "Android context is not ready"
+            val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+            val ctx = requireNotNull(CloudStreamPlatformRuntime.currentAppContext()) { "Android context is not ready" }
+            val cleanKey = key.trim().takeIf { it.isNotEmpty() && it.length <= 256 } ?: error("Invalid preference key")
+            val target = validatedTarget(plugin, prefFile, profile)
+            check(profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) { "Profile changed" }
+            if (target.startsWith(DATASTORE_PREFIX)) {
+                with(com.lagradost.cloudstream3.utils.DataStore) { ctx.removeKey(target.removePrefix(DATASTORE_PREFIX), cleanKey) }
+            } else {
+                ctx.getSharedPreferences(target, Context.MODE_PRIVATE).edit().remove(cleanKey).apply()
             }
-            val cleanKey = key.trim()
-            val targets = listOf(
-                prefFile,
-                plugin.metadata.internalName.removeSuffix("Plugin"),
-                plugin.metadata.internalName,
-                plugin.metadata.name,
-            ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
-            targets.forEach { fileName ->
-                ctx.getSharedPreferences(fileName, Context.MODE_PRIVATE).edit().remove(cleanKey).apply()
-                CloudStreamApp.removeKey(fileName, cleanKey)
-            }
-            CloudStreamApp.removeKey(cleanKey)
             CloudStreamPlatformRuntime.unload(plugin.metadata.id.value)
             inspect(plugin).getOrThrow()
         }
     }
+
+    /** Only a storage target present in the current extension's inspection may be edited. */
+    private suspend fun validatedTarget(plugin: CloudStreamPluginItem, target: String, profile: Int): String {
+        val snapshot = inspect(plugin).getOrThrow()
+        check(profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) { "Profile changed" }
+        val requested = target.trim().ifBlank { snapshot.defaultPrefFile }
+        if (requested.startsWith(DATASTORE_PREFIX)) {
+            require(snapshot.preferences.any { it.prefFile == requested }) { "Unknown extension DataStore folder" }
+        } else {
+            require(safePreferenceFile(requested) && requested in snapshot.candidatePrefFiles) { "Unknown extension preference file" }
+        }
+        return requested
+    }
+
+    private const val DATASTORE_PREFIX = "CloudStream DataStore:"
+    private fun safePreferenceFile(name: String): Boolean =
+        name.length in 1..100 && name.matches(Regex("[A-Za-z0-9_. -]+")) &&
+            name != "." && name != ".." &&
+            !name.startsWith("nuvio_", true) && !name.startsWith("androidx.", true) &&
+            !name.startsWith("com.nuvio.", true) && !name.equals("rebuild_preference", true)
 
     actual suspend fun reloadPlugin(plugin: CloudStreamPluginItem): Result<CloudStreamPluginConfigSnapshot> =
         withContext(Dispatchers.IO) {
@@ -556,102 +579,4 @@ internal actual object CloudStreamExtensionConfigBridge {
             }
         }
 
-    private data class DexPrefScanResult(
-        val prefFileCandidates: List<String> = emptyList(),
-        val keyCandidates: List<String> = emptyList(),
-        val providerListClasses: List<String> = emptyList(),
-    )
-
-    private fun scanCs3DexForPrefs(plugin: CloudStreamPluginItem): DexPrefScanResult {
-        val path = CloudStreamPlatformStorage.packagePath(plugin.metadata.id.storageKey) ?: return DexPrefScanResult()
-        val file = File(path)
-        if (!file.isFile) return DexPrefScanResult()
-        return runCatching {
-            val strings = mutableListOf<String>()
-            ZipFile(file).use { zf ->
-                val entries = zf.entries()
-                while (entries.hasMoreElements()) {
-                    val entry = entries.nextElement()
-                    if (entry.name.endsWith(".dex")) {
-                        val bytes = zf.getInputStream(entry).readBytes()
-                        strings += extractDexStrings(bytes)
-                    }
-                }
-            }
-            val baseName = plugin.metadata.internalName.removeSuffix("Plugin")
-            val prefFiles = strings.filter { s ->
-                s.length in 3..48 &&
-                    s.matches(Regex("^[A-Za-z0-9_.-]+$")) &&
-                    (s.equals(baseName, ignoreCase = true) ||
-                        s.contains("Pref", ignoreCase = false) ||
-                        s.endsWith("_prefs", ignoreCase = true) ||
-                        s.endsWith("_settings", ignoreCase = true))
-            }.distinct()
-
-            val keys = strings.filter { s ->
-                s.length in 3..38 &&
-                    s.matches(Regex("^[a-zA-Z][a-zA-Z0-9_.-]*$")) &&
-                    !s.contains('.') &&
-                    !s.startsWith("http", ignoreCase = true) &&
-                    !s.startsWith("get") &&
-                    !s.startsWith("set") &&
-                    !s.endsWith("Fragment") &&
-                    !s.endsWith("Plugin") &&
-                    !s.endsWith("Activity") &&
-                    HINT_KEYWORDS.any { kw -> s.contains(kw, ignoreCase = true) }
-            }.distinct()
-
-            val listClasses = strings.mapNotNull { s ->
-                if (s.startsWith("L") && s.endsWith("ProvidersListKt;") && !s.contains('$')) {
-                    s.substring(1, s.length - 1).replace('/', '.')
-                } else {
-                    null
-                }
-            }.distinct()
-
-            DexPrefScanResult(
-                prefFileCandidates = prefFiles,
-                keyCandidates = keys,
-                providerListClasses = listClasses,
-            )
-        }.getOrDefault(DexPrefScanResult())
-    }
-
-    private fun extractDexStrings(dex: ByteArray): List<String> {
-        if (dex.size < 0x70) return emptyList()
-        if (dex[0] != 'd'.code.toByte() || dex[1] != 'e'.code.toByte() || dex[2] != 'x'.code.toByte()) {
-            return emptyList()
-        }
-        val buf = ByteBuffer.wrap(dex).order(ByteOrder.LITTLE_ENDIAN)
-        val stringIdsSize = buf.getInt(0x38)
-        val stringIdsOff = buf.getInt(0x3C)
-        if (stringIdsSize <= 0 || stringIdsSize > 200_000 || stringIdsOff <= 0 || stringIdsOff >= dex.size) {
-            return emptyList()
-        }
-        val out = ArrayList<String>(stringIdsSize.coerceAtMost(8192))
-        for (i in 0 until stringIdsSize) {
-            val idPos = stringIdsOff + i * 4
-            if (idPos + 4 > dex.size) break
-            var dataOff = buf.getInt(idPos)
-            if (dataOff <= 0 || dataOff >= dex.size) continue
-            var shift = 0
-            var uleb = 0
-            while (dataOff < dex.size && shift < 35) {
-                val b = dex[dataOff++].toInt() and 0xFF
-                uleb = uleb or ((b and 0x7F) shl shift)
-                if ((b and 0x80) == 0) break
-                shift += 7
-            }
-            if (uleb in 2..96 && dataOff < dex.size) {
-                var end = dataOff
-                val maxEnd = (dataOff + 160).coerceAtMost(dex.size)
-                while (end < maxEnd && dex[end].toInt() != 0) end++
-                val len = end - dataOff
-                if (len in 2..96) {
-                    out += String(dex, dataOff, len, Charsets.UTF_8)
-                }
-            }
-        }
-        return out
-    }
 }

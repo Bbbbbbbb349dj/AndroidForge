@@ -98,3 +98,29 @@ multi-source temporary playlist generation and native GeneratorPlayer Fragment
 hooks are not implemented. Sync-account service expansion was deferred at the
 user's request. Existing Nuvio tracking services, player engines, downloads,
 and user data are not replaced. No APK has been published.
+
+## Follow-up: settings discovery and native plugin dependencies
+
+- Settings discovery on repository/list rows no longer initializes plugins.
+  Already registered settings callbacks are recognized; otherwise a bounded,
+  cached streaming DEX metadata scan detects setter references. A hint is
+  not proof that the callback is registered. Explicit open still checks it.
+- The fallback configuration inspector bounds DEX, reflection, and preference
+  enumeration. Edits target the selected extension preference file or its
+  discovered JSON folder, validate primitive types and reject host preference
+  names rather than writing the same key to multiple guessed stores.
+- Exact native dependency identity matching prefers the requesting repository.
+  Ambiguous, disabled, incompatible and cyclic requests are rejected; nested
+  same-thread initialization uses readiness tracking and restores the enclosing
+  loading registry. Cross-thread requests during initialization are bounded and
+  queued without returning a false success. Native plugin classloader parity
+  for arbitrary cross-plugin classes is not guaranteed.
+- Configuration capability revisions refresh the existing settings affordance
+  without a screen redesign. Added synthetic DEX and dependency-resolution
+  regression tests to the focused workflow.
+
+Previous native source action implementation passed Android compilation and
+focused tests (workflow 52676994467). The changes above require a new validation
+run. No signed or published APK, version change, or tracking-account expansion
+is part of this pass. Native GeneratorPlayer Fragment hooks remain outstanding;
+this is not a claim of universal extension compatibility.

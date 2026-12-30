@@ -42,6 +42,7 @@ internal val CloudStreamPluginConfigSnapshot.hasConfiguration: Boolean
 
 internal expect object CloudStreamExtensionConfigBridge {
     val isSupported: Boolean
+    val configurationRevision: kotlinx.coroutines.flow.StateFlow<Long>
 
     fun preferNuvioSettingsUi(): Boolean
 

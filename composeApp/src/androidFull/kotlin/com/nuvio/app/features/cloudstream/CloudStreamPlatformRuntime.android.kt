@@ -79,6 +79,11 @@ internal actual object CloudStreamPlatformRuntime {
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loadedLock = Any()
     private val loaded = linkedMapOf<String, LoadedPlugin>()
+    private data class LoadFrame(val id: String, val repository: String, val profile: Int, val settingsOnly: Boolean)
+    private val loadFrames = ThreadLocal<MutableList<LoadFrame>>()
+    private val pendingDependencyLoads = mutableSetOf<Pair<Int, String>>()
+    private val nativeRegistryEpoch = java.util.concurrent.atomic.AtomicLong(0L)
+    private const val MAX_DEPENDENCY_DEPTH = 8
     private data class LoadFailure(val version: Int?, val hash: String?, val at: Long, val kind: String)
     private val recentLoadFailures = linkedMapOf<String, LoadFailure>()
     private var appContext: Context? = null
@@ -105,7 +110,9 @@ internal actual object CloudStreamPlatformRuntime {
 
     actual fun initialize(context: Any?) {
         val androidContext = context as? Context ?: return
-        val applicationContext = androidContext.applicationContext
+        val applicationContext = if (androidContext is CloudStreamIdentityContext) {
+            androidContext.baseContext.applicationContext
+        } else androidContext.applicationContext
         val activity = androidContext as? Activity
         if (activity != null) {
             activityReference = WeakReference(activity)
@@ -140,6 +147,7 @@ internal actual object CloudStreamPlatformRuntime {
                             loadPlugin(plugin).also {
                                 recentLoadFailures.remove(pluginId)
                                 loaded[pluginId] = it
+                                CloudStreamExtensionConfigBridge.notifyNativeSettingsChanged()
                                 loadedNow = true
                             }
                         } catch (cancel: kotlinx.coroutines.CancellationException) {
@@ -208,15 +216,19 @@ internal actual object CloudStreamPlatformRuntime {
             check(!activity.isFinishing && !activity.isDestroyed) { "The settings Activity was closed; reopen settings." }
             val thread = Thread.currentThread()
             val previousLoader = thread.contextClassLoader
+            val mainActivity = activity as? com.nuvio.app.MainActivity
+            val previousUiLoader = mainActivity?.nativeExtensionUiClassLoader
             try {
                 thread.contextClassLoader = configurablePlugin.javaClass.classLoader
-                (activity as? com.nuvio.app.MainActivity)?.nativeExtensionUiClassLoader = configurablePlugin.javaClass.classLoader
+                mainActivity?.nativeExtensionUiClassLoader = configurablePlugin.javaClass.classLoader
                 // Keep Activity inflation compatible for nested/asynchronously opened dialogs too.
                 try {
                     openSettings.invoke(activity)
                 } catch (failure: Throwable) {
-                    (activity as? com.nuvio.app.MainActivity)?.nativeExtensionUiClassLoader = null
-                    throw IllegalStateException("Native settings failed (${failure.javaClass.simpleName}): ${failure.message ?: "missing host API or resource"}", failure)
+                    mainActivity?.nativeExtensionUiClassLoader = previousUiLoader
+                    if (failure is kotlinx.coroutines.CancellationException || failure is VirtualMachineError || failure is ThreadDeath) throw failure
+                    val reason = CloudStreamHostLinkage.classify(failure)?.reason ?: failure.javaClass.simpleName
+                    throw IllegalStateException("Native settings failed: $reason", failure)
                 }
             } finally {
                 thread.contextClassLoader = previousLoader
@@ -224,6 +236,7 @@ internal actual object CloudStreamPlatformRuntime {
         }
         RuntimeDiagnostics.recordLog("CloudStream plugin-settings-opened id=${plugin.metadata.id.value}")
     }.onFailure { error ->
+        if (error is kotlinx.coroutines.CancellationException || error is VirtualMachineError || error is ThreadDeath) throw error
         CloudStreamHostLinkage.report("settings", error)
         Observability.event("cloudstream", "settings-failure", "WARN", code = (error.cause ?: error).javaClass.simpleName)
         RuntimeDiagnostics.recordLog(
@@ -345,57 +358,103 @@ internal actual object CloudStreamPlatformRuntime {
         withContext(Dispatchers.IO) {
             loadMutex.withLock {
                 val existing = synchronized(loadedLock) { loaded[item.metadata.id.value] }
-                if (existing != null && existing.boundActivity?.get() === activity) return@withLock existing
+                if (existing != null && existing.settingsOnly == !item.enabled &&
+                    (existing.boundActivity == null || existing.boundActivity.get() === activity)) return@withLock existing
                 synchronized(loadedLock) { loaded.remove(item.metadata.id.value) }?.unload()
                 val next = loadPlugin(item, settingsOnly = !item.enabled)
                 synchronized(loadedLock) { loaded[item.metadata.id.value] = next }
+                CloudStreamExtensionConfigBridge.notifyNativeSettingsChanged()
                 next
             }
         }
 
     internal suspend fun reloadInstalledPlugin(context: Context, apiName: String): Boolean = runCatching {
         initialize(context)
-        val name = File(apiName).name
-        val item = CloudStreamRepository.uiState.value.plugins.firstOrNull { item ->
-            item.isInstalled && item.verified && item.compatibility.isRunnable &&
-                (item.metadata.internalName.replace("provider", "", true).equals(apiName, true) ||
-                    item.metadata.internalName.equals(apiName, true) ||
-                    File(CloudStreamPlatformStorage.packagePath(item.metadata.id.storageKey).orEmpty()).name == name)
-        } ?: return@runCatching false
-        if (!item.enabled || CloudStreamRepository.uiState.value.providerRejection(item.metadata.id.value) != null) {
+        val state = CloudStreamRepository.uiState.value
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        val stack = loadFrames.get().orEmpty()
+        val requester = stack.lastOrNull()
+        if (requester?.settingsOnly == true || (requester != null && requester.profile != profile)) return@runCatching false
+        val candidates = state.plugins.filter { it.isInstalled && it.verified && it.compatibility.isRunnable &&
+            it.compatibility.runtimeKind == CloudStreamRuntimeKind.AndroidDex }.mapNotNull { item ->
+            val path = CloudStreamPlatformStorage.packagePath(item.metadata.id.storageKey) ?: return@mapNotNull null
+            CloudStreamDependencyResolution.Candidate(item.metadata.id.value, item.metadata.internalName,
+                item.metadata.id.normalizedRepositoryUrl, File(path).absolutePath, item.metadata.packageUrl)
+        }
+        val selected = CloudStreamDependencyResolution.resolve(apiName, requester?.repository, candidates)
+            ?: return@runCatching false
+        val item = state.plugins.singleOrNull { it.metadata.id.value == selected.id } ?: return@runCatching false
+        if (!item.enabled || state.providerRejection(selected.id) != null) return@runCatching false
+        if (stack.any { it.id == selected.id } || stack.size >= MAX_DEPENDENCY_DEPTH) {
+            Observability.event("cloudstream", "native-dependency-cycle-or-depth", "WARN")
             return@runCatching false
         }
-        // Upstream loadSinglePlugin is idempotent and may be called from another
-        // plugin's initialization. Do not deadlock/reload an already registered package.
-        val path = CloudStreamPlatformStorage.packagePath(item.metadata.id.storageKey) ?: return@runCatching false
-        if (PluginManager.plugins[path] != null) return@runCatching true
-        // A dependency request made synchronously inside load() must not wait for
-        // the same non-reentrant loader mutex. Queue the dependency after load.
+        if (PluginManager.isReady(selected.path)) return@runCatching true
+
+        if (requester != null) {
+            // A synchronous request on the same loader thread is already inside
+            // loadMutex. Reenter the JVM registry monitor, not the coroutine mutex.
+            // This makes the requested plugin truly available before loadSinglePlugin returns.
+            val dependency = synchronized(loadedLock) {
+                loaded[selected.id]?.takeUnless { it.settingsOnly }?.let { return@synchronized it }
+                loaded.remove(selected.id)?.unload()
+                val next = loadPlugin(item)
+                if (profile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
+                    next.unload()
+                    return@synchronized null
+                }
+                loaded[selected.id] = next
+                CloudStreamExtensionConfigBridge.notifyNativeSettingsChanged()
+                recentLoadFailures.remove(selected.id)
+                next
+            } ?: return@runCatching false
+            publishPluginLoaded(dependency)
+            scheduleRepositorySync()
+            return@runCatching PluginManager.isReady(selected.path)
+        }
+        // A different thread may have been launched by the plugin's load() and
+        // the initializer may be awaiting it. Never block on the held mutex.
         if (PluginManager.currentlyLoading != null) {
-            val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
-            backgroundScope.launch {
-                if (profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId &&
-                    CloudStreamRepository.uiState.value.providerRejection(item.metadata.id.value) == null) {
-                    runCatching { provider(item) }
+            val epoch = nativeRegistryEpoch.get()
+            val key = profile to selected.id
+            val queued = synchronized(pendingDependencyLoads) {
+                if (pendingDependencyLoads.size >= 32) false else pendingDependencyLoads.add(key)
+            }
+            if (queued) backgroundScope.launch {
+                try {
+                    val current = CloudStreamRepository.uiState.value
+                    val target = current.plugins.singleOrNull { it.metadata.id.value == selected.id }
+                    if (epoch == nativeRegistryEpoch.get() &&
+                        profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId &&
+                        target != null && current.providerRejection(selected.id) == null) provider(target)
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (failure: Throwable) {
+                    if (failure is VirtualMachineError || failure is ThreadDeath) throw failure
+                    CloudStreamHostLinkage.report("dependency-load", failure)
+                } finally {
+                    if (epoch == nativeRegistryEpoch.get()) synchronized(pendingDependencyLoads) { pendingDependencyLoads.remove(key) }
                 }
             }
-            return@runCatching false
+            return@runCatching false // queued is not equivalent to successfully registered
         }
         provider(item)
-        PluginManager.plugins[path] != null
-    }.onFailure { log.w(it) { "CloudStream requested plugin reload failed" } }.getOrDefault(false)
+        PluginManager.isReady(selected.path)
+    }.onFailure {
+        if (it is kotlinx.coroutines.CancellationException || it is VirtualMachineError || it is ThreadDeath) throw it
+        CloudStreamHostLinkage.report("dependency-load", it)
+        log.w(it) { "CloudStream requested plugin reload failed" }
+    }.getOrDefault(false)
 
-    internal suspend fun hasNativeSettings(item: CloudStreamPluginItem): Boolean {
-        if (!item.isInstalled || !item.verified || !item.compatibility.isRunnable) return false
-        // Capability discovery must not unload/rebind a live provider merely because the
-        // Activity changed. Only an explicit openSettings action may need that rebinding.
-        synchronized(loadedLock) { loaded[item.metadata.id.value] }?.let { existing ->
-            return (existing.instance as? Plugin)?.openSettings != null
-        }
-        val activity = activityReference?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
-            ?: CommonActivity.activity?.takeUnless { it.isFinishing || it.isDestroyed } ?: return false
-        return runCatching { (settingsPlugin(item, activity).instance as? Plugin)?.openSettings != null }
-            .onFailure { log.w(it) { "Native settings capability unavailable for ${item.metadata.internalName}" } }.getOrDefault(false)
+    internal suspend fun hasNativeSettings(item: CloudStreamPluginItem): Boolean = withContext(Dispatchers.IO) {
+        if (!item.isInstalled || !item.verified || !item.compatibility.isRunnable ||
+            item.compatibility.runtimeKind != CloudStreamRuntimeKind.AndroidDex) return@withContext false
+        // A list row may be composed for dozens of plugins. Never execute their
+        // load() methods merely to decide whether to display a settings affordance.
+        if (synchronized(loadedLock) { (loaded[item.metadata.id.value]?.instance as? Plugin)?.openSettings != null }) return@withContext true
+        // The setter reference is a capability hint, not evidence a callback
+        // actually registered; openSettings revalidates after explicit user action.
+        CloudStreamDexSettingsIndex.forPlugin(item).referencesSettingsSetter
     }
 
     actual fun completeInitialLoad() {
@@ -409,6 +468,8 @@ internal actual object CloudStreamPlatformRuntime {
     }
 
     actual fun clear() {
+        nativeRegistryEpoch.incrementAndGet()
+        synchronized(pendingDependencyLoads) { pendingDependencyLoads.clear() }
         CloudStreamExtractedLinkStore.clear()
         val plugins = synchronized(loadedLock) {
             loaded.values.toList().also {
@@ -430,6 +491,30 @@ internal actual object CloudStreamPlatformRuntime {
     }
 
     private fun loadPlugin(item: CloudStreamPluginItem, settingsOnly: Boolean = false): LoadedPlugin {
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        val stack = loadFrames.get() ?: mutableListOf<LoadFrame>().also(loadFrames::set)
+        check(stack.size < MAX_DEPENDENCY_DEPTH && stack.none { it.id == item.metadata.id.value }) {
+            "Native extension dependency cycle"
+        }
+        val previous = PluginManager.currentlyLoading
+        stack += LoadFrame(item.metadata.id.value, item.metadata.id.normalizedRepositoryUrl, profile, settingsOnly)
+        PluginManager.currentlyLoading = item.metadata.internalName
+        try {
+            val next = loadPluginBody(item, settingsOnly)
+            if (profile != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
+                next.unload()
+                throw CloudStreamProviderUnavailable("profile-changed")
+            }
+            if (!settingsOnly) PluginManager.markReady(next.path)
+            return next
+        } finally {
+            stack.removeAt(stack.lastIndex)
+            if (stack.isEmpty()) loadFrames.remove()
+            PluginManager.currentlyLoading = previous
+        }
+    }
+
+    private fun loadPluginBody(item: CloudStreamPluginItem, settingsOnly: Boolean): LoadedPlugin {
         val context = requireNotNull(getContext()) { "CloudStream Android runtime is not initialized" }
         prepareHostContext(context)
         val filePath = requireNotNull(CloudStreamPlatformStorage.packagePath(item.metadata.id.storageKey)) {
@@ -458,9 +543,18 @@ internal actual object CloudStreamPlatformRuntime {
             hasBundledResources = archive.getEntry("resources.arsc") != null
             val entry = archive.getEntry("manifest.json")
                 ?: throw CloudStreamProviderUnavailable("package-manifest-missing")
-            archive.getInputStream(entry).bufferedReader().use { reader ->
-                json.decodeFromString<CloudStreamCs3Manifest>(reader.readText())
+            require(entry.size in 1L..65_536L) { "Native extension manifest exceeds its size limit" }
+            val bytes = ByteArray(entry.size.toInt())
+            archive.getInputStream(entry).use { input ->
+                var offset = 0
+                while (offset < bytes.size) {
+                    val n = input.read(bytes, offset, bytes.size - offset)
+                    check(n > 0) { "Truncated native extension manifest" }
+                    offset += n
+                }
+                check(input.read() == -1) { "Native extension manifest exceeds its declared size" }
             }
+            json.decodeFromString<CloudStreamCs3Manifest>(bytes.toString(Charsets.UTF_8))
         }
         val pluginClassName = manifest.pluginClassName?.takeIf(String::isNotBlank)
             ?: throw CloudStreamProviderUnavailable("package-entrypoint-missing")
@@ -517,7 +611,6 @@ internal actual object CloudStreamPlatformRuntime {
         )
         // The real CloudStream host registers the plugin before invoking load(). Some
         // extensions inspect PluginManager during load(), so keep that lifecycle ordering.
-        PluginManager.currentlyLoading = item.metadata.internalName
         PluginManager.register(pluginData, instance)
         try {
             log.i { "[CS-DYN] plugin-load-start id=" + item.metadata.id.value }
@@ -586,8 +679,6 @@ internal actual object CloudStreamPlatformRuntime {
             NativeHostEvents.removePluginObservers(loader)
             PluginManager.unregister(file.absolutePath)
             throw error
-        } finally {
-            PluginManager.currentlyLoading = null
         }
     }
 
@@ -780,6 +871,7 @@ internal actual object CloudStreamPlatformRuntime {
             VideoClickActionHolder.removeOwnedBy(path)
             NativeHostEvents.removePluginObservers(instance.javaClass.classLoader)
             PluginManager.unregister(path)
+            CloudStreamExtensionConfigBridge.notifyNativeSettingsChanged()
             (CommonActivity.activity as? com.nuvio.app.MainActivity)?.let { activity ->
                 activity.runOnUiThread {
                     if (activity.nativeExtensionUiClassLoader === instance.javaClass.classLoader) activity.nativeExtensionUiClassLoader = null

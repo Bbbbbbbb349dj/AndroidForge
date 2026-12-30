@@ -353,7 +353,8 @@ private fun ExtensionInlineActions(plugin: CloudStreamPluginItem, securityAccept
 @Composable
 internal fun rememberExtensionConfigurationAvailable(plugin: CloudStreamPluginItem): Boolean {
     var available by remember(plugin.metadata.id, plugin.installedVersion, plugin.installedFileHash) { mutableStateOf(false) }
-    LaunchedEffect(plugin.metadata.id, plugin.installedVersion, plugin.installedFileHash, plugin.enabled, plugin.isInstalled) {
+    val configurationRevision by CloudStreamExtensionConfigBridge.configurationRevision.collectAsStateWithLifecycle()
+    LaunchedEffect(plugin.metadata.id, plugin.installedVersion, plugin.installedFileHash, plugin.enabled, plugin.isInstalled, configurationRevision) {
         available = CloudStreamExtensionConfigBridge.supportsConfiguration(plugin)
     }
     return available

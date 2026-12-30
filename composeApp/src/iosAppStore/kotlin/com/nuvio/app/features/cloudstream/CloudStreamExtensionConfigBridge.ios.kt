@@ -2,6 +2,7 @@ package com.nuvio.app.features.cloudstream
 
 internal actual object CloudStreamExtensionConfigBridge {
     actual val isSupported: Boolean = false
+    actual val configurationRevision: kotlinx.coroutines.flow.StateFlow<Long> = kotlinx.coroutines.flow.MutableStateFlow(0L)
 
     actual fun preferNuvioSettingsUi(): Boolean = false
 
