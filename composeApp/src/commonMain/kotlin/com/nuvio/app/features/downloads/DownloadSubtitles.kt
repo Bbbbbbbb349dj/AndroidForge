@@ -26,6 +26,7 @@ internal object DownloadSubtitles {
     private fun manifestLock(uri: String) = manifestLocks[(uri.hashCode() and Int.MAX_VALUE) % manifestLocks.size]
 
     suspend fun prepare(item: DownloadItem, localVideoUri: String): Unit = withContext(Dispatchers.Default) {
+        if (!item.recoveryFilters.saveSubtitles) return@withContext
         preparationPermit.withPermit { manifestLock(localVideoUri).withLock {
         val storage = DownloadSubtitleStorage(localVideoUri)
         val contentKey = item.videoId.takeIf { it.isNotBlank() } ?: item.fileName

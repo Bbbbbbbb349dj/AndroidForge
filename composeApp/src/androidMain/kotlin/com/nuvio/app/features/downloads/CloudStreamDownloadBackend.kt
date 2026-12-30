@@ -35,9 +35,8 @@ internal class CloudStreamDownloadBackend(
 ) : DownloadBackend {
     private val context = context.applicationContext
     companion object {
-        fun cleanup(context: Context, fileName: String) {
+        fun cleanup(context: Context, fileName: String): Boolean =
             File(context.noBackupFilesDir, "download-engine-v2/${downloadDigest(fileName)}").deleteRecursively()
-        }
         fun stagingBytes(context: Context, fileName: String): Long = File(context.noBackupFilesDir, "download-engine-v2/${downloadDigest(fileName)}")
             .walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }

@@ -132,7 +132,7 @@ internal fun downloadSourceAccountId(): String =
 internal fun replacementDownloadSource(item: DownloadItem, streams: List<StreamItem>, nowMs: Long): DownloadItem? {
     val preference = item.sourceRefreshPreference ?: return null
     val accepts = batchDownloadFilterPredicate(item.recoveryFilters)
-    val stream = streams.asSequence().filter {
+    val stream = rankBatchCandidates(streams, item.recoveryFilters).asSequence().filter {
         val candidate = BatchSourcePreference.from(it)
         val url = it.playableDirectUrl
         !url.isNullOrBlank() && url != item.sourceUrl && isDownloadableDirectUrl(url) &&
@@ -140,7 +140,11 @@ internal fun replacementDownloadSource(item: DownloadItem, streams: List<StreamI
                 downloadTransportKind(item.streamFormat, item.sourceUrl, item.sourceAudioUrl) &&
             !(candidate.addonId == preference.addonId && candidate.sourceName == preference.sourceName &&
                 candidate.releaseName == preference.releaseName) &&
-            (preference.quality == null || preference.quality == candidate.quality) &&
+            (preference.quality == null || preference.quality == candidate.quality ||
+                (item.recoveryFilters.allowHigherQuality && (batchQualityHeight(candidate.quality) ?: 0) >= (batchQualityHeight(item.recoveryFilters.quality ?: preference.quality) ?: Int.MAX_VALUE))) &&
+            (item.selectedVideoHeight == null ||
+                (it.behaviorHints.selectedVideoHeight ?: batchQualityHeight(candidate.quality)) == item.selectedVideoHeight ||
+                (item.recoveryFilters.allowHigherQuality && (it.behaviorHints.selectedVideoHeight ?: batchQualityHeight(candidate.quality) ?: 0) >= item.selectedVideoHeight)) &&
             (item.audioVariant == null || item.audioVariant == candidate.audioVariant) &&
             (item.selectedAudioLanguage == null || item.selectedAudioLanguage == it.behaviorHints.selectedAudioLanguage ||
                 item.selectedAudioLanguage in it.batchFilterLanguages()) &&
@@ -161,8 +165,8 @@ internal fun replacementDownloadSource(item: DownloadItem, streams: List<StreamI
         selectedAudioLanguage = stream.behaviorHints.selectedAudioLanguage ?: item.selectedAudioLanguage,
         subtitleRequests = com.nuvio.app.features.player.addonSubtitleRequests(type = item.contentType, videoId = item.videoId,
             extras = com.nuvio.app.features.player.SubtitleRequestExtras.from(stream.behaviorHints, url)),
-        subtitleIdentity = stream.behaviorHints.subtitleIdentity,
-        offlineSkip = null, localFileUri = null, storedBytes = null, totalBytes = null, downloadedBytes = 0,
+        subtitleIdentity = stream.behaviorHints.subtitleIdentity ?: item.subtitleIdentity?.copy(filename = stream.behaviorHints.filename, size = stream.behaviorHints.videoSize, hash = stream.behaviorHints.videoHash, durationMs = 0, releaseIdentity = url),
+        offlineSkip = null, localFileUri = null, storedBytes = null, totalBytes = null, downloadedBytes = 0, verifiedMedia = null,
         recoveryAttempted = true, recoverySearchInProgress = false, replacementSelected = true, errorMessage = null,
         transferMessage = "Downloading replacement source",
     )

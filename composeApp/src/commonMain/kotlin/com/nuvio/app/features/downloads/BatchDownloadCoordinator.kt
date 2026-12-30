@@ -647,7 +647,7 @@ object BatchDownloadCoordinator {
         preferredResolution: DownloadPreferredResolution,
         isFinal: Boolean,
     ) {
-        val presentedStreams = StreamBadgePresentation.applyToStreams(
+        val presented = StreamBadgePresentation.applyToStreams(
             streams,
             StreamBadgeSettingsRepository.snapshot(),
         )
@@ -655,11 +655,13 @@ object BatchDownloadCoordinator {
         val activeFilter = currentPlan?.sourceFilter ?: BatchSourceFilter.All
         val activeQuery = currentPlan?.searchQuery.orEmpty()
         val advancedFilter = batchDownloadFilterPredicate(currentPlan?.downloadFilters ?: BatchDownloadFilters())
-        val filteredStreams = presentedStreams.filter {
+        val matchingStreams = presented.filter {
             it.matchesBatchSourceFilter(activeFilter) && it.matchesBatchSearchQuery(activeQuery) &&
                 advancedFilter(it)
         }
-        val selection = StreamSourcePrefillSelector.selectForBatch(filteredStreams, preferredResolution)
+        val filteredStreams = rankBatchCandidates(matchingStreams, currentPlan?.downloadFilters ?: BatchDownloadFilters()).take(64)
+        val presentedStreams = (filteredStreams + presented.take(64)).distinct().take(96)
+        val selection = selectPreferredBatchStream(filteredStreams, preferredResolution, currentPlan?.downloadFilters ?: BatchDownloadFilters())
 
         updateEpisode(metaId, season, episode) { item ->
             val preferred = item.preferredProviderName?.let { provider ->
@@ -731,7 +733,12 @@ object BatchDownloadCoordinator {
         val scan = scope.launch(parentJob, start = CoroutineStart.LAZY) {
             val scanSession = currentCoroutineContext()[Job]!!
             val preferredResolution = DownloadsSettingsRepository.preferredResolution.value
-            val workers = episodesToLoad.map { episode ->
+            try {
+            for (chunk in episodesToLoad.chunked(SOURCE_LOAD_PARALLELISM)) {
+            val workers = chunk.filter { episode ->
+                _activePlan.value?.seasonPlans?.get(season)?.episodes?.firstOrNull { it.episode == episode }?.status == EpisodePlanStatus.Loading &&
+                    (!trackSeason || episodeRescanJobs[season to episode]?.isActive != true)
+            }.map { episode ->
                 val worker = launch(Dispatchers.Default, start = CoroutineStart.LAZY) {
                     val workerSession = currentCoroutineContext()[Job]!!
                     fun ownsScan() = planJob === sourceSession && scanSession.isActive && workerSession.isActive &&
@@ -795,6 +802,9 @@ object BatchDownloadCoordinator {
                 workers.forEach { (episode, worker) ->
                     if (episodeScanJobs[season to episode] === worker) episodeScanJobs.remove(season to episode)
                 }
+            }
+            }
+            } finally {
                 if (seasonScanJobs[season] === scanSession) seasonScanJobs.remove(season)
                 if (trackSeason && planJob === sourceSession && scanSession.isActive) {
                     updateSeasonPlan(plan.meta.id, season) { it?.copy(isPlanning = false) }
@@ -828,7 +838,7 @@ object BatchDownloadCoordinator {
                                 it.matchesBatchSourceFilter(filter) && it.matchesBatchSearchQuery(query) && advancedFilter(it) &&
                                     (item.preferredSource?.matches(it) != false)
                             }
-                            val selection = StreamSourcePrefillSelector.selectForBatch(filtered, preferredResolution)
+                            val selection = selectPreferredBatchStream(filtered, preferredResolution, advanced)
                             if (selection == null) {
                                 item.copy(
                                     streamCandidate = null,
@@ -965,4 +975,9 @@ object BatchDownloadCoordinator {
         closePlan()
         BatchDownloadQueuer.clearLocalState()
     }
+}
+
+private fun selectPreferredBatchStream(streams: List<StreamItem>, resolution: DownloadPreferredResolution, filters: BatchDownloadFilters): com.nuvio.app.features.streams.StreamSelectionResult? {
+    if (filters.priority == "Best match") return StreamSourcePrefillSelector.selectForBatch(streams, resolution)
+    return rankBatchCandidates(streams, filters).firstNotNullOfOrNull { StreamSourcePrefillSelector.selectForBatch(listOf(it), resolution) }
 }

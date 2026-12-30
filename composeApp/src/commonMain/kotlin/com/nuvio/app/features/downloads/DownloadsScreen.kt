@@ -481,6 +481,7 @@ private fun LazyListScope.downloadsRootContent(
     val entries = items.downloadedEntries()
 
     if (viewFilter != "local") {
+        item(key = "notification_permission") { DownloadNotificationPermissionBanner(activeItems.isNotEmpty()) }
         item(key = "active_header") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).clickable(onClick = onToggleQueue).padding(vertical = 8.dp)) {

@@ -44,6 +44,34 @@ internal fun BatchDownloadFilterControls(
                 }
             }
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                BatchFilterMenu("Codec", filters.codec, listOf(null to "Any", "H264" to "H.264", "HEVC" to "HEVC", "AV1" to "AV1")) {
+                    onChange(filters.copy(codec = it))
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                BatchFilterMenu("Max size", filters.maximumSizeMb?.toString(), listOf(null to "Any") +
+                    listOf(500L, 1000L, 2000L, 5000L).map { it.toString() to "$it MB" }) {
+                    onChange(filters.copy(maximumSizeMb = it?.toLongOrNull()))
+                }
+            }
+        }
+        BatchFilterMenu("Prioritize", filters.priority, listOf("Best match", "Smallest size", "Highest quality").map { it to it }) {
+            onChange(filters.copy(priority = it ?: "Best match"))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Checkbox(filters.allowHigherQuality, { onChange(filters.copy(allowHigherQuality = it)) })
+            Text("Allow higher quality (never downgrade)")
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Checkbox(filters.saveSubtitles, { onChange(filters.copy(saveSubtitles = it)) })
+            Text("Save subtitles")
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Checkbox(filters.saveSkipMarkers, { onChange(filters.copy(saveSkipMarkers = it)) })
+            Text("Save available intro and credit markers")
+        }
         FilterChip(selected = filters.deviceSuitableOnly,
             onClick = { onChange(filters.copy(deviceSuitableOnly = !filters.deviceSuitableOnly)) },
             label = { Text("Suitable for this device") })

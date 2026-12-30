@@ -109,7 +109,7 @@ internal fun DownloadedMovieRow(
         },
         title = item.title,
         subtitle = listOf(
-            item.selectedVideoHeight?.let { "${it}p" } ?: item.sourceRefreshPreference?.quality ?: "Quality unknown",
+            item.verifiedMedia?.height?.let { "${it}p" } ?: item.selectedVideoHeight?.let { "${it}p" } ?: item.sourceRefreshPreference?.quality ?: "Quality unknown",
             formatBytes(item.sizeOnDiskBytes),
         ).joinToString(DownloadTextSeparator),
         onClick = onPlay,
@@ -176,7 +176,7 @@ internal fun DownloadedEpisodeRow(
         },
         title = item.episodeDisplayTitle(),
         subtitle = listOfNotNull(
-            item.selectedVideoHeight?.let { "${it}p" } ?: item.sourceRefreshPreference?.quality,
+            item.verifiedMedia?.height?.let { "${it}p" } ?: item.selectedVideoHeight?.let { "${it}p" } ?: item.sourceRefreshPreference?.quality,
             formatBytes(item.sizeOnDiskBytes),
             watchStatusText(watchStatus),
         ).joinToString(DownloadTextSeparator),

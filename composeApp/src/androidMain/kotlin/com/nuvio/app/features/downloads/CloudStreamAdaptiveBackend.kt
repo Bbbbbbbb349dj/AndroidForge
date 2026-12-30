@@ -179,7 +179,7 @@ private suspend fun exportCachedMedia(context: Context, item: MediaItem, offline
 internal fun verifyOfflineContainer(file: File, requireVideo: Boolean = false, requireAudio: Boolean = false, diagnosticItem: DownloadItem? = null) =
     inspectOfflineContainer(requireVideo, requireAudio, diagnosticItem) { it.setDataSource(file.path) }
 internal fun verifyOfflineContainer(context: Context, uri: Uri, diagnosticItem: DownloadItem? = null) = inspectOfflineContainer(requireVideo = true, diagnosticItem = diagnosticItem) { it.setDataSource(context, uri, emptyMap()) }
-private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio: Boolean = false, diagnosticItem: DownloadItem? = null, open: (MediaExtractor) -> Unit) {
+private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio: Boolean = false, diagnosticItem: DownloadItem? = null, open: (MediaExtractor) -> Unit): OfflineMediaFacts {
     val extractor = MediaExtractor()
     try {
         open(extractor)
@@ -191,6 +191,10 @@ private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio:
         var video = false
         var audio = false
         var videoCount = 0; var audioCount = 0; var subtitleCount = 0
+        var width: Int? = null; var height: Int? = null
+        var videoMime: String? = null; var audioMime: String? = null
+        var durationMs: Long? = null
+        val audioLanguages = linkedSetOf<String>()
         for (index in 0 until extractor.trackCount) {
             val format = extractor.getTrackFormat(index)
             val mime = format.getString(android.media.MediaFormat.KEY_MIME).orEmpty()
@@ -200,6 +204,17 @@ private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio:
                 mime.startsWith("audio/") -> "audio".also { audioCount++ }
                 mime.startsWith("text/") || mime.contains("subtitle") || mime.contains("subrip") -> "subtitle".also { subtitleCount++ }
                 else -> "other"
+            }
+            if (kind == "video" && width == null) {
+                width = number(android.media.MediaFormat.KEY_WIDTH).toInt().takeIf { it > 0 }
+                height = number(android.media.MediaFormat.KEY_HEIGHT).toInt().takeIf { it > 0 }
+                videoMime = mime
+                durationMs = runCatching { format.getLong(android.media.MediaFormat.KEY_DURATION) / 1000 }.getOrNull()?.takeIf { it > 0 }
+            }
+            if (kind == "audio") {
+                if (audioMime == null) audioMime = mime
+                runCatching { format.getString(android.media.MediaFormat.KEY_LANGUAGE) }.getOrNull()
+                    ?.let { com.nuvio.app.features.player.normalizeLanguageCode(it) }?.let(audioLanguages::add)
             }
             diagnosticItem?.let { item -> DownloadEvidence.event(item, "container-track", mapOf("index" to index.toLong(),
                 "width" to number(android.media.MediaFormat.KEY_WIDTH), "height" to number(android.media.MediaFormat.KEY_HEIGHT),
@@ -226,6 +241,7 @@ private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio:
         diagnosticItem?.let { item -> DownloadEvidence.event(item, "container-validation-passed", mapOf(
             "videoTracks" to videoCount.toLong(), "audioTracks" to audioCount.toLong(), "subtitleTracks" to subtitleCount.toLong()),
             subsystem = "file-validation") }
+        return OfflineMediaFacts(width, height, videoMime, audioMime, audioLanguages.toList(), durationMs, subtitleCount)
     } catch (error: Exception) {
         diagnosticItem?.let { DownloadEvidence.event(it, "container-validation-failed", severity = "WARN", code = error.javaClass.simpleName, subsystem = "file-validation") }
         throw error

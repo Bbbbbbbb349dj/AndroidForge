@@ -326,7 +326,7 @@ object DownloadsRepository {
             sourceUrl = sourceUrl,
             sourceRefreshPreference = BatchSourcePreference.from(stream),
             recoveryFilters = recoveryFilters,
-            recoveryLanguages = stream.batchFilterLanguages(),
+            recoveryLanguages = stream.batchFilterLanguages().filterNot { it == "?" }.toSet(),
             recoverySourceFilter = recoverySourceFilter,
             originalProviderName = stream.addonName,
             originalStreamTitle = stream.streamLabel,
@@ -392,7 +392,7 @@ object DownloadsRepository {
 
     fun refreshOfflineSkipMetadata(downloadId: String, force: Boolean = false) {
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        if (com.nuvio.app.features.player.isNetworkOffline() || downloadId in skipRefreshInFlight || skipRefreshInFlight.size >= 2) return
+        if (!item.recoveryFilters.saveSkipMarkers || com.nuvio.app.features.player.isNetworkOffline() || downloadId in skipRefreshInFlight || skipRefreshInFlight.size >= 2) return
         val age = DownloadsClock.nowEpochMs() - (item.offlineSkip?.checkedAtMs ?: 0)
         if (!force && item.offlineSkip != null && ((item.offlineSkip.segments.isNotEmpty() && (!item.isPlayable || item.offlineSkip.durationMs > 0)) || age < 86_400_000L)) return
         skipRefreshInFlight += downloadId

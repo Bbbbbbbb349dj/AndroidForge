@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamSourcePrefillSelector
 import com.nuvio.app.features.streams.reportedAudioLanguages
 import com.nuvio.app.features.streams.SmartCodec
 import com.nuvio.app.features.streams.SmartDeviceProfile
@@ -15,6 +16,12 @@ data class BatchDownloadFilters(
     val languageCode: String? = null,
     val quality: String? = null,
     val audioVariant: String? = null,
+    val codec: String? = null,
+    val maximumSizeMb: Long? = null,
+    val allowHigherQuality: Boolean = false,
+    val priority: String = "Best match",
+    val saveSubtitles: Boolean = true,
+    val saveSkipMarkers: Boolean = true,
 )
 
 fun StreamItem.batchFilterSourceKey(): String =
@@ -42,8 +49,11 @@ fun batchDownloadFilterPredicate(filters: BatchDownloadFilters): (StreamItem) ->
     return { stream ->
         (filters.sourceKey == null || stream.batchFilterSourceKey() == filters.sourceKey) &&
             (filters.languageCode == null || filters.languageCode in stream.batchFilterLanguages()) &&
-            (filters.quality == null || filters.quality == BatchSourcePreference.from(stream).quality) &&
-            (filters.audioVariant == null || filters.audioVariant == BatchSourcePreference.from(stream).audioVariant) &&
+            (filters.quality == null || filters.quality == batchSourceQuality(stream) ||
+                (filters.allowHigherQuality && (batchQualityHeight(batchSourceQuality(stream)) ?: 0) >= (batchQualityHeight(filters.quality) ?: Int.MAX_VALUE))) &&
+            (filters.codec == null || SmartStreamQuality.cached(stream).codec?.name == filters.codec) &&
+            (filters.maximumSizeMb == null || StreamSourcePrefillSelector.sizeBytes(stream)?.let { it <= filters.maximumSizeMb * 1_000_000L } == true) &&
+            (filters.audioVariant == null || filters.audioVariant == com.nuvio.app.features.streams.StreamBadgePresentation.audioVariantOf(stream)) &&
             (device == null || stream.isBatchDeviceSuitable(device))
     }
 }
@@ -56,3 +66,11 @@ internal fun BatchDownloadPlan.batchStreamPredicate(): (StreamItem) -> Boolean {
 }
 
 internal fun BatchDownloadPlan.acceptsBatchStream(stream: StreamItem): Boolean = batchStreamPredicate()(stream)
+
+internal fun batchQualityHeight(quality: String?): Int? = quality?.removeSuffix("p")?.toIntOrNull()
+
+internal fun rankBatchCandidates(streams: List<StreamItem>, filters: BatchDownloadFilters): List<StreamItem> = when (filters.priority) {
+    "Smallest size" -> streams.sortedBy { StreamSourcePrefillSelector.sizeBytes(it) ?: Long.MAX_VALUE }
+    "Highest quality" -> streams.sortedByDescending { batchQualityHeight(batchSourceQuality(it)) ?: 0 }
+    else -> streams
+}

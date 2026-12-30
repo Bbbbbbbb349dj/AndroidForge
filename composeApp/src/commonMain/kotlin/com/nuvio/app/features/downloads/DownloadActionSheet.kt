@@ -219,7 +219,11 @@ private fun DownloadTechnicalDetails(item: DownloadItem) {
     }
     val media = listOf(
         "Selected video height" to (item.selectedVideoHeight?.let { "${it}p" } ?: unknown),
-        "Verified decoded resolution" to unknown,
+        "Verified file resolution" to (item.verifiedMedia?.let { facts -> if (facts.width != null && facts.height != null) "${facts.width} × ${facts.height}" else null } ?: unknown),
+        "Video codec" to (item.verifiedMedia?.videoMime ?: unknown),
+        "Audio codec" to (item.verifiedMedia?.audioMime ?: unknown),
+        "Verified audio languages" to (item.verifiedMedia?.audioLanguages?.joinToString()?.ifBlank { unknown } ?: unknown),
+        "Duration" to (item.verifiedMedia?.durationMs?.let(::formatTimeLeft) ?: unknown),
         "Audio track" to (item.selectedAudioLanguage ?: unknown),
         "Advertised subtitles" to item.sourceSubtitles.size.toString(),
         "Saved subtitle tracks" to (savedSubtitles?.toString() ?: "Pending"),

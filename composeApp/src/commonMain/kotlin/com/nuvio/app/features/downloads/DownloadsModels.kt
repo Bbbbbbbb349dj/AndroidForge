@@ -95,6 +95,17 @@ data class SmartDownloadsSettings(
 }
 
 @Serializable
+data class OfflineMediaFacts(
+    val width: Int? = null,
+    val height: Int? = null,
+    val videoMime: String? = null,
+    val audioMime: String? = null,
+    val audioLanguages: List<String> = emptyList(),
+    val durationMs: Long? = null,
+    val embeddedSubtitles: Int = 0,
+)
+
+@Serializable
 data class DownloadItem(
     val id: String,
     val contentType: String,
@@ -145,6 +156,7 @@ data class DownloadItem(
     val status: DownloadStatus,
     val downloadedBytes: Long = 0L,
     val storedBytes: Long? = null,
+    val verifiedMedia: OfflineMediaFacts? = null,
     val totalBytes: Long? = null,
     val errorMessage: String? = null,
     val transferMessage: String? = null,

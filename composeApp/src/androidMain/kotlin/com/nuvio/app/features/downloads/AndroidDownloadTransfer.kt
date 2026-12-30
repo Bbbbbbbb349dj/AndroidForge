@@ -40,8 +40,8 @@ internal val downloadHttpClient = OkHttpClient.Builder().eventListenerFactory(co
     .followRedirects(true)
     .followSslRedirects(true)
     .dispatcher(okhttp3.Dispatcher().apply {
-        maxRequests = 64
-        maxRequestsPerHost = 32
+        maxRequests = 8
+        maxRequestsPerHost = 4
     })
     .build()
 

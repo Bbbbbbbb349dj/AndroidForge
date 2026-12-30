@@ -45,7 +45,7 @@ private val batchQualityPattern = Regex("(?i)\\b(2160|1440|1080|720|480|360)p\\b
 private val batchEpisodePattern = Regex("\\bs\\d{1,3}[ ._-]*e\\d{1,4}\\b|\\b\\d{1,3}x\\d{1,4}\\b|\\b(?:episode|ep)\\s*\\d{1,4}\\b")
 private val batchWhitespacePattern = Regex("\\s+")
 
-private fun batchSourceQuality(stream: StreamItem): String? =
+internal fun batchSourceQuality(stream: StreamItem): String? =
     batchQualityPattern.find(listOfNotNull(stream.name, stream.title, stream.description).joinToString(" "))?.value?.lowercase()
         ?.let { if (it == "4k") "2160p" else it }
 

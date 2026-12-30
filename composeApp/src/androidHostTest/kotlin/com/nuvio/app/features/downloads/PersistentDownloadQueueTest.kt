@@ -102,4 +102,20 @@ class PersistentDownloadQueueTest {
         assertTrue(resumed.generation != running.generation)
     }
 
+    @Test fun replacementBudgetAndPreferencesSurviveProcessRecreation() {
+        val directory = temporary.newFolder()
+        val queue = store(directory)
+        val candidate = item(1).copy(recoveryFilters = BatchDownloadFilters(
+            quality = "1080p", languageCode = "en", maximumSizeMb = 1500,
+            saveSubtitles = false, saveSkipMarkers = true))
+        val running = queue.begin(candidate)
+        queue.update(running.item.fileName, running.generation) { it.copy(item = it.item.copy(
+            recoveryAttempted = true, recoverySearchInProgress = true)) }
+        val recovered = assertNotNull(store(directory).get(running.item.fileName))
+        assertTrue(recovered.item.recoveryAttempted)
+        assertTrue(recovered.item.recoverySearchInProgress)
+        assertEquals(candidate.recoveryFilters, recovered.item.recoveryFilters)
+        assertFalse(recovered.item.replacementSelected)
+    }
+
 }

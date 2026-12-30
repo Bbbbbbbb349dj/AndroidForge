@@ -19,6 +19,7 @@ import org.jetbrains.compose.resources.getString
 
 internal actual object DownloadsLiveStatusPlatform {
     private const val channelId = "downloads_live_status"
+    private const val terminalChannelId = "downloads_results"
     private const val notificationsPrefName = "nuvio_download_live_notifications"
     private const val trackedDownloadIdsKey = "tracked_download_ids"
 
@@ -47,7 +48,7 @@ internal actual object DownloadsLiveStatusPlatform {
         }
         val managedIds = DownloadsPlatformDownloader.managedTransfers().map { it.item.id }.toSet()
 
-        val trackedNow = managedIds.toMutableSet()
+        val trackedNow = items.filter { it.isActive || it.isResumable }.mapTo(mutableSetOf()) { it.id }
         activeItems.filterNot { it.id in managedIds }.forEach { item ->
             val renderState = RenderState(
                 status = item.status,
@@ -80,7 +81,7 @@ internal actual object DownloadsLiveStatusPlatform {
             .apply()
     }
 
-    internal fun notifyTransfer(item: DownloadItem) {
+    @Synchronized internal fun notifyTransfer(item: DownloadItem) {
         val context = appContext ?: return
         if (!canPostNotifications(context)) return
         val manager = NotificationManagerCompat.from(context)
@@ -162,14 +163,13 @@ internal actual object DownloadsLiveStatusPlatform {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notificationBuilder = NotificationCompat.Builder(context, channelId)
+        val notificationBuilder = NotificationCompat.Builder(context, if (item.status == DownloadStatus.Completed || item.status == DownloadStatus.Failed) terminalChannelId else channelId)
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
             .setContentTitle(item.notificationSourceTitle)
             .setContentText(subtitle)
             .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(item.notificationSourceTitle).bigText("${item.notificationSourceTitle}\n$subtitle"))
             .setOnlyAlertOnce(true)
             .setContentIntent(launchPendingIntent)
-            .setGroup("nuvio.downloads")
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
 
         when (item.status) {
@@ -326,6 +326,8 @@ internal actual object DownloadsLiveStatusPlatform {
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
+        if (manager.getNotificationChannel(terminalChannelId) == null) manager.createNotificationChannel(
+            NotificationChannel(terminalChannelId, "Download results", NotificationManager.IMPORTANCE_DEFAULT))
         if (manager.getNotificationChannel(channelId) != null) return
 
         manager.createNotificationChannel(

@@ -6,6 +6,8 @@ internal object DownloadResourceBudget {
         ((it.totalMemory() - it.freeMemory()) * 100 / it.maxMemory().coerceAtLeast(1)).toInt()
     }
 
+    fun runtimeActiveLimit(): Int = activeLimit().let { if (downloadPlaybackBusy()) minOf(it, 1) else it }
+
     // User limits are ceilings; recovery cannot override this safety constraint.
     fun activeLimit(heapPercent: Int = heapPercent()): Int = when {
         heapPercent >= 85 -> 0
