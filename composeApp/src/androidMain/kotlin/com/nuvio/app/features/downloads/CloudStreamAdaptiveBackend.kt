@@ -32,23 +32,17 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
     suspend fun manifest(url: String): Pair<Uri, ByteArray> {
         currentCoroutineContext().ensureActive()
         DownloadEvidence.event(r.item, "manifest-request", severity = "DEBUG")
-        return r.client.newCall(buildDownloadRequest(url, r.item.sourceHeaders)).execute().use { response ->
-            if (!response.isSuccessful) throw DownloadHttpException(response.code)
-            val body = response.body ?: throw IOException("Empty manifest")
-            val source = body.source()
-            source.request(2L * 1024 * 1024 + 1)
-            if (source.buffer.size > 2L * 1024 * 1024) throw IOException("Manifest exceeds safety limit")
-            val bytes = source.readByteArray()
-            DownloadEvidence.event(r.item, "manifest-received", mapOf("bytes" to bytes.size.toLong(), "status" to response.code.toLong()), "DEBUG")
-            val normalized = bytes.toString(Charsets.UTF_8).replace(
-                Regex("""([?&](?:token|expires|signature|sig|policy|key-pair-id|auth|hdnts|x-amz-[a-z-]+|x-goog-[a-z-]+)=)[^&"\s<>]+""", RegexOption.IGNORE_CASE), "$1<auth>")
-            manifests[downloadDigest(canonicalDownloadUri(url))] = downloadDigest(normalized)
-            Uri.parse(response.request.url.toString()) to bytes
-        }
+        val snapshot = cachedAdaptiveManifest(Uri.parse(url), factory, cache)
+        val bytes = snapshot.second
+        DownloadEvidence.event(r.item, "manifest-received", mapOf("bytes" to bytes.size.toLong()), "DEBUG")
+        val normalized = bytes.toString(Charsets.UTF_8).replace(
+            Regex("""([?&](?:token|expires|signature|sig|policy|key-pair-id|auth|hdnts|x-amz-[a-z-]+|x-goog-[a-z-]+)=)[^&"\s<>]+""", RegexOption.IGNORE_CASE), "$1<auth>")
+        manifests[downloadDigest(canonicalDownloadUri(url))] = downloadDigest(normalized)
+        return snapshot
     }
     r.onPhase("Connecting · identifying exact adaptive tracks")
-    val isDash = r.item.streamFormat == "dash" || r.item.sourceUrl.substringBefore('?').endsWith(".mpd", true)
-    val isHls = r.item.streamFormat == "hls" || r.item.sourceUrl.substringBefore('?').endsWith(".m3u8", true)
+    val isDash = r.item.streamFormat?.lowercase() in setOf("dash", "mpd") || r.item.sourceUrl.substringBefore('?').endsWith(".mpd", true)
+    val isHls = r.item.streamFormat?.lowercase() in setOf("hls", "m3u8") || r.item.sourceUrl.substringBefore('?').endsWith(".m3u8", true)
     // Separate progressive tracks also use the persistent Media3 cache, then local muxing.
     if (!isHls && !isDash) throw DownloadResumeException("Separate progressive video/audio migration is not enabled yet; saved files were kept")
     val keys = mutableListOf<StreamKey>()
@@ -56,88 +50,79 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
     if (cachedPlan) {
         journal.record.streamKeys.forEach { encoded -> val parts = encoded.split(',').map(String::toInt); keys += StreamKey(parts[0], parts[1], parts[2]) }
     } else {
-    val (base, bytes) = manifest(r.item.sourceUrl)
-    if (isDash) {
-        val mpd = DashManifestParser().parse(base, bytes.inputStream())
-        DownloadEvidence.event(r.item, "dash-manifest-parsed", mapOf("periods" to mpd.periodCount.toLong(), "dynamic" to if (mpd.dynamic) 1L else 0L))
-        if (mpd.dynamic || mpd.periodCount < 1) throw DownloadResumeException("Live DASH cannot be saved as a complete offline movie")
-        for (periodIndex in 0 until mpd.periodCount) {
-            val period = mpd.getPeriod(periodIndex)
-            for (type in listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)) {
-                val candidates = period.adaptationSets.withIndex().filter { it.value.type == type }.flatMap { set ->
-                    set.value.representations.withIndex().map { rep -> Triple(set.index, rep.index, rep.value) }
-                }.filter { (_, _, rep) ->
-                    if (type == C.TRACK_TYPE_VIDEO) (r.item.selectedVideoRepresentation == null || rep.format.id == r.item.selectedVideoRepresentation) &&
-                        (r.item.selectedVideoHeight == null || rep.format.height == r.item.selectedVideoHeight)
-                    else r.item.selectedAudioLanguage == null || rep.format.language.equals(r.item.selectedAudioLanguage, true)
-                }
-                if (candidates.isEmpty() && type == C.TRACK_TYPE_AUDIO) continue
-                if (candidates.size != 1) throw DownloadResumeException("Cannot identify the exact selected DASH quality/audio track")
-                val (set, rep, representation) = candidates.single()
-                if (representation.format.drmInitData != null) throw DownloadResumeException("DRM downloads are not supported")
-                keys += StreamKey(periodIndex, set, rep)
-                DownloadEvidence.event(r.item, "dash-track-selected", mapOf("height" to representation.format.height.toLong(),
-                    "width" to representation.format.width.toLong(), "period" to periodIndex.toLong(), "type" to type.toLong()))
-            }
-        }
-    } else {
-        when (val playlist = HlsPlaylistParser().parse(base, bytes.inputStream())) {
-            is HlsMultivariantPlaylist -> {
-                if (playlist.sessionKeyDrmInitData.isNotEmpty()) throw DownloadResumeException("DRM downloads are not supported")
-                val variants = playlist.variants.withIndex().filter { (_, variant) ->
-                    (r.item.selectedVideoRepresentation == null || variant.format.id == r.item.selectedVideoRepresentation) &&
-                        (r.item.selectedVideoHeight == null || variant.format.height == r.item.selectedVideoHeight)
-                }
-                if (variants.size != 1) throw DownloadResumeException("Cannot identify the exact selected HLS quality")
-                val variant = variants.single()
-                DownloadEvidence.event(r.item, "hls-variant-selected", mapOf("availableVariants" to playlist.variants.size.toLong(),
-                    "selectedHeight" to variant.value.format.height.toLong(), "selectedWidth" to variant.value.format.width.toLong(),
-                    "requestedHeight" to (r.item.selectedVideoHeight ?: -1).toLong()))
-                keys += StreamKey(0, variant.index)
-                val audios = playlist.audios.withIndex().filter { (_, audio) -> audio.groupId == variant.value.audioGroupId && audio.url != null &&
-                    (r.item.selectedAudioLanguage == null || audio.format.language.equals(r.item.selectedAudioLanguage, true)) }
-                if (audios.size > 1) throw DownloadResumeException("Cannot identify the exact selected HLS audio track")
-                val childUrls = listOf(variant.value.url.toString()) + audios.map { it.value.url.toString() }
-                audios.forEach { keys += StreamKey(1, it.index) }
-                DownloadEvidence.event(r.item, "hls-audio-selected", mapOf("availableAudio" to playlist.audios.size.toLong(), "selectedAudio" to audios.size.toLong()))
-                for (childUrl in childUrls) {
-                    val (uri, child) = manifest(childUrl)
-                    validateOfflinePlaylist(HlsPlaylistParser().parse(uri, child.inputStream()) as? HlsMediaPlaylist)
+        val (base, bytes) = manifest(r.item.sourceUrl)
+        if (isDash) {
+            val mpd = DashManifestParser().parse(base, bytes.inputStream())
+            DownloadEvidence.event(r.item, "dash-manifest-parsed", mapOf("periods" to mpd.periodCount.toLong(), "dynamic" to if (mpd.dynamic) 1L else 0L))
+            if (mpd.dynamic || mpd.periodCount < 1) throw DownloadResumeException("Live DASH cannot be saved as a complete offline movie")
+            for (periodIndex in 0 until mpd.periodCount) {
+                val period = mpd.getPeriod(periodIndex)
+                for (type in listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)) {
+                    val candidates = period.adaptationSets.withIndex().filter { it.value.type == type }.flatMap { set ->
+                        set.value.representations.withIndex().map { rep -> Triple(set.index, rep.index, rep.value) }
+                    }
+                    val (set, rep, representation) = if (type == C.TRACK_TYPE_VIDEO) {
+                        r.item.selectAdaptiveVideo(candidates) { it.third.format }
+                    } else {
+                        r.item.selectAdaptiveAudio(candidates) { it.third.format } ?: continue
+                    }
+                    keys += StreamKey(periodIndex, set, rep)
+                    DownloadEvidence.event(r.item, "dash-track-selected", mapOf("height" to representation.format.height.toLong(),
+                        "width" to representation.format.width.toLong(), "period" to periodIndex.toLong(), "type" to type.toLong()))
                 }
             }
-            is HlsMediaPlaylist -> validateOfflinePlaylist(playlist)
+        } else {
+            when (val playlist = HlsPlaylistParser().parse(base, bytes.inputStream())) {
+                is HlsMultivariantPlaylist -> {
+                    if (playlist.sessionKeyDrmInitData.isNotEmpty()) throw DownloadResumeException("DRM downloads are not supported")
+                    val variant = r.item.selectAdaptiveVideo(playlist.variants.withIndex().toList()) { it.value.format }
+                    DownloadEvidence.event(r.item, "hls-variant-selected", mapOf("availableVariants" to playlist.variants.size.toLong(),
+                        "selectedHeight" to variant.value.format.height.toLong(), "selectedWidth" to variant.value.format.width.toLong(),
+                        "requestedHeight" to (r.item.selectedVideoHeight ?: -1).toLong()))
+                    keys += StreamKey(0, variant.index)
+                    val group = playlist.audios.withIndex().filter { (_, audio) ->
+                        audio.groupId == variant.value.audioGroupId && audio.url != null
+                    }
+                    val audios = listOfNotNull(r.item.selectAdaptiveAudio(group) { it.value.format })
+                    val childUrls = listOf(variant.value.url.toString()) + audios.map { it.value.url.toString() }
+                    audios.forEach { keys += StreamKey(1, it.index) }
+                    DownloadEvidence.event(r.item, "hls-audio-selected", mapOf("availableAudio" to playlist.audios.size.toLong(), "selectedAudio" to audios.size.toLong()))
+                    for (childUrl in childUrls) {
+                        val (uri, child) = manifest(childUrl)
+                        validateOfflinePlaylist(HlsPlaylistParser().parse(uri, child.inputStream()) as? HlsMediaPlaylist)
+                    }
+                }
+                is HlsMediaPlaylist -> validateOfflinePlaylist(playlist)
+            }
         }
-    }
-    val previous = journal.record.manifests
-    if (previous.isNotEmpty() && previous != manifests) throw DownloadResumeException(
-        "Adaptive playlist changed. Saved segments were kept; a different release was not substituted.")
-    // Refresh only manifest resources (which can contain expired signed URLs), never completed media segments.
-    manifests.keys.forEach { key -> cache.getCachedSpans(key).toList().forEach(cache::removeSpan) }
-    journal.update { it.copy(manifests = manifests, adaptiveMime = if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8,
-        streamKeys = keys.map { key -> "${key.periodIndex},${key.groupIndex},${key.streamIndex}" }) }
+        val previous = journal.record.manifests
+        if (previous.isNotEmpty() && previous != manifests) throw DownloadResumeException(
+            "Adaptive playlist changed. Saved segments were kept; a different release was not substituted.")
+        journal.update { it.copy(manifests = manifests, adaptiveMime = if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8,
+            streamKeys = keys.map { key -> "${key.periodIndex},${key.groupIndex},${key.streamIndex}" }) }
     }
     val mediaItem = MediaItem.Builder().setUri(r.item.sourceUrl)
         .setMimeType(if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8)
         .setStreamKeys(keys).build()
-        DownloadEvidence.event(r.item, "adaptive-plan", mapOf("tracks" to keys.size.toLong(), "cachedPlan" to if (cachedPlan) 1L else 0L), code = if (isDash) "dash" else "hls")
-        if (!journal.record.complete) {
-            r.onPhase(null)
-            downloadCloudStreamAdaptiveResources(r, mediaItem, keys, isDash, factory, cache)
-            journal.update { it.copy(complete = true) }
-            DownloadEvidence.event(r.item, "adaptive-resources-complete")
-        }
-        val output = File(folder, "export.mp4")
-        r.onPhase("Merging video and audio · preparing offline file")
-        if (!output.isFile || journal.record.outputSize <= 0 || output.length() != journal.record.outputSize) {
-            exportCachedMedia(context, mediaItem, offline, output)
-            currentCoroutineContext().ensureActive()
-            verifyOfflineContainer(output, diagnosticItem = r.item)
-            DownloadEvidence.event(r.item, "adaptive-remux-complete", mapOf("bytes" to output.length()), subsystem = "file-validation")
-            journal.update { it.copy(outputHash = null, outputSize = output.length()) }
-        }
-        copyManagedDownloadOutput(r, journal, output.length(), "adaptive:${output.length()}:${output.lastModified()}") { offset ->
-            output.inputStream().apply { channel.position(offset) }
-        }
+    DownloadEvidence.event(r.item, "adaptive-plan", mapOf("tracks" to keys.size.toLong(), "cachedPlan" to if (cachedPlan) 1L else 0L), code = if (isDash) "dash" else "hls")
+    if (!journal.record.complete) {
+        r.onPhase(null)
+        downloadCloudStreamAdaptiveResources(r, mediaItem, keys, isDash, factory, cache, manifestFactory = offline)
+        journal.update { it.copy(complete = true) }
+        DownloadEvidence.event(r.item, "adaptive-resources-complete")
+    }
+    val output = File(folder, "export.mp4")
+    r.onPhase("Merging video and audio · preparing offline file")
+    if (!output.isFile || journal.record.outputSize <= 0 || output.length() != journal.record.outputSize) {
+        exportCachedMedia(context, mediaItem, offline, output)
+        currentCoroutineContext().ensureActive()
+        verifyOfflineContainer(output, requireVideo = true, requireAudio = if (isDash) keys.size > 1 && keys.groupBy { it.periodIndex }.any { it.value.size > 1 } else keys.any { it.groupIndex == 1 }, diagnosticItem = r.item)
+        DownloadEvidence.event(r.item, "adaptive-remux-complete", mapOf("bytes" to output.length()), subsystem = "file-validation")
+        journal.update { it.copy(outputHash = null, outputSize = output.length()) }
+    }
+    copyManagedDownloadOutput(r, journal, output.length(), "adaptive:${output.length()}:${output.lastModified()}") { offset ->
+        output.inputStream().apply { channel.position(offset) }
+    }
 }
 
 private fun validateOfflinePlaylist(playlist: HlsMediaPlaylist?) {

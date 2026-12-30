@@ -698,7 +698,6 @@ internal fun isReplacementEligibleFailure(error: Exception): Boolean = when (err
     else -> false
 }
 
-private class DownloadPreferenceException(message: String) : IOException(message)
 private val mediaVerificationSlot = kotlinx.coroutines.sync.Mutex()
 
 /** Read verified container properties once; never label source claims as actual video properties. */

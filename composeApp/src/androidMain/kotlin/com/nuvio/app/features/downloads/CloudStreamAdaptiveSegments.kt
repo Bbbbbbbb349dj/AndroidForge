@@ -12,6 +12,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.exoplayer.dash.DashUtil
 import androidx.media3.exoplayer.dash.DashWrappingSegmentIndex
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
@@ -36,6 +37,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     dash: Boolean,
     factory: CacheDataSource.Factory,
     cache: SimpleCache,
+    manifestFactory: CacheDataSource.Factory = factory,
 ) {
     // Deduplicate while planning, rather than retaining both a large list and a copy.
     val resources = LinkedHashMap<List<Any?>, DataSpec>()
@@ -49,24 +51,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     fun spec(uri: Uri, position: Long = 0, length: Long = C.LENGTH_UNSET.toLong()) =
         DataSpec.Builder().setUri(uri).setPosition(position).setLength(length)
             .setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build()
-    suspend fun manifest(uri: Uri): Pair<Uri, ByteArray> {
-        currentCoroutineContext().ensureActive()
-        val source = factory.createDataSource()
-        return DataSourceInputStream(source, spec(uri)).use { input ->
-            input.open()
-            val base = source.uri ?: uri
-            val output = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val count = input.read(buffer)
-                if (count < 0) break
-                if (output.size() + count > 2 * 1024 * 1024) throw IOException("Adaptive manifest exceeds safety limit")
-                output.write(buffer, 0, count)
-            }
-            base to output.toByteArray()
-        }
-    }
+    suspend fun manifest(uri: Uri) = cachedAdaptiveManifest(uri, manifestFactory)
     val mainUri = requireNotNull(item.localConfiguration).uri
     val (base, bytes) = manifest(mainUri)
     if (dash) {
@@ -116,11 +101,12 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     val unique = resources.values.toList().also { resources.clear() }
     val lastReport = AtomicLong()
     execution.onProgress(cache.cacheSpace, null)
-    CloudStreamTransfer.downloadSegments(unique.size, parallelConnections = 2) { index ->
+    CloudStreamTransfer.downloadSegments(unique.size, parallelConnections = DownloadResourceBudget.transferLanes()) { index ->
         val resource = unique[index]
         val key = requireNotNull(factory.cacheKeyFactory).buildCacheKey(resource)
         val knownEnd = if (resource.length >= 0) resource.position + resource.length
             else ContentMetadata.getContentLength(cache.getContentMetadata(key)).takeIf { it >= 0 }
+        if (knownEnd != null && knownEnd <= resource.position) throw IOException("Empty adaptive resource")
         var position = resource.position
         while (knownEnd == null || position < knownEnd) {
             currentCoroutineContext().ensureActive()
@@ -145,12 +131,50 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                     val previous = lastReport.get()
                     if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) execution.onProgress(cache.cacheSpace, null)
                 }
-                if (length >= 0 && read != length) throw IOException("Truncated adaptive segment; saved data retained")
+                if (read == 0L || length >= 0 && read != length) throw IOException("Truncated adaptive segment; saved data retained")
                 position += read
             }
             if (length == C.LENGTH_UNSET.toLong()) break
         }
-
+        val bytes = position - resource.position
+        if (bytes <= 0 || !cache.isCached(key, resource.position, bytes)) {
+            throw IOException("Adaptive resource was not fully saved")
+        }
     }
     execution.onProgress(cache.cacheSpace, null)
+}
+
+/**
+ * Fetch a fresh bounded manifest once per plan, including the final redirected base.
+ * The segment planner and the offline exporter subsequently read that exact snapshot.
+ */
+internal suspend fun cachedAdaptiveManifest(
+    uri: Uri,
+    factory: CacheDataSource.Factory,
+    refresh: SimpleCache? = null,
+): Pair<Uri, ByteArray> {
+    currentCoroutineContext().ensureActive()
+    val spec = DataSpec.Builder().setUri(uri).build()
+    if (refresh != null) {
+        val key = requireNotNull(factory.cacheKeyFactory).buildCacheKey(spec)
+        refresh.removeResource(key)
+        refresh.applyContentMetadataMutations(key, ContentMetadataMutations()
+            .remove(ContentMetadata.KEY_CONTENT_LENGTH).remove(ContentMetadata.KEY_REDIRECTED_URI))
+    }
+    val source = factory.createDataSource()
+    return DataSourceInputStream(source, spec).use { input ->
+        input.open()
+        val base = source.uri ?: uri
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (output.size() + count > 2 * 1024 * 1024) throw DownloadResumeException("Adaptive manifest exceeds safety limit")
+            output.write(buffer, 0, count)
+        }
+        if (output.size() == 0) throw IOException("Empty adaptive manifest")
+        base to output.toByteArray()
+    }
 }

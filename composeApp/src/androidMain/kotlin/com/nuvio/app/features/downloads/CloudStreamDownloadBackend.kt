@@ -7,7 +7,6 @@ import com.nuvio.app.core.diagnostics.DiagnosticNetworkListener
 
 import com.nuvio.app.thirdparty.cloudstream.CloudStreamTransfer
 import android.content.Context
-import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSourceInputStream
 import androidx.media3.datasource.DataSpec
@@ -21,7 +20,6 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
 import okhttp3.Call
-import okhttp3.EventListener
 import okhttp3.OkHttpClient
 
 private const val PROGRESSIVE_KEY = "progressive"
@@ -104,8 +102,8 @@ internal class CloudStreamDownloadBackend(
                 .setCacheKeyFactory(cacheKeys)
                 .setUpstreamDataSourceFactory(null).setCacheWriteDataSinkFactory(null)
             val persistedFormat = journal.record.adaptiveMime?.let { if (it.contains("dash")) "dash" else "hls" }
-            val execution = if (r.item.streamFormat == null && persistedFormat != null) r.copy(item = r.item.copy(streamFormat = persistedFormat)) else r
-            val adaptive = r.item.sourceAudioUrl != null || execution.item.streamFormat in setOf("hls", "dash") ||
+            val execution = if (persistedFormat != null) r.copy(item = r.item.copy(streamFormat = persistedFormat)) else r
+            val adaptive = r.item.sourceAudioUrl != null || execution.item.streamFormat?.lowercase() in setOf("hls", "dash", "m3u8", "mpd") ||
                 r.item.sourceUrl.substringBefore('?').endsWith(".m3u8", true) || r.item.sourceUrl.substringBefore('?').endsWith(".mpd", true)
             if (r.item.sourceAudioUrl != null) {
                 transferPaired(r, folder, journal)
@@ -129,6 +127,14 @@ internal class CloudStreamDownloadBackend(
     private suspend fun progressive(r: DownloadExecution, cache: SimpleCache, factory: CacheDataSource.Factory,
         offline: CacheDataSource.Factory, journal: Media3DownloadJournal) {
         val total = journal.record.total
+        val destinationLength = r.sink.length()
+        if (total != null && total > 0 && destinationLength == total &&
+            journal.record.copyIdentity == "progressive:$total" && journal.record.copiedBytes == total) {
+            // The body was synced before a stop during validation, rename or export.
+            r.onHeaders(total, journal.record.validator)
+            r.onProgress(total, total)
+            return
+        }
         if (total != null && cache.isCached(PROGRESSIVE_KEY, 0, total)) {
             if (!journal.record.complete) journal.update { it.copy(complete = true) }
             saveProgressive(r, offline, total, journal)
@@ -148,7 +154,8 @@ internal class CloudStreamDownloadBackend(
         catch (error: IOException) {
             currentCoroutineContext().ensureActive()
             val http = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<DownloadHttpException>().firstOrNull()
-            if (http?.statusCode == 429 || http?.statusCode == 503) throw error
+            // Only retry with a plain request when the server could be rejecting Range.
+            if (http?.statusCode !in setOf(400, 403, 405, 416, 501)) throw error
             plainOnly = true
             downloadDiagnostic("strategy", "probeRejected=true next=plain-get")
             r.onPhase("Trying a single connection…")
@@ -169,9 +176,29 @@ internal class CloudStreamDownloadBackend(
             val prefix = response.peekBody(if (supportsRanges) 1L else 4096L).string().trimStart()
             if (prefix.startsWith("#EXTM3U")) throw DetectedAdaptive("hls")
             if (prefix.contains("<MPD") || prefix.contains(":MPD")) throw DetectedAdaptive("dash")
+            if (response.code == 200 && destinationLength == 0L && r.item.downloadedBytes == 0L &&
+                cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong()) == 0L) {
+                // A server ignoring Range has already returned the entire body. Keep this
+                // socket, including for chunked downloads with no Content-Length.
+                val body = response.body ?: throw IOException("Empty media response")
+                journal.update { it.copy(sourceIdentity = downloadDigest(r.item.sourceUrl), total = expected,
+                    validator = validator, progressiveStrategy = "plain-get", complete = false) }
+                r.onHeaders(expected, validator)
+                r.onPhase(null)
+                val bytes = r.sink.open(append = false).use { output ->
+                    try {
+                        copyDownloadStream(body.byteStream(), output, 0, expected) { r.onProgress(it, expected) }
+                    } finally { output.fd.sync() }
+                }
+                if (bytes == 0L || r.sink.length() != bytes) throw IOException("Empty or incomplete media response")
+                journal.update { it.copy(total = bytes, complete = true, copyIdentity = "progressive:$bytes", copiedBytes = bytes) }
+                r.onHeaders(bytes, validator)
+                r.onProgress(bytes, bytes)
+                return
+            }
         }
         val saved = cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong())
-        val legacyBytes = r.sink.length()
+        val legacyBytes = destinationLength
         if (saved == 0L && legacyBytes < r.item.downloadedBytes && legacyBytes == 0L) throw DownloadResumeException(
             "Recorded partial data is unavailable. Restore the download location or explicitly restart; progress was not reset.")
         val oldValidator = journal.record.validator ?: r.validator
@@ -200,11 +227,19 @@ internal class CloudStreamDownloadBackend(
             (oldValidator == null || oldValidator != validator)) {
             throw DownloadResumeException("The source URL changed without a matching file validator. Saved data was kept; automatic unsafe resume was refused.")
         }
-        if (legacyBytes > 0 && !cache.isCached(PROGRESSIVE_KEY, 0, legacyBytes)) {
+        val managedPrefix = total != null && journal.record.copyIdentity == "progressive:$total" &&
+            journal.record.copiedBytes in 1..legacyBytes && legacyBytes <= total
+        if (journal.record.copiedBytes > legacyBytes && journal.record.copyIdentity == "progressive:$total" &&
+            !cache.isCached(PROGRESSIVE_KEY, legacyBytes, journal.record.copiedBytes - legacyBytes)) {
+            throw DownloadResumeException("The saved destination was shortened. Restore it before resuming.")
+        }
+        if (legacyBytes > 0 && !managedPrefix && !cache.isCached(PROGRESSIVE_KEY, 0, legacyBytes)) {
             if ((!sameUrlRangeResume && (oldValidator == null || oldValidator != validator)) || expected != null && legacyBytes > expected!!) {
                 throw DownloadResumeException("Cannot establish the identity of this older partial file without rereading it from origin. It was retained; choose the matching source or explicitly restart.")
             }
-            importLocalPartial(r, cache, legacyBytes)
+            // Import old small checkpoints only. Large, already validated destinations
+            // are the authoritative prefix and do not need a second full local copy.
+            if (legacyBytes < CloudStreamTransfer.CHUNK_SIZE * 2) importLocalPartial(r, cache, legacyBytes)
             if (expected != null) journal.update { it.copy(copyIdentity = "progressive:${expected}", copiedBytes = legacyBytes) }
         }
         DownloadEvidence.event(r.item, "partial-identity-accepted", mapOf("hasPartial" to if (hasPartial) 1L else 0L,
@@ -259,27 +294,65 @@ internal class CloudStreamDownloadBackend(
         if (retained > 0 && !supportsRanges && !cache.isCached(PROGRESSIVE_KEY, retained, (expected ?: retained) - retained)) {
             throw DownloadResumeException("This server does not support resume. Saved data was kept; no saved-prefix network replay was attempted.")
         }
-        suspend fun runTransfer(startAt: Long, parallel: Boolean): Long {
-            singleConnection = !parallel
-            val items = CloudStreamTransfer.streamLazy(startAt, expected, parallel) { start, end ->
-                // An unbounded DataSpec avoids a synthetic bounded range on the single stream.
-                val length = if (parallel) end?.minus(start) ?: C.LENGTH_UNSET.toLong() else C.LENGTH_UNSET.toLong()
+        val size = expected
+        val chunk = CloudStreamTransfer.CHUNK_SIZE
+        val lanes = DownloadResourceBudget.transferLanes()
+        val rolling = size != null && size >= chunk * 2
+        val parallel = lanes > 1 && supportsRanges && rolling && size != null && size - retained > chunk &&
+            journal.record.progressiveStrategy !in setOf("single-range", "plain-get")
+        suspend fun runTransfer(startAt: Long, useRanges: Boolean): Long {
+            singleConnection = !useRanges
+            fun stream(start: Long, length: Long, local: Boolean = false): DataSourceInputStream {
                 val spec = DataSpec.Builder().setUri(r.item.sourceUrl).setKey(PROGRESSIVE_KEY).setPosition(start)
                     .setLength(length).setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build()
-                DataSourceInputStream(factory.createDataSource(), spec)
+                return DataSourceInputStream((if (local) offline else factory).createDataSource(), spec)
             }
+            if (size == startAt) return startAt
             return r.sink.open(append = startAt > 0).use { output ->
+                var durable = startAt
+                fun checkpoint(position: Long) {
+                    if (!rolling || position - durable < chunk && position != size) return
+                    // Never evict a byte until the contiguous destination AND journal are durable.
+                    output.fd.sync()
+                    journal.update { it.copy(copyIdentity = "progressive:$size", copiedBytes = position) }
+                    durable = position
+                    for (span in cache.getCachedSpans(PROGRESSIVE_KEY)) {
+                        if (span.position + span.length > durable) break
+                        cache.removeSpan(span)
+                    }
+                }
+                val writer = ByteArray(128 * 1024)
                 try {
-                    CloudStreamTransfer.downloadThing(items, output, startAt, parallelConnections = if (parallel) 2 else 1,
-                        onPendingPeak = { peak -> DownloadEvidence.event(r.item, "progressive-buffer-peak",
-                            mapOf("pendingBytes" to peak, "limitBytes" to CloudStreamTransfer.MAX_PENDING_BYTES)) }) { written ->
-                        r.onProgress(written, expected)
+                    if (useRanges) {
+                        val end = requireNotNull(size)
+                        DownloadEvidence.event(r.item, "range-window", mapOf("lanes" to lanes.toLong(),
+                            "windowBytes" to chunk * lanes, "offset" to startAt))
+                        transferRangeWindow(startAt, end, chunk, lanes,
+                            load = { start, count ->
+                                if (!cache.isCached(PROGRESSIVE_KEY, start, count)) {
+                                    stream(start, count).use { copyDownloadStream(it, null, start, count) }
+                                }
+                                if (!cache.isCached(PROGRESSIVE_KEY, start, count)) throw IOException("Incomplete range in staging")
+                            },
+                            drain = { start, count, local ->
+                                stream(start, count, local).use { input ->
+                                    copyDownloadStream(input, output, start, count, writer) { r.onProgress(it, size) }
+                                }
+                                checkpoint(start + count)
+                            })
+                        end
+                    } else {
+                        // An unbounded DataSpec permits open-ended HTTP ranges on restricted servers.
+                        stream(startAt, C.LENGTH_UNSET.toLong()).use { input ->
+                            copyDownloadStream(input, output, startAt, size?.minus(startAt), writer) { written ->
+                                r.onProgress(written, size)
+                                checkpoint(written)
+                            }
+                        }
                     }
                 } finally { output.fd.sync() }
             }
         }
-        val parallel = supportsRanges && (expected ?: 0L) >= CloudStreamTransfer.CHUNK_SIZE * 2 &&
-            journal.record.progressiveStrategy !in setOf("single-range", "plain-get")
         downloadDiagnostic("strategy", "mode=${if (parallel) "parallel" else if (plainOnly) "plain-get" else "single-range"} offset=$retained total=$expected")
         val bytes = try { runTransfer(retained, parallel) }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -287,6 +360,7 @@ internal class CloudStreamDownloadBackend(
             currentCoroutineContext().ensureActive()
             val causes = generateSequence<Throwable>(error) { it.cause }.toList()
             // Never turn identity changes or disk/permission failures into a redownload.
+            if (error.isLocalDownloadFailure() || error is DownloadPreferenceException) throw error
             if (causes.any { it is DownloadResumeException && it !is DownloadRangeException }) throw error
             val http = causes.filterIsInstance<DownloadHttpException>().firstOrNull()
             if (http != null && http.statusCode !in setOf(403, 408, 416, 429, 500, 502, 503, 504)) throw error
@@ -309,7 +383,7 @@ internal class CloudStreamDownloadBackend(
             journal.update { it.copy(progressiveStrategy = if (plainOnly) "plain-get" else "single-range") }
             runTransfer(committed, false)
         }
-        if (expected != null && bytes != expected || r.sink.length() != bytes) throw IOException("CloudStream transfer length mismatch; saved data retained")
+        if (bytes <= 0L || expected != null && bytes != expected || r.sink.length() != bytes) throw IOException("CloudStream transfer length mismatch; saved data retained")
         journal.update { it.copy(total = bytes, complete = true, copyIdentity = "progressive:$bytes", copiedBytes = bytes) }
         r.onHeaders(bytes, validator)
         r.onProgress(bytes, bytes)
