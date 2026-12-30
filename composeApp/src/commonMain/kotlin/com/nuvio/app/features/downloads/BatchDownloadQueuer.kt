@@ -44,7 +44,7 @@ internal object BatchDownloadQueuer {
     /** Parent of every running queue job; replaced when queued work must stop. */
     private var queueJob = SupervisorJob()
 
-    fun queue(meta: MetaDetails, items: List<BatchQueueItem>) {
+    fun queue(meta: MetaDetails, items: List<BatchQueueItem>, filters: BatchDownloadFilters = BatchDownloadFilters(), sourceFilter: BatchSourceFilter = BatchSourceFilter.All) {
         if (items.isEmpty()) return
         val batchId = DownloadEvidence.batch()
         Observability.event("batch-downloads", "batch-created", metrics = mapOf("episodeCount" to items.size.toLong()), correlation = batchId)
@@ -106,7 +106,7 @@ internal object BatchDownloadQueuer {
 
                 val didEnqueue = withContext(Dispatchers.Main) {
                     if (ProfileRepository.activeProfileId != startingProfileId) return@withContext false
-                    val result = enqueue(meta, item.episode, target, streamToEnqueue, batchId)
+                    val result = enqueue(meta, item.episode, target, streamToEnqueue, batchId, filters, sourceFilter)
                     Observability.event("batch-downloads", "episode-enqueue-result", if (result.isSuccess) "INFO" else "WARN",
                         mapOf("index" to index.toLong()), result.name, episodeOp, batchId)
                     if (!result.isSuccess) {
@@ -151,7 +151,7 @@ internal object BatchDownloadQueuer {
         queueJob = SupervisorJob()
     }
 
-    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem, batchId: String): DownloadEnqueueResult {
+    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem, batchId: String, filters: BatchDownloadFilters, sourceFilter: BatchSourceFilter): DownloadEnqueueResult {
         val episodeDetails = episode.takeUnless { target.isSingleTitle }
         val result = DownloadsRepository.enqueueFromStream(
             contentType = meta.type,
@@ -169,6 +169,8 @@ internal object BatchDownloadQueuer {
             stream = stream,
             showMeta = meta,
             diagnosticBatchId = batchId,
+            recoveryFilters = filters,
+            recoverySourceFilter = sourceFilter,
         )
         val succeeded = result.isSuccess
         if (!succeeded) InAppLogger.warn("Downloads/Batch", "Enqueue returned ${result.name} for S${target.season}E${target.episode}")

@@ -411,7 +411,7 @@ private fun SourceSelectionDialog(
     }
 
     var rowFilter by remember(currentSeason) { mutableStateOf("All") }
-    var showSourceTools by remember { mutableStateOf(false) }
+    var showSourceTools by remember { mutableStateOf(true) }
     val visibleEpisodes = when (rowFilter) {
         "Ready" -> episodes.filter { it.status == EpisodePlanStatus.Ready }
         "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound || it.status == EpisodePlanStatus.Loading }
@@ -442,7 +442,7 @@ private fun SourceSelectionDialog(
                 }
                 Spacer(Modifier.weight(1f))
                 if (!showSourceTools) TextButton(onClick = { showSourceTools = true }) {
-                    Text(if (rowFilter == "All") "Filters" else rowFilter)
+                    Text("Preferences")
                 }
                 if (progress.pending > 0) TextButton(onClick = BatchDownloadCoordinator::stopActiveScan) { Text("Stop") }
                 else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
@@ -450,7 +450,8 @@ private fun SourceSelectionDialog(
             if (showSourceTools) {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Show episodes", style = MaterialTheme.typography.titleSmall)
+                    Text("Download preferences", style = MaterialTheme.typography.titleMedium)
+                    Text("Automatic source picks and one recovery search use these constraints.", style = MaterialTheme.typography.bodySmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("All", "Ready", "Needs source").forEach { filter ->
                             FilterChip(selected = rowFilter == filter, onClick = { rowFilter = filter }, label = { Text(filter) })
@@ -490,7 +491,7 @@ private fun SourceSelectionDialog(
         }
 
         DialogButtons {
-            if (showSourceTools) DialogButton(text = "Show episodes", onClick = { showSourceTools = false },
+            if (showSourceTools) DialogButton(text = "Review matching sources", onClick = { BatchDownloadCoordinator.startSourceSearch(); showSourceTools = false },
                 style = DialogButtonStyle.Primary)
             else
             DialogButton(text = when {

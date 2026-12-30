@@ -12,6 +12,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -29,7 +30,7 @@ internal fun DownloadItem.needsQueuedSourceRefresh(nowMs: Long): Boolean =
 
 /** Never use another profile's provider/account configuration to renew a queued link. */
 internal object DownloadSourceRefresh {
-    private val slots = Semaphore(2)
+    private val slots = Semaphore(1)
     private val contextLock = Mutex()
     private val inFlightLock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -47,7 +48,7 @@ internal object DownloadSourceRefresh {
         withTimeoutOrNull(20_000L) { AddonRepository.uiState.first { state -> state.addons.none { it.enabled && it.isRefreshing } } }
     }
 
-    suspend fun resolve(item: DownloadItem): DownloadItem? {
+    suspend fun resolve(item: DownloadItem, replacement: Boolean = false): DownloadItem? {
         val owner = item.sourceProfileId ?: return null
         val preference = item.sourceRefreshPreference ?: return null
         fun ownsRecipe() = owner == ProfileRepository.activeProfileId && item.sourceAccountId != null &&
@@ -63,18 +64,18 @@ internal object DownloadSourceRefresh {
                                 imdbId = item.subtitleIdentity?.imdbId)
                             val streams = scanBatchEpisodeSources(
                                 timeoutMs = 85_000L, resultGraceMs = 0L,
-                                isUsable = { renewedDownloadSource(item, it, DownloadsClock.nowEpochMs()) != null },
+                                isUsable = { if (replacement) replacementDownloadSource(item, it, DownloadsClock.nowEpochMs()) != null else renewedDownloadSource(item, it, DownloadsClock.nowEpochMs()) != null },
                                 onProgress = {},
                             ) { progress ->
                                 StreamSourceLoader.loadStreams(
                                     type = item.contentType, videoId = item.videoId, season = item.seasonNumber,
                                     episode = item.episodeNumber, embeddedStreams = emptyList(), timeoutMs = 85_000L,
                                     meta = meta, parentMetaId = item.parentMetaId, forceRefresh = true, onProgress = progress,
-                                    includeAddon = { it.equals(preference.addonName, ignoreCase = true) }, includePlugin = { it.equals(preference.addonName, ignoreCase = true) },
+                                    includeAddon = { replacement || it.equals(preference.addonName, ignoreCase = true) }, includePlugin = { replacement || it.equals(preference.addonName, ignoreCase = true) },
                                 )
                             }
                             if (!ownsRecipe()) return@withPermit null
-                            renewedDownloadSource(item, streams, DownloadsClock.nowEpochMs())
+                            if (replacement) replacementDownloadSource(item, streams, DownloadsClock.nowEpochMs()) else renewedDownloadSource(item, streams, DownloadsClock.nowEpochMs())
                         }
                     }
                 } catch (cancelled: CancellationException) {
@@ -85,19 +86,13 @@ internal object DownloadSourceRefresh {
             }.also { created ->
                 inFlight[item.id] = created
                 created.invokeOnCompletion {
-                    inFlightLock.tryLock().let { locked ->
-                        if (locked) {
-                            try {
-                                if (inFlight[item.id] === created) inFlight.remove(item.id)
-                            } finally {
-                                inFlightLock.unlock()
-                            }
-                        }
+                    scope.launch {
+                        inFlightLock.withLock { if (inFlight[item.id] === created) inFlight.remove(item.id) }
                     }
                 }
             }
         }
-        return deferred.await()
+        return try { deferred.await() } catch (e: CancellationException) { deferred.cancel(); throw e }
     }
 }
 
@@ -131,3 +126,44 @@ private fun downloadTransportKind(format: String?, url: String, audioUrl: String
 internal fun downloadSourceAccountId(): String =
     (com.nuvio.app.core.auth.AuthRepository.state.value as? com.nuvio.app.core.auth.AuthState.Authenticated)
         ?.userId ?: "local_user"
+
+/** Match only the exact episode request supplied to the resolver; fail closed for known preferences.
+ * A replacement is always a new transfer, never permission to append incompatible data. */
+internal fun replacementDownloadSource(item: DownloadItem, streams: List<StreamItem>, nowMs: Long): DownloadItem? {
+    val preference = item.sourceRefreshPreference ?: return null
+    val accepts = batchDownloadFilterPredicate(item.recoveryFilters)
+    val stream = streams.asSequence().filter {
+        val candidate = BatchSourcePreference.from(it)
+        val url = it.playableDirectUrl
+        !url.isNullOrBlank() && url != item.sourceUrl && isDownloadableDirectUrl(url) &&
+            downloadTransportKind(it.streamType, url, it.behaviorHints.audioUrl) ==
+                downloadTransportKind(item.streamFormat, item.sourceUrl, item.sourceAudioUrl) &&
+            !(candidate.addonId == preference.addonId && candidate.sourceName == preference.sourceName &&
+                candidate.releaseName == preference.releaseName) &&
+            (preference.quality == null || preference.quality == candidate.quality) &&
+            (item.audioVariant == null || item.audioVariant == candidate.audioVariant) &&
+            (item.selectedAudioLanguage == null || item.selectedAudioLanguage == it.behaviorHints.selectedAudioLanguage ||
+                item.selectedAudioLanguage in it.batchFilterLanguages()) &&
+            it.batchFilterLanguages().containsAll(item.recoveryLanguages) &&
+            it.matchesBatchSourceFilter(item.recoverySourceFilter) && accepts(it)
+    }.firstOrNull() ?: return null
+    val url = requireNotNull(stream.playableDirectUrl)
+    return item.copy(
+        providerName = stream.addonName, providerAddonId = stream.addonId,
+        streamTitle = stream.streamLabel, streamSubtitle = stream.streamSubtitle,
+        sourceUrl = url, sourceHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request),
+        sourceResponseHeaders = sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
+        sourceAudioUrl = stream.behaviorHints.audioUrl, streamFormat = stream.streamType,
+        sourceSubtitles = stream.externalSubtitles, sourceResolvedAtEpochMs = nowMs,
+        sourceRefreshPreference = BatchSourcePreference.from(stream),
+        selectedVideoRepresentation = stream.behaviorHints.selectedVideoRepresentation,
+        selectedVideoHeight = stream.behaviorHints.selectedVideoHeight ?: item.selectedVideoHeight,
+        selectedAudioLanguage = stream.behaviorHints.selectedAudioLanguage ?: item.selectedAudioLanguage,
+        subtitleRequests = com.nuvio.app.features.player.addonSubtitleRequests(type = item.contentType, videoId = item.videoId,
+            extras = com.nuvio.app.features.player.SubtitleRequestExtras.from(stream.behaviorHints, url)),
+        subtitleIdentity = stream.behaviorHints.subtitleIdentity,
+        offlineSkip = null, localFileUri = null, storedBytes = null, totalBytes = null, downloadedBytes = 0,
+        recoveryAttempted = true, recoverySearchInProgress = false, replacementSelected = true, errorMessage = null,
+        transferMessage = "Downloading replacement source",
+    )
+}

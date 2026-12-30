@@ -19,6 +19,7 @@ internal data class AndroidDownloadTransfer(
     val generation: String,
     val validator: String? = null,
     val retryCount: Int = 0,
+    val recoveryEligible: Boolean = false,
     val retryNotBeforeEpochMs: Long = 0,
     val exportTreeUri: String? = null,
     val partialDocumentUri: String? = null,
@@ -87,7 +88,7 @@ internal class AndroidDownloadStore(
         val next = old.copy(
             item = old.item.copy(status = item.status, errorMessage = null, transferMessage = null,
                 updatedAtEpochMs = System.currentTimeMillis()),
-            generation = UUID.randomUUID().toString(), retryCount = 0, retryNotBeforeEpochMs = 0L, workManagerFallback = false,
+            generation = UUID.randomUUID().toString(), retryCount = 0, retryNotBeforeEpochMs = 0L, recoveryEligible = false, workManagerFallback = false,
         )
         save(next)
     }
@@ -98,7 +99,7 @@ internal class AndroidDownloadStore(
         val previous = get(item.fileName)?.takeIf { it.item.id == item.id }
         if (previous?.item?.status == DownloadStatus.Downloading) return@synchronized previous
         val transfer = AndroidDownloadTransfer(
-            item = item.copy(
+            item = (previous?.item ?: item).copy(
                 status = DownloadStatus.Downloading, errorMessage = null, transferMessage = null, localFileUri = null,
                 downloadedBytes = maxOf(item.downloadedBytes, previous?.item?.downloadedBytes ?: 0L),
                 totalBytes = previous?.item?.totalBytes ?: item.totalBytes,
@@ -107,6 +108,7 @@ internal class AndroidDownloadStore(
             generation = UUID.randomUUID().toString(),
             validator = previous?.validator,
             retryCount = previous?.retryCount ?: 0,
+            recoveryEligible = previous?.recoveryEligible ?: false,
             retryNotBeforeEpochMs = previous?.retryNotBeforeEpochMs ?: 0L,
             ownerProfileId = previous?.ownerProfileId ?: com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
             // Changing the default folder must not move/delete an in-progress transfer.

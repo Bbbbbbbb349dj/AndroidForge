@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+@kotlinx.serialization.Serializable
 enum class BatchSourceFilter {
     All,
     Nuvio,
@@ -319,7 +320,6 @@ object BatchDownloadCoordinator {
                 visibleSeason = targetSeason,
                 isSingleTitle = true,
             )
-            loadSourcesForSeason(targetSeason)
             return
         }
 
@@ -592,8 +592,12 @@ object BatchDownloadCoordinator {
                 step = BatchDialogStep.SourceSelection(seasonIndex = 0),
             )
         }
-        // Queue every selected season now; the shared semaphore still bounds provider load.
-        seasonsToSource.forEach(::loadSourcesForSeason)
+        // Preferences are selected before discovery is admitted.
+    }
+
+    fun startSourceSearch() {
+        val plan = _activePlan.value ?: return
+        plan.seasonsToSource.filter { it !in plan.seasonPlans }.forEach(::loadSourcesForSeason)
     }
 
     private fun loadSourcesForSeason(season: Int) {
@@ -941,7 +945,7 @@ object BatchDownloadCoordinator {
 
         if (itemsToQueue.isEmpty()) return BatchQueueResult.NothingToQueue
         closePlan()
-        BatchDownloadQueuer.queue(plan.meta, itemsToQueue)
+        BatchDownloadQueuer.queue(plan.meta, itemsToQueue, plan.downloadFilters, plan.sourceFilter)
         return BatchQueueResult.Queued
     }
 

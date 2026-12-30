@@ -3,6 +3,17 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.core.ui.titleLineLimit
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +63,7 @@ internal fun DownloadActionSheet(
     onOpenDetails: () -> Unit,
     onDelete: () -> Unit,
     onCorrect: () -> Unit = {},
+    onSelectMultiple: () -> Unit = {},
 ) {
     if (item == null) return
     val tokens = MaterialTheme.nuvio
@@ -75,10 +87,11 @@ internal fun DownloadActionSheet(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(bottom = nuvioSafeBottomPadding(tokens.spacing.screenHorizontal)),
         ) {
             DownloadSheetHeader(item = item, watchStatus = watchStatus)
+            DownloadTechnicalDetails(item)
             NuvioBottomSheetDivider()
             when (item.status) {
                 DownloadStatus.Completed -> NuvioBottomSheetActionRow(
@@ -114,6 +127,7 @@ internal fun DownloadActionSheet(
                 title = "Correct title or poster",
                 onClick = { dismissAfter(onCorrect) },
             )
+            NuvioBottomSheetActionRow(icon = Icons.Rounded.Info, title = "Select multiple", onClick = { dismissAfter(onSelectMultiple) })
             NuvioBottomSheetActionRow(
                 icon = Icons.Rounded.DeleteOutline,
                 title = stringResource(Res.string.action_delete),
@@ -168,5 +182,65 @@ private fun DownloadSheetHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+@Composable
+private fun DownloadTechnicalDetails(item: DownloadItem) {
+    var section by remember(item.id) { mutableStateOf("Source") }
+    val clipboard = LocalClipboardManager.current
+    val unknown = "Not available"
+    // Expose source metadata, never signed URL, tokens, cookies or headers.
+    val source = listOf(
+        "Provider" to item.providerName,
+        "Source label" to item.streamTitle,
+        "Transport" to (item.streamFormat ?: "Unknown"),
+        "Advertised quality" to (item.sourceRefreshPreference?.quality ?: unknown),
+        "Audio edition" to (item.audioVariant ?: unknown),
+        "Audio language" to (item.selectedAudioLanguage ?: item.recoveryLanguages.joinToString().ifBlank { unknown }),
+        "Original provider" to (item.originalProviderName ?: item.providerName),
+        "Original source" to (item.originalStreamTitle ?: item.streamTitle),
+        "Automatic recovery" to if (item.replacementSelected) "Replacement selected · 1/1" else if (item.recoveryAttempted) "Used · 1/1" else "Available · 0/1"
+    )
+    val download = listOf(
+        "Status" to item.status.name, "Downloaded" to formatBytes(item.downloadedBytes),
+        "Expected size" to (item.totalBytes?.let(::formatBytes) ?: unknown),
+        "Stored size" to formatBytes(item.sizeOnDiskBytes),
+        "Current phase" to (item.transferMessage ?: unknown),
+        "Failure" to (item.errorMessage?.let { "See download diagnostics in Settings" } ?: "None recorded"),
+        "Integrity" to if (item.isPlayable) "Offline file registered" else "Not yet complete"
+    )
+    val uri = item.localFileUri
+    var savedSubtitles by remember(uri) { mutableStateOf<Int?>(null) }
+    androidx.compose.runtime.LaunchedEffect(uri) {
+        savedSubtitles = uri?.let { local -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { DownloadSubtitles.localSubtitles(local).size }.getOrNull()
+        } }
+    }
+    val media = listOf(
+        "Selected video height" to (item.selectedVideoHeight?.let { "${it}p" } ?: unknown),
+        "Verified decoded resolution" to unknown,
+        "Audio track" to (item.selectedAudioLanguage ?: unknown),
+        "Advertised subtitles" to item.sourceSubtitles.size.toString(),
+        "Saved subtitle tracks" to (savedSubtitles?.toString() ?: "Pending"),
+        "Saved skip markers" to (item.offlineSkip?.segments?.size?.toString() ?: unknown)
+    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Source", "Download", "Media").forEach { name ->
+                FilterChip(selected = section == name, onClick = { section = name }, label = { Text(name) })
+            }
+        }
+        val fields = when (section) { "Source" -> source; "Download" -> download; else -> media }
+        fields.forEach { (label, value) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.textSecondary)
+                Text(value.ifBlank { unknown }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        TextButton(onClick = {
+            clipboard.setText(AnnotatedString(listOf("Download: ${item.title}", "Status: ${item.status}", "Recovery used: ${item.recoveryAttempted}",
+                "Replacement selected: ${item.replacementSelected}", "Bytes: ${item.downloadedBytes}", "Quality: ${item.sourceRefreshPreference?.quality ?: unknown}").joinToString("\n")))
+        }) { Text("Copy safe diagnostics") }
     }
 }

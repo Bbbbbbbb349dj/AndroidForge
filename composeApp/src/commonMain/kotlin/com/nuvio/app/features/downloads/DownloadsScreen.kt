@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -37,6 +38,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.text.font.FontWeight
@@ -171,6 +178,16 @@ fun DownloadsScreen(
         DownloadsRepository.markCompletedSeen()
     }
 
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var confirmBatchDelete by rememberSaveable { mutableStateOf(false) }
+    var queueExpanded by rememberSaveable { mutableStateOf(true) }
+    var expandedQueueGroups by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var selectedSeason by rememberSaveable { mutableStateOf<Int?>(null) }
+    fun toggleSelection(ids: List<String>) {
+        selectedIds = if (ids.all { it in selectedIds }) selectedIds.filterNot { it in ids }
+        else (selectedIds + ids).distinct()
+    }
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
     var selectedLocalSeriesKey by rememberSaveable { mutableStateOf<String?>(null) }
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -262,8 +279,8 @@ fun DownloadsScreen(
         },
     )
 
-    PlatformBackHandler(enabled = selectedLocalSeriesKey != null || (selectedShowId != null && onBackFromShow == null)) {
-        if (selectedLocalSeriesKey != null) {
+    PlatformBackHandler(enabled = selectionMode || selectedLocalSeriesKey != null || (selectedShowId != null && onBackFromShow == null)) {
+        if (selectionMode) { selectionMode = false; selectedIds = emptyList() } else if (selectedLocalSeriesKey != null) {
             selectedLocalSeriesKey = null
         } else {
             selectedShowId = null
@@ -275,17 +292,31 @@ fun DownloadsScreen(
         stickyHeader {
             NuvioScreenHeader(
                 title = when {
+                    selectionMode -> "${selectedIds.size} selected"
                     activeLocalSeries != null -> activeLocalSeries.title
                     selectedShowId != null -> selectedShowTitle ?: stringResource(Res.string.downloads_show_downloads)
                     else -> stringResource(Res.string.compose_settings_root_downloads_title)
                 },
                 onBack = when {
+                    selectionMode -> ({ selectionMode = false; selectedIds = emptyList() })
                     selectedLocalSeriesKey != null -> ({ selectedLocalSeriesKey = null })
                     selectedShowId != null -> ({ onBackFromShow?.invoke() ?: run { selectedShowId = null } })
                     else -> onBack
                 },
                 actions = {
                     if (nativeToolbarOwner != null) return@NuvioScreenHeader
+                    if (selectionMode) {
+                        val scopeIds = uiState.items.filter { item -> selectedShowId == null ||
+                            (item.parentMetaId == selectedShowId && (selectedSeason == null || item.seasonNumber == selectedSeason)) }.map { it.id }
+                        TextButton(onClick = { toggleSelection(scopeIds) }, enabled = scopeIds.isNotEmpty()) { Text("All") }
+                        IconButton(onClick = { confirmBatchDelete = true }, enabled = selectedIds.isNotEmpty()) {
+                            Icon(Icons.Rounded.Delete, "Delete selected")
+                        }
+                        return@NuvioScreenHeader
+                    }
+                    if (activeLocalSeries == null) IconButton(onClick = { selectionMode = true }) {
+                        Icon(Icons.Rounded.Checklist, "Select downloads")
+                    }
                     Box {
                         IconButton(onClick={folderMenu=true}) { Icon(Icons.Rounded.Folder,"Download & local media options",tint=MaterialTheme.nuvio.colors.textPrimary) }
                         DropdownMenu(expanded=folderMenu,onDismissRequest={folderMenu=false}) {
@@ -356,9 +387,13 @@ fun DownloadsScreen(
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
                 onOpenShow = { item ->
-                    onNavigateToShow?.invoke(item.parentMetaId, item.title) ?: run { selectedShowId = item.parentMetaId }
+                    selectedSeason = null; onNavigateToShow?.invoke(item.parentMetaId, item.title) ?: run { selectedShowId = item.parentMetaId }
                 },
                 onOpenActions = onOpenActions,
+                queueExpanded = queueExpanded, onToggleQueue = { queueExpanded = !queueExpanded },
+                expandedQueueGroups = expandedQueueGroups,
+                onToggleQueueGroup = { key -> expandedQueueGroups = if (key in expandedQueueGroups) expandedQueueGroups - key else expandedQueueGroups + key },
+                selectionMode = selectionMode, selectedIds = selectedIds, onSelect = ::toggleSelection,
             )
         } else {
             downloadsShowContent(
@@ -369,7 +404,13 @@ fun DownloadsScreen(
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
                 onOpenActions = onOpenActions,
+                selectedSeason = selectedSeason, onSeason = { selectedSeason = it },
+                selectionMode = selectionMode, selectedIds = selectedIds, onSelect = ::toggleSelection,
             )
+        }
+        if (selectionMode && selectedIds.isNotEmpty()) item(key = "selection_footer") {
+            SectionHeader(title = "${formatBytes(uiState.items.filter { it.id in selectedIds }.sumOf { it.sizeOnDiskBytes })} to free",
+                actionText = "Delete selected", onAction = { confirmBatchDelete = true })
         }
     }
 
@@ -382,12 +423,21 @@ fun DownloadsScreen(
         onToggleTransfer = { actionsItem?.toggleTransfer() },
         onOpenDetails = { actionsItem?.let(onOpenDetails) },
         onDelete = { deleteItemId = actionsItem?.id },
+        onSelectMultiple = { actionsItem?.let { selectedIds = listOf(it.id); selectionMode = true } },
         onCorrect = { actionsItem?.let { correctionTarget=MediaCorrectionTarget(listOf(it.correctionKey()),it.title,null,it.poster) } },
     )
     correctionTarget?.let { target ->
         MediaCorrectionDialog(target=target,close={correctionTarget=null},changed={})
     }
 
+    if (confirmBatchDelete) {
+        val targets = uiState.items.filter { it.id in selectedIds }
+        AlertDialog(onDismissRequest = { confirmBatchDelete = false },
+            title = { Text("Delete ${targets.size} downloads?") },
+            text = { Text("${formatBytes(targets.sumOf { it.sizeOnDiskBytes })} of offline data will be removed. Active transfers will be cancelled. Library and watch history are preserved.") },
+            confirmButton = { TextButton(onClick = { DownloadsRepository.cancelDownloads(targets.map { it.id }); selectedIds = emptyList(); selectionMode = false; confirmBatchDelete = false }) { Text("Delete permanently", color = MaterialTheme.nuvio.colors.danger) } },
+            dismissButton = { TextButton(onClick = { confirmBatchDelete = false }) { Text("Keep") } })
+    }
     val deleteItem = deleteItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
     if (deleteItem != null) {
         DeleteDownloadDialog(
@@ -423,66 +473,74 @@ private fun LazyListScope.downloadsRootContent(
     onPlay: (DownloadItem) -> Unit,
     onOpenShow: (DownloadItem) -> Unit,
     onOpenActions: (DownloadItem) -> Unit,
+    queueExpanded: Boolean, onToggleQueue: () -> Unit,
+    expandedQueueGroups: List<String>, onToggleQueueGroup: (String) -> Unit,
+    selectionMode: Boolean, selectedIds: List<String>, onSelect: (List<String>) -> Unit,
 ) {
     val activeItems = items.filter { it.status != DownloadStatus.Completed }
     val entries = items.downloadedEntries()
 
-    if (activeItems.isNotEmpty()) {
+    if (viewFilter != "local") {
         item(key = "active_header") {
-            val hasDownloading = activeItems.any { it.status == DownloadStatus.Downloading }
-            val hasPaused = activeItems.any { it.status == DownloadStatus.Paused }
-            SectionHeader(
-                title = "Download queue",
-                detail = "${activeItems.size} pending",
-                actionText = when {
-                    activeItems.size < 2 -> null
-                    hasDownloading -> stringResource(Res.string.downloads_pause_all)
-                    hasPaused -> stringResource(Res.string.downloads_resume_all)
-                    else -> null
-                },
-                onAction = {
-                    if (hasDownloading) {
-                        DownloadsRepository.pauseActiveDownloads()
-                    } else {
-                        DownloadsRepository.resumePausedDownloads()
-                    }
-                },
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable(onClick = onToggleQueue).padding(vertical = 8.dp)) {
+                    Text("Download queue", style = MaterialTheme.typography.titleMedium)
+                    val counts = activeItems.statusCounts()
+                    Text("${counts.downloading} downloading · ${counts.queued} waiting · ${counts.failed} failed",
+                        color = MaterialTheme.nuvio.colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    val speed = speeds.values.sum()
+                    if (speed > 0) Text("${formatBytes(speed)}/s", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.accent)
+                }
+                if (activeItems.any { it.isActive }) TextButton(onClick = DownloadsRepository::pauseActiveDownloads) { Text("Pause all") }
+                else if (activeItems.any { it.status == DownloadStatus.Paused }) TextButton(onClick = DownloadsRepository::resumePausedDownloads) { Text("Resume all") }
+                IconButton(onClick = onToggleQueue) { Icon(if (queueExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, "Expand queue") }
+            }
         }
-        items(items = activeItems, key = { it.id }) { item ->
-            ActiveDownloadRow(
-                item = item,
-                speedBytesPerSecond = speeds[item.id],
-                inShowPage = false,
-                onToggle = item::toggleTransfer,
-                onOpenActions = { onOpenActions(item) },
-            )
+        if (queueExpanded) activeItems.groupBy { if (it.isEpisode) it.parentMetaId + ":" + it.seasonNumber else it.id }.forEach { (key, group) ->
+            val first = group.first()
+            if (first.isEpisode) item(key = "queue_group:$key") {
+                SelectionDownloadRow(selectionMode, group.map { it.id }, selectedIds, onSelect) {
+                    Row(Modifier.fillMaxWidth().clickable { onToggleQueueGroup(key) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DownloadPoster(item = first)
+                        Column(Modifier.weight(1f)) {
+                            Text(first.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Season ${first.seasonNumber ?: 0} · ${group.size} pending", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.textSecondary)
+                            val counts = group.statusCounts()
+                            Text("${counts.downloading} downloading · ${counts.queued} waiting · ${counts.failed} failed", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Icon(if (key in expandedQueueGroups) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, "Expand batch")
+                    }
+                }
+            }
+            if (!first.isEpisode || key in expandedQueueGroups) items(group, key = { "queue:${it.id}" }) { item ->
+                SelectionDownloadRow(selectionMode, listOf(item.id), selectedIds, onSelect) {
+                    ActiveDownloadRow(item, speeds[item.id], first.isEpisode, item::toggleTransfer, { onOpenActions(item) })
+                }
+            }
         }
     }
 
-    if (activeItems.isEmpty()) {
-        item(key="queue_empty") { SectionHeader(title="Download queue",detail="No active transfers") }
-    }
     if (viewFilter != "local" && entries.isNotEmpty()) {
         item(key = "downloaded_header") {
-            SectionHeader(title = stringResource(Res.string.downloads_section_downloaded))
+            SectionHeader(title = stringResource(Res.string.downloads_section_downloaded), detail = "${entries.size} titles · ${formatBytes(items.filter { it.isPlayable }.sumOf { it.sizeOnDiskBytes })}")
         }
         items(items = entries, key = { it.key }) { entry ->
             when (entry) {
-                is DownloadedEntry.Movie -> DownloadedMovieRow(
+                is DownloadedEntry.Movie -> SelectionDownloadRow(selectionMode, listOf(entry.item.id), selectedIds, onSelect) { DownloadedMovieRow(
                     item = entry.item,
                     watchStatus = watchStatusOf(entry.item),
-                    onPlay = { onPlay(entry.item) },
+                    onPlay = { if (selectionMode) onSelect(listOf(entry.item.id)) else onPlay(entry.item) },
                     onOpenActions = { onOpenActions(entry.item) },
-                )
-                is DownloadedEntry.Show -> DownloadedShowRow(
+                ) }
+                is DownloadedEntry.Show -> SelectionDownloadRow(selectionMode, entry.episodes.map { it.id }, selectedIds, onSelect) { DownloadedShowRow(
                     cover = entry.episodes.first(),
                     episodeCount = entry.episodes.size,
                     sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
                     downloadingCount = entry.downloadingCount,
-                    onOpen = { onOpenShow(entry.episodes.first()) },
+                    onOpen = { if (selectionMode) onSelect(entry.episodes.map { it.id }) else onOpenShow(entry.episodes.first()) },
                     onOpenActions = { onOpenActions(entry.episodes.first()) },
-                )
+                ) }
             }
         }
     }
@@ -541,6 +599,8 @@ private fun LazyListScope.downloadsShowContent(
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
     onPlay: (DownloadItem) -> Unit,
     onOpenActions: (DownloadItem) -> Unit,
+    selectedSeason: Int?, onSeason: (Int?) -> Unit,
+    selectionMode: Boolean, selectedIds: List<String>, onSelect: (List<String>) -> Unit,
 ) {
     if (episodes.isEmpty()) {
         item(key = "empty") {
@@ -549,9 +609,30 @@ private fun LazyListScope.downloadsShowContent(
         return
     }
 
-    item(key = "summary") { DownloadBatchOverview(episodes) }
+    item(key = "summary") {
+        val cover = episodes.first()
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            coil3.compose.AsyncImage(model = cover.background ?: cover.poster, contentDescription = null,
+                modifier = Modifier.fillMaxWidth().then(Modifier.padding(vertical = 4.dp)).height(120.dp).clip(RoundedCornerShape(12.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                var showSeasons by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { showSeasons = true }) { Text(selectedSeason?.let { "Season $it" } ?: "All seasons"); Icon(Icons.Rounded.KeyboardArrowDown, null) }
+                    DropdownMenu(expanded = showSeasons, onDismissRequest = { showSeasons = false }) {
+                        DropdownMenuItem(text = { Text("All seasons") }, onClick = { onSeason(null); showSeasons = false })
+                        episodes.map { it.seasonNumber ?: 0 }.distinct().sorted().forEach { season ->
+                            DropdownMenuItem(text = { Text("Season $season") }, onClick = { onSeason(season); showSeasons = false })
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text("${episodes.count { it.isPlayable }} downloaded", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
 
-    episodes
+    episodes.filter { selectedSeason == null || (it.seasonNumber ?: 0) == selectedSeason }
         .groupBy { it.seasonNumber ?: 0 }
         .toList()
         .sortedBy { (season, _) -> season }
@@ -570,11 +651,12 @@ private fun LazyListScope.downloadsShowContent(
                 )
             }
             items(items = seasonEpisodes, key = { it.id }) { item ->
+                SelectionDownloadRow(selectionMode, listOf(item.id), selectedIds, onSelect) {
                 if (item.status == DownloadStatus.Completed) {
                     DownloadedEpisodeRow(
                         item = item,
                         watchStatus = watchStatusOf(item),
-                        onPlay = { onPlay(item) },
+                        onPlay = { if (selectionMode) onSelect(listOf(item.id)) else onPlay(item) },
                         onOpenActions = { onOpenActions(item) },
                     )
                 } else {
@@ -585,6 +667,7 @@ private fun LazyListScope.downloadsShowContent(
                         onToggle = item::toggleTransfer,
                         onOpenActions = { onOpenActions(item) },
                     )
+                }
                 }
             }
         }
@@ -1256,5 +1339,13 @@ private fun OriginalLocalSeriesEpisodeRow(
                 tint = tokens.colors.accent,
             )
         }
+    }
+}
+
+@Composable
+private fun SelectionDownloadRow(mode: Boolean, ids: List<String>, selected: List<String>, onSelect: (List<String>) -> Unit, content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (mode) Checkbox(checked = ids.all { it in selected }, onCheckedChange = { onSelect(ids) })
+        Box(Modifier.weight(1f)) { content() }
     }
 }

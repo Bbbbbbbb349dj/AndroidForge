@@ -8,10 +8,13 @@ import com.nuvio.app.features.streams.SmartStreamQuality
 import com.nuvio.app.features.streams.currentSmartDeviceProfile
 
 /** Filters are constraints on automatic picks, manual picks and the final queue submission. */
+@kotlinx.serialization.Serializable
 data class BatchDownloadFilters(
     val deviceSuitableOnly: Boolean = false,
     val sourceKey: String? = null,
     val languageCode: String? = null,
+    val quality: String? = null,
+    val audioVariant: String? = null,
 )
 
 fun StreamItem.batchFilterSourceKey(): String =
@@ -39,6 +42,8 @@ fun batchDownloadFilterPredicate(filters: BatchDownloadFilters): (StreamItem) ->
     return { stream ->
         (filters.sourceKey == null || stream.batchFilterSourceKey() == filters.sourceKey) &&
             (filters.languageCode == null || filters.languageCode in stream.batchFilterLanguages()) &&
+            (filters.quality == null || filters.quality == BatchSourcePreference.from(stream).quality) &&
+            (filters.audioVariant == null || filters.audioVariant == BatchSourcePreference.from(stream).audioVariant) &&
             (device == null || stream.isBatchDeviceSuitable(device))
     }
 }

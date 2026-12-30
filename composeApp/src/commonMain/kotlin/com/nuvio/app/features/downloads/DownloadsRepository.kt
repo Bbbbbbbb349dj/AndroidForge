@@ -57,7 +57,7 @@ object DownloadsRepository {
         if (isObservingInputs) return
         isObservingInputs = true
         com.nuvio.app.core.network.NetworkStatusRepository.uiState
-            .onEach { if (!com.nuvio.app.features.player.isNetworkOffline()) _uiState.value.items.forEach { refreshOfflineSkipMetadata(it.id) } }
+            .onEach { if (!com.nuvio.app.features.player.isNetworkOffline()) _uiState.value.items.asSequence().filter { it.isPlayable }.take(2).forEach { refreshOfflineSkipMetadata(it.id) } }
             .launchIn(scope)
 
         var lastAllowMobile: Boolean? = null
@@ -204,6 +204,8 @@ object DownloadsRepository {
         episodeOverview: String? = null,
         showMeta: MetaDetails? = null,
         diagnosticBatchId: String? = null,
+        recoveryFilters: BatchDownloadFilters = BatchDownloadFilters(),
+        recoverySourceFilter: BatchSourceFilter = BatchSourceFilter.All,
     ): DownloadEnqueueResult {
         ensureLoaded()
         val operation = Observability.newOperationId()
@@ -323,6 +325,11 @@ object DownloadsRepository {
             bingeGroup = stream.behaviorHints.bingeGroup?.trim()?.takeIf { it.isNotEmpty() },
             sourceUrl = sourceUrl,
             sourceRefreshPreference = BatchSourcePreference.from(stream),
+            recoveryFilters = recoveryFilters,
+            recoveryLanguages = stream.batchFilterLanguages(),
+            recoverySourceFilter = recoverySourceFilter,
+            originalProviderName = stream.addonName,
+            originalStreamTitle = stream.streamLabel,
             sourceProfileId = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
             sourceAccountId = downloadSourceAccountId(),
             sourceResolvedAtEpochMs = now,
@@ -368,7 +375,7 @@ object DownloadsRepository {
         currentItems.add(0, queuedItem)
         publish(currentItems)
         persist()
-        refreshOfflineSkipMetadata(downloadId)
+        if (!DownloadsPlatformDownloader.ownsQueue) refreshOfflineSkipMetadata(downloadId)
         advanceDownloadQueue()
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: queuedItem
 
@@ -385,7 +392,7 @@ object DownloadsRepository {
 
     fun refreshOfflineSkipMetadata(downloadId: String, force: Boolean = false) {
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        if (com.nuvio.app.features.player.isNetworkOffline() || downloadId in skipRefreshInFlight) return
+        if (com.nuvio.app.features.player.isNetworkOffline() || downloadId in skipRefreshInFlight || skipRefreshInFlight.size >= 2) return
         val age = DownloadsClock.nowEpochMs() - (item.offlineSkip?.checkedAtMs ?: 0)
         if (!force && item.offlineSkip != null && ((item.offlineSkip.segments.isNotEmpty() && (!item.isPlayable || item.offlineSkip.durationMs > 0)) || age < 86_400_000L)) return
         skipRefreshInFlight += downloadId

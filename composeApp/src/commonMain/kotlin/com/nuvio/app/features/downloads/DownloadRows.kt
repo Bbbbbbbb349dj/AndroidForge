@@ -19,6 +19,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +84,10 @@ internal fun ActiveDownloadRow(
                 )
             } else {
                 StatusText(text = activeStatusText(item, speedBytesPerSecond))
+                if (item.status == DownloadStatus.Downloading || item.status == DownloadStatus.Paused) {
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        color = tokens.colors.accent, trackColor = tokens.colors.borderSubtle)
+                }
             }
         },
         trailing = {
@@ -103,7 +109,7 @@ internal fun DownloadedMovieRow(
         },
         title = item.title,
         subtitle = listOf(
-            stringResource(Res.string.media_movie),
+            item.selectedVideoHeight?.let { "${it}p" } ?: item.sourceRefreshPreference?.quality ?: "Quality unknown",
             formatBytes(item.sizeOnDiskBytes),
         ).joinToString(DownloadTextSeparator),
         onClick = onPlay,
@@ -112,7 +118,7 @@ internal fun DownloadedMovieRow(
             watchStatusText(watchStatus)?.let { StatusText(text = it) }
         },
         trailing = {
-            MoreActionsButton(onClick = onOpenActions)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.nuvio.colors.textSecondary)
         },
     )
 }
@@ -133,7 +139,6 @@ internal fun DownloadedShowRow(
         },
         title = cover.title,
         subtitle = listOf(
-            stringResource(Res.string.media_series),
             pluralStringResource(Res.plurals.downloads_episodes, episodeCount, episodeCount),
             formatBytes(sizeBytes),
         ).joinToString(DownloadTextSeparator),
@@ -145,7 +150,7 @@ internal fun DownloadedShowRow(
             }
         },
         trailing = {
-            if(onOpenActions != null) MoreActionsButton(onClick=onOpenActions) else Icon(
+            Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = tokens.colors.textMuted,
@@ -171,13 +176,14 @@ internal fun DownloadedEpisodeRow(
         },
         title = item.episodeDisplayTitle(),
         subtitle = listOfNotNull(
+            item.selectedVideoHeight?.let { "${it}p" } ?: item.sourceRefreshPreference?.quality,
             formatBytes(item.sizeOnDiskBytes),
             watchStatusText(watchStatus),
         ).joinToString(DownloadTextSeparator),
         onClick = onPlay,
         onLongClick = onOpenActions,
         trailing = {
-            MoreActionsButton(onClick = onOpenActions)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.nuvio.colors.textSecondary)
         },
     )
 }

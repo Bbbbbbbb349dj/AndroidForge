@@ -28,8 +28,19 @@ internal fun BatchDownloadFilterControls(
             }
             Box(Modifier.weight(1f)) {
                 BatchFilterMenu("Language", filters.languageCode,
-                    listOf(null to "All languages") + languages.map { it to batchLanguageName(it) }) {
+                    listOf(null to "All languages") + (languages + listOf("en", "hi", "ja", "gu")).distinct().map { it to batchLanguageName(it) }) {
                     onChange(filters.copy(languageCode = it))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                BatchFilterMenu("Quality", filters.quality, listOf(null to "Any quality") +
+                    listOf("480p", "720p", "1080p", "2160p").map { it to it }) { onChange(filters.copy(quality = it)) }
+            }
+            Box(Modifier.weight(1f)) {
+                BatchFilterMenu("Edition", filters.audioVariant, listOf(null to "Any edition", "SUB" to "Subbed", "DUB" to "Dubbed", "DUAL" to "Dual audio")) {
+                    onChange(filters.copy(audioVariant = it))
                 }
             }
         }

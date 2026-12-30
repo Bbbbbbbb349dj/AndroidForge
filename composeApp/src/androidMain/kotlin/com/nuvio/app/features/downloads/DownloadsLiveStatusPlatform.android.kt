@@ -85,9 +85,19 @@ internal actual object DownloadsLiveStatusPlatform {
         if (!canPostNotifications(context)) return
         val manager = NotificationManagerCompat.from(context)
         if (item.status == DownloadStatus.Completed) {
-            removeNotification(item.id)
+            speedSamples.remove(item.id)
+            val key = "completed:" + item.id
+            if (!preferences(context).getBoolean(key, false)) {
+                manager.notify(notificationId(key), buildNotification(context, item))
+                preferences(context).edit().putBoolean(key, true).apply()
+            }
         } else {
-            // Nuvio Enhanced: one unified notification slot per item; drop the legacy slot.
+            // Terminal alerts use a separate slot from Android's foreground-job notification.
+            if (item.status == DownloadStatus.Failed) {
+                manager.notify(notificationId("failed:" + item.id), buildNotification(context, item))
+                return
+            }
+            manager.cancel(notificationId("failed:" + item.id))
             manager.cancel(notificationId("inactive:${item.id}"))
             manager.notify(notificationId(item.id), buildNotification(context, item))
         }
@@ -128,7 +138,11 @@ internal actual object DownloadsLiveStatusPlatform {
         NotificationManagerCompat.from(context).apply {
             cancel(notificationId(downloadId))
             cancel(notificationId("inactive:$downloadId"))
+            cancel(notificationId("failed:$downloadId"))
+            cancel(notificationId("completed:$downloadId"))
         }
+        speedSamples.remove(downloadId)
+        preferences(context).edit().remove("completed:$downloadId").apply()
     }
 
     internal fun buildNotification(context: Context, item: DownloadItem): android.app.Notification {
@@ -155,6 +169,7 @@ internal actual object DownloadsLiveStatusPlatform {
             .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(item.notificationSourceTitle).bigText("${item.notificationSourceTitle}\n$subtitle"))
             .setOnlyAlertOnce(true)
             .setContentIntent(launchPendingIntent)
+            .setGroup("nuvio.downloads")
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
 
         when (item.status) {
@@ -191,9 +206,11 @@ internal actual object DownloadsLiveStatusPlatform {
                 }
             }
 
+            DownloadStatus.Completed -> {
+                notificationBuilder.setOngoing(false).setAutoCancel(true).setProgress(0, 0, false)
+            }
             DownloadStatus.Paused,
             DownloadStatus.Failed,
-            DownloadStatus.Completed,
             DownloadStatus.Queued,
             -> {
                 notificationBuilder
