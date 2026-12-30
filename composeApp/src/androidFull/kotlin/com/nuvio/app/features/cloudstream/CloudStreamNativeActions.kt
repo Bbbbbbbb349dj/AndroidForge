@@ -137,6 +137,8 @@ internal actual object CloudStreamNativeActions {
                 }
                 val invocation = NativeActionInvocation(context)
                 withContext(invocation) {
+                    val ownerJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+                    check(ownerJob == null || NativeExtensionOwnership.track(action.javaClass.classLoader, ownerJob)) { "Extension action owner is no longer active" }
                     // This UI is intentionally source-specific. An action receives
                     // the exact selected mirror and its associated subtitles.
                     action.runAction(activity, video, LinkLoadingResult(listOf(entry.link), subtitles, hashMapOf()),

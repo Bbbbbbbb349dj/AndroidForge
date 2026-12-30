@@ -703,9 +703,9 @@ kotlin {
             named("commonTest") {
                 kotlin.include("**/CloudStreamNuvioAdapterTest.kt", "**/CloudStreamMatchTest.kt",
                     "**/CloudStreamMemorySafetyTest.kt", "**/CloudStreamPackageInspectorTest.kt",
-                    "**/CloudStreamRepositoryParserTest.kt")
+                    "**/CloudStreamRepositoryParserTest.kt", "**/InvestigationDiagnosticsTest.kt", "**/ObservabilityRuntime372Test.kt")
             }
-            named("androidHostTest") { kotlin.include("**/CloudStreamNativeHostAbiTest.kt", "**/CloudStreamNativeSettingsTest.kt") }
+            named("androidHostTest") { kotlin.include("**/CloudStreamNativeHostAbiTest.kt", "**/CloudStreamNativeSettingsTest.kt", "**/NativeExtensionOwnershipTest.kt", "**/JournalRuntime372Test.kt") }
         }
         // Narrow gate for the user-reported ignored-Range playback regression, not a historical suite.
         if (providers.gradleProperty("nuvio.testSuite").orNull == "rangeCompatibility") {

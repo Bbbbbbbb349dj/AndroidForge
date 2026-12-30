@@ -754,7 +754,10 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             if (item != null) {
                 apiSkipIntervals = item.offlineSkip?.forPlayback(item, playbackSnapshot.durationMs).orEmpty()
                 recomputeMergedSkipIntervals()
-                if (!isNetworkOffline()) com.nuvio.app.features.downloads.DownloadsRepository.refreshOfflineSkipMetadata(item.id)
+                if (!isNetworkOffline()) {
+                    com.nuvio.app.core.diagnostics.DownloadEvidence.event(item, "offline-marker-network-refresh", subsystem = "offline-playback")
+                    com.nuvio.app.features.downloads.DownloadsRepository.refreshOfflineSkipMetadata(item.id)
+                }
             }
             return@LaunchedEffect
         }

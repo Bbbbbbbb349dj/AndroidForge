@@ -2,6 +2,9 @@
 
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.DownloadEvidence
+import com.nuvio.app.core.diagnostics.DiagnosticNetworkListener
+
 import com.nuvio.app.thirdparty.cloudstream.CloudStreamTransfer
 import android.content.Context
 import android.net.Uri
@@ -41,18 +44,20 @@ internal class CloudStreamDownloadBackend(
 
     override suspend fun transfer(request: DownloadExecution): Unit = coroutineScope {
         val calls = ConcurrentHashMap.newKeySet<Call>()
+        val taskId = DownloadEvidence.task(request.item.id)
+        DownloadEvidence.event(request.item, "backend-start", mapOf("resumeBytes" to request.item.downloadedBytes))
         val client = request.client.newBuilder()
             .cookieJar(DownloadHttpSession(request.item.sourceUrl, request.item.sourceHeaders, request.client.cookieJar))
             .addInterceptor { chain ->
                 // CookieJar supplies scoped cookies on every redirect; a raw Cookie header can leak cross-origin.
                 chain.proceed(chain.request().newBuilder().removeHeader("Cookie").build())
             }
-            .addNetworkInterceptor(downloadHttpDiagnostics())
+            .addNetworkInterceptor(downloadHttpDiagnostics(taskId))
             .addNetworkInterceptor(cloudStreamHttpSafety()).eventListenerFactory {
-            object : EventListener() {
-                override fun callStart(call: Call) { calls.add(call) }
-                override fun callEnd(call: Call) { calls.remove(call) }
-                override fun callFailed(call: Call, ioe: IOException) { calls.remove(call) }
+            object : DiagnosticNetworkListener("downloads", taskId) {
+                override fun callStart(call: Call) { calls.add(call); super.callStart(call) }
+                override fun callEnd(call: Call) { calls.remove(call); super.callEnd(call) }
+                override fun callFailed(call: Call, ioe: IOException) { calls.remove(call); super.callFailed(call, ioe) }
             }
         }.dispatcher(okhttp3.Dispatcher().apply { maxRequests = 4; maxRequestsPerHost = 4 }).build()
         val job = async(Dispatchers.IO) {
@@ -68,7 +73,13 @@ internal class CloudStreamDownloadBackend(
                 throw error
             }
         }
-        try { job.await() } finally { calls.forEach(Call::cancel) }
+        try {
+            job.await()
+            DownloadEvidence.event(request.item, "backend-transfer-complete")
+        } catch (error: Exception) {
+            DownloadEvidence.event(request.item, "backend-transfer-ended", severity = if (error is CancellationException) "INFO" else "WARN", code = error.javaClass.simpleName)
+            throw error
+        } finally { calls.forEach(Call::cancel) }
     }
 
     private suspend fun execute(r: DownloadExecution) {
@@ -167,6 +178,11 @@ internal class CloudStreamDownloadBackend(
         val oldValidator = journal.record.validator ?: r.validator
         val sourceIdentity = downloadDigest(r.item.sourceUrl)
         val hasPartial = saved > 0 || legacyBytes > 0
+        DownloadEvidence.event(r.item, "partial-identity-check", mapOf("cachedBytes" to saved, "legacyBytes" to legacyBytes,
+            "expectedBytes" to (expected ?: -1L), "previousBytes" to (total ?: -1L),
+            "supportsRange" to if (supportsRanges) 1L else 0L, "previousValidator" to if (oldValidator != null) 1L else 0L,
+            "currentValidator" to if (validator != null) 1L else 0L,
+            "sameUrl" to if (journal.record.sourceIdentity == sourceIdentity) 1L else 0L), subsystem = "download-recovery")
         // Many direct-media servers implement exact ranges without ETag/Last-Modified.
         // Resume their *same checkpointed URL* by range and known length, without replaying
         // or hashing saved bytes. This is best effort: a same-size replacement at the same
@@ -192,6 +208,8 @@ internal class CloudStreamDownloadBackend(
             importLocalPartial(r, cache, legacyBytes)
             if (expected != null) journal.update { it.copy(copyIdentity = "progressive:${expected}", copiedBytes = legacyBytes) }
         }
+        DownloadEvidence.event(r.item, "partial-identity-accepted", mapOf("hasPartial" to if (hasPartial) 1L else 0L,
+            "validatorPresent" to if (validator != null) 1L else 0L), subsystem = "download-recovery")
         journal.update { it.copy(sourceIdentity = sourceIdentity, total = expected, validator = validator,
             progressiveStrategy = if (plainOnly) "plain-get" else if (sameCheckpointUrl) it.progressiveStrategy else null) }
         r.onHeaders(expected, validator)
@@ -363,7 +381,7 @@ internal class CloudStreamDownloadBackend(
         if (journal.record.outputSize == 0L || !output.isFile || output.length() != journal.record.outputSize) {
             r.onPhase("Merging video and audio · offline mux")
             muxDownloadTracks(files, output, separateAudio = true)
-            verifyOfflineContainer(output, requireVideo = true, requireAudio = true)
+            verifyOfflineContainer(output, requireVideo = true, requireAudio = true, diagnosticItem = r.item)
             journal.update { it.copy(outputHash = null, outputSize = output.length(), complete = true) }
         }
         copyManagedDownloadOutput(r, journal, output.length(), "paired:${output.length()}:${output.lastModified()}") { offset ->

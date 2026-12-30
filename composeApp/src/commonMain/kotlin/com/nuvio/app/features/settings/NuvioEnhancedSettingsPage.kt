@@ -74,6 +74,10 @@ import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.diagnostics.CrashDiagnostics
 import com.nuvio.app.core.diagnostics.Observability
 import com.nuvio.app.core.diagnostics.RecordingMode
+import com.nuvio.app.core.diagnostics.DiagnosticCategory
+import com.nuvio.app.core.diagnostics.InvestigationPreset
+import com.nuvio.app.core.diagnostics.InvestigationVerbosity
+import com.nuvio.app.core.diagnostics.InvestigationIncident
 import com.nuvio.app.features.livetv.LiveTvRepository
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.ui.NuvioToastController
@@ -1187,22 +1191,121 @@ private fun NuvioEnhancedSettingsPageContent(
                             onClick = { Observability.setMode(RecordingMode.entries[(diagnosticMode.ordinal + 1) % RecordingMode.entries.size]) },
                         )
                         SettingsGroupDivider(isTablet = isTablet)
+                        val investigation by Observability.investigation.collectAsStateWithLifecycle()
+                        var presetDialog by remember { mutableStateOf(false) }
+                        var categoryDialog by remember { mutableStateOf(false) }
+                        var markerDialog by remember { mutableStateOf(false) }
+                        var clearDialog by remember { mutableStateOf(false) }
                         SettingsNavigationRow(
-                            title = if (diagnosticSession) "Stop test session" else "Start test session",
-                            description = "Capture structured diagnostics while reproducing an issue.",
-                            icon = Icons.Rounded.CheckCircle,
-                            isTablet = isTablet,
-                            onClick = { if (diagnosticSession) Observability.stopSession() else Observability.startSession() },
+                            title = "Diagnostics Center · " + when {
+                                investigation.paused -> "Paused"
+                                investigation.active -> "Recording"
+                                else -> "Ready"
+                            },
+                            description = "Local investigation · max 30 minutes · rolling journal. No automatic upload.",
+                            icon = Icons.Rounded.CheckCircle, isTablet = isTablet,
+                            onClick = { presetDialog = true },
                         )
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(
-                            title = "Mark issue",
-                            description = "Preserve recent events and a main-thread snapshot.",
-                            icon = Icons.Rounded.CheckCircle,
-                            isTablet = isTablet,
-                            onClick = { Observability.markIssue(); NuvioToastController.show("Issue marker recorded") },
+                            title = "Preset: ${investigation.preset.label}",
+                            description = "${investigation.categories.size} enabled categories · choose the issue you want to reproduce.",
+                            icon = Icons.Rounded.CheckCircle, isTablet = isTablet,
+                            onClick = { presetDialog = true },
                         )
                         SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = "Customize categories",
+                            description = investigation.categories.joinToString(" · ") { it.label },
+                            icon = Icons.Rounded.CheckCircle, isTablet = isTablet,
+                            onClick = { categoryDialog = true },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = "Verbosity: ${investigation.verbosity.label}",
+                            description = "Tap to cycle. Trace recording remains bounded and rate-limited.",
+                            icon = Icons.Rounded.CheckCircle, isTablet = isTablet,
+                            onClick = { Observability.setVerbosity(InvestigationVerbosity.entries[(investigation.verbosity.ordinal + 1) % InvestigationVerbosity.entries.size]) },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        val elapsed = if (investigation.startedAtMs > 0) ((if (investigation.endedAtMs > 0) investigation.endedAtMs else com.nuvio.app.features.downloads.DownloadsClock.nowEpochMs()) - investigation.startedAtMs).coerceAtLeast(0) / 1000 else 0
+                        Text(
+                            "Session: ${investigation.id.take(8).ifBlank { "Not started" }} · ${elapsed / 60}m ${elapsed % 60}s\n" +
+                                "Recorded (this process): ${investigation.events} · dropped: ${investigation.dropped}\n" +
+                                "Current local journal: ${investigation.bytes / 1024} KiB" + if (investigation.recovered) "\nSession recovered after process exit" else "",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodySmall,
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = if (investigation.active) "Stop diagnostic session" else "Start diagnostic session",
+                            description = "Start a uniquely identified investigation, then reproduce the real issue.",
+                            icon = Icons.Rounded.CheckCircle, isTablet = isTablet, enabled = !diagnosticsBusy,
+                            onClick = { if (investigation.active) Observability.stopSession() else Observability.startSession() },
+                        )
+                        if (investigation.active) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(title = if (investigation.paused) "Resume recording" else "Pause recording",
+                                description = "Critical incidents remain recorded.", icon = Icons.Rounded.CheckCircle, isTablet = isTablet,
+                                onClick = { Observability.pauseSession(!investigation.paused) })
+                        }
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(title = "Add incident marker",
+                            description = "Preserve the relevant recent evidence and a main-thread snapshot.",
+                            icon = Icons.Rounded.CheckCircle, isTablet = isTablet, onClick = { markerDialog = true })
+                        if (investigation.hasPrevious) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(title = "Export previous session", description = "Share the previous retained session separately.",
+                                icon = Icons.Rounded.Download, enabled = !diagnosticsBusy, isTablet = isTablet,
+                                onClick = {
+                                    diagnosticsBusy = true
+                                    appIconScope.launch {
+                                        try { if (!Observability.exportAndShare(previous = true)) NuvioToastController.show("Could not export previous session") }
+                                        finally { diagnosticsBusy = false }
+                                    }
+                                })
+                        }
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(title = "Restore diagnostic defaults", description = "Download preset, detailed logging. Your media and settings are unchanged.",
+                            icon = Icons.Rounded.Restore, isTablet = isTablet, onClick = { Observability.resetInvestigation() })
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(title = "Clear diagnostic data", description = "Only diagnostic files and exports. Stop recording before clearing.",
+                            icon = Icons.Rounded.Delete, isTablet = isTablet, enabled = !investigation.active && !diagnosticsBusy,
+                            onClick = { clearDialog = true })
+                        SettingsGroupDivider(isTablet = isTablet)
+                        if (presetDialog) AlertDialog(onDismissRequest = { presetDialog = false }, title = { Text("Investigation preset") },
+                            text = { Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                                InvestigationPreset.entries.forEach { preset ->
+                                    TextButton(onClick = { Observability.setPreset(preset); presetDialog = false }) {
+                                        Text(preset.label + if (investigation.preset == preset) " ✓" else "")
+                                    }
+                                }
+                            } }, confirmButton = { TextButton(onClick = { presetDialog = false }) { Text("Close") } })
+                        if (categoryDialog) AlertDialog(onDismissRequest = { categoryDialog = false }, title = { Text("Diagnostic categories") },
+                            text = { Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                                DiagnosticCategory.entries.forEach { category ->
+                                    Row(Modifier.fillMaxWidth().clickable { Observability.setCategory(category, category !in investigation.categories) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        androidx.compose.material3.Checkbox(checked = category in investigation.categories,
+                                            onCheckedChange = { Observability.setCategory(category, it) })
+                                        Text(category.label)
+                                    }
+                                }
+                            } }, confirmButton = { TextButton(onClick = { categoryDialog = false }) { Text("Done") } })
+                        if (markerDialog) AlertDialog(onDismissRequest = { markerDialog = false }, title = { Text("What happened?") },
+                            text = { Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                                InvestigationIncident.entries.forEach { marker -> TextButton(onClick = {
+                                    Observability.markIncident(marker); markerDialog = false; NuvioToastController.show("Incident marker recorded")
+                                }) { Text(marker.label) } }
+                            } }, confirmButton = { TextButton(onClick = { markerDialog = false }) { Text("Cancel") } })
+                        if (clearDialog) AlertDialog(onDismissRequest = { clearDialog = false }, title = { Text("Clear diagnostic history?") },
+                            text = { Text("This removes diagnostic history and cached ZIP exports only. Downloads and other user data are not changed.") },
+                            confirmButton = { TextButton(onClick = {
+                                clearDialog = false; diagnosticsBusy = true
+                                appIconScope.launch {
+                                    try { if (!Observability.clearInvestigation()) NuvioToastController.show("Could not clear diagnostics") }
+                                    finally { diagnosticsBusy = false }
+                                }
+                            }) { Text("Clear diagnostics") } },
+                            dismissButton = { TextButton(onClick = { clearDialog = false }) { Text("Cancel") } })
                         SettingsNavigationRow(
                             title = "Run diagnostic self-checks",
                             description = diagnosticChecks ?: "Check local storage and diagnostic privacy; device QA is separate.",
@@ -1219,8 +1322,8 @@ private fun NuvioEnhancedSettingsPageContent(
                         )
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(
-                            title = "Export diagnostic ZIP",
-                            description = "Review and share a local, bounded diagnostic bundle.",
+                            title = "Export current / crash diagnostic ZIP",
+                            description = "Share current journal, incident and crash records locally. Media titles, credentials and URLs excluded.",
                             icon = Icons.Rounded.Download,
                             enabled = !diagnosticsBusy,
                             isTablet = isTablet,

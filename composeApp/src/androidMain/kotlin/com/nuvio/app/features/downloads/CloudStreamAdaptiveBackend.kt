@@ -2,6 +2,8 @@
 
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.DownloadEvidence
+
 import android.content.Context
 import android.media.MediaExtractor
 import android.net.Uri
@@ -29,6 +31,7 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
     val manifests = linkedMapOf<String, String>()
     suspend fun manifest(url: String): Pair<Uri, ByteArray> {
         currentCoroutineContext().ensureActive()
+        DownloadEvidence.event(r.item, "manifest-request", severity = "DEBUG")
         return r.client.newCall(buildDownloadRequest(url, r.item.sourceHeaders)).execute().use { response ->
             if (!response.isSuccessful) throw DownloadHttpException(response.code)
             val body = response.body ?: throw IOException("Empty manifest")
@@ -36,6 +39,7 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
             source.request(2L * 1024 * 1024 + 1)
             if (source.buffer.size > 2L * 1024 * 1024) throw IOException("Manifest exceeds safety limit")
             val bytes = source.readByteArray()
+            DownloadEvidence.event(r.item, "manifest-received", mapOf("bytes" to bytes.size.toLong(), "status" to response.code.toLong()), "DEBUG")
             val normalized = bytes.toString(Charsets.UTF_8).replace(
                 Regex("""([?&](?:token|expires|signature|sig|policy|key-pair-id|auth|hdnts|x-amz-[a-z-]+|x-goog-[a-z-]+)=)[^&"\s<>]+""", RegexOption.IGNORE_CASE), "$1<auth>")
             manifests[downloadDigest(canonicalDownloadUri(url))] = downloadDigest(normalized)
@@ -55,6 +59,7 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
     val (base, bytes) = manifest(r.item.sourceUrl)
     if (isDash) {
         val mpd = DashManifestParser().parse(base, bytes.inputStream())
+        DownloadEvidence.event(r.item, "dash-manifest-parsed", mapOf("periods" to mpd.periodCount.toLong(), "dynamic" to if (mpd.dynamic) 1L else 0L))
         if (mpd.dynamic || mpd.periodCount < 1) throw DownloadResumeException("Live DASH cannot be saved as a complete offline movie")
         for (periodIndex in 0 until mpd.periodCount) {
             val period = mpd.getPeriod(periodIndex)
@@ -71,6 +76,8 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
                 val (set, rep, representation) = candidates.single()
                 if (representation.format.drmInitData != null) throw DownloadResumeException("DRM downloads are not supported")
                 keys += StreamKey(periodIndex, set, rep)
+                DownloadEvidence.event(r.item, "dash-track-selected", mapOf("height" to representation.format.height.toLong(),
+                    "width" to representation.format.width.toLong(), "period" to periodIndex.toLong(), "type" to type.toLong()))
             }
         }
     } else {
@@ -83,12 +90,16 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
                 }
                 if (variants.size != 1) throw DownloadResumeException("Cannot identify the exact selected HLS quality")
                 val variant = variants.single()
+                DownloadEvidence.event(r.item, "hls-variant-selected", mapOf("availableVariants" to playlist.variants.size.toLong(),
+                    "selectedHeight" to variant.value.format.height.toLong(), "selectedWidth" to variant.value.format.width.toLong(),
+                    "requestedHeight" to (r.item.selectedVideoHeight ?: -1).toLong()))
                 keys += StreamKey(0, variant.index)
                 val audios = playlist.audios.withIndex().filter { (_, audio) -> audio.groupId == variant.value.audioGroupId && audio.url != null &&
                     (r.item.selectedAudioLanguage == null || audio.format.language.equals(r.item.selectedAudioLanguage, true)) }
                 if (audios.size > 1) throw DownloadResumeException("Cannot identify the exact selected HLS audio track")
                 val childUrls = listOf(variant.value.url.toString()) + audios.map { it.value.url.toString() }
                 audios.forEach { keys += StreamKey(1, it.index) }
+                DownloadEvidence.event(r.item, "hls-audio-selected", mapOf("availableAudio" to playlist.audios.size.toLong(), "selectedAudio" to audios.size.toLong()))
                 for (childUrl in childUrls) {
                     val (uri, child) = manifest(childUrl)
                     validateOfflinePlaylist(HlsPlaylistParser().parse(uri, child.inputStream()) as? HlsMediaPlaylist)
@@ -108,17 +119,20 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
     val mediaItem = MediaItem.Builder().setUri(r.item.sourceUrl)
         .setMimeType(if (isDash) MimeTypes.APPLICATION_MPD else MimeTypes.APPLICATION_M3U8)
         .setStreamKeys(keys).build()
+        DownloadEvidence.event(r.item, "adaptive-plan", mapOf("tracks" to keys.size.toLong(), "cachedPlan" to if (cachedPlan) 1L else 0L), code = if (isDash) "dash" else "hls")
         if (!journal.record.complete) {
             r.onPhase(null)
             downloadCloudStreamAdaptiveResources(r, mediaItem, keys, isDash, factory, cache)
             journal.update { it.copy(complete = true) }
+            DownloadEvidence.event(r.item, "adaptive-resources-complete")
         }
         val output = File(folder, "export.mp4")
         r.onPhase("Merging video and audio · preparing offline file")
         if (!output.isFile || journal.record.outputSize <= 0 || output.length() != journal.record.outputSize) {
             exportCachedMedia(context, mediaItem, offline, output)
             currentCoroutineContext().ensureActive()
-            verifyOfflineContainer(output)
+            verifyOfflineContainer(output, diagnosticItem = r.item)
+            DownloadEvidence.event(r.item, "adaptive-remux-complete", mapOf("bytes" to output.length()), subsystem = "file-validation")
             journal.update { it.copy(outputHash = null, outputSize = output.length()) }
         }
         copyManagedDownloadOutput(r, journal, output.length(), "adaptive:${output.length()}:${output.lastModified()}") { offset ->
@@ -162,10 +176,10 @@ private suspend fun exportCachedMedia(context: Context, item: MediaItem, offline
     } finally { transformer.cancel() }
 }
 
-internal fun verifyOfflineContainer(file: File, requireVideo: Boolean = false, requireAudio: Boolean = false) =
-    inspectOfflineContainer(requireVideo, requireAudio) { it.setDataSource(file.path) }
-internal fun verifyOfflineContainer(context: Context, uri: Uri) = inspectOfflineContainer { it.setDataSource(context, uri, emptyMap()) }
-private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio: Boolean = false, open: (MediaExtractor) -> Unit) {
+internal fun verifyOfflineContainer(file: File, requireVideo: Boolean = false, requireAudio: Boolean = false, diagnosticItem: DownloadItem? = null) =
+    inspectOfflineContainer(requireVideo, requireAudio, diagnosticItem) { it.setDataSource(file.path) }
+internal fun verifyOfflineContainer(context: Context, uri: Uri, diagnosticItem: DownloadItem? = null) = inspectOfflineContainer(diagnosticItem = diagnosticItem) { it.setDataSource(context, uri, emptyMap()) }
+private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio: Boolean = false, diagnosticItem: DownloadItem? = null, open: (MediaExtractor) -> Unit) {
     val extractor = MediaExtractor()
     try {
         open(extractor)
@@ -174,8 +188,21 @@ private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio:
         var readable = false
         var video = false
         var audio = false
+        var videoCount = 0; var audioCount = 0; var subtitleCount = 0
         for (index in 0 until extractor.trackCount) {
-            val mime = extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME).orEmpty()
+            val format = extractor.getTrackFormat(index)
+            val mime = format.getString(android.media.MediaFormat.KEY_MIME).orEmpty()
+            fun number(key: String): Long = runCatching { format.getInteger(key).toLong() }.getOrDefault(-1L)
+            val kind = when {
+                mime.startsWith("video/") -> "video".also { videoCount++ }
+                mime.startsWith("audio/") -> "audio".also { audioCount++ }
+                mime.startsWith("text/") || mime.contains("subtitle") || mime.contains("subrip") -> "subtitle".also { subtitleCount++ }
+                else -> "other"
+            }
+            diagnosticItem?.let { item -> DownloadEvidence.event(item, "container-track", mapOf("index" to index.toLong(),
+                "width" to number(android.media.MediaFormat.KEY_WIDTH), "height" to number(android.media.MediaFormat.KEY_HEIGHT),
+                "channels" to number(android.media.MediaFormat.KEY_CHANNEL_COUNT), "sampleRate" to number(android.media.MediaFormat.KEY_SAMPLE_RATE)),
+                code = kind, subsystem = "media-assets") }
             if (mime.startsWith("video/") || mime.startsWith("audio/")) {
                 extractor.selectTrack(index)
                 if (extractor.readSampleData(buffer, 0) <= 0) throw IOException("Offline file has an empty audio/video track")
@@ -186,5 +213,11 @@ private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio:
             }
         }
         if (!readable || requireVideo && !video || requireAudio && !audio) throw IOException("Offline file is missing a required readable audio/video track")
+        diagnosticItem?.let { item -> DownloadEvidence.event(item, "container-validation-passed", mapOf(
+            "videoTracks" to videoCount.toLong(), "audioTracks" to audioCount.toLong(), "subtitleTracks" to subtitleCount.toLong()),
+            subsystem = "file-validation") }
+    } catch (error: Exception) {
+        diagnosticItem?.let { DownloadEvidence.event(it, "container-validation-failed", severity = "WARN", code = error.javaClass.simpleName, subsystem = "file-validation") }
+        throw error
     } finally { extractor.release() }
 }

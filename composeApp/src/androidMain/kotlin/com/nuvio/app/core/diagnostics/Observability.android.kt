@@ -58,6 +58,14 @@ internal actual object Observability {
     private var traceTask: java.util.concurrent.ScheduledFuture<*>? = null
     @Volatile private var refreshRate = 0f
     @Volatile private var session = UUID.randomUUID().toString()
+    private val investigationState = MutableStateFlow(InvestigationState())
+    actual val investigation: StateFlow<InvestigationState> = investigationState
+    @Volatile private var privateKey = UUID.randomUUID().toString()
+    private val sessionEvents = AtomicLong()
+    private val rateClock = AtomicLong()
+    private val rateCount = AtomicLong()
+    private val rateDrops = AtomicLong()
+    private val sessionLock = Any()
     private val sequence = AtomicLong()
     private val dropped = AtomicLong()
     private val writeFailures = AtomicLong()
@@ -79,8 +87,9 @@ internal actual object Observability {
     private var launchAt = 0L
     private var firstResume = true
     private var firstActivityCreatedAt = 0L
-    private const val MAX_LOG_BYTES = 512 * 1024L
+    private const val MAX_LOG_BYTES = 2 * 1024 * 1024L
     private const val LOG_COUNT = 4
+    private val OOM_RECORD = "java.lang.OutOfMemoryError; see rolling journal and process exit history\n".toByteArray()
 
     fun initialize(app: Application) {
         if (context != null) return
@@ -158,8 +167,11 @@ internal actual object Observability {
             }
         })
         scheduler.scheduleWithFixedDelay({ runCatching { monitor(app) } }, 2, 2, TimeUnit.SECONDS)
-        event("lifecycle", "process-start")
-        enqueue { recordExits(app) }
+        enqueue {
+            restoreSession()
+            recordExits(app)
+            event("lifecycle", "process-start")
+        }
     }
 
     actual fun setOverlayEnabled(enabled: Boolean) {
@@ -244,27 +256,132 @@ internal actual object Observability {
         catch (_: java.util.concurrent.RejectedExecutionException) { dropped.incrementAndGet() }
     }
 
-    actual fun event(subsystem: String, operation: String, severity: String, metrics: Map<String, Long>, code: String?, correlation: String?) {
-        if (context == null) return
-        if (recording.value == RecordingMode.Standard && (severity == "DEBUG" || severity == "TRACE") && !active.value) return
-        val eventSession = session
-        val id = sequence.incrementAndGet()
-        val time = System.currentTimeMillis()
-        val monotonic = SystemClock.elapsedRealtime()
-        val threadId = Thread.currentThread().id
-        // No free-form messages, thread names, paths, headers or request URLs are written.
-        enqueue {
-            val line = buildJsonObject {
-                put("timestampMs", time); put("elapsedRealtimeMs", monotonic); put("sessionId", eventSession)
-                put("eventId", id); put("threadId", threadId); put("pid", Process.myPid())
-                put("subsystem", DiagnosticPrivacy.safeCode(subsystem)); put("operation", DiagnosticPrivacy.safeCode(operation))
-                put("severity", DiagnosticPrivacy.safeCode(severity))
-                code?.let { put("code", DiagnosticPrivacy.safeCode(it)) }
-                correlation?.let { put("correlationId", DiagnosticPrivacy.safeCode(it)) }
-                putJsonObject("metrics") { metrics.entries.take(32).forEach { (key, value) -> put(DiagnosticPrivacy.safeCode(key), value) } }
-            }.toString()
-            append(line)
+    actual fun privateId(kind: String, raw: String): String = runCatching {
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(privateKey.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        val bytes = mac.doFinal((kind + "\u0000" + raw.take(8192)).toByteArray(Charsets.UTF_8))
+        val encoded = android.util.Base64.encodeToString(bytes.copyOf(16), android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING or android.util.Base64.URL_SAFE)
+        DiagnosticPrivacy.safeCode(kind) + "-" + encoded
+    }.getOrDefault("unavailable")
+    actual fun newOperationId(): String = UUID.randomUUID().toString()
+
+    private fun sessionFile(dir: File = directory()) = File(dir, "session.json")
+    private fun sessionJson(state: InvestigationState) = buildJsonObject {
+        put("id", state.id.ifBlank { session }); put("active", state.active); put("paused", state.paused)
+        put("startedAtMs", state.startedAtMs); put("endedAtMs", state.endedAtMs)
+        put("preset", state.preset.name); put("verbosity", state.verbosity.name)
+        put("eventsThisProcess", sessionEvents.get()); put("droppedThisProcess", dropped.get() + rateDrops.get())
+        put("recovered", state.recovered)
+        putJsonArray("categories") { state.categories.forEach { add(JsonPrimitive(it.name)) } }
+    }
+    private fun persistSession(state: InvestigationState) {
+        val file = android.util.AtomicFile(sessionFile())
+        val stream = file.startWrite()
+        try { stream.write(sessionJson(state).toString().toByteArray()); file.finishWrite(stream) }
+        catch (failure: Exception) { file.failWrite(stream); throw failure }
+        // The private correlation key is never included in an export.
+        requireNotNull(context).getSharedPreferences("diagnostic_private_identity", Context.MODE_PRIVATE)
+            .edit().putString("key", privateKey).apply()
+    }
+    private fun restoreSession(): Unit = synchronized(sessionLock) {
+        val app = context ?: return@synchronized
+        if (investigationState.value.id.isNotBlank()) return@synchronized
+        val dir = directory()
+        val saved = runCatching { Json.parseToJsonElement(android.util.AtomicFile(sessionFile(dir)).readFully().decodeToString()).jsonObject }.getOrNull()
+        val previous = File(dir, "previous")
+        if (previous.exists() && System.currentTimeMillis() - previous.lastModified() > 3 * 86_400_000L) previous.deleteRecursively()
+        if (saved == null) {
+            investigationState.value = investigationState.value.copy(hasPrevious = File(previous, "session.json").isFile)
+            return@synchronized
         }
+        val preset = runCatching { InvestigationPreset.valueOf(saved.getValue("preset").jsonPrimitive.content) }.getOrDefault(InvestigationPreset.Downloads)
+        val categories = saved["categories"]?.jsonArray?.mapNotNull { runCatching { DiagnosticCategory.valueOf(it.jsonPrimitive.content) }.getOrNull() }?.toSet() ?: preset.categories
+        val started = saved["startedAtMs"]?.jsonPrimitive?.longOrNull ?: 0L
+        val wasActive = saved["active"]?.jsonPrimitive?.booleanOrNull == true
+        val expired = started > 0 && System.currentTimeMillis() - started > 30 * 60_000L
+        session = saved["id"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: session
+        privateKey = app.getSharedPreferences("diagnostic_private_identity", Context.MODE_PRIVATE).getString("key", null) ?: privateKey
+        val state = InvestigationState(id = session, active = wasActive && !expired,
+            paused = saved["paused"]?.jsonPrimitive?.booleanOrNull == true && wasActive && !expired,
+            startedAtMs = started, endedAtMs = if (expired && wasActive) System.currentTimeMillis() else saved["endedAtMs"]?.jsonPrimitive?.longOrNull ?: 0L,
+            preset = preset, categories = categories, verbosity = runCatching { InvestigationVerbosity.valueOf(saved.getValue("verbosity").jsonPrimitive.content) }.getOrDefault(InvestigationVerbosity.Detailed),
+            hasPrevious = File(previous, "session.json").isFile, recovered = wasActive)
+        investigationState.value = state
+        active.value = state.active && !state.paused
+        if (wasActive) { persistSession(state); event("diagnostics", "session-recovered", "WARN", code = if (expired) "expired" else "process-restart") }
+        Unit
+    }
+    private fun changeState(transform: (InvestigationState) -> InvestigationState) = synchronized(sessionLock) {
+        val next = transform(investigationState.value)
+        investigationState.value = next
+        active.value = next.active && !next.paused
+        enqueue { persistSession(next) }
+    }
+    actual fun setPreset(preset: InvestigationPreset) { changeState { it.copy(preset = preset, categories = preset.categories) } }
+    actual fun setCategory(category: DiagnosticCategory, enabled: Boolean) {
+        changeState { it.copy(categories = if (enabled) it.categories + category else it.categories - category) }
+    }
+    actual fun setVerbosity(verbosity: InvestigationVerbosity) { changeState { it.copy(verbosity = verbosity) } }
+    actual fun pauseSession(paused: Boolean) {
+        if (!investigationState.value.active) return
+        event("diagnostics", if (paused) "session-pause" else "session-resume", "WARN")
+        changeState { it.copy(paused = paused) }
+    }
+    actual fun markIncident(incident: InvestigationIncident) { this.incident("marker-" + incident.name) }
+    actual fun resetInvestigation() {
+        changeState { it.copy(preset = InvestigationPreset.Downloads, categories = InvestigationPreset.Downloads.categories, verbosity = InvestigationVerbosity.Detailed) }
+        setMode(RecordingMode.Standard)
+    }
+    actual suspend fun clearInvestigation(): Boolean = withContext(Dispatchers.IO) {
+        if (investigationState.value.active) return@withContext false
+        runCatching {
+            writer.submit(Callable {
+                directory().listFiles().orEmpty().forEach { file ->
+                    if (file.name == "previous" || file.name.startsWith("events-") || file.name.startsWith("incident-") ||
+                        file.name in setOf("crash-latest.txt", "process-exits.json", "self-checks.json", "cpu-stack-samples.txt")) file.deleteRecursively()
+                }
+                context?.let { File(it.cacheDir, "diagnostic-exports").deleteRecursively() }
+                sessionEvents.set(0); dropped.set(0); rateDrops.set(0)
+                investigationState.value = investigationState.value.copy(events = 0, dropped = 0, bytes = 0, hasPrevious = false)
+                persistSession(investigationState.value)
+                true
+            }).get(15, TimeUnit.SECONDS)
+        }.getOrDefault(false)
+    }
+
+    actual fun event(subsystem: String, operation: String, severity: String, metrics: Map<String, Long>, code: String?, correlation: String?, parent: String?) {
+        if (context == null) return
+        val state = investigationState.value
+        val critical = severity in setOf("ERROR", "WARN", "FATAL") || subsystem in setOf("diagnostics", "incidents")
+        if (state.active) {
+            if (!critical && (state.paused || DiagnosticCategory.of(subsystem) !in state.categories || !state.verbosity.accepts(severity))) return
+        } else if (recording.value == RecordingMode.Standard && (severity == "DEBUG" || severity == "TRACE")) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - rateClock.get() >= 1000 && rateClock.getAndSet(now) != now) rateCount.set(0)
+        if (!critical && rateCount.incrementAndGet() > 240) { rateDrops.incrementAndGet(); return }
+        // Snapshot bounded schema fields before handing off to the asynchronous writer.
+        runCatching {
+            val eventSession = session
+            val id = sequence.incrementAndGet()
+            val time = System.currentTimeMillis()
+            val threadId = Thread.currentThread().id
+            val safeMetrics = metrics.entries.take(32).associate { DiagnosticPrivacy.safeCode(it.key) to it.value }
+            enqueue {
+                val line = buildJsonObject {
+                    put("timestampMs", time); put("elapsedRealtimeMs", now); put("sessionId", eventSession)
+                    put("eventId", id); put("threadId", threadId); put("pid", Process.myPid())
+                    put("subsystem", DiagnosticPrivacy.safeCode(subsystem)); put("operation", DiagnosticPrivacy.safeCode(operation))
+                    put("severity", DiagnosticPrivacy.safeCode(severity))
+                    code?.let { put("code", DiagnosticPrivacy.safeCode(it)) }
+                    correlation?.let { put("correlationId", DiagnosticPrivacy.safeCode(it)) }
+                    parent?.let { put("parentOperationId", DiagnosticPrivacy.safeCode(it)) }
+                    putJsonObject("metrics") { safeMetrics.forEach { (key, value) -> put(key, value) } }
+                }.toString()
+                if (line.length > 8192) { rateDrops.incrementAndGet(); return@enqueue }
+                append(line)
+                sessionEvents.incrementAndGet()
+            }
+        }.onFailure { rateDrops.incrementAndGet() }
     }
 
     private fun append(line: String) = DiagnosticJournal(directory(), MAX_LOG_BYTES, LOG_COUNT).append(line)
@@ -274,17 +391,38 @@ internal actual object Observability {
         if (mode != RecordingMode.DeepProfiling) scheduler.execute { stopCpuTrace() }
         event("diagnostics", "mode-changed", code = mode.name)
     }
-    actual fun startSession() {
-        if (active.value) return
+    actual fun startSession(): Unit = synchronized(sessionLock) {
+        if (investigationState.value.active) return@synchronized
+        val old = investigationState.value
         session = UUID.randomUUID().toString()
+        privateKey = UUID.randomUUID().toString()
+        val next = old.copy(id = session, active = true, paused = false, startedAtMs = System.currentTimeMillis(),
+            endedAtMs = 0, events = 0, dropped = 0, recovered = false, hasPrevious = old.id.isNotBlank() && old.startedAtMs > 0)
+        investigationState.value = next
         active.value = true
+        enqueue {
+            val dir = directory()
+            if (old.startedAtMs > 0) {
+                val previous = File(dir, "previous")
+                previous.deleteRecursively()
+                check(previous.mkdirs() || previous.isDirectory)
+                for (i in 0 until LOG_COUNT) {
+                    val src = File(dir, "events-$i.jsonl")
+                    if (src.isFile) { src.copyTo(File(previous, src.name), overwrite = true); src.delete() }
+                }
+                sessionFile(previous).writeText(sessionJson(old).toString())
+            }
+            sessionEvents.set(0); dropped.set(0); rateDrops.set(0)
+            persistSession(next)
+        }
         event("diagnostics", "session-start")
         if (recording.value == RecordingMode.DeepProfiling) scheduler.execute { if (active.value && recording.value == RecordingMode.DeepProfiling) startCpuTrace() }
+        Unit
     }
     actual fun stopSession() {
-        if (!active.value) return
+        if (!investigationState.value.active) return
         event("diagnostics", "session-stop")
-        active.value = false
+        changeState { it.copy(active = false, paused = false, endedAtMs = System.currentTimeMillis()) }
         scheduler.execute { stopCpuTrace() }
     }
     actual fun markIssue() { incident("manual-marker") }
@@ -294,9 +432,9 @@ internal actual object Observability {
         val capturedHeartbeatAge = capturedAt - lastHeartbeat.get()
         val capturedSession = session
         event("incidents", reason, "WARN", mapOf("mainHeartbeatAgeMs" to capturedHeartbeatAge))
-        val main = Looper.getMainLooper().thread.stackTrace.take(80)
         val deep = recording.value == RecordingMode.DeepProfiling
         enqueue {
+            val main = Looper.getMainLooper().thread.stackTrace.take(80)
             val threads = if (deep) runCatching { Thread.getAllStackTraces().entries.take(64).map { it.key.id to it.value.take(40) } }.getOrDefault(emptyList()) else emptyList()
             val dir = directory()
             val target = File(dir, "incident-latest.txt")
@@ -316,6 +454,11 @@ internal actual object Observability {
     fun captureCrash(error: Throwable) {
         // Emergency, separate bounded file. Do not wait for the normal writer, which may have crashed.
         runCatching {
+            if (error is OutOfMemoryError) {
+                // Avoid building stack copies or strings proportional to the heap at OOM.
+                File(directory(), "crash-latest.txt").outputStream().use { it.write(OOM_RECORD) }
+                return
+            }
             val causes = generateSequence(error) { it.cause?.takeUnless { cause -> cause === it } }.take(8)
             File(directory(), "crash-latest.txt").writeText(buildString {
                 appendLine("session=$session timestampMs=${System.currentTimeMillis()}")
@@ -341,7 +484,18 @@ internal actual object Observability {
 
     private var heapPressureReported = false
 
+    private var lastSessionRefresh = 0L
     private fun monitor(app: Application) {
+        val checkAt = SystemClock.elapsedRealtime()
+        if (checkAt - lastSessionRefresh >= 5000) {
+            lastSessionRefresh = checkAt
+            val state = investigationState.value
+            if (state.active && System.currentTimeMillis() - state.startedAtMs >= 30 * 60_000L) {
+                event("diagnostics", "session-time-limit", "WARN"); stopSession()
+            }
+            investigationState.value = investigationState.value.copy(events = sessionEvents.get(), dropped = dropped.get() + rateDrops.get(),
+                bytes = directory().listFiles().orEmpty().filter { it.isFile }.sumOf { it.length() })
+        }
         if (foreground.get() <= 0) { stallReported = false; return }
         val now = SystemClock.elapsedRealtime()
         val delay = now - lastHeartbeat.get()
@@ -512,55 +666,117 @@ internal actual object Observability {
         checks.entries.joinToString("\n") { "${it.key}: ${it.value}" }
     }
 
-    actual suspend fun exportAndShare(): Boolean {
+    actual suspend fun exportAndShare(previous: Boolean): Boolean {
         val app = context ?: return false
         val file = withContext(Dispatchers.IO) {
             runCatching {
                 stopCpuTrace()
                 writer.submit(Callable {
-                    val dir = directory()
+                    val dir = if (previous) File(directory(), "previous") else directory()
+                    if (previous && !sessionFile(dir).isFile) return@Callable null
                     val outputDir = File(app.cacheDir, "diagnostic-exports").apply { mkdirs() }
                     val output = File(outputDir, "Nuvio-Diagnostics-1.70-372-${System.currentTimeMillis()}.zip")
                     try {
                         ZipOutputStream(output.outputStream().buffered()).use { zip ->
-                            fun addText(name: String, contents: String) {
-                                zip.putNextEntry(ZipEntry(name)); zip.write(contents.toByteArray()); zip.closeEntry()
+                            val checksums = linkedMapOf<String, Pair<Long, String>>()
+                            fun addEntry(name: String, input: java.io.InputStream) {
+                                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                                var bytes = 0L; val buffer = ByteArray(32 * 1024)
+                                zip.putNextEntry(ZipEntry(name))
+                                input.use { source -> while (true) {
+                                    val n = source.read(buffer); if (n < 0) break
+                                    if (n == 0) continue
+                                    zip.write(buffer, 0, n); digest.update(buffer, 0, n); bytes += n
+                                } }
+                                zip.closeEntry()
+                                checksums[name] = bytes to digest.digest().joinToString("") { "%02x".format(it) }
                             }
+                            fun addText(name: String, contents: String) = addEntry(name, contents.byteInputStream())
                             val files = dir.listFiles().orEmpty().filter { it.isFile && (it.name.matches(Regex("(?:incident-)?events-[0-3]\\.jsonl")) || it.name in setOf("incident-latest.txt", "crash-latest.txt", "process-exits.json", "self-checks.json") || (it.name == "cpu-stack-samples.txt" && !tracing.get() && it.length() in 1L..(2L * 1024 * 1024))) }
-                            val sections = linkedMapOf<String, StringBuilder>()
+                            val exportSession = if (previous) sessionFile(dir).readText() else sessionJson(investigationState.value).toString()
+                            val sessionId = runCatching { Json.parseToJsonElement(exportSession).jsonObject["id"]?.jsonPrimitive?.content }.getOrNull() ?: session
+                            val sectionDir = File(outputDir, "sections-" + UUID.randomUUID()).apply { mkdirs() }
+                            val sections = linkedMapOf<String, java.io.BufferedWriter>()
+                            try {
                             var invalidRecords = 0
+                            val categoryCounts = linkedMapOf<String, Long>()
+                            val latestTasks = linkedMapOf<String, String>()
+                            val batchCounts = linkedMapOf<String, JsonObject>()
+                            var relevantErrors = 0L; var retries = 0L; var networkErrors = 0L; var heapPeak = 0L
+                            fun appendSection(name: String, record: String) {
+                                sections.getOrPut(name) { File(sectionDir, name.replace('/', '_')).bufferedWriter() }.apply { write(record); newLine() }
+                            }
                             files.filter { it.name.matches(Regex("events-[0-3]\\.jsonl")) }
                                 .sortedByDescending { it.name }.forEach { log ->
                                     log.useLines { lines -> lines.forEach { record ->
-                                        val subsystem = runCatching { Json.parseToJsonElement(record).jsonObject["subsystem"]?.jsonPrimitive?.content }.getOrNull()
+                                        val parsed = runCatching { Json.parseToJsonElement(record).jsonObject }.getOrNull()
+                                        val subsystem = parsed?.get("subsystem")?.jsonPrimitive?.contentOrNull
+                                        if (parsed != null && subsystem != null) {
+                                            appendSection("timeline.jsonl", record)
+                                            val category = DiagnosticCategory.of(subsystem).name
+                                            categoryCounts[category] = (categoryCounts[category] ?: 0L) + 1
+                                            val op = parsed["operation"]?.jsonPrimitive?.contentOrNull
+                                            val severity = parsed["severity"]?.jsonPrimitive?.contentOrNull
+                                            val correlation = parsed["correlationId"]?.jsonPrimitive?.contentOrNull
+                                            val values = parsed["metrics"] as? JsonObject
+                                            if (severity in setOf("WARN", "ERROR", "FATAL")) { relevantErrors++; appendSection("errors.jsonl", record) }
+                                            if (subsystem == "incidents") appendSection("incidents.jsonl", record)
+                                            if (subsystem == "downloads" && op == "state-transition" && correlation != null) {
+                                                appendSection("downloads/state-transitions.jsonl", record)
+                                                if (correlation in latestTasks || latestTasks.size < 4096) latestTasks[correlation] = parsed["code"]?.jsonPrimitive?.contentOrNull ?: "unknown"
+                                            }
+                                            if (subsystem == "batch-downloads" && op == "batch-enqueue-settled" && correlation != null && (correlation in batchCounts || batchCounts.size < 256)) {
+                                                batchCounts[correlation] = values ?: buildJsonObject {}
+                                            }
+                                            if (subsystem == "download-recovery" && op == "retry-state") retries++
+                                            if (subsystem == "network" && (op == "call-failed" || (values?.get("status")?.jsonPrimitive?.longOrNull ?: 0L) >= 400)) networkErrors++
+                                            heapPeak = maxOf(heapPeak, values?.get("heapUsedBytes")?.jsonPrimitive?.longOrNull ?: 0L)
+                                        }
                                         val name = when (subsystem) {
                                             "network" -> "network/requests.jsonl"
                                             "performance" -> "performance/samples.jsonl"
                                             "cloudstream" -> "extensions/events.jsonl"
                                             "media3", "vlc", "playback", "playback-quality", "subtitles" -> "playback/events.jsonl"
-                                            "downloads", "local-metadata" -> "downloads/events.jsonl"
+                                            "downloads" -> "downloads/tasks.jsonl"
+                                            "batch-downloads" -> "downloads/batches.jsonl"
+                                            "download-recovery" -> "downloads/recovery.jsonl"
+                                            "download-http" -> "downloads/http.jsonl"
+                                            "file-validation" -> "downloads/file-validation.jsonl"
+                                            "media-assets" -> "downloads/media-assets.jsonl"
+                                            "skip-markers" -> "playback/skip-markers.jsonl"
+                                            "offline-playback" -> "playback/offline-playback.jsonl"
+                                            "addons", "source-picker" -> "addons/events.jsonl"
+                                            "local-metadata" -> "metadata/local-events.jsonl"
                                             "cache", "metadata" -> "metadata/events.jsonl"
                                             "database" -> "database/events.jsonl"
                                             "memory" -> "performance/memory.jsonl"
                                             "lifecycle", "navigation", "incidents", "diagnostics", "app-log" -> "logs/application.jsonl"
                                             else -> null
                                         }
-                                        if (name == null) invalidRecords++ else sections.getOrPut(name) { StringBuilder() }.appendLine(record)
+                                        if (name == null) invalidRecords++ else appendSection(name, record)
                                     } }
                                 }
                             addText("summary.txt", "Nuvio ${AppVersionConfig.VERSION_NAME} (${AppVersionConfig.VERSION_CODE}) diagnostic export\n" +
-                                "Session: $session\nMode: ${recording.value.name}\nDropped events: ${dropped.get()}\nWrite failures: ${writeFailures.get()}\nUnclassified/invalid records: $invalidRecords\n" +
-                                "Raw ring records are retained with session IDs. Categorized files are derived views, not additional observations.\n")
+                                "Session: $sessionId\nMode: ${recording.value.name}\nDropped events: ${dropped.get()}\nWrite failures: ${writeFailures.get()}\nUnclassified/invalid records: $invalidRecords\n" +
+                                "Observed warning/error records: $relevantErrors; retry-state changes: $retries; network failures/HTTP error records: $networkErrors\n" +
+                                "Peak sampled Java heap: ${heapPeak / 1048576} MiB\n" +
+                                "Latest recorded task states: ${latestTasks.values.groupingBy { it }.eachCount()}\n" +
+                                "Batch enqueue summaries observed: ${batchCounts.size}; accepted enqueue is not completed media.\n" +
+                                "No automated root-cause conclusion or verified offline playback is inferred from transfer success. Raw ring may contain multiple sessions; categorized views are not additional observations.\n")
                             addText("manifest.json", buildJsonObject {
-                                put("schemaVersion", 1); put("sessionId", session); put("mode", recording.value.name)
+                                put("schemaVersion", 2); put("sessionId", sessionId); put("mode", recording.value.name)
                                 put("droppedQueueEvents", dropped.get()); put("writeFailures", writeFailures.get())
                                 put("exportTimeMs", System.currentTimeMillis())
                                 putJsonArray("files") {
                                     files.forEach { add(JsonPrimitive(it.name)) }
                                     sections.keys.forEach { add(JsonPrimitive(it)) }
-                                    listOf("manifest.json", "summary.txt", "device-info.json").forEach { add(JsonPrimitive(it)) }
+                                    listOf("manifest.json", "summary.txt", "session.json", "device-info.json", "export-validation.json",
+                                        "instrumentation-coverage.json", "downloads/batches.json", "README.txt").forEach { add(JsonPrimitive(it)) }
+                                    if (!previous) add(JsonPrimitive("downloads/queue.json"))
                                 }
                                 put("invalidOrUnclassifiedRecords", invalidRecords)
+                                put("rateLimitedEvents", rateDrops.get())
+                                putJsonObject("observedCategoryCounts") { categoryCounts.forEach { (key, count) -> put(key, count) } }
                                 putJsonArray("notCaptured") {
                                     listOf("incident-latest.txt", "crash-latest.txt", "process-exits.json", "self-checks.json").filter { name -> files.none { it.name == name } }.forEach { add(JsonPrimitive(it)) }
                                 }
@@ -569,14 +785,58 @@ internal actual object Observability {
                                 }
                                 put("privacy", "Only structured counters, operation codes and stack frames; no HTTP URLs, headers or bodies.")
                             }.toString())
+                            addText("README.txt", "Nuvio 372 local diagnostics. Use timeline.jsonl and correlationId/parentOperationId to join operations. Status ordinals: 0 Queued, 1 Downloading, 2 Paused, 3 Completed, 4 Failed, -1 absent. Unknown numeric values use -1; no media paths or credentials. Event counts are bounded rolling observations; missing rows are not proof of missing activity. The device snapshot is taken at export time.")
+                            addText("instrumentation-coverage.json", buildJsonObject {
+                                putJsonArray("observedCategories") { categoryCounts.keys.forEach { add(JsonPrimitive(it)) } }
+                                putJsonArray("categoriesWithoutRetainedEvents") { DiagnosticCategory.entries.filter { it.name !in categoryCounts }.forEach { add(JsonPrimitive(it.name)) } }
+                                putJsonArray("notImplementedOrPartial") {
+                                    listOf("offline playback not automatically verified", "HLS/DASH per-segment callback coverage incomplete", "non-host plugin sockets and arbitrary native calls", "full cross-process ANR traces", "recomposition and exact touch-to-present", "full database consistency and orphan-file scan", "session names and freeform notes intentionally not exported", "batch manifest only retained enqueue observations", "unmeasured audio/video sync").forEach { add(JsonPrimitive(it)) }
+                                }
+                            }.toString())
+                            addText("downloads/batches.json", buildJsonObject { batchCounts.forEach { (id, counts) -> put(id, counts) } }.toString())
+                            if (!previous) addText("downloads/queue.json", com.nuvio.app.features.downloads.DownloadsPlatformDownloader.diagnosticQueueSnapshot().toString())
+                            addText("session.json", exportSession)
                             addText("device-info.json", deviceInfo(app).toString())
-                            sections.forEach { (name, records) -> addText(name, records.toString()) }
-                            files.forEach { f -> zip.putNextEntry(ZipEntry(f.name)); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
+                            sections.forEach { (name, writer) -> writer.close(); addEntry(name, File(sectionDir, name.replace('/', '_')).inputStream()) }
+                            files.forEach { f -> addEntry(f.name, f.inputStream()) }
+                            addText("export-validation.json", buildJsonObject {
+                                put("algorithm", "SHA-256")
+                                putJsonObject("entries") { checksums.forEach { (name, info) -> putJsonObject(name) { put("bytes", info.first); put("sha256", info.second) } } }
+                            }.toString())
+                            } finally {
+                                sections.values.forEach { runCatching { it.close() } }
+                                sectionDir.deleteRecursively()
+                            }
+                        }
+                        java.util.zip.ZipFile(output).use { archive ->
+                            val expected = archive.getInputStream(archive.getEntry("export-validation.json")).bufferedReader().use {
+                                Json.parseToJsonElement(it.readText()).jsonObject.getValue("entries").jsonObject
+                            }
+                            val entries = archive.entries()
+                            val buffer = ByteArray(32 * 1024)
+                            while (entries.hasMoreElements()) {
+                                val entry = entries.nextElement()
+                                val crc = java.util.zip.CRC32()
+                                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                                var count = 0L
+                                archive.getInputStream(entry).use { input -> while (true) {
+                                    val n = input.read(buffer); if (n < 0) break
+                                    if (n > 0) { crc.update(buffer, 0, n); digest.update(buffer, 0, n); count += n }
+                                } }
+                                check(count == entry.size && crc.value == entry.crc) { "ZIP integrity validation failed" }
+                                if (entry.name != "export-validation.json") {
+                                    val info = expected.getValue(entry.name).jsonObject
+                                    check(info.getValue("bytes").jsonPrimitive.long == count &&
+                                        info.getValue("sha256").jsonPrimitive.content == digest.digest().joinToString("") { "%02x".format(it) }) {
+                                        "ZIP checksum validation failed"
+                                    }
+                                }
+                            }
                         }
                     } catch (e: Throwable) { output.delete(); throw e }
                     outputDir.listFiles().orEmpty().filter { it.extension == "zip" }.sortedByDescending { it.lastModified() }.drop(3).forEach { it.delete() }
                     output
-                }).get(30, TimeUnit.SECONDS)
+                }).get(90, TimeUnit.SECONDS)
             }.getOrNull()
         } ?: return false
         return withContext(Dispatchers.Main) {

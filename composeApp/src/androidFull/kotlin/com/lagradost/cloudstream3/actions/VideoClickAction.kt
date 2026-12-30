@@ -13,6 +13,7 @@ import com.lagradost.cloudstream3.utils.Coroutines.atomicListOf
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.UiText
 import com.nuvio.app.core.diagnostics.Observability
+import com.nuvio.app.features.cloudstream.NativeExtensionOwnership
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ object VideoClickActionHolder {
     private const val ACTION_ID_OFFSET = 1000
 
     internal fun snapshot(): List<VideoClickAction> = allVideoClickActions.withLock {
+        allVideoClickActions.removeAll { !NativeExtensionOwnership.acceptsCallbacks(it.javaClass.classLoader) }
         allVideoClickActions.toList()
     }
 
@@ -98,7 +100,7 @@ abstract class VideoClickAction {
     abstract suspend fun runAction(context: Context?, video: ResultEpisode, result: LinkLoadingResult, index: Int?)
 
     fun runActionSafe(context: Context?, video: ResultEpisode, result: LinkLoadingResult, index: Int?) =
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 runAction(context, video, result, index)
             } catch (cancelled: CancellationException) {
@@ -108,5 +110,5 @@ abstract class VideoClickAction {
                 Observability.event("cloudstream", "action-execution-failure", "WARN", code = failure.javaClass.simpleName)
                 CommonActivity.showToast(failure.message ?: "CloudStream extension action failed")
             }
-        }
+        }.also { job -> if (NativeExtensionOwnership.track(javaClass.classLoader, job)) job.start() }
 }

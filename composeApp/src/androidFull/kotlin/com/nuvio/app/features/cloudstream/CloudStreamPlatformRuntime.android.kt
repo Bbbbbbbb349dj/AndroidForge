@@ -79,7 +79,7 @@ internal actual object CloudStreamPlatformRuntime {
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loadedLock = Any()
     private val loaded = linkedMapOf<String, LoadedPlugin>()
-    private data class LoadFrame(val id: String, val repository: String, val profile: Int, val settingsOnly: Boolean)
+    private data class LoadFrame(val id: String, val repository: String, val profile: Int, val settingsOnly: Boolean, var loader: NativeExtensionClassLoader? = null)
     private val loadFrames = ThreadLocal<MutableList<LoadFrame>>()
     private val pendingDependencyLoads = mutableSetOf<Pair<Int, String>>()
     private val nativeRegistryEpoch = java.util.concurrent.atomic.AtomicLong(0L)
@@ -389,7 +389,10 @@ internal actual object CloudStreamPlatformRuntime {
             Observability.event("cloudstream", "native-dependency-cycle-or-depth", "WARN")
             return@runCatching false
         }
-        if (PluginManager.isReady(selected.path)) return@runCatching true
+        if (PluginManager.isReady(selected.path)) {
+            requester?.loader?.addDependency(synchronized(loadedLock) { loaded[selected.id]?.instance?.javaClass?.classLoader })
+            return@runCatching true
+        }
 
         if (requester != null) {
             // A synchronous request on the same loader thread is already inside
@@ -408,6 +411,7 @@ internal actual object CloudStreamPlatformRuntime {
                 recentLoadFailures.remove(selected.id)
                 next
             } ?: return@runCatching false
+            requester.loader?.addDependency(dependency.instance.javaClass.classLoader)
             publishPluginLoaded(dependency)
             scheduleRepositorySync()
             return@runCatching PluginManager.isReady(selected.path)
@@ -507,6 +511,9 @@ internal actual object CloudStreamPlatformRuntime {
             }
             if (!settingsOnly) PluginManager.markReady(next.path)
             return next
+        } catch (failure: Throwable) {
+            NativeExtensionOwnership.retire(stack.lastOrNull()?.loader)
+            throw failure
         } finally {
             stack.removeAt(stack.lastIndex)
             if (stack.isEmpty()) loadFrames.remove()
@@ -559,7 +566,9 @@ internal actual object CloudStreamPlatformRuntime {
         val pluginClassName = manifest.pluginClassName?.takeIf(String::isNotBlank)
             ?: throw CloudStreamProviderUnavailable("package-entrypoint-missing")
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
-        val loader = PathClassLoader(file.absolutePath, nativeLibDir, context.applicationContext.classLoader)
+        val loader = NativeExtensionClassLoader(file.absolutePath, nativeLibDir, context.applicationContext.classLoader)
+        loadFrames.get()?.lastOrNull()?.loader = loader
+        NativeExtensionOwnership.register(loader, settingsOnly)
         // StreamBoost registers a delayed Fragment callback during initialization.
         // Catching exceptions around the settings dialog alone cannot guard it.
         if (pluginClassName.startsWith("com.streamboost.", ignoreCase = true)) {
@@ -794,6 +803,20 @@ internal actual object CloudStreamPlatformRuntime {
     private fun BasePlugin.attachResources(context: Context, file: File) {
         val plugin = this as? Plugin ?: return
         val assets = AssetManager::class.java.getDeclaredConstructor().newInstance()
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val publicResources = runCatching {
+                val provider = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    android.content.res.loader.ResourcesProvider.loadFromApk(it)
+                }
+                val loader = android.content.res.loader.ResourcesLoader().apply { addProvider(provider) }
+                Resources(assets, context.resources.displayMetrics, context.resources.configuration).apply { addLoaders(loader) }
+            }.getOrNull()
+            if (publicResources != null) {
+                plugin.resources = publicResources
+                Observability.event("cloudstream", "native-resources-attached", code = "resources-loader")
+                return
+            }
+        }
         val cookie = AssetManager::class.java.getMethod("addAssetPath", String::class.java)
             .invoke(assets, file.absolutePath) as Int
         check(cookie != 0) { "Android rejected native extension resources" }
@@ -802,6 +825,7 @@ internal actual object CloudStreamPlatformRuntime {
             context.resources.displayMetrics,
             context.resources.configuration,
         )
+        Observability.event("cloudstream", "native-resources-attached", code = "legacy-assets")
     }
 
     private const val DEFAULT_HTTP_TIMEOUT_SECONDS = 60L
@@ -830,7 +854,9 @@ internal actual object CloudStreamPlatformRuntime {
         val provider: CloudStreamProvider?
             @Synchronized get() {
                 if (settingsOnly) return null
-                val registered = APIHolder.allProviders.filter { it.sourcePlugin == path }.distinct()
+                val retired = APIHolder.allProviders.filter { it.sourcePlugin == path && NativeExtensionOwnership.isRetired(it.javaClass.classLoader) }
+                retired.forEach { APIHolder.allProviders.remove(it); APIHolder.removePluginMapping(it) }
+                val registered = APIHolder.allProviders.filter { it.sourcePlugin == path && !NativeExtensionOwnership.isRetired(it.javaClass.classLoader) }.distinct()
                 val now = android.os.SystemClock.elapsedRealtime()
                 initializedProviders.retainAll(registered.toSet())
                 initFailures.keys.retainAll(registered.toSet())
@@ -860,6 +886,9 @@ internal actual object CloudStreamPlatformRuntime {
             }
 
         fun unload() {
+            val loader = instance.javaClass.classLoader
+            NativeExtensionOwnership.retire(loader)
+            Observability.event("cloudstream", "native-unload", metrics = mapOf("providers" to providers.size.toLong(), "extractors" to extractors.size.toLong()))
             CloudStreamExtractedLinkStore.clearOwner(id)
             com.nuvio.app.features.player.ProviderPlaybackTransport.clearOwner(id)
             runCatching { instance.beforeUnload() }
@@ -874,7 +903,18 @@ internal actual object CloudStreamPlatformRuntime {
             CloudStreamExtensionConfigBridge.notifyNativeSettingsChanged()
             (CommonActivity.activity as? com.nuvio.app.MainActivity)?.let { activity ->
                 activity.runOnUiThread {
-                    if (activity.nativeExtensionUiClassLoader === instance.javaClass.classLoader) activity.nativeExtensionUiClassLoader = null
+                    if (activity.nativeExtensionUiClassLoader === loader) activity.nativeExtensionUiClassLoader = null
+                    // Only remove fragments belonging to the unloaded extension; never
+                    // remove a host fragment or another plugin's UI.
+                    if (!activity.isDestroyed) {
+                        val manager = activity.supportFragmentManager
+                        val owned = manager.fragments.filter { it.javaClass.classLoader === loader }
+                        if (owned.isNotEmpty()) runCatching {
+                            val tx = manager.beginTransaction()
+                            owned.forEach { tx.remove(it) }
+                            tx.commitAllowingStateLoss()
+                        }
+                    }
                 }
             }
         }

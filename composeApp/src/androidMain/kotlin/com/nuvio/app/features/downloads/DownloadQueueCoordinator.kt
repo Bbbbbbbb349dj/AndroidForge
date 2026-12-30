@@ -1,5 +1,8 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.DownloadEvidence
+import com.nuvio.app.core.diagnostics.Observability
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -22,6 +25,7 @@ internal object DownloadQueueCoordinator {
     private val signals = Channel<Unit>(Channel.CONFLATED)
     private val pumpMutex = Mutex()
     private val scheduled = ConcurrentHashMap<String, Long>()
+    private var lastSummaryAt = 0L
     @Volatile private var scheduler: AndroidDownloadScheduler? = null
 
     @Synchronized fun initialize(context: Context, instance: AndroidDownloadScheduler) {
@@ -67,10 +71,14 @@ internal object DownloadQueueCoordinator {
     private suspend fun pump(scheduler: AndroidDownloadScheduler) = pumpMutex.withLock {
         val network = networkAllowed(scheduler.context)
         val all = scheduler.store.transfers.value.values.toList()
+        // Only retain scheduling debounce entries for current tasks.
+        scheduled.keys.retainAll(all.asSequence().filter { it.item.status == DownloadStatus.Downloading || it.item.status == DownloadStatus.Queued }.map { it.item.fileName }.toSet())
         for (transfer in all.filter { it.item.status == DownloadStatus.Downloading }) {
             if (System.currentTimeMillis() - (scheduled[transfer.item.fileName] ?: 0) < 10_000L) continue
             if (!scheduler.hasExecutionOwner(transfer)) {
                 scheduled[transfer.item.fileName] = System.currentTimeMillis()
+                DownloadEvidence.event(transfer.item, "execution-owner-missing", mapOf("resumeBytes" to transfer.item.downloadedBytes),
+                    "WARN", subsystem = "download-recovery")
                 scheduler.reschedule(transfer.item.fileName)
             }
         }
@@ -79,7 +87,21 @@ internal object DownloadQueueCoordinator {
         // transport bandwidth/connection priority, not an undocumented episode-slot cap.
         val policy = DownloadQueuePolicy.current().copy(isNetworkAllowed = network)
         val selected = policy.itemsToStart(all.map { it.item })
+        val now = System.currentTimeMillis()
+        val running = all.count { it.item.status == DownloadStatus.Downloading }
+        if (selected.isNotEmpty() || now - lastSummaryAt >= 15_000L) {
+            lastSummaryAt = now
+            Observability.event("downloads", "scheduler-decision", if (running > policy.maxDownloads) "WARN" else "DEBUG",
+                mapOf("active" to running.toLong(), "selected" to selected.size.toLong(),
+                    "queued" to all.count { it.item.status == DownloadStatus.Queued }.toLong(),
+                    "paused" to all.count { it.item.status == DownloadStatus.Paused }.toLong(),
+                    "failed" to all.count { it.item.status == DownloadStatus.Failed }.toLong(),
+                    "completed" to all.count { it.item.status == DownloadStatus.Completed }.toLong(),
+                    "maxDownloads" to policy.maxDownloads.toLong(), "maxEpisodesPerShow" to policy.maxEpisodesPerShow.toLong(),
+                    "maxShows" to policy.maxShows.toLong(), "networkAllowed" to if (network) 1L else 0L))
+        }
         selected.forEach { item ->
+            DownloadEvidence.event(item, "scheduler-selected")
             scheduled[item.fileName] = System.currentTimeMillis()
             scheduler.enqueue(item)
         }

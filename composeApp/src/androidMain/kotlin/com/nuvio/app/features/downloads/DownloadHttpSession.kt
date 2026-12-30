@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.Observability
+
 import com.nuvio.app.core.logging.InAppLogger
 import java.util.concurrent.atomic.AtomicLong
 import okhttp3.Cookie
@@ -38,12 +40,13 @@ internal class DownloadHttpSession(source: String, headers: Map<String, String>,
 /** Omit all paths, hosts, arbitrary header names/values, validators, cookie values and error messages. */
 internal fun downloadDiagnostic(event: String, detail: String) = InAppLogger.info("DownloadHTTP", "$event $detail")
 
-internal fun downloadHttpDiagnostics(): Interceptor {
+internal fun downloadHttpDiagnostics(taskId: String? = null): Interceptor {
     val sequence = AtomicLong()
     return Interceptor { chain ->
         val request = chain.request()
         val id = sequence.incrementAndGet()
         val start = System.nanoTime()
+        val exchange = Observability.newOperationId()
         val range = request.header("Range")?.takeIf { Regex("bytes=\\d+-\\d*").matches(it) } ?: "none"
         fun elapsed() = (System.nanoTime() - start) / 1_000_000
         val agent = request.header("User-Agent").orEmpty()
@@ -52,6 +55,12 @@ internal fun downloadHttpDiagnostics(): Interceptor {
             "ua=${request.header("User-Agent") != null} uaKind=$agentKind identityEncoding=${request.header("Accept-Encoding").equals("identity", true)} referer=${request.header("Referer") != null} " +
             "origin=${request.header("Origin") != null} sessionCookie=${request.header("Cookie") != null} " +
             "auth=${request.header("Authorization") != null}")
+        Observability.event("download-http", "request", "DEBUG", mapOf(
+            "rangeRequested" to if (request.header("Range") != null) 1L else 0L,
+            "cookiePresent" to if (request.header("Cookie") != null) 1L else 0L,
+            "authPresent" to if (request.header("Authorization") != null) 1L else 0L,
+            "refererPresent" to if (request.header("Referer") != null) 1L else 0L),
+            correlation = exchange, parent = taskId)
         try {
             val response = chain.proceed(request)
             val returnedRange = response.header("Content-Range")?.takeIf {
@@ -70,8 +79,17 @@ internal fun downloadHttpDiagnostics(): Interceptor {
                 "protocol=${response.protocol} contentKind=$kind returnedRange=$returnedRange partial=${response.code == 206} rangeAdvertised=${response.header("Accept-Ranges").equals("bytes", true)} " +
                 "validator=${response.header("ETag") != null || response.header("Last-Modified") != null} " +
                 "newCookies=${response.headers.values("Set-Cookie").size}")
+            Observability.event("download-http", "response-headers", if (response.code >= 400) "WARN" else "DEBUG", mapOf(
+                "status" to response.code.toLong(), "headersMs" to elapsed(),
+                "contentLength" to (response.header("Content-Length")?.toLongOrNull() ?: -1L),
+                "acceptRanges" to if (response.header("Accept-Ranges").equals("bytes", true)) 1L else 0L,
+                "hasContentRange" to if (returnedRange != "none") 1L else 0L,
+                "redirect" to if (response.isRedirect) 1L else 0L,
+                "validatorPresent" to if (response.header("ETag") != null || response.header("Last-Modified") != null) 1L else 0L),
+                kind, exchange, taskId)
             response
         } catch (error: java.io.IOException) {
+            Observability.event("download-http", "request-failure", "WARN", mapOf("headersMs" to elapsed()), error.javaClass.simpleName, exchange, taskId)
             downloadDiagnostic("failure", "exchange=$id headersMs=${elapsed()} kind=${error.javaClass.simpleName}")
             throw error
         }

@@ -28,13 +28,23 @@ internal expect object Observability {
     val mode: StateFlow<RecordingMode>
     val sessionActive: StateFlow<Boolean>
     val liveSample: StateFlow<DiagnosticLiveSample?>
+    val investigation: StateFlow<InvestigationState>
+    fun setPreset(preset: InvestigationPreset)
+    fun setCategory(category: DiagnosticCategory, enabled: Boolean)
+    fun setVerbosity(verbosity: InvestigationVerbosity)
+    fun pauseSession(paused: Boolean)
+    fun markIncident(incident: InvestigationIncident)
+    fun privateId(kind: String, raw: String): String
+    fun newOperationId(): String
+    suspend fun clearInvestigation(): Boolean
+    fun resetInvestigation()
     val overlayEnabled: StateFlow<Boolean>
     fun setOverlayEnabled(enabled: Boolean)
     fun setMode(mode: RecordingMode)
     fun startSession()
     fun stopSession()
     fun markIssue()
-    fun event(subsystem: String, operation: String, severity: String = "INFO", metrics: Map<String, Long> = emptyMap(), code: String? = null, correlation: String? = null)
-    suspend fun exportAndShare(): Boolean
+    fun event(subsystem: String, operation: String, severity: String = "INFO", metrics: Map<String, Long> = emptyMap(), code: String? = null, correlation: String? = null, parent: String? = null)
+    suspend fun exportAndShare(previous: Boolean = false): Boolean
     suspend fun runSelfChecks(): String
 }

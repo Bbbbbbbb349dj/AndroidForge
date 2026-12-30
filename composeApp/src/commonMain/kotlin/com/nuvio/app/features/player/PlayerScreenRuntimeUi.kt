@@ -967,6 +967,9 @@ private fun BoxScope.RenderPlaybackOverlays(
                             "postCredits=${action.skipsToPostCredits} " +
                             "startSec=${interval.startTime} endSec=${interval.endTime}",
                     )
+                    com.nuvio.app.core.diagnostics.Observability.event("skip-markers", "skip-seek-request",
+                        metrics = mapOf("fromMs" to playbackSnapshot.positionMs, "targetMs" to seekMs,
+                            "durationMs" to durationMs), correlation = com.nuvio.app.core.diagnostics.Observability.privateId("playback", activeVideoId.orEmpty()))
                     playerController?.seekTo(seekMs)
                     scheduleProgressSyncAfterSeek()
                     publishPartyPlayback(positionMs = seekMs)

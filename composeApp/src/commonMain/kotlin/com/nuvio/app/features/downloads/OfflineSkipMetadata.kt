@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.DownloadEvidence
+
 import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.features.player.skip.SkipIntroRepository
 import kotlinx.coroutines.withTimeoutOrNull
@@ -19,11 +21,17 @@ data class OfflineSkipMetadata(
 ) {
     fun forPlayback(item: DownloadItem, actualDurationMs: Long): List<SkipInterval> {
         if (videoId != item.videoId || parentId != item.parentMetaId || season != item.seasonNumber || episode != item.episodeNumber ||
-            releaseIdentity != item.fileName || actualDurationMs <= 0 || durationMs <= 0 || kotlin.math.abs(actualDurationMs - durationMs) > 1500) return emptyList()
-        return segments.validOfflineSegments(actualDurationMs).filter { segment ->
+            releaseIdentity != item.fileName || actualDurationMs <= 0 || durationMs <= 0 || kotlin.math.abs(actualDurationMs - durationMs) > 1500) {
+            DownloadEvidence.event(item, "offline-marker-rejected", mapOf("actualDurationMs" to actualDurationMs, "savedDurationMs" to durationMs,
+                "candidateCount" to segments.size.toLong()), "WARN", "identity-or-duration-mismatch", "skip-markers")
+            return emptyList()
+        }
+        val accepted = segments.validOfflineSegments(actualDurationMs).filter { segment ->
             segment.provider == "chapters" || observedOnSameRelease ||
                 segment.expectedDurationMs?.let { kotlin.math.abs(it - actualDurationMs) <= 1500 } == true
         }
+        DownloadEvidence.event(item, "offline-markers-restored", mapOf("available" to segments.size.toLong(), "accepted" to accepted.size.toLong()), subsystem = "skip-markers")
+        return accepted
     }
 }
 
@@ -33,14 +41,21 @@ internal fun List<SkipInterval>.validOfflineSegments(durationMs: Long): List<Ski
 }.distinctBy { listOf(it.type, it.startTime, it.endTime) }
 
 internal suspend fun fetchOfflineSkipMetadata(item: DownloadItem): OfflineSkipMetadata {
-    val segments = withTimeoutOrNull(18_000L) {
+    val fetched = withTimeoutOrNull(18_000L) {
         if (!item.isEpisode) SkipIntroRepository.getMovieSkipIntervals(item.parentMetaId, item.videoId, false)
         else when {
             item.videoId.startsWith("mal:") -> SkipIntroRepository.getSkipIntervalsForMal(item.videoId.removePrefix("mal:").substringBefore(':'), item.episodeNumber!!, false)
             item.videoId.startsWith("kitsu:") -> SkipIntroRepository.getSkipIntervalsForKitsu(item.videoId.removePrefix("kitsu:").substringBefore(':'), item.episodeNumber!!, false)
             else -> SkipIntroRepository.getSkipIntervals(item.parentMetaId.takeIf { it.startsWith("tt") }, item.seasonNumber!!, item.episodeNumber!!, false)
         }
-    }.orEmpty().filter { it.startTime.isFinite() && it.endTime.isFinite() && it.startTime >= 0 && it.endTime > it.startTime }
+    }
+    val segments = fetched.orEmpty().filter { it.startTime.isFinite() && it.endTime.isFinite() && it.startTime >= 0 && it.endTime > it.startTime }
+    DownloadEvidence.event(item, "marker-discovery", mapOf("available" to (fetched?.size ?: 0).toLong(), "valid" to segments.size.toLong(),
+        "timeout" to if (fetched == null) 1L else 0L), if (fetched == null) "WARN" else "INFO", subsystem = "skip-markers")
+    segments.take(32).forEach { interval ->
+        DownloadEvidence.event(item, "marker-candidate", mapOf("startMs" to (interval.startTime * 1000).toLong(),
+            "endMs" to (interval.endTime * 1000).toLong()), code = "segment", subsystem = "skip-markers")
+    }
     return OfflineSkipMetadata(item.videoId, item.parentMetaId, item.seasonNumber, item.episodeNumber, item.fileName,
         durationMs = item.offlineSkip?.durationMs ?: 0, segments = segments, checkedAtMs = DownloadsClock.nowEpochMs())
 }
@@ -63,5 +78,7 @@ internal fun DownloadItem.restoreOfflineSkipCompanion(): DownloadItem {
 internal fun DownloadItem.saveOfflineSkipCompanion() {
     val uri = localFileUri ?: return
     val data = offlineSkip ?: return
-    runCatching { DownloadSubtitleStorage(uri).write("skip.json", kotlinx.serialization.json.Json.encodeToString(OfflineSkipMetadata.serializer(), data)) }
+    val result = runCatching { DownloadSubtitleStorage(uri).write("skip.json", kotlinx.serialization.json.Json.encodeToString(OfflineSkipMetadata.serializer(), data)) }
+    DownloadEvidence.event(this, "marker-companion-write", mapOf("segments" to data.segments.size.toLong(), "durationMs" to data.durationMs),
+        if (result.isSuccess) "INFO" else "WARN", if (result.isSuccess) "stored" else "write-failed", "skip-markers")
 }

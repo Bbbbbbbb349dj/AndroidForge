@@ -1,5 +1,8 @@
 package com.nuvio.app.features.downloads
 
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -54,6 +57,29 @@ internal actual object DownloadsPlatformDownloader {
 
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =
         downloadScheduler?.store?.transfers?.value?.values?.toList().orEmpty()
+
+    /** Read-only bounded projection of persistent queue; no raw user data leaves the store. */
+    internal fun diagnosticQueueSnapshot(): kotlinx.serialization.json.JsonObject = kotlinx.serialization.json.buildJsonObject {
+        val records = downloadScheduler?.store?.transfers?.value
+        put("available", records != null)
+        put("totalCount", records?.size ?: 0)
+        put("truncated", (records?.size ?: 0) > 512)
+        putJsonArray("tasks") {
+            records?.values?.asSequence()?.take(512)?.forEach { transfer ->
+                val item = transfer.item
+                add(kotlinx.serialization.json.buildJsonObject {
+                    put("taskId", com.nuvio.app.core.diagnostics.DownloadEvidence.task(item.id))
+                    put("status", item.status.name); put("downloadedBytes", item.downloadedBytes)
+                    put("expectedBytes", item.totalBytes ?: -1L); put("retryCount", transfer.retryCount)
+                    put("season", item.seasonNumber ?: -1); put("episode", item.episodeNumber ?: -1)
+                    put("localFileRecorded", item.localFileUri != null)
+                    put("partialDocumentRecorded", transfer.partialDocumentUri != null)
+                    put("skipMarkersRecorded", item.offlineSkip?.segments?.size ?: 0)
+                    put("updatedAgeMs", (System.currentTimeMillis() - item.updatedAtEpochMs).coerceAtLeast(0L))
+                })
+            }
+        }
+    }
 
     actual fun restoreItem(item: DownloadItem): DownloadItem = downloadScheduler?.restore(item)
         ?: if (item.status == DownloadStatus.Downloading) item.copy(status = DownloadStatus.Paused) else item

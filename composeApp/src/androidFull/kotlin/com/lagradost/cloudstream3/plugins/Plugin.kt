@@ -13,6 +13,7 @@ abstract class Plugin : BasePlugin() {
     }
 
     fun registerVideoClickAction(element: VideoClickAction) {
+        if (!com.nuvio.app.features.cloudstream.NativeExtensionOwnership.acceptsCallbacks(javaClass.classLoader)) return
         element.sourcePlugin = filename
         VideoClickActionHolder.allVideoClickActions += element
     }

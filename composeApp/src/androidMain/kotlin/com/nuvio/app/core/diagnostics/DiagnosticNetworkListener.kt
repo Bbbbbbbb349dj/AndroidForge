@@ -13,7 +13,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /** Observes call lifecycle without touching requests, headers, bodies, DNS or scheduling. */
-internal class DiagnosticNetworkListener(private val origin: String) : EventListener() {
+internal open class DiagnosticNetworkListener(private val origin: String, private val parentId: String? = null) : EventListener() {
     private val id = UUID.randomUUID().toString()
     private var started = 0L
     private var dnsAt = 0L
@@ -34,7 +34,7 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
 
     override fun callStart(call: Call) {
         started = System.nanoTime()
-        observed = Observability.mode.value != RecordingMode.Standard || Observability.sessionActive.value
+        observed = parentId != null || Observability.mode.value != RecordingMode.Standard || Observability.sessionActive.value
         if (!observed) return
         // Keyed digest is process-local, not reversible by guessing titles/IDs from an export.
         key = fingerprint(call.request().method + " " + call.request().url)
@@ -46,7 +46,7 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
                 tracked = true
             }
         }
-        Observability.event("network", "call-start", "DEBUG", mapOf("concurrentDuplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key), origin, id)
+        Observability.event("network", "call-start", "DEBUG", mapOf("concurrentDuplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key), origin, id, parentId)
     }
     override fun dnsStart(call: Call, domainName: String) { if (observed) dnsAt = System.nanoTime() }
     override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) { if (observed && dnsAt != 0L) { dnsNs += System.nanoTime() - dnsAt; dnsAt = 0 } }
@@ -86,7 +86,7 @@ internal class DiagnosticNetworkListener(private val origin: String) : EventList
                 "firstHeadersMs" to firstHeadersNs / 1_000_000, "bytes" to bytes, "status" to status,
                 "requestAttempts" to requests, "cacheHit" to if (cached) 1L else 0L,
                 "duplicate" to if (duplicate) 1L else 0L, "requestFingerprint" to key, "canceled" to if (call.isCanceled()) 1L else 0L),
-            error ?: origin, id)
+            error ?: origin, id, parentId)
     }
 
     companion object {

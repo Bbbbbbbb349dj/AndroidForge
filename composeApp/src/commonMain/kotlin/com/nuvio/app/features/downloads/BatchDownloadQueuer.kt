@@ -1,5 +1,8 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.DownloadEvidence
+import com.nuvio.app.core.diagnostics.Observability
+
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DebridProviders
@@ -43,6 +46,8 @@ internal object BatchDownloadQueuer {
 
     fun queue(meta: MetaDetails, items: List<BatchQueueItem>) {
         if (items.isEmpty()) return
+        val batchId = DownloadEvidence.batch()
+        Observability.event("batch-downloads", "batch-created", metrics = mapOf("episodeCount" to items.size.toLong()), correlation = batchId)
         val startingProfileId = ProfileRepository.activeProfileId
         scope.launch(queueJob + Dispatchers.Default) {
             var failedCount = 0
@@ -51,9 +56,23 @@ internal object BatchDownloadQueuer {
                 NuvioToastController.show(getString(Res.string.downloads_preparing_batch, items.size))
             }
             var lastFailure: String? = null
-            for (item in items) {
+            var attempted = 0
+            try {
+            for ((index, item) in items.withIndex()) {
                 if (ProfileRepository.activeProfileId != startingProfileId) break
                 val target = meta.batchTargetFor(item.episode, item.season)
+                attempted++
+                val episodeOp = Observability.newOperationId()
+                val startedAt = DownloadsClock.nowEpochMs()
+                fun episodeResult(code: String, failed: Boolean) {
+                    Observability.event("batch-downloads", "episode-resolution", if (failed) "WARN" else "INFO",
+                        mapOf("index" to index.toLong(), "season" to (target.season ?: -1).toLong(),
+                            "episode" to (target.episode ?: -1).toLong(), "durationMs" to (DownloadsClock.nowEpochMs() - startedAt).coerceAtLeast(0)),
+                        code, episodeOp, batchId)
+                }
+                Observability.event("batch-downloads", "episode-start", metrics = mapOf("index" to index.toLong(),
+                    "season" to (target.season ?: -1).toLong(), "episode" to (target.episode ?: -1).toLong()),
+                    correlation = episodeOp, parent = batchId)
                 val resolution = try {
                     // A resolver that never returns must not block all remaining28/48 episodes.
                     withTimeoutOrNull(90_000L) { resolveDownloadableStream(item.stream, target) }
@@ -63,12 +82,14 @@ internal object BatchDownloadQueuer {
                 } catch (error: Exception) {
                     failedCount++
                     lastFailure = error.message ?: "Source resolution failed"
+                    episodeResult("resolver-exception", true)
                     continue
                 }
                 val streamToEnqueue = when (val resolved = resolution) {
-                    is StreamCandidateResolution.Success -> resolved.stream
+                    is StreamCandidateResolution.Success -> resolved.stream.also { episodeResult("resolved", false) }
                     StreamCandidateResolution.MissingApiKey -> {
                         lastFailure = "A debrid API key is required for this source"
+                        episodeResult("missing-api-key", true)
                         // Only debrid sources need the key; other episodes may use direct links.
                         InAppLogger.warn("Downloads/Batch", "Missing debrid API key, skipping S${target.season}E${target.episode}")
                         failedCount++
@@ -76,6 +97,7 @@ internal object BatchDownloadQueuer {
                     }
                     is StreamCandidateResolution.Failed -> {
                         lastFailure = resolved.reason
+                        episodeResult(if (resolved.reason.contains("timed out")) "timeout" else "unavailable", true)
                         InAppLogger.warn("Downloads/Batch", "Skipping S${target.season}E${target.episode}: ${resolved.reason}")
                         failedCount++
                         continue
@@ -84,7 +106,9 @@ internal object BatchDownloadQueuer {
 
                 val didEnqueue = withContext(Dispatchers.Main) {
                     if (ProfileRepository.activeProfileId != startingProfileId) return@withContext false
-                    val result = enqueue(meta, item.episode, target, streamToEnqueue)
+                    val result = enqueue(meta, item.episode, target, streamToEnqueue, batchId)
+                    Observability.event("batch-downloads", "episode-enqueue-result", if (result.isSuccess) "INFO" else "WARN",
+                        mapOf("index" to index.toLong()), result.name, episodeOp, batchId)
                     if (!result.isSuccess) {
                         failedCount++
                         lastFailure = result.toastMessage()
@@ -94,6 +118,11 @@ internal object BatchDownloadQueuer {
                     true
                 }
                 if (!didEnqueue) break
+            }
+            } finally {
+                Observability.event("batch-downloads", "batch-enqueue-settled", if (failedCount > 0 || attempted < items.size) "WARN" else "INFO",
+                    mapOf("selected" to items.size.toLong(), "attempted" to attempted.toLong(), "accepted" to readyCount.toLong(),
+                        "failed" to failedCount.toLong(), "unattempted" to (items.size - attempted).toLong()), correlation = batchId)
             }
             if (failedCount == 0 && readyCount > 0 && ProfileRepository.activeProfileId == startingProfileId) {
                 withContext(Dispatchers.Main) {
@@ -122,7 +151,7 @@ internal object BatchDownloadQueuer {
         queueJob = SupervisorJob()
     }
 
-    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem): DownloadEnqueueResult {
+    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem, batchId: String): DownloadEnqueueResult {
         val episodeDetails = episode.takeUnless { target.isSingleTitle }
         val result = DownloadsRepository.enqueueFromStream(
             contentType = meta.type,
@@ -139,6 +168,7 @@ internal object BatchDownloadQueuer {
             episodeThumbnail = episodeDetails?.thumbnail,
             stream = stream,
             showMeta = meta,
+            diagnosticBatchId = batchId,
         )
         val succeeded = result.isSuccess
         if (!succeeded) InAppLogger.warn("Downloads/Batch", "Enqueue returned ${result.name} for S${target.season}E${target.episode}")

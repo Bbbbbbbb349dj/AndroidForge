@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.utils
 
 import com.nuvio.app.core.diagnostics.Observability
+import com.nuvio.app.features.cloudstream.NativeExtensionOwnership
 
 /** CloudStream's small observer primitive, retained for plugin binary compatibility. */
 class Event<T> {
@@ -8,7 +9,7 @@ class Event<T> {
     val size: Int get() = synchronized(observers) { observers.size }
 
     operator fun plusAssign(observer: (T) -> Unit) {
-        synchronized(observers) { observers.add(observer) }
+        if (NativeExtensionOwnership.acceptsCallbacks(observer.javaClass.classLoader)) synchronized(observers) { observers.add(observer) }
     }
 
     operator fun minusAssign(observer: (T) -> Unit) {
@@ -23,6 +24,7 @@ class Event<T> {
     operator fun invoke(value: T) {
         val snapshot = synchronized(observers) { observers.toList() }
         snapshot.forEach { observer ->
+            if (!NativeExtensionOwnership.acceptsCallbacks(observer.javaClass.classLoader)) { synchronized(observers) { observers.remove(observer) }; return@forEach }
             try {
                 observer(value)
             } catch (failure: Throwable) {
@@ -38,7 +40,7 @@ class EmptyEvent {
     val size: Int get() = synchronized(observers) { observers.size }
 
     operator fun plusAssign(observer: Runnable) {
-        synchronized(observers) { observers.add(observer) }
+        if (NativeExtensionOwnership.acceptsCallbacks(observer.javaClass.classLoader)) synchronized(observers) { observers.add(observer) }
     }
 
     operator fun minusAssign(observer: Runnable) {
@@ -48,6 +50,7 @@ class EmptyEvent {
     operator fun invoke() {
         val snapshot = synchronized(observers) { observers.toList() }
         snapshot.forEach { observer ->
+            if (!NativeExtensionOwnership.acceptsCallbacks(observer.javaClass.classLoader)) { synchronized(observers) { observers.remove(observer) }; return@forEach }
             try {
                 observer.run()
             } catch (failure: Throwable) {

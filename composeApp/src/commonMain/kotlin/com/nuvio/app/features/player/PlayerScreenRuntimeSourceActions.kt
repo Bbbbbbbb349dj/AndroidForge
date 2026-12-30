@@ -667,6 +667,8 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
     val epResumePositionMs = epEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L
 
     externalSubtitles = DownloadSubtitles.localSubtitles(localFileUri)
+    com.nuvio.app.core.diagnostics.DownloadEvidence.event(downloadItem, "offline-source-selected",
+        mapOf("localSubtitleCount" to externalSubtitles.size.toLong()), subsystem = "offline-playback")
     activeSourceUrl = localFileUri
     restartSourceFallback(activeSourceUrl, autoSelection = null)
     activeSourceAudioUrl = null

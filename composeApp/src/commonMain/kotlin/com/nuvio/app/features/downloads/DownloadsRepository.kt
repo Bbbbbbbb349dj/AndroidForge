@@ -1,5 +1,8 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.DownloadEvidence
+import com.nuvio.app.core.diagnostics.Observability
+
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.AppVisibility
@@ -180,6 +183,7 @@ object DownloadsRepository {
             }
         }
 
+        DownloadEvidence.event(item, "local-file-resolved", subsystem = "offline-playback")
         return resolvedUri
     }
 
@@ -199,16 +203,33 @@ object DownloadsRepository {
         stream: StreamItem,
         episodeOverview: String? = null,
         showMeta: MetaDetails? = null,
+        diagnosticBatchId: String? = null,
     ): DownloadEnqueueResult {
         ensureLoaded()
+        val operation = Observability.newOperationId()
+        val media = DownloadEvidence.media(videoId)
+        fun result(value: DownloadEnqueueResult, task: DownloadItem? = null): DownloadEnqueueResult {
+            Observability.event("downloads", "enqueue-result", if (value.isSuccess) "INFO" else "WARN",
+                code = value.name, correlation = task?.let { DownloadEvidence.task(it.id) } ?: operation, parent = diagnosticBatchId ?: operation)
+            return value
+        }
+        Observability.event("downloads", "download-request", metrics = mapOf(
+            "season" to (seasonNumber ?: -1).toLong(), "episode" to (episodeNumber ?: -1).toLong(),
+            "requestedHeight" to (stream.behaviorHints.selectedVideoHeight ?: 0).toLong(),
+            "hasHeaders" to if (stream.behaviorHints.proxyHeaders?.request?.isNotEmpty() == true) 1L else 0L,
+            "sourceSubtitles" to stream.externalSubtitles.size.toLong(),
+        ), correlation = operation, parent = diagnosticBatchId)
+        Observability.event("downloads", "media-association", correlation = media, parent = operation)
+        Observability.event("downloads", "provider-association",
+            correlation = Observability.privateId("provider", stream.addonId), parent = operation)
 
         val sourceUrl = stream.playableDirectUrl
             ?.trim()
             ?.takeIf { it.isNotBlank() }
-            ?: return DownloadEnqueueResult.MissingUrl
+            ?: return result(DownloadEnqueueResult.MissingUrl)
 
         if (!sourceUrl.isSupportedDownloadUrl()) {
-            return DownloadEnqueueResult.UnsupportedFormat
+            return result(DownloadEnqueueResult.UnsupportedFormat)
         }
 
         val audioVariant = com.nuvio.app.features.streams.StreamBadgePresentation.audioVariantOf(stream)
@@ -223,12 +244,12 @@ object DownloadsRepository {
         val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey }
         if (existing != null) {
             val repeated = repeatedDownloadResult(existing, sourceUrl)
-            if (repeated == DownloadEnqueueResult.AlreadyQueued) return repeated
-            if (repeated == DownloadEnqueueResult.AlreadyDownloaded && playableLocalFileUri(existing) != null) return repeated
+            if (repeated == DownloadEnqueueResult.AlreadyQueued) return result(repeated, existing)
+            if (repeated == DownloadEnqueueResult.AlreadyDownloaded && playableLocalFileUri(existing) != null) return result(repeated, existing)
             if (repeated == DownloadEnqueueResult.Resumed) {
-                if (!isDownloadNetworkAllowed()) return DownloadEnqueueResult.RequiresWifi
+                if (!isDownloadNetworkAllowed()) return result(DownloadEnqueueResult.RequiresWifi)
                 resumeDownload(existing.id)
-                return repeated
+                return result(repeated, existing)
             }
         }
 
@@ -238,7 +259,7 @@ object DownloadsRepository {
         // Checked before any mutation, so a blocked enqueue never replaces
         // or deletes an existing download, and never records offline metadata.
         if (!isDownloadNetworkAllowed()) {
-            return DownloadEnqueueResult.RequiresWifi
+            return result(DownloadEnqueueResult.RequiresWifi)
         }
 
         val matched = showMeta?.takeIf { it.id == parentMetaId && it.type.equals(parentMetaType,true) }
@@ -333,6 +354,17 @@ object DownloadsRepository {
             createdAtEpochMs = now,
             updatedAtEpochMs = now,
         )
+        DownloadEvidence.event(queuedItem, "task-created", mapOf(
+            "season" to (seasonNumber ?: -1).toLong(), "episode" to (episodeNumber ?: -1).toLong(),
+            "expectedBytes" to (queuedItem.totalBytes ?: -1L),
+            "selectedHeight" to (queuedItem.selectedVideoHeight ?: 0).toLong(),
+            "headers" to queuedItem.sourceHeaders.size.toLong(),
+            "cookiePresent" to if (queuedItem.sourceHeaders.keys.any { it.equals("Cookie", true) }) 1L else 0L,
+            "authorizationPresent" to if (queuedItem.sourceHeaders.keys.any { it.equals("Authorization", true) }) 1L else 0L,
+            "sourceSubtitles" to queuedItem.sourceSubtitles.size.toLong(),
+            "adaptive" to if (adaptiveMux) 1L else 0L
+        ), parent = diagnosticBatchId ?: operation)
+        Observability.event("downloads", "task-source-association", correlation = DownloadEvidence.task(downloadId), parent = operation)
         currentItems.add(0, queuedItem)
         publish(currentItems)
         persist()
@@ -340,13 +372,13 @@ object DownloadsRepository {
         advanceDownloadQueue()
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: queuedItem
 
-        return if (item.status == DownloadStatus.Queued) {
+        return result(if (item.status == DownloadStatus.Queued) {
             DownloadEnqueueResult.Queued
         } else if (replacedExisting) {
             DownloadEnqueueResult.Replaced
         } else {
             DownloadEnqueueResult.Started
-        }
+        }, item)
     }
 
     private val skipRefreshInFlight = mutableSetOf<String>()

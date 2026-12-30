@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.DownloadEvidence
+
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import kotlinx.coroutines.Job
@@ -63,6 +65,8 @@ internal class AndroidDownloadScheduler(
             downloadLocationUri.value
         }?.takeIf { it.isNotBlank() }
         val transfer = store.begin(item, exportTreeUri)
+        DownloadEvidence.event(transfer.item, "worker-schedule", mapOf("jobId" to transfer.jobId.toLong(),
+            "resumeBytes" to transfer.item.downloadedBytes, "externalDestination" to if (exportTreeUri != null) 1L else 0L))
         previous?.takeIf { it.item.id == item.id }?.partialDocumentUri
             ?.takeIf { it != transfer.partialDocumentUri }
             ?.let { stale -> cleanupScope.launch { AndroidDownloadExport.delete(stale) } }
@@ -80,6 +84,7 @@ internal class AndroidDownloadScheduler(
             }
         } catch (error: Exception) {
             if (Build.VERSION.SDK_INT >= 34) {
+                DownloadEvidence.event(transfer.item, "scheduler-fallback", severity = "WARN", code = error.javaClass.simpleName, subsystem = "download-recovery")
                 Log.w(TAG, "JobScheduler refused the job; using persistent foreground work", error)
                 try { enqueuePersistentWorker(transfer, existing) }
                 catch (fallbackError: Exception) { fail(transfer, fallbackError) }
@@ -112,6 +117,8 @@ internal class AndroidDownloadScheduler(
         network: Network? = null,
         onProgress: (AndroidDownloadTransfer) -> Unit,
     ) {
+        DownloadEvidence.event(initial.item, "worker-start", mapOf("resumeBytes" to initial.item.downloadedBytes,
+            "retryCount" to initial.retryCount.toLong(), "networkBound" to if (network != null) 1L else 0L))
         currentCoroutineContext()[kotlinx.coroutines.Job]?.let { executions[initial.generation] = it }
         try {
             runDownloadRetryLoop { _ ->
@@ -124,6 +131,7 @@ internal class AndroidDownloadScheduler(
                 }
                 val serverWait = current.retryNotBeforeEpochMs - System.currentTimeMillis()
                 if (serverWait > 0) {
+                    DownloadEvidence.event(current.item, "retry-wait", mapOf("delayMs" to serverWait, "retryCount" to current.retryCount.toLong()), subsystem = "download-recovery")
                     updateActive(current) { it.copy(item = it.item.copy(transferMessage = "Server requested a pause · retrying automatically")) }?.let(onProgress)
                     kotlinx.coroutines.delay(serverWait)
                     currentCoroutineContext().ensureActive()
@@ -259,8 +267,12 @@ internal class AndroidDownloadScheduler(
         if (!isActive(transfer)) return@withLock false
         updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Connecting to source…")) }?.let(onProgress)
         if (transfer.item.needsQueuedSourceRefresh(System.currentTimeMillis())) {
+            DownloadEvidence.event(transfer.item, "queued-source-refresh-start", subsystem = "download-recovery")
             updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Refreshing the selected source…")) }?.let(onProgress)
-            DownloadSourceRefresh.resolve(transfer.item)?.let { refreshed ->
+            val refreshedQueuedSource = DownloadSourceRefresh.resolve(transfer.item)
+            DownloadEvidence.event(transfer.item, "queued-source-refresh-result", severity = if (refreshedQueuedSource == null) "WARN" else "INFO",
+                code = if (refreshedQueuedSource == null) "unavailable" else "resolved", subsystem = "download-recovery")
+            refreshedQueuedSource?.let { refreshed ->
                 // The manager checks its original persisted validator against the renewed source; never replay a saved prefix.
                 val updated = updateActive(transfer) { it.copy(item = refreshed, validator = null) }
                 if (updated != null) transfer = updated
@@ -293,11 +305,16 @@ internal class AndroidDownloadScheduler(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                DownloadEvidence.event(transfer.item, "subtitle-preparation-failed", severity = "WARN", code = error.javaClass.simpleName, subsystem = "media-assets")
                 Log.w(TAG, "Subtitle preparation failed for $fileName", error)
             }
         }
         try {
             var lastProgressAt = 0L
+            var lastEvidenceAt = SystemClock.elapsedRealtime()
+            var lastEvidenceBytes = transfer.item.downloadedBytes
+            val attemptStarted = lastEvidenceAt
+            DownloadEvidence.event(transfer.item, "transfer-attempt", mapOf("retryCount" to transfer.retryCount.toLong(), "resumeBytes" to lastEvidenceBytes))
             var lastPhaseAt = 0L
             var previousPhase: String? = null
             val reportPhase: (String?) -> Unit = { message ->
@@ -309,10 +326,20 @@ internal class AndroidDownloadScheduler(
                 }
             }
             val onHeaders: (Long?, String?) -> Unit = { total, validator ->
+                DownloadEvidence.event(transfer.item, "transfer-headers", mapOf("expectedBytes" to (total ?: -1L),
+                    "validatorPresent" to if (validator != null) 1L else 0L, "elapsedMs" to (SystemClock.elapsedRealtime() - attemptStarted)))
                 updateActive(transfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total)) }
             }
             val reportProgress: (Long, Long?) -> Unit = { bytes, total ->
                 val now = SystemClock.elapsedRealtime()
+                if (now - lastEvidenceAt >= 5_000L || bytes == total) {
+                    val elapsed = (now - lastEvidenceAt).coerceAtLeast(1)
+                    val speed = (bytes - lastEvidenceBytes).coerceAtLeast(0) * 1000 / elapsed
+                    DownloadEvidence.event(transfer.item, "transfer-progress", mapOf("downloadedBytes" to bytes,
+                        "expectedBytes" to (total ?: -1L), "intervalMs" to elapsed, "throughputBytesPerSecond" to speed,
+                        "estimatedRemainingMs" to if (total != null && speed > 0) (total - bytes).coerceAtLeast(0) * 1000 / speed else -1L), "DEBUG")
+                    lastEvidenceAt = now; lastEvidenceBytes = bytes
+                }
                 if (now - lastProgressAt >= 1_000L || bytes == total) {
                     lastProgressAt = now
                     updateActive(transfer) {
@@ -347,6 +374,7 @@ internal class AndroidDownloadScheduler(
                     onProgress = reportProgress,
                     onPhase = reportPhase,
                 ))
+                DownloadEvidence.event(transfer.item, "transfer-returned", code = "saf")
                 currentCoroutineContext().ensureActive()
                 updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Finishing video · saving optional subtitles")) }?.let(onProgress)
                 awaitOptionalDownloadWork(sidecarGraceMs) { subtitles.join() }
@@ -355,11 +383,13 @@ internal class AndroidDownloadScheduler(
                 updateActive(transfer) { current ->
                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
-                    if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(context, android.net.Uri.parse(finalUri))
+                    if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(context, android.net.Uri.parse(finalUri), diagnosticItem = current.item)
                     val bytes = AndroidDownloadExport.sink(finalUri).length()
                     if (bytes <= 0L || (current.item.totalBytes != null && bytes != current.item.totalBytes)) {
                         throw IOException("Final document size does not match the complete transfer")
                     }
+                    DownloadEvidence.event(current.item, "file-finalized", mapOf("actualBytes" to bytes, "expectedBytes" to (current.item.totalBytes ?: -1L)),
+                        subsystem = "file-validation", code = "saf")
                     current.copy(
                         partialDocumentUri = null,
                         item = current.item.copy(
@@ -389,6 +419,7 @@ internal class AndroidDownloadScheduler(
                     onPhase = reportPhase,
                 ))
             }
+            DownloadEvidence.event(transfer.item, "transfer-returned", code = "local")
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
             updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Finishing video · saving optional subtitles")) }?.let(onProgress)
@@ -397,13 +428,15 @@ internal class AndroidDownloadScheduler(
             if (!destination.isFile && !partialFile.renameTo(destination)) {
                 throw IOException("Could not finalize the downloaded file")
             }
-            if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(destination)
+            if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(destination, diagnosticItem = transfer.item)
             val bytes = destination.length()
             val expected = store.get(fileName)?.item?.totalBytes
             if (bytes <= 0L || (expected != null && bytes != expected)) {
                 destination.delete()
                 throw IOException("Final file size does not match the complete transfer; retry to download again")
             }
+            DownloadEvidence.event(transfer.item, "file-finalized", mapOf("actualBytes" to bytes, "expectedBytes" to (expected ?: -1L)),
+                subsystem = "file-validation", code = "local")
             val metadata = completedSkip(destination.toURI().toString())
             val exportedUri = exportFolder?.let { AndroidDownloadExport.copyInto(it, destination).toString() }
             val completed = updateActive(transfer) { current ->
@@ -431,9 +464,15 @@ internal class AndroidDownloadScheduler(
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
+            DownloadEvidence.event(transfer.item, "transfer-failure", mapOf(
+                "status" to ((error as? DownloadHttpException)?.statusCode ?: -1).toLong(),
+                "retryCount" to transfer.retryCount.toLong()), "WARN", error.javaClass.simpleName)
             if (error is DownloadHttpException && error.statusCode in setOf(401, 403, 404, 410) && transfer.retryCount < 4 && transfer.item.sourceRefreshPreference != null) {
                 val current = store.get(fileName)?.takeIf { it.generation == transfer.generation } ?: return@withLock false
+                DownloadEvidence.event(current.item, "expired-source-refresh-start", mapOf("status" to error.statusCode.toLong()), subsystem = "download-recovery")
                 val refreshed = DownloadSourceRefresh.resolve(current.item)
+                DownloadEvidence.event(current.item, "expired-source-refresh-result", severity = if (refreshed == null) "WARN" else "INFO",
+                    code = if (refreshed == null) "unavailable" else "resolved", subsystem = "download-recovery")
                 currentCoroutineContext().ensureActive()
                 if (!isActive(transfer)) return@withLock false
                 if (refreshed != null) {
@@ -458,6 +497,9 @@ internal class AndroidDownloadScheduler(
                 return@withLock false
             }
             val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
+            DownloadEvidence.event(transfer.item, "retry-decision", mapOf("retry" to if (retry) 1L else 0L,
+                "retryCount" to transfer.retryCount.toLong(), "serverDelayMs" to ((error as? DownloadHttpException)?.retryAfterMs ?: 0L)),
+                if (retry) "INFO" else "WARN", error.javaClass.simpleName, "download-recovery")
             if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1,
                 retryNotBeforeEpochMs = System.currentTimeMillis() + ((error as? DownloadHttpException)?.retryAfterMs ?: 0L)) }
             else fail(transfer, error)
@@ -497,6 +539,7 @@ internal class AndroidDownloadScheduler(
     } == true
 
     fun fail(transfer: AndroidDownloadTransfer, error: Exception) {
+        DownloadEvidence.event(transfer.item, "terminal-failure", severity = "ERROR", code = error.javaClass.simpleName)
         updateActive(transfer) {
             it.copy(item = it.item.copy(status = DownloadStatus.Failed, transferMessage = null, errorMessage = error.message ?: "Download failed"))
         }

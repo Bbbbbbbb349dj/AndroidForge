@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.DownloadEvidence
+
 import android.util.AtomicFile
 import java.io.File
 import java.security.MessageDigest
@@ -61,6 +63,7 @@ internal class AndroidDownloadStore(
         database.beginTransaction()
         try { assigned.forEach(::writeRow); database.setTransactionSuccessful() } finally { database.endTransaction() }
         state.value = state.value + assigned.associateBy { it.item.fileName }
+        assigned.forEach { transfer -> DownloadEvidence.event(transfer.item, "queue-persisted", mapOf("status" to transfer.item.status.ordinal.toLong())) }
     }
 
     /** Upgrade queued history as well as formerly running jobs, without opening the Downloads screen. */
@@ -123,7 +126,9 @@ internal class AndroidDownloadStore(
     }
 
     fun remove(fileName: String) = synchronized(lock) {
+        val removed = get(fileName)
         database.delete("transfers", "filename=?", arrayOf(fileName))
+        removed?.let { DownloadEvidence.event(it.item, "queue-record-removed", mapOf("previousState" to it.item.status.ordinal.toLong())) }
         state.value = state.value - fileName
     }
 
@@ -143,7 +148,27 @@ internal class AndroidDownloadStore(
             if (elapsed >= 100) "WARN" else "DEBUG", mapOf("durationMs" to elapsed))
     }
     private fun save(transfer: AndroidDownloadTransfer) {
+        val previous = get(transfer.item.fileName)?.takeIf { it.item.id == transfer.item.id }
         writeRow(transfer)
+        val item = transfer.item
+        if (previous == null || previous.item.status != item.status) {
+            val before = previous?.item?.status
+            val inconsistent = before == DownloadStatus.Completed && item.status != DownloadStatus.Completed
+            DownloadEvidence.event(item, "state-transition", mapOf(
+                "previousState" to (before?.ordinal ?: -1).toLong(), "newState" to item.status.ordinal.toLong(),
+                "downloadedBytes" to item.downloadedBytes, "expectedBytes" to (item.totalBytes ?: -1L),
+                "retryCount" to transfer.retryCount.toLong(), "hasLocalFile" to if (item.localFileUri != null) 1L else 0L),
+                if (inconsistent) "WARN" else "INFO", if (inconsistent) "unexpected-completed-transition" else item.status.name)
+        }
+        if (previous != null && previous.retryCount != transfer.retryCount) {
+            DownloadEvidence.event(item, "retry-state", mapOf("retryCount" to transfer.retryCount.toLong(),
+                "notBeforeEpochMs" to transfer.retryNotBeforeEpochMs, "resumeBytes" to item.downloadedBytes), subsystem = "download-recovery")
+        }
+        if (item.downloadedBytes < 0 || item.totalBytes?.let { it > 0 && item.downloadedBytes > it } == true ||
+            previous?.item?.let { it.status == DownloadStatus.Downloading && item.status == DownloadStatus.Downloading && item.downloadedBytes < it.downloadedBytes } == true) {
+            DownloadEvidence.event(item, "progress-inconsistent", mapOf("downloadedBytes" to item.downloadedBytes,
+                "previousBytes" to (previous?.item?.downloadedBytes ?: -1), "expectedBytes" to (item.totalBytes ?: -1)), "WARN")
+        }
         state.value = state.value + (transfer.item.fileName to transfer)
     }
 
@@ -170,6 +195,10 @@ internal class AndroidDownloadStore(
                 put(transfer.item.fileName, transfer)
             }
         } }.also { values ->
+            values.values.filter { it.item.status in setOf(DownloadStatus.Queued, DownloadStatus.Downloading, DownloadStatus.Paused) }.take(512).forEach {
+                DownloadEvidence.event(it.item, "queue-recovered", mapOf("status" to it.item.status.ordinal.toLong(),
+                    "downloadedBytes" to it.item.downloadedBytes, "retryCount" to it.retryCount.toLong()), subsystem = "download-recovery")
+            }
             com.nuvio.app.core.diagnostics.Observability.event("database", "download-queue-load", metrics = mapOf(
                 "durationMs" to (System.nanoTime() - start) / 1_000_000, "count" to values.size.toLong(),
                 "dbBytes" to File(directory, "queue-v2.db").length()))
