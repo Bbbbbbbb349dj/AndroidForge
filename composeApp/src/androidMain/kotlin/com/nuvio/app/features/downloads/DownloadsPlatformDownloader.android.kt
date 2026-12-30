@@ -55,6 +55,8 @@ internal actual object DownloadsPlatformDownloader {
         return downloadScheduler ?: AndroidDownloadScheduler(context.applicationContext).also { downloadScheduler = it }
     }
 
+    internal fun activeWorkerCount(): Int = downloadScheduler?.activeWorkerCount() ?: 0
+
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =
         downloadScheduler?.store?.transfers?.value?.values?.toList().orEmpty()
 

@@ -33,7 +33,7 @@ internal actual object InternetSubtitlePlatform {
         val stream = SubtitleFileCache.openLocalSubtitle(url) ?: throw java.io.IOException("Subtitle file unavailable")
         stream.use { input ->
             val output = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)
-            while (true) { val n = input.read(buffer); if (n < 0) break; require(output.size() + n <= 8 * 1024 * 1024); output.write(buffer,0,n) }
+            while (true) { val n = input.read(buffer); if (n < 0) break; require(output.size() + n <= 2 * 1024 * 1024); output.write(buffer,0,n) }
             com.nuvio.app.features.autosync.SubtitleCharsetDetector.decode(output.toByteArray())
         }
     }

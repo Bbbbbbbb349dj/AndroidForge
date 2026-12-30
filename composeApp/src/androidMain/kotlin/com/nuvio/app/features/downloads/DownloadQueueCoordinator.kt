@@ -70,7 +70,7 @@ internal object DownloadQueueCoordinator {
 
     private suspend fun pump(scheduler: AndroidDownloadScheduler) = pumpMutex.withLock {
         val network = networkAllowed(scheduler.context)
-        val all = scheduler.store.transfers.value.values.toList()
+        var all = scheduler.store.transfers.value.values.toList()
         // Only retain scheduling debounce entries for current tasks.
         scheduled.keys.retainAll(all.asSequence().filter { it.item.status == DownloadStatus.Downloading || it.item.status == DownloadStatus.Queued }.map { it.item.fileName }.toSet())
         for (transfer in all.filter { it.item.status == DownloadStatus.Downloading }) {
@@ -79,14 +79,20 @@ internal object DownloadQueueCoordinator {
                 scheduled[transfer.item.fileName] = System.currentTimeMillis()
                 DownloadEvidence.event(transfer.item, "execution-owner-missing", mapOf("resumeBytes" to transfer.item.downloadedBytes),
                     "WARN", subsystem = "download-recovery")
-                scheduler.reschedule(transfer.item.fileName)
+                scheduler.deferExecution(transfer, "Recovering interrupted download")
             }
         }
         DownloadsSettingsRepository.ensureLoaded()
-        // Honour all three user-configured slot limits. Playback protection belongs to
-        // transport bandwidth/connection priority, not an undocumented episode-slot cap.
-        val policy = DownloadQueuePolicy.current().copy(isNetworkAllowed = network)
-        val selected = policy.itemsToStart(all.map { it.item })
+        // Re-read after recovery transitions; stale running rows must not occupy slots.
+        all = scheduler.store.transfers.value.values.toList()
+        val policy = DownloadQueuePolicy.current().let {
+            it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.activeLimit()),
+                isNetworkAllowed = network)
+        }
+        val currentTime = System.currentTimeMillis()
+        val selected = policy.itemsToStart(all.map { it.item }.filter {
+            it.status != DownloadStatus.Queued || currentTime - (scheduled[it.fileName] ?: 0L) >= 10_000L
+        })
         val now = System.currentTimeMillis()
         val running = all.count { it.item.status == DownloadStatus.Downloading }
         if (selected.isNotEmpty() || now - lastSummaryAt >= 15_000L) {
@@ -97,10 +103,12 @@ internal object DownloadQueueCoordinator {
                     "paused" to all.count { it.item.status == DownloadStatus.Paused }.toLong(),
                     "failed" to all.count { it.item.status == DownloadStatus.Failed }.toLong(),
                     "completed" to all.count { it.item.status == DownloadStatus.Completed }.toLong(),
+                    "heapPercent" to DownloadResourceBudget.heapPercent().toLong(),
                     "maxDownloads" to policy.maxDownloads.toLong(), "maxEpisodesPerShow" to policy.maxEpisodesPerShow.toLong(),
                     "maxShows" to policy.maxShows.toLong(), "networkAllowed" to if (network) 1L else 0L))
         }
         selected.forEach { item ->
+            if (scheduler.store.get(item.fileName)?.item?.status != DownloadStatus.Queued) return@forEach
             DownloadEvidence.event(item, "scheduler-selected")
             scheduled[item.fileName] = System.currentTimeMillis()
             scheduler.enqueue(item)

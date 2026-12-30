@@ -19,7 +19,7 @@ import kotlinx.coroutines.sync.withLock
 internal object CloudStreamTransfer {
     const val CHUNK_SIZE = 10L * 1024 * 1024
     private const val BUFFER_SIZE = 64 * 1024
-    private const val MAX_PENDING_BYTES = 50_000_000L
+    internal const val MAX_PENDING_BYTES = 2L * 1024 * 1024
 
     internal data class LazyStreamDownloadResponse(val bytes: ByteArray, val startByte: Long, val endByte: Long) {
         val size: Int get() = (endByte - startByte).toInt()
@@ -88,7 +88,7 @@ internal object CloudStreamTransfer {
      * preceding chunk has been written; only the contiguous prefix is exposed in the file.
      */
     suspend fun downloadThing(items: LazyStreamDownloadData, output: OutputStream, startByte: Long,
-        parallelConnections: Int = 3, onBytes: (Long) -> Unit = {}): Long = coroutineScope {
+        parallelConnections: Int = 3, onPendingPeak: (Long) -> Unit = {}, onBytes: (Long) -> Unit = {}): Long = coroutineScope {
         require(parallelConnections in 1..16)
         val currentMutex = Mutex()
         val current = (0 until items.size).iterator()
@@ -96,6 +96,7 @@ internal object CloudStreamTransfer {
         val pendingData = HashMap<Long, LazyStreamDownloadResponse>()
         var bytesWritten = startByte
         var pendingBytes = 0L
+        var peakPendingBytes = 0L
         val jobs = (0 until minOf(parallelConnections, items.size)).map {
             launch(Dispatchers.IO) {
                 val buffer = ByteArray(BUFFER_SIZE)
@@ -105,32 +106,40 @@ internal object CloudStreamTransfer {
                     items.resolveSafe(index, buffer = buffer) { response ->
                         // Upstream's progressive queue was unbounded. Keep its ordered algorithm,
                         // but backpressure ahead-of-head workers outside the writer mutex.
-                        while (fileMutex.withLock { response.startByte != bytesWritten && pendingBytes >= MAX_PENDING_BYTES }) {
+                        while (true) {
+                            val accepted = fileMutex.withLock {
+                                ensureActive()
+                                // Check and reserve under the same lock; a blocked head chunk may
+                                // always write directly and drain pending data without allocating.
+                                if (response.startByte != bytesWritten && pendingBytes + response.size > MAX_PENDING_BYTES) {
+                                    return@withLock false
+                                }
+                                if (response.startByte == bytesWritten) {
+                                    output.write(response.bytes, 0, response.size)
+                                    bytesWritten += response.size
+                                } else {
+                                    check(response.startByte > bytesWritten) { "Overlapping CloudStream chunk" }
+                                    pendingData[response.startByte] = response.copy(bytes = response.bytes.copyOf(response.size))
+                                    pendingBytes += response.size
+                                    peakPendingBytes = maxOf(peakPendingBytes, pendingBytes)
+                                }
+                                while (true) {
+                                    val pending = pendingData.remove(bytesWritten) ?: break
+                                    output.write(pending.bytes, 0, pending.size)
+                                    bytesWritten += pending.size
+                                    pendingBytes -= pending.size
+                                }
+                                onBytes(bytesWritten)
+                                true
+                            }
+                            if (accepted) break
                             delay(25)
-                        }
-                        fileMutex.withLock {
-                            ensureActive()
-                            if (response.startByte == bytesWritten) {
-                                output.write(response.bytes, 0, response.size)
-                                bytesWritten += response.size
-                            } else {
-                                check(response.startByte > bytesWritten) { "Overlapping CloudStream chunk" }
-                                pendingData[response.startByte] = response.copy(bytes = response.bytes.copyOf(response.size))
-                                pendingBytes += response.size
-                            }
-                            while (true) {
-                                val pending = pendingData.remove(bytesWritten) ?: break
-                                output.write(pending.bytes, 0, pending.size)
-                                bytesWritten += pending.size
-                                pendingBytes -= pending.size
-                            }
-                            onBytes(bytesWritten)
                         }
                     }
                 }
             }
         }
-        jobs.joinAll()
+        try { jobs.joinAll() } finally { onPendingPeak(peakPendingBytes) }
         if (pendingData.isNotEmpty() || items.totalLength?.let { bytesWritten != it } == true) {
             throw IOException("CloudStream download has missing bytes; partial data retained")
         }

@@ -37,7 +37,15 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     factory: CacheDataSource.Factory,
     cache: SimpleCache,
 ) {
-    val resources = mutableListOf<DataSpec>()
+    // Deduplicate while planning, rather than retaining both a large list and a copy.
+    val resources = LinkedHashMap<List<Any?>, DataSpec>()
+    fun addResource(resource: DataSpec) {
+        val identity = listOf(resource.uri, resource.position, resource.length, resource.key)
+        if (identity !in resources && resources.size >= 100_000) {
+            throw DownloadResumeException("Adaptive resource plan exceeds safety limit")
+        }
+        resources.putIfAbsent(identity, resource)
+    }
     fun spec(uri: Uri, position: Long = 0, length: Long = C.LENGTH_UNSET.toLong()) =
         DataSpec.Builder().setUri(uri).setPosition(position).setLength(length)
             .setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION).build()
@@ -72,8 +80,8 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                 if (rep.format.drmInitData != null) throw DownloadResumeException("DRM downloads are not supported")
                 val origin = rep.baseUrls.firstOrNull()?.url ?: throw IOException("Missing DASH base URL")
                 fun add(range: androidx.media3.exoplayer.dash.manifest.RangedUri) {
-                    resources += spec(range.resolveUri(origin), range.start, range.length).buildUpon()
-                        .setKey(DashUtil.resolveCacheKey(rep, range)).build()
+                    addResource(spec(range.resolveUri(origin), range.start, range.length).buildUpon()
+                        .setKey(DashUtil.resolveCacheKey(rep, range)).build())
                 }
                 rep.initializationUri?.let(::add)
                 rep.indexUri?.let(::add)
@@ -99,16 +107,16 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
             }
             if (media.segments.size > 100_000) throw DownloadResumeException("HLS playlist exceeds safety limit")
             fun add(segment: HlsMediaPlaylist.Segment) {
-                segment.fullSegmentEncryptionKeyUri?.let { resources += spec(UriUtil.resolveToUri(media.baseUri, it)) }
-                resources += spec(UriUtil.resolveToUri(media.baseUri, segment.url), segment.byteRangeOffset, segment.byteRangeLength)
+                segment.fullSegmentEncryptionKeyUri?.let { addResource(spec(UriUtil.resolveToUri(media.baseUri, it))) }
+                addResource(spec(UriUtil.resolveToUri(media.baseUri, segment.url), segment.byteRangeOffset, segment.byteRangeLength))
             }
             media.segments.forEach { segment -> segment.initializationSegment?.let(::add); add(segment) }
         }
     }
-    val unique = resources.distinctBy { Triple(it.uri, it.position, it.length) }
+    val unique = resources.values.toList().also { resources.clear() }
     val lastReport = AtomicLong()
     execution.onProgress(cache.cacheSpace, null)
-    CloudStreamTransfer.downloadSegments(unique.size, parallelConnections = 3) { index ->
+    CloudStreamTransfer.downloadSegments(unique.size, parallelConnections = 2) { index ->
         val resource = unique[index]
         val key = requireNotNull(factory.cacheKeyFactory).buildCacheKey(resource)
         val knownEnd = if (resource.length >= 0) resource.position + resource.length

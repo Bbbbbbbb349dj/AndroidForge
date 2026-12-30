@@ -110,8 +110,8 @@ internal object AddonHttpClientProvider {
 }
 
 private val addonDispatcher = Dispatcher().apply {
-    maxRequests = 128
-    maxRequestsPerHost = 8
+    maxRequests = 8
+    maxRequestsPerHost = 4
 }
 
 private fun buildAddonHttpClient(cache: Cache? = null): OkHttpClient =
@@ -192,11 +192,14 @@ private fun readResponseBodyLimited(body: ResponseBody?, maxBytes: Int): String 
 
 private fun readResponseBody(body: ResponseBody?): String {
     if (body == null) return ""
-    var bytes = body.bytes()
+    val maxBytes = 8 * 1024 * 1024
+    val read = body.byteStream().use { readAtMostBytes(it, maxBytes) }
+    if (read.truncated) throw IOException("Addon response exceeds 8 MiB limit")
+    var bytes = read.bytes
     if (bytes.size >= 2 && (bytes[0].toInt() and 0xFF) == 0x1F && (bytes[1].toInt() and 0xFF) == 0x8B) {
-        bytes = runCatching {
-            java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(bytes)).use { it.readBytes() }
-        }.getOrDefault(bytes)
+        val expanded = java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(bytes)).use { readAtMostBytes(it, maxBytes) }
+        if (expanded.truncated) throw IOException("Expanded addon response exceeds 8 MiB limit")
+        bytes = expanded.bytes
     }
     return runCatching {
         com.nuvio.app.features.autosync.SubtitleCharsetDetector.decode(bytes)
@@ -253,10 +256,10 @@ private suspend fun executeTextRequest(
                     }
                     val result = runCatching {
                         response.use { current ->
-                            val payload = readResponseBody(current.body)
                             if (!current.isSuccessful) {
                                 error(runBlocking { getString(Res.string.network_request_failed_http, current.code) })
                             }
+                            val payload = readResponseBody(current.body)
                             if (payload.isBlank()) {
                                 throw IllegalStateException(runBlocking { getString(Res.string.network_empty_response_body) })
                             }

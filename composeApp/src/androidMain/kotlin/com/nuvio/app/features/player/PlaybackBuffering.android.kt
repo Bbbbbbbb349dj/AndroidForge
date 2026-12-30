@@ -40,7 +40,8 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
     localFileSource: Boolean = false,
     memorySafeBufferEnabled: Boolean = false,
 ): androidx.media3.exoplayer.LoadControl {
-    val heapLimitBytes = PlaybackMemoryInfo.javaHeapBufferLimitMb() * MB
+    val heapLimitBytes = minOf(64L * MB, PlaybackMemoryInfo.javaHeapBufferLimitMb() * MB,
+        Runtime.getRuntime().maxMemory() / 8).coerceAtLeast(4L * MB)
     val builder = DefaultLoadControl.Builder()
     when {
         // Downloaded files are read from disk, so a long buffer only wastes memory: keep it small
@@ -75,12 +76,12 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
             val minMs = maxOf(playbackMinBufferSeconds * 1000, startMs, rebufferMs)
             val maxMs = maxOf(playbackMaxBufferSeconds * 1000, minMs)
             builder
-                .setBackBuffer(playbackBackBufferSeconds * 1000, true)
+                .setBackBuffer(minOf(playbackBackBufferSeconds, 5) * 1000, false)
                 .setBufferDurationsMs(minMs, maxMs, startMs, rebufferMs)
                 .setTargetBufferBytes(minOf(playbackTargetBufferMb * MB, heapLimitBytes).toInt())
         }
         exoNativeMemoryEnabled -> builder
-            .setBackBuffer(10_000, true)
+            .setBackBuffer(0, false)
             .setBufferDurationsMs(
                 20_000,
                 120_000,
@@ -89,7 +90,7 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
             )
             .setTargetBufferBytes(heapLimitBytes.toInt())
         else -> builder
-            .setBackBuffer(10_000, true)
+            .setBackBuffer(0, false)
             .setBufferDurationsMs(
                 15_000,
                 120_000,
@@ -99,8 +100,10 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
             .setTargetBufferBytes(minOf(128L * MB, heapLimitBytes).toInt())
             .setPrioritizeTimeOverSizeThresholds(false)
     }
+    builder.setPrioritizeTimeOverSizeThresholds(false)
     val configured = builder.build()
-    return if (customPlaybackBuffersEnabled || memorySafeBufferEnabled) configured else PlaybackAdaptiveLoadControl(configured, localFileSource)
+    return PlaybackAdaptiveLoadControl(configured, localFileSource,
+        adaptTime = !customPlaybackBuffersEnabled && !memorySafeBufferEnabled)
 }
 
 private fun PlayerSettingsUiState.nativeReadAheadBytes(): Long = when {

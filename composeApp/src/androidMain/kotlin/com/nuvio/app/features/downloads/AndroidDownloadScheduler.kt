@@ -43,7 +43,7 @@ internal class AndroidDownloadScheduler(
     val context: Context,
     private val transferClient: okhttp3.OkHttpClient = downloadHttpClient,
     private val prepareSubtitles: suspend (DownloadItem, String) -> Unit = { item, uri -> DownloadSubtitles.prepare(item, uri) },
-    private val sidecarGraceMs: Long = 10_000L,
+    private val sidecarGraceMs: Long = 30_000L,
     transferStore: AndroidDownloadStore? = null,
     private val backend: DownloadBackend = CloudStreamDownloadBackend(context),
     private val networkAllowed: () -> Boolean = { DownloadQueueCoordinator.networkAllowed(context) },
@@ -116,15 +116,38 @@ internal class AndroidDownloadScheduler(
         initial: AndroidDownloadTransfer,
         network: Network? = null,
         onProgress: (AndroidDownloadTransfer) -> Unit,
-    ) {
+    ) = withContext(Dispatchers.IO) {
+        if (!isActive(initial)) return@withContext
+        val owner = requireNotNull(currentCoroutineContext()[Job])
+        val admitted = synchronized(executions) {
+            if (executions.containsKey(initial.generation)) 0
+            else {
+                val policy = DownloadQueuePolicy.current().let {
+                    it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.activeLimit()),
+                        isNetworkAllowed = networkAllowed())
+                }
+                val active = store.transfers.value.values.filter { executions.containsKey(it.generation) }.map { it.item }
+                if (executions.size >= policy.maxDownloads || !policy.canStart(initial.item.showKey, active)) -1
+                else { executions[initial.generation] = owner; 1 }
+            }
+        }
+        if (admitted == 0) return@withContext
+        if (admitted < 0) {
+            deferExecution(initial, "Waiting for available download resources")
+            return@withContext
+        }
         DownloadEvidence.event(initial.item, "worker-start", mapOf("resumeBytes" to initial.item.downloadedBytes,
-            "retryCount" to initial.retryCount.toLong(), "networkBound" to if (network != null) 1L else 0L))
-        currentCoroutineContext()[kotlinx.coroutines.Job]?.let { executions[initial.generation] = it }
+            "retryCount" to initial.retryCount.toLong(), "networkBound" to if (network != null) 1L else 0L,
+            "activeWorkers" to executions.size.toLong(), "heapPercent" to DownloadResourceBudget.heapPercent().toLong()))
         try {
             runDownloadRetryLoop { _ ->
                 val current = store.get(initial.item.fileName)?.takeIf { it.generation == initial.generation }
                     ?: return@runDownloadRetryLoop false
                 if (!isActive(current)) return@runDownloadRetryLoop false
+                if (DownloadResourceBudget.activeLimit() == 0) {
+                    deferExecution(current, "Waiting for available memory")
+                    return@runDownloadRetryLoop false
+                }
                 if (!networkAllowed()) {
                     updateActive(current) { it.copy(item = it.item.copy(status = DownloadStatus.Queued, transferMessage = "Waiting for network")) }
                     return@runDownloadRetryLoop false
@@ -147,7 +170,7 @@ internal class AndroidDownloadScheduler(
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { fail(initial, error) }
         finally {
-            executions.remove(initial.generation, currentCoroutineContext()[kotlinx.coroutines.Job])
+            executions.remove(initial.generation, owner)
             if (store.get(initial.item.fileName)?.item?.status == DownloadStatus.Completed) {
                 withContext(NonCancellable + Dispatchers.IO) { CloudStreamDownloadBackend.cleanup(context, initial.item.fileName) }
             }
@@ -199,22 +222,15 @@ internal class AndroidDownloadScheduler(
         }
     }
 
-    fun reschedule(fileName: String) {
-        val transfer = store.get(fileName) ?: return
-        if (transfer.item.status != DownloadStatus.Downloading) return
-        val scheduled = if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not reschedule download $fileName", error)
-                false
-            }
-        } else false
-        if (!scheduled) {
-            try { enqueuePersistentWorker(transfer, existing = false) }
-            catch (error: Exception) { fail(transfer, error) }
-        }
+    /** Requeue without deleting partial files, resetting retry history, or replacing an active generation. */
+    internal fun deferExecution(transfer: AndroidDownloadTransfer, message: String) {
+        updateActive(transfer) { it.copy(item = it.item.copy(status = DownloadStatus.Queued, transferMessage = message)) }
+        DownloadEvidence.event(transfer.item, "worker-deferred", mapOf("activeWorkers" to executions.size.toLong(),
+            "heapPercent" to DownloadResourceBudget.heapPercent().toLong()), subsystem = "download-recovery")
+        DownloadQueueCoordinator.kick()
     }
+
+    internal fun activeWorkerCount(): Int = executions.size
 
     fun pause(fileName: String) {
         val transfer = store.get(fileName) ?: return
@@ -377,13 +393,20 @@ internal class AndroidDownloadScheduler(
                 DownloadEvidence.event(transfer.item, "transfer-returned", code = "saf")
                 currentCoroutineContext().ensureActive()
                 updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Finishing video · saving optional subtitles")) }?.let(onProgress)
-                awaitOptionalDownloadWork(sidecarGraceMs) { subtitles.join() }
-                subtitles.cancel()
+                if (!awaitOptionalDownloadWork(sidecarGraceMs) { subtitles.join() }) {
+                    DownloadEvidence.event(transfer.item, "subtitle-grace-expired", severity = "WARN", subsystem = "media-assets")
+                }
+                subtitles.cancel(); subtitles.join()
+                if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(context, android.net.Uri.parse(partialDocument), diagnosticItem = transfer.item)
+                val partialBytes = AndroidDownloadExport.sink(partialDocument).length()
+                val expectedBytes = store.get(fileName)?.item?.totalBytes
+                if (partialBytes <= 0L || (expectedBytes != null && partialBytes != expectedBytes)) {
+                    throw DownloadResumeException("Partial document size does not match the complete transfer; saved data retained")
+                }
                 val metadata = completedSkip(partialDocument.toString())
                 updateActive(transfer) { current ->
                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
-                    if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(context, android.net.Uri.parse(finalUri), diagnosticItem = current.item)
                     val bytes = AndroidDownloadExport.sink(finalUri).length()
                     if (bytes <= 0L || (current.item.totalBytes != null && bytes != current.item.totalBytes)) {
                         throw IOException("Final document size does not match the complete transfer")
@@ -423,17 +446,24 @@ internal class AndroidDownloadScheduler(
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
             updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Finishing video · saving optional subtitles")) }?.let(onProgress)
-            awaitOptionalDownloadWork(sidecarGraceMs) { subtitles.join() }
-            subtitles.cancel()
+            if (!awaitOptionalDownloadWork(sidecarGraceMs) { subtitles.join() }) {
+                    DownloadEvidence.event(transfer.item, "subtitle-grace-expired", severity = "WARN", subsystem = "media-assets")
+                }
+            subtitles.cancel(); subtitles.join()
+            val verifiedFile = if (destination.isFile) destination else partialFile
+            if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(verifiedFile, requireVideo = true, diagnosticItem = transfer.item)
+            val candidateBytes = verifiedFile.length()
+            val candidateExpected = store.get(fileName)?.item?.totalBytes
+            if (candidateBytes <= 0L || (candidateExpected != null && candidateBytes != candidateExpected)) {
+                throw DownloadResumeException("File size does not match complete transfer; saved data retained")
+            }
             if (!destination.isFile && !partialFile.renameTo(destination)) {
                 throw IOException("Could not finalize the downloaded file")
             }
-            if (backend is CloudStreamDownloadBackend) verifyOfflineContainer(destination, diagnosticItem = transfer.item)
             val bytes = destination.length()
             val expected = store.get(fileName)?.item?.totalBytes
             if (bytes <= 0L || (expected != null && bytes != expected)) {
-                destination.delete()
-                throw IOException("Final file size does not match the complete transfer; retry to download again")
+                throw DownloadResumeException("Final file size does not match the complete transfer; saved data retained")
             }
             DownloadEvidence.event(transfer.item, "file-finalized", mapOf("actualBytes" to bytes, "expectedBytes" to (expected ?: -1L)),
                 subsystem = "file-validation", code = "local")
@@ -505,8 +535,10 @@ internal class AndroidDownloadScheduler(
             else fail(transfer, error)
             retry
         } finally {
-            subtitles.cancel()
-            skipMetadata.cancel()
+            withContext(NonCancellable) {
+                subtitles.cancel(); skipMetadata.cancel()
+                subtitles.join(); skipMetadata.join()
+            }
             if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
         }
     }

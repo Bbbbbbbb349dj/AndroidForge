@@ -518,6 +518,8 @@ internal actual object Observability {
             "frames" to n, "jankyFrames" to jank.getAndSet(0), "frozenFrames" to frozen.getAndSet(0),
             "totalFrameNs" to totalFrameNs.getAndSet(0), "missedCallbacks" to missedFrameCallbacks.getAndSet(0),
             "mainHeartbeatAgeMs" to delay)
+        metrics["downloadActiveWorkers"] = com.nuvio.app.features.downloads.DownloadsPlatformDownloader.activeWorkerCount().toLong()
+        metrics["downloadAdmissionLimit"] = com.nuvio.app.features.downloads.DownloadResourceBudget.activeLimit().toLong()
         metrics["touchDispatchEvents"] = touchCount.getAndSet(0)
         metrics["touchDispatchTotalNs"] = touchDispatchNs.getAndSet(0)
         metrics["touchQueueDelayTotalMs"] = touchQueueDelayMs.getAndSet(0)

@@ -170,7 +170,7 @@ internal fun copySubtitleBounded(source: java.io.InputStream, output: java.io.Ou
         if (count < 0) break
         if (count == 0) continue
         total += count
-        if (total > 20L * 1024 * 1024) throw IOException("Subtitle exceeds 20 MiB limit")
+        if (total > 2L * 1024 * 1024) throw IOException("Subtitle exceeds 2 MiB limit")
         output.write(buffer, 0, count)
     }
 }

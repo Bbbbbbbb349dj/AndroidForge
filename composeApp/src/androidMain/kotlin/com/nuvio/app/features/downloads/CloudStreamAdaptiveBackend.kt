@@ -178,13 +178,15 @@ private suspend fun exportCachedMedia(context: Context, item: MediaItem, offline
 
 internal fun verifyOfflineContainer(file: File, requireVideo: Boolean = false, requireAudio: Boolean = false, diagnosticItem: DownloadItem? = null) =
     inspectOfflineContainer(requireVideo, requireAudio, diagnosticItem) { it.setDataSource(file.path) }
-internal fun verifyOfflineContainer(context: Context, uri: Uri, diagnosticItem: DownloadItem? = null) = inspectOfflineContainer(diagnosticItem = diagnosticItem) { it.setDataSource(context, uri, emptyMap()) }
+internal fun verifyOfflineContainer(context: Context, uri: Uri, diagnosticItem: DownloadItem? = null) = inspectOfflineContainer(requireVideo = true, diagnosticItem = diagnosticItem) { it.setDataSource(context, uri, emptyMap()) }
 private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio: Boolean = false, diagnosticItem: DownloadItem? = null, open: (MediaExtractor) -> Unit) {
     val extractor = MediaExtractor()
     try {
         open(extractor)
         if (extractor.trackCount == 0) throw IOException("Offline file contains no playable tracks")
-        val buffer = java.nio.ByteBuffer.allocate(16 * 1024 * 1024)
+        // Inspect the extractor's first sample size without allocating a 16 MiB Java buffer.
+        // This establishes demux readability, not codec decoding or full playback.
+        var sampleBuffer: java.nio.ByteBuffer? = null
         var readable = false
         var video = false
         var audio = false
@@ -205,7 +207,15 @@ private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio:
                 code = kind, subsystem = "media-assets") }
             if (mime.startsWith("video/") || mime.startsWith("audio/")) {
                 extractor.selectTrack(index)
-                if (extractor.readSampleData(buffer, 0) <= 0) throw IOException("Offline file has an empty audio/video track")
+                val sampleSize = if (android.os.Build.VERSION.SDK_INT >= 28) extractor.sampleSize else 16L * 1024 * 1024
+                if (sampleSize !in 1L..16L * 1024 * 1024) throw IOException("Offline first sample is empty or exceeds inspection limit")
+                val buffer = sampleBuffer?.takeIf { it.capacity() >= sampleSize } ?:
+                    java.nio.ByteBuffer.allocateDirect(sampleSize.toInt()).also { sampleBuffer = it }
+                buffer.clear()
+                val read = extractor.readSampleData(buffer, 0)
+                if (read <= 0 || (android.os.Build.VERSION.SDK_INT >= 28 && read != sampleSize.toInt())) {
+                    throw IOException("Offline file has an unreadable audio/video sample")
+                }
                 readable = true
                 if (mime.startsWith("video/")) video = true
                 if (mime.startsWith("audio/")) audio = true

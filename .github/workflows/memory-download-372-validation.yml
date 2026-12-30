@@ -1,0 +1,43 @@
+name: Nuvio 372 memory and download source validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/372-memory-download-reliability]
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: Compile and focused host tests (no APK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: memory-download-372-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'composeApp/build.gradle.kts') }}
+          restore-keys: |
+            native-cloudstream-372-${{ runner.os }}-
+            standalone-apk-${{ runner.os }}-
+      - name: Verify version and run focused regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 372
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.70
+          chmod +x gradlew
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 -Pnuvio.testSuite=downloadEngineV2 \
+            -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process :composeApp:testAndroidHostTest \
+            --tests 'com.nuvio.app.features.downloads.CloudStreamResourceBudgetTest' \
+            --tests 'com.nuvio.app.features.downloads.PersistentDownloadQueueTest' \
+            --tests 'com.nuvio.app.features.downloads.CloudStreamDownloadEngineTest' \
+            --no-daemon --no-configuration-cache --max-workers=2

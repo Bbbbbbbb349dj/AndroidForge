@@ -271,7 +271,9 @@ internal class CloudStreamDownloadBackend(
             }
             return r.sink.open(append = startAt > 0).use { output ->
                 try {
-                    CloudStreamTransfer.downloadThing(items, output, startAt, parallelConnections = if (parallel) 3 else 1) { written ->
+                    CloudStreamTransfer.downloadThing(items, output, startAt, parallelConnections = if (parallel) 2 else 1,
+                        onPendingPeak = { peak -> DownloadEvidence.event(r.item, "progressive-buffer-peak",
+                            mapOf("pendingBytes" to peak, "limitBytes" to CloudStreamTransfer.MAX_PENDING_BYTES)) }) { written ->
                         r.onProgress(written, expected)
                     }
                 } finally { output.fd.sync() }

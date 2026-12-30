@@ -10,6 +10,7 @@ import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -110,12 +111,15 @@ internal fun addonSubtitleRequests(
 
 }
 
+private val subtitleDiscoveryPermits = kotlinx.coroutines.sync.Semaphore(2)
+
 internal suspend fun loadAddonSubtitles(
     requests: List<SubtitleAddonRequest>,
     onLoaded: (SubtitleAddonRequest, List<AddonSubtitle>) -> Unit = { _, _ -> },
 ): List<AddonSubtitle> = supervisorScope {
-    requests.map { request ->
-        async {
+    requests.distinctBy { it.url }.chunked(2).flatMap { batch ->
+        batch.map { request ->
+        async { subtitleDiscoveryPermits.withPermit {
             val subtitles = try {
                 withTimeoutOrNull(10_000L) {
                     parseAddonSubtitles(fetchAddonResponseText(request.url), request)
@@ -127,13 +131,17 @@ internal suspend fun loadAddonSubtitles(
             currentCoroutineContext().ensureActive()
             onLoaded(request, subtitles)
             subtitles
-        }
-    }.awaitAll().flatten()
+        } }
+        }.awaitAll().flatten()
+    }
 }
 
 private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddonRequest): List<AddonSubtitle> {
+    require(response.length <= 2 * 1024 * 1024) { "Subtitle catalogue exceeds safety limit" }
     val subtitles = Json.parseToJsonElement(response).jsonObject["subtitles"]?.jsonArray.orEmpty()
-    return subtitles.mapIndexedNotNull { index, element ->
+    if (subtitles.size > 512) com.nuvio.app.core.diagnostics.Observability.event("media-assets", "subtitle-catalogue-limited",
+        "WARN", mapOf("reportedTracks" to subtitles.size.toLong(), "limit" to 512L))
+    return subtitles.take(512).mapIndexedNotNull { index, element ->
         val obj = element as? JsonObject ?: return@mapIndexedNotNull null
         val url = obj.stringValue("url") ?: return@mapIndexedNotNull null
         val language = listOf("lang", "language", "languageCode", "locale", "label")

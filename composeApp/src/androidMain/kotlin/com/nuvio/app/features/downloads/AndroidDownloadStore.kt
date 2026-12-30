@@ -87,7 +87,7 @@ internal class AndroidDownloadStore(
         val next = old.copy(
             item = old.item.copy(status = item.status, errorMessage = null, transferMessage = null,
                 updatedAtEpochMs = System.currentTimeMillis()),
-            generation = UUID.randomUUID().toString(), retryCount = 0, workManagerFallback = false,
+            generation = UUID.randomUUID().toString(), retryCount = 0, retryNotBeforeEpochMs = 0L, workManagerFallback = false,
         )
         save(next)
     }
@@ -106,6 +106,8 @@ internal class AndroidDownloadStore(
             jobId = previous?.jobId ?: ((state.value.values.maxOfOrNull { it.jobId } ?: 0) + 1),
             generation = UUID.randomUUID().toString(),
             validator = previous?.validator,
+            retryCount = previous?.retryCount ?: 0,
+            retryNotBeforeEpochMs = previous?.retryNotBeforeEpochMs ?: 0L,
             ownerProfileId = previous?.ownerProfileId ?: com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
             // Changing the default folder must not move/delete an in-progress transfer.
             exportTreeUri = if (previous != null) previous.exportTreeUri else exportTreeUri,
@@ -122,7 +124,7 @@ internal class AndroidDownloadStore(
         transform: (AndroidDownloadTransfer) -> AndroidDownloadTransfer,
     ): AndroidDownloadTransfer? = synchronized(lock) {
         val current = get(fileName)?.takeIf { it.generation == generation } ?: return@synchronized null
-        transform(current).also(::save)
+        transform(current).also { if (it != current) save(it) }
     }
 
     fun remove(fileName: String) = synchronized(lock) {

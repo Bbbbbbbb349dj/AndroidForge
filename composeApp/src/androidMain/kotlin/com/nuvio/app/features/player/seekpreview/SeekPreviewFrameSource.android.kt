@@ -241,6 +241,8 @@ private class ExoFrameGrabber(
             .setLoadControl(
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(GrabberMinBufferMs, GrabberMaxBufferMs, 0, 0)
+                    .setTargetBufferBytes(8 * 1024 * 1024)
+                    .setPrioritizeTimeOverSizeThresholds(false)
                     .build(),
             )
             .setSeekParameters(SeekParameters(SeekToleranceUs, SeekToleranceUs))

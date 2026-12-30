@@ -33,6 +33,11 @@ internal class ContextResponseCacheInterceptor : Interceptor {
             return chain.proceed(request)
         }
         if (request.cacheControl.noStore || request.cacheControl.noCache || pending.size >= 128) return chain.proceed(request)
+        val heapPressure = Runtime.getRuntime().let { (it.totalMemory() - it.freeMemory()) >= it.maxMemory() * 3 / 4 }
+        if (heapPressure) {
+            synchronized(cache) { cache.clear(); size = 0 }
+            // Keep single-flight while under pressure, but do not retain additional response bytes.
+        }
         val key = identity(request)
         synchronized(cache) {
             cache[key]?.let {
@@ -88,7 +93,7 @@ internal class ContextResponseCacheInterceptor : Interceptor {
             val age = result.header("Age")?.toLongOrNull()?.times(1000L) ?: 0L
             val lifetime = if (result.cacheControl.noCache) 0L else minOf(ttl, serverMax?.minus(age)?.coerceAtLeast(0) ?: ttl)
             val value = Cached(result.request.url, result.code, result.message, result.protocol, result.headers, bytes, mime, SystemClock.elapsedRealtime() + lifetime)
-            if (lifetime > 0) synchronized(cache) {
+            if (lifetime > 0 && !heapPressure) synchronized(cache) {
                 cache.put(key, value)?.let { size -= it.bytes.size }
                 size += bytes.size
                 while (size > MAX_TOTAL || cache.size > 128) {

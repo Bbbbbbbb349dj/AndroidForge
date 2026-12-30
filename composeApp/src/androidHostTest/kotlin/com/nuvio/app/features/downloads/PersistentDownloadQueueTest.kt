@@ -82,4 +82,24 @@ class PersistentDownloadQueueTest {
         assertEquals(DownloadStatus.Paused, paused.item.status)
         assertEquals("content://fixture/location", paused.exportTreeUri)
     }
+
+    @Test fun recoveredQueuedTransferPreservesRetryAndPartialIdentity() {
+        val dir = temporary.newFolder()
+        val queue = store(dir)
+        queue.importQueue(listOf(item(1)), 1, "content://fixture/location")
+        val running = queue.begin(item(1))
+        val recovered = assertNotNull(queue.update(running.item.fileName, running.generation) {
+            it.copy(item = it.item.copy(status = DownloadStatus.Queued, downloadedBytes = 12345),
+                retryCount = 2, retryNotBeforeEpochMs = 98765, validator = "fixture-validator",
+                partialDocumentUri = "content://fixture/partial")
+        })
+        val resumed = store(dir).begin(recovered.item)
+        assertEquals(12345L, resumed.item.downloadedBytes)
+        assertEquals(2, resumed.retryCount)
+        assertEquals(98765L, resumed.retryNotBeforeEpochMs)
+        assertEquals("fixture-validator", resumed.validator)
+        assertEquals("content://fixture/partial", resumed.partialDocumentUri)
+        assertTrue(resumed.generation != running.generation)
+    }
+
 }

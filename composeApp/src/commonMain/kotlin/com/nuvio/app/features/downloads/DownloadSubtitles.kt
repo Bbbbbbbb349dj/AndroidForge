@@ -3,27 +3,30 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.core.diagnostics.DownloadEvidence
 import com.nuvio.app.core.diagnostics.Observability
 
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.player.PlayerSubtitleCueParser
 import com.nuvio.app.features.player.loadAddonSubtitles
 import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 internal object DownloadSubtitles {
     private val json = Json { ignoreUnknownKeys = true }
+    private val preparationPermit = Semaphore(1)
+    private val manifestLocks = Array(32) { kotlinx.coroutines.sync.Mutex() }
+    private fun manifestLock(uri: String) = manifestLocks[(uri.hashCode() and Int.MAX_VALUE) % manifestLocks.size]
 
     suspend fun prepare(item: DownloadItem, localVideoUri: String): Unit = withContext(Dispatchers.Default) {
+        preparationPermit.withPermit { manifestLock(localVideoUri).withLock {
         val storage = DownloadSubtitleStorage(localVideoUri)
         val contentKey = item.videoId.takeIf { it.isNotBlank() } ?: item.fileName
         val manifest = readManifest(storage).takeIf { it.contentKey == null || it.contentKey == contentKey }
@@ -33,7 +36,7 @@ internal object DownloadSubtitles {
         // Revisit manifests sealed by the retired English-only policy without discarding saved tracks.
         if (manifest.complete && manifest.languagePolicyVersion >= 2 && manifest.downloadLanguage == languagePolicy && saved.size == manifest.tracks.size) {
             DownloadEvidence.event(item, "subtitle-manifest-reused", mapOf("saved" to saved.size.toLong()), subsystem = "media-assets")
-            return@withContext
+            return@withLock
         }
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
         val requests = (item.subtitleRequests + listOfNotNull(com.nuvio.app.features.player.builtInEnglishSubtitleRequest(item.contentType, item.videoId))).distinctBy { it.url }
@@ -61,48 +64,40 @@ internal object DownloadSubtitles {
             "addonRequests" to requests.size.toLong(), "addonTracks" to addonSubtitles.size.toLong(),
             "internetTracks" to internet.size.toLong(), "pending" to pending.size.toLong(), "alreadySaved" to saved.size.toLong()), subsystem = "media-assets")
         var failedCount = 0
-        for (batch in pending.chunked(4)) {
-            val fetched = coroutineScope {
-                batch.map { subtitle ->
-                    async {
-                        var body: String? = null
-                        val subtitleId = Observability.privateId("subtitle", subtitle.url)
-                        for (attempt in 0..1) {
-                            Observability.event("media-assets", "subtitle-fetch", "DEBUG", mapOf("attempt" to attempt.toLong()), correlation = subtitleId, parent = DownloadEvidence.task(item.id))
-                            body = try {
-                                withTimeoutOrNull(15_000L) {
-                                    com.nuvio.app.features.player.InternetSubtitlePlatform.readSubtitle(com.nuvio.app.features.player.prepareInternetSubtitle(subtitle.toOfflineAddon()))
-                                }?.takeIf { it.isNotBlank() && PlayerSubtitleCueParser.parse(it, subtitle.url).isNotEmpty() }
-                            } catch (error: Exception) {
-                                if (error is CancellationException) throw error
-                                null
-                            }
-                            if (body != null) break
-                            Observability.event("media-assets", "subtitle-fetch-or-parse-failed", "WARN", mapOf("attempt" to attempt.toLong()), correlation = subtitleId, parent = DownloadEvidence.task(item.id))
-                        }
-                        subtitle to body
-                    }
-                }.awaitAll()
+        for (subtitle in pending) {
+            currentCoroutineContext().ensureActive()
+            val subtitleId = Observability.privateId("subtitle", subtitle.url)
+            Observability.event("media-assets", "subtitle-fetch", "DEBUG", mapOf("attempt" to 0L),
+                correlation = subtitleId, parent = DownloadEvidence.task(item.id))
+            val body = try {
+                withTimeoutOrNull(15_000L) {
+                    com.nuvio.app.features.player.InternetSubtitlePlatform.readSubtitle(
+                        com.nuvio.app.features.player.prepareInternetSubtitle(subtitle.toOfflineAddon()))
+                }?.takeIf { it.isNotBlank() && it.length <= 2 * 1024 * 1024 &&
+                    it.count { char -> char == '\n' } <= 100_000 &&
+                    PlayerSubtitleCueParser.parse(it, subtitle.url).isNotEmpty() }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                null
             }
-            for ((subtitle, body) in fetched) {
-                currentCoroutineContext().ensureActive()
-                if (body == null) {
-                    failedCount++
-                    continue
-                }
-                val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
-                val fileName = "${nextFileIndex++}.$extension"
-                try {
-                    storage.write(fileName, body)
-                    saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs)
-                    storage.write("manifest.json", json.encodeToString(SubtitleManifest(tracks = saved.toList())))
-                    DownloadEvidence.event(item, "subtitle-stored", mapOf("characters" to body.length.toLong(), "saved" to saved.size.toLong()),
-                        code = when (extension.lowercase()) { "srt", "vtt", "ass", "ssa", "ttml" -> extension.lowercase(); else -> "other" }, subsystem = "media-assets")
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    failedCount++
-                    DownloadEvidence.event(item, "subtitle-write-failed", severity = "WARN", code = error::class.simpleName, subsystem = "media-assets")
-                }
+            if (body == null) {
+                failedCount++
+                Observability.event("media-assets", "subtitle-fetch-or-parse-failed", "WARN", mapOf("attempt" to 0L),
+                    correlation = subtitleId, parent = DownloadEvidence.task(item.id))
+                continue
+            }
+            val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
+            val fileName = "${nextFileIndex++}.$extension"
+            try {
+                storage.write(fileName, body)
+                saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs)
+                storage.write("manifest.json", json.encodeToString(SubtitleManifest(languagePolicyVersion = 2, downloadLanguage = languagePolicy, contentKey = contentKey, tracks = saved.toList())))
+                DownloadEvidence.event(item, "subtitle-stored", mapOf("characters" to body.length.toLong(), "saved" to saved.size.toLong()),
+                    code = when (extension.lowercase()) { "srt", "vtt", "ass", "ssa", "ttml" -> extension.lowercase(); else -> "other" }, subsystem = "media-assets")
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                failedCount++
+                DownloadEvidence.event(item, "subtitle-write-failed", severity = "WARN", code = error::class.simpleName, subsystem = "media-assets")
             }
         }
         currentCoroutineContext().ensureActive()
@@ -130,13 +125,13 @@ internal object DownloadSubtitles {
             if (failedCount > 0 || written.isFailure) "WARN" else "INFO",
             if (pending.isEmpty() && saved.isEmpty()) "no-available-track-observed" else "attempted", "media-assets")
         Unit
+        } }
     }
-
-    private val selectedTrackMutex = kotlinx.coroutines.sync.Mutex()
 
     /** Save the user-selected track once; later playback reads it with no network. */
     suspend fun cacheSelected(localVideoUri: String, subtitle: com.nuvio.app.features.player.AddonSubtitle): String =
         withContext(Dispatchers.IO) {
+            val selectedTrackMutex = manifestLock(localVideoUri)
             selectedTrackMutex.lock()
             try {
                 val storage = DownloadSubtitleStorage(localVideoUri)

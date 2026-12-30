@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 
@@ -33,8 +34,10 @@ class DownloadsTransferJobService : JobService() {
         DownloadsLiveStatusPlatform.initialize(this)
         setNotification(params, DownloadsLiveStatusPlatform.notificationId(transfer.item.id),
             DownloadsLiveStatusPlatform.buildNotification(this, transfer.item), JOB_END_NOTIFICATION_POLICY_REMOVE)
+        val previous = runs[generation]
         val run = scope.launch(start = CoroutineStart.LAZY) {
             try {
+                previous?.cancelAndJoin()
                 scheduler.executeUntilSettled(transfer, params.network) { updated ->
                     updated.item.totalBytes?.let { updateEstimatedNetworkBytes(params, it, 0L) }
                     updateTransferredNetworkBytes(params, updated.item.downloadedBytes, 0L)
@@ -46,7 +49,7 @@ class DownloadsTransferJobService : JobService() {
                 if (runs[generation] === currentCoroutineContext()[Job]) runs.remove(generation)
             }
         }
-        runs.put(generation, run)?.cancel()
+        runs[generation] = run
         run.start()
         return true
     }
