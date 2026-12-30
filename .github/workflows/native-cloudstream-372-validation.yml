@@ -1,0 +1,61 @@
+name: Nuvio 372 native CloudStream source validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/nuvio-372-native-cloudstream]
+    paths:
+      - 'composeApp/**'
+      - 'gradle/**'
+      - '.github/workflows/native-cloudstream-372-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: native-cloudstream-372-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source-validation:
+    name: Compile and test native CloudStream host (no APK)
+    if: github.ref == 'refs/heads/feature/nuvio-372-native-cloudstream'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: native-cloudstream-372-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'composeApp/build.gradle.kts') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+      - name: Verify 372 and configure bounded compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 372
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.70
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+      - name: Compile Android Full
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.testSuite=nativeCloudStream \
+            -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            :composeApp:compileAndroidMain --no-daemon --no-configuration-cache --max-workers=2
+      - name: Run focused native host regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.testSuite=nativeCloudStream \
+            -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            :composeApp:testAndroidHostTest --no-daemon --no-configuration-cache --max-workers=2
