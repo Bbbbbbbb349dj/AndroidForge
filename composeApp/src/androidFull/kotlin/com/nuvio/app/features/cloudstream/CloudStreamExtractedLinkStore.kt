@@ -4,44 +4,61 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.USER_AGENT
 import com.nuvio.app.features.player.ProviderPlaybackTransport
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.cloudStreamAddonId
 
-/** Preserve engine-only metadata (DRM, playlist slices, per-audio headers and interceptor source)
- * across the shared StreamItem adapter. Bounded and short lived: this is not a URL refresh cache.
- * Metadata stays scoped to source credentials; discovery does not select a separate player.
- */
+/** Bounded process-local native link metadata. Never retained across a profile
+ * switch, persisted, or looked up by an ambiguous URL alone. */
 internal object CloudStreamExtractedLinkStore {
-    private data class Entry(val link: ExtractorLink, val at: Long)
-    private data class Key(val url: String, val headers: Map<String, String>)
-    private fun key(url: String, headers: Map<String, String>) = Key(url,
-        com.nuvio.app.features.player.sanitizePlaybackHeaders(headers).mapKeys { it.key.lowercase() })
-    private val entries = LinkedHashMap<Key, Entry>()
-    @Synchronized fun put(link: ExtractorLink, owner: String, provider: MainAPI) {
+    internal data class Entry(
+        val link: ExtractorLink, val owner: String, val profile: Int,
+        val apiName: String, val route: String, val at: Long,
+    )
+    private val entries = LinkedHashMap<Long, Entry>()
+    private var sequence = 0L
+    private const val TTL_MS = 30 * 60_000L
+    private const val MAX_ENTRIES = 128
+
+    @Synchronized
+    fun put(link: ExtractorLink, owner: String, provider: MainAPI, routeApiName: String, route: String, profile: Int): Long? {
+        if (profile != ProfileRepository.activeProfileId) return null
         val now = android.os.SystemClock.elapsedRealtime()
-        entries.entries.removeAll { now - it.value.at > 30 * 60_000L }
+        entries.entries.removeAll { now - it.value.at > TTL_MS || it.value.profile != profile }
         val parsed = parseCloudStreamPlaybackUrl(link.url)
         val supplied = cloudStreamRequestHeaders(parsed.headers, link.headers, link.referer)
         val headers = if (supplied.keys.none { it.equals("User-Agent", true) }) supplied + ("User-Agent" to USER_AGENT) else supplied
-        val identity = key(parsed.url, headers)
-        // Only mark APIs which actually override the hook: ordinary links keep their configured engine.
-        val overridesTransport = requiresProviderTransport(provider)
-        if (overridesTransport) ProviderPlaybackTransport.register(parsed.url, headers, owner) {
-            provider.getVideoInterceptor(link)
+        if (requiresProviderTransport(provider)) {
+            ProviderPlaybackTransport.register(parsed.url, headers, owner, profile) {
+                provider.getVideoInterceptor(link)
+            }
         }
-        entries.remove(identity)
-        entries[identity] = Entry(link, now)
-        while (entries.size > 128) entries.remove(entries.keys.first())
+        val handle = ++sequence
+        entries[handle] = Entry(link, owner, profile, routeApiName, route, now)
+        while (entries.size > MAX_ENTRIES) entries.remove(entries.keys.first())
+        return handle
     }
+
     fun requiresProviderTransport(provider: MainAPI): Boolean = runCatching {
         provider.javaClass.getMethod("getVideoInterceptor", ExtractorLink::class.java).declaringClass != MainAPI::class.java
     }.getOrDefault(false)
 
-    @Synchronized fun get(url: String, headers: Map<String, String>): ExtractorLink? {
-        val identity = key(url, headers)
-        val entry = entries[identity] ?: return null
-        if (android.os.SystemClock.elapsedRealtime() - entry.at > 30 * 60_000L) {
-            entries.remove(identity)
+    @Synchronized
+    fun get(stream: StreamItem): Entry? {
+        val handle = stream.nativeActionHandle ?: return null
+        val entry = entries[handle] ?: return null
+        if (entry.profile != ProfileRepository.activeProfileId ||
+            android.os.SystemClock.elapsedRealtime() - entry.at > TTL_MS) {
+            entries.remove(handle)
             return null
         }
-        return entry.link
+        if (stream.addonId != cloudStreamAddonId(entry.owner) ||
+            stream.playableDirectUrl != parseCloudStreamPlaybackUrl(entry.link.url).url) return null
+        return entry
     }
+
+    @Synchronized fun clearOwner(owner: String) {
+        entries.entries.removeAll { it.value.owner == owner }
+    }
+    @Synchronized fun clear() { entries.clear() }
 }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -86,6 +88,11 @@ import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.cloudstream.CloudStreamNativeActions
+import com.nuvio.app.features.cloudstream.NativeCloudStreamAction
+import com.nuvio.app.features.cloudstream.NativeCloudStreamActionContext
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -398,8 +405,31 @@ fun StreamsScreen(
         }
 
 
+        val nativeActionContext = streamActionsTarget?.let { target ->
+            NativeCloudStreamActionContext(
+                session = WatchProgressPlaybackSession(
+                    profileId = ProfileRepository.activeProfileId, contentType = type,
+                    parentMetaId = parentMetaId, parentMetaType = parentMetaType, videoId = videoId,
+                    title = title, logo = logo, poster = poster, background = background,
+                    seasonNumber = seasonNumber, episodeNumber = episodeNumber, episodeTitle = episodeTitle,
+                    episodeThumbnail = episodeThumbnail, providerName = target.addonName,
+                    providerAddonId = target.addonId, lastStreamTitle = target.title,
+                    lastStreamSubtitle = target.description,
+                ),
+                positionMs = effectiveResumePositionMs ?: 0L,
+                durationMs = episodeProgress?.durationMs ?: 0L,
+            )
+        }
         StreamActionsSheet(
             stream = streamActionsTarget,
+            nativeActionContext = nativeActionContext,
+            onNativeAction = { action, stream, context ->
+                downloadScope.launch {
+                    CloudStreamNativeActions.execute(action.id, stream, context).onFailure {
+                        NuvioToastController.show(it.message ?: "CloudStream action failed")
+                    }
+                }
+            },
             externalPlayerEnabled = playerSettings.externalPlayerEnabled,
             onDismiss = { streamActionsTarget = null },
             onCopyLink = { stream ->
@@ -1270,6 +1300,8 @@ private fun StreamSourceHeader(
 @Composable
 private fun StreamActionsSheet(
     stream: StreamItem?,
+    nativeActionContext: NativeCloudStreamActionContext?,
+    onNativeAction: (NativeCloudStreamAction, StreamItem, NativeCloudStreamActionContext) -> Unit,
     externalPlayerEnabled: Boolean,
     onDismiss: () -> Unit,
     onCopyLink: (StreamItem) -> Unit,
@@ -1277,6 +1309,14 @@ private fun StreamActionsSheet(
     onOpen: (StreamItem, openExternally: Boolean) -> Unit,
 ) {
     if (stream == null) return
+    var nativeActions by remember(stream.nativeActionHandle, nativeActionContext) {
+        mutableStateOf<List<NativeCloudStreamAction>>(emptyList())
+    }
+    LaunchedEffect(stream.nativeActionHandle, nativeActionContext) {
+        nativeActions = if (stream.nativeActionHandle != null && nativeActionContext != null) {
+            CloudStreamNativeActions.available(stream, nativeActionContext)
+        } else emptyList()
+    }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
@@ -1292,6 +1332,7 @@ private fun StreamActionsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = nuvioSafeBottomPadding(16.dp)),
         ) {
             Column(
@@ -1367,6 +1408,21 @@ private fun StreamActionsSheet(
                     }
                 },
             )
+            if (nativeActionContext != null && nativeActions.isNotEmpty()) {
+                NuvioBottomSheetDivider()
+                nativeActions.forEach { action ->
+                    NuvioBottomSheetActionRow(
+                        icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                        title = action.name,
+                        onClick = {
+                            onNativeAction(action, stream, nativeActionContext)
+                            coroutineScope.launch {
+                                dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                            }
+                        },
+                    )
+                }
+            }
             if (!stream.isLocalDownload) {
                 NuvioBottomSheetActionRow(
                     icon = Icons.Rounded.Download,

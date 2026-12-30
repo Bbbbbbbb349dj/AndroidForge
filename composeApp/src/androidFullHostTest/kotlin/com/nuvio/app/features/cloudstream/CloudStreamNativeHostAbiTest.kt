@@ -2,6 +2,7 @@ package com.nuvio.app.features.cloudstream
 
 import android.content.Context
 import com.lagradost.cloudstream3.actions.VideoClickAction
+import com.lagradost.cloudstream3.actions.OpenInAppAction
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.RepositoryManager
@@ -12,6 +13,8 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 /** Contract checks for methods invoked directly by compiled upstream plugins. */
 class CloudStreamNativeHostAbiTest {
@@ -53,5 +56,22 @@ class CloudStreamNativeHostAbiTest {
         event(true)
         assertEquals(1, observed)
         assertEquals(0, event.size)
+    }
+
+    @Test fun externalActionAbiMatchesPinnedHost() {
+        val clazz = OpenInAppAction::class.java
+        assertNotNull(clazz.getConstructor(UiText::class.java, String::class.java, String::class.java, String::class.java))
+        assertNotNull(clazz.getMethod("onResult", android.app.Activity::class.java, android.content.Intent::class.java))
+        val facade = Class.forName("com.lagradost.cloudstream3.actions.OpenInAppActionKt")
+        assertNotNull(facade.getMethod("updateDurationAndPosition", Long::class.javaPrimitiveType!!, Long::class.javaPrimitiveType!!))
+    }
+
+    @Test fun linkageDiagnosticsRetainHostClassButNotCredentials() {
+        val failure = CloudStreamHostLinkage.classify(
+            IllegalStateException("wrapper", NoClassDefFoundError("Lcom/lagradost/cloudstream3/ui/player/GeneratorPlayer; https://example.com/?token=secret"))
+        )
+        assertEquals("com.lagradost.cloudstream3.ui.player.GeneratorPlayer", failure?.hostClass)
+        assertFalse(failure!!.reason.contains("secret"))
+        assertNull(CloudStreamHostLinkage.classify(IllegalStateException("https://example.org/?token=secret")))
     }
 }

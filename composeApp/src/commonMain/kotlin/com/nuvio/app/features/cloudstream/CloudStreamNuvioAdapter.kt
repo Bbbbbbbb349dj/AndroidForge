@@ -166,6 +166,7 @@ private fun CloudStreamPlaybackSource.mapStreamItem(
         addonName = providerName,
         addonId = addonId,
         needsProviderTransport = needsProviderTransport,
+        nativeActionHandle = nativeActionHandle,
         streamType = when {
             isHls -> "hls"
             isDash -> "dash"

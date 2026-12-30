@@ -27,6 +27,17 @@ object DataStoreHelper {
 }
 
 object AppContextUtils {
+    /** Query only the explicitly selected application's package, respecting Android visibility rules. */
+    fun Context.isAppInstalled(uri: String): Boolean = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(uri, 0)
+        true
+    } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
     fun Context.openBrowser(url: String, fallbackWebView: Boolean = false, fragment: Fragment? = null) {
         val trimmed = url.trim()
         if (trimmed.isEmpty()) return

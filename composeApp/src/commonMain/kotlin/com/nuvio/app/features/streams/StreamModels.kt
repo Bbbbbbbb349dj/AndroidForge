@@ -55,6 +55,7 @@ data class StreamItem(
     val usenetSeason: Int? = null,
     val usenetEpisode: Int? = null,
     val needsProviderTransport: Boolean = false,
+    val nativeActionHandle: Long? = null,
 ) {
     internal val audioFilterTags by lazy(LazyThreadSafetyMode.PUBLICATION) {
         audioTags(clientResolve?.stream?.raw?.parsed?.languages.orEmpty(),

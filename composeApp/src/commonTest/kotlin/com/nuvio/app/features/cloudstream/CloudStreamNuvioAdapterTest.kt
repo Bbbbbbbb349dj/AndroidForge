@@ -62,11 +62,13 @@ class CloudStreamNuvioAdapterTest {
                 ),
             ),
             isHls = true,
+            nativeActionHandle = 42L,
         ).toStreamItem(
             providerId = "https://example.com/repo.json#Provider",
             providerName = "Provider",
         )
 
+        assertEquals(42L, stream.nativeActionHandle)
         assertEquals("hls", stream.streamType)
         assertEquals("https://video.example/master.m3u8", stream.url)
         assertEquals("Provider CDN · 1080p", stream.name)

@@ -27,7 +27,7 @@ object VideoClickActionHolder {
     val allVideoClickActions = atomicListOf<VideoClickAction>()
     private const val ACTION_ID_OFFSET = 1000
 
-    private fun snapshot(): List<VideoClickAction> = allVideoClickActions.withLock {
+    internal fun snapshot(): List<VideoClickAction> = allVideoClickActions.withLock {
         allVideoClickActions.toList()
     }
 
@@ -63,9 +63,16 @@ abstract class VideoClickAction {
     @Throws(Throwable::class)
     suspend fun launchResult(intent: Intent?, options: ActivityOptionsCompat? = null) {
         if (intent == null) return
-        // Upstream delivers watched-position results through GeneratorPlayer.
-        // Do not silently discard them or claim the action completed.
-        throw UnsupportedOperationException("CloudStream external player result callbacks are not integrated in Nuvio")
+        val invocation = kotlinx.coroutines.currentCoroutineContext()[com.nuvio.app.features.cloudstream.NativeActionInvocation]
+            ?: error("Native action has no active Nuvio playback session")
+        withContext(Dispatchers.Main.immediate) {
+            val activity = CommonActivity.activity as? com.nuvio.app.MainActivity
+                ?: error("No foreground Activity for native extension result")
+            check(!activity.isDestroyed && !activity.isFinishing)
+            activity.launchNativeExtensionResult(intent, options) { code, data ->
+                invocation.onActivityResult(this@VideoClickAction, code, data)
+            }
+        }
     }
 
     @Throws(Throwable::class)

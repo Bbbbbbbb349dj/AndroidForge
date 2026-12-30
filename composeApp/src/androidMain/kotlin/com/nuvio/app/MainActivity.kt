@@ -112,6 +112,22 @@ open class MainActivity : AppCompatActivity() {
     var nativeExtensionUiClassLoader: ClassLoader? = null
     override fun getClassLoader(): ClassLoader = nativeExtensionUiClassLoader ?: super.getClassLoader()
 
+    private val nativeExtensionResultLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        com.nuvio.app.features.player.NativeExtensionResultBridge.deliver(result.resultCode, result.data)
+    }
+
+    internal fun launchNativeExtensionResult(
+        intent: Intent,
+        options: androidx.core.app.ActivityOptionsCompat?,
+        callback: (Int, Intent?) -> Unit,
+    ) {
+        com.nuvio.app.features.player.NativeExtensionResultBridge.launch(
+            nativeExtensionResultLauncher, intent, options, callback,
+        )
+    }
+
     private val startupScope = MainScope()
     protected var contentReady = false
 
@@ -285,6 +301,7 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (!isChangingConfigurations) com.nuvio.app.features.player.NativeExtensionResultBridge.clear()
         nativeExtensionUiClassLoader = null
         startupScope.cancel()
         AppSystemUiController.unbind(this)

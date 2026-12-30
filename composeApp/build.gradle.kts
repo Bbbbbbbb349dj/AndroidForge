@@ -698,6 +698,15 @@ kotlin {
                 )
             }
         }
+        // Native extension host compatibility only; no release assembly or device requirement.
+        if (providers.gradleProperty("nuvio.testSuite").orNull == "nativeCloudStream") {
+            named("commonTest") {
+                kotlin.include("**/CloudStreamNuvioAdapterTest.kt", "**/CloudStreamMatchTest.kt",
+                    "**/CloudStreamMemorySafetyTest.kt", "**/CloudStreamPackageInspectorTest.kt",
+                    "**/CloudStreamRepositoryParserTest.kt")
+            }
+            named("androidHostTest") { kotlin.include("**/CloudStreamNativeHostAbiTest.kt") }
+        }
         // Narrow gate for the user-reported ignored-Range playback regression, not a historical suite.
         if (providers.gradleProperty("nuvio.testSuite").orNull == "rangeCompatibility") {
             named("commonTest") { kotlin.include("**/MediaResponseValidationTest.kt") }

@@ -3,24 +3,26 @@ package com.nuvio.app.features.player
 import android.os.SystemClock
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
+import com.nuvio.app.features.profiles.ProfileRepository
 
 /** Optional extension-provided interceptor, scoped to a single extracted media identity. */
 internal object ProviderPlaybackTransport {
-    private data class Key(val url: String, val headers: Map<String, String>)
+    private data class Key(val profile: Int, val url: String, val headers: Map<String, String>)
     private data class Entry(val owner: String, val created: Long, val interceptor: Interceptor?)
     private val entries = LinkedHashMap<Key, Entry>()
     private const val MAX_ENTRIES = 128
     private const val TTL_MS = 30 * 60_000L
 
-    private fun key(url: String, headers: Map<String, String>) =
-        Key(url, sanitizePlaybackHeaders(headers).mapKeys { it.key.lowercase() })
+    private fun key(url: String, headers: Map<String, String>, profile: Int) =
+        Key(profile, url, sanitizePlaybackHeaders(headers).mapKeys { it.key.lowercase() })
 
     @Synchronized
-    fun register(url: String, headers: Map<String, String>, owner: String, factory: () -> Interceptor?) {
+    fun register(url: String, headers: Map<String, String>, owner: String, profile: Int, factory: () -> Interceptor?) {
+        if (profile != ProfileRepository.activeProfileId) return
         val origin = url.toHttpUrlOrNull() ?: return
         val now = SystemClock.elapsedRealtime()
-        entries.entries.removeAll { now - it.value.created > TTL_MS }
-        val identity = key(url, headers)
+        entries.entries.removeAll { now - it.value.created > TTL_MS || it.key.profile != profile }
+        val identity = key(url, headers, profile)
         val previous = entries.remove(identity)
         if (previous != null && previous.owner != owner) {
             // Two providers returned indistinguishable links: do not apply either one's private transport.
@@ -30,7 +32,7 @@ internal object ProviderPlaybackTransport {
             entries[identity] = Entry(owner, now, Interceptor { chain ->
                 val target = chain.request().url
                 // Never use this provider's interceptor for unrelated origins or loopback/local files.
-                if (target.scheme == origin.scheme && target.host == origin.host && target.port == origin.port) {
+                if (ProfileRepository.activeProfileId == profile && target.scheme == origin.scheme && target.host == origin.host && target.port == origin.port) {
                     try {
                         interceptor?.intercept(chain) ?: chain.proceed(chain.request())
                     } catch (error: LinkageError) {
@@ -46,7 +48,7 @@ internal object ProviderPlaybackTransport {
 
     @Synchronized
     fun find(url: String, headers: Map<String, String>): Interceptor? {
-        val identity = key(url, headers)
+        val identity = key(url, headers, ProfileRepository.activeProfileId)
         val entry = entries[identity] ?: return null
         if (SystemClock.elapsedRealtime() - entry.created > TTL_MS) {
             entries.remove(identity)

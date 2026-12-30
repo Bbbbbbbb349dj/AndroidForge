@@ -65,3 +65,36 @@ episode data, callback cancellation, and repeated install/disable/enable/unload.
 Test authorized sources on Android 16 with task-specific diagnostics, including
 matching an externally-originated catalogue item to the same native provider
 episode route, and build a signed APK for device validation only after approval.
+
+## Follow-up: native source actions and playback integration (372)
+
+The integration branch incorporates the later 372 stability fixes from
+`bca6bf43aedfa9f31926959013638186cf550442`. No version or application ID
+change was made.
+
+- Original native extractor results now receive a short-lived bounded handle
+  carried through the Nuvio stream adapter. Native action dispatch resolves the
+  precise selected link, opaque episode route and originating API, not a
+  reconstructed URL or the most recently opened episode.
+- The existing source long-press sheet discovers registered compatible native
+  actions. It invokes only the explicitly selected mirror, preserves the
+  associated subtitle headers, and revalidates the action and source before
+  execution. Unsupported platforms do not expose the actions.
+- Added the native `OpenInAppAction` entry points. Result-producing actions use
+  an Activity result launcher; valid position/duration reports flow through
+  Nuvio's existing watch-progress repository. Missing, invalid or stale results
+  do not create progress, and disabled/unloaded extensions cannot report it.
+  Results are not restored after process death. Custom result callbacks may
+  synchronously report their own position instead of the generic parser.
+- Original links and interceptor registrations are scoped to the current
+  profile and removed on unload. A provider interceptor cannot run for an
+  unrelated profile/origin. Native ABI failures are classified by stage with
+  bounded host-class symbols rather than persisting credential-bearing messages.
+- Added focused ABI and adapter regression cases and a nativeCloudStream test
+  suite. Full Android compilation and device testing are still required.
+
+Limits: the existing action menu is intentionally **single selected mirror**;
+multi-source temporary playlist generation and native GeneratorPlayer Fragment
+hooks are not implemented. Sync-account service expansion was deferred at the
+user's request. Existing Nuvio tracking services, player engines, downloads,
+and user data are not replaced. No APK has been published.

@@ -146,8 +146,10 @@ internal actual object CloudStreamPlatformRuntime {
                             throw cancel
                         } catch (failure: Throwable) {
                             if (failure is VirtualMachineError || failure is ThreadDeath) throw failure
+                            CloudStreamHostLinkage.report("load", failure)
                             recentLoadFailures[pluginId] = LoadFailure(plugin.installedVersion, hash,
-                                android.os.SystemClock.elapsedRealtime(), (failure as? CloudStreamProviderUnavailable)?.reason ?: failure.javaClass.simpleName)
+                                android.os.SystemClock.elapsedRealtime(), (failure as? CloudStreamProviderUnavailable)?.reason
+                                    ?: CloudStreamHostLinkage.classify(failure)?.reason ?: failure.javaClass.simpleName)
                             while (recentLoadFailures.size > 32) recentLoadFailures.remove(recentLoadFailures.keys.first())
                             throw failure
                         }
@@ -222,6 +224,7 @@ internal actual object CloudStreamPlatformRuntime {
         }
         RuntimeDiagnostics.recordLog("CloudStream plugin-settings-opened id=${plugin.metadata.id.value}")
     }.onFailure { error ->
+        CloudStreamHostLinkage.report("settings", error)
         Observability.event("cloudstream", "settings-failure", "WARN", code = (error.cause ?: error).javaClass.simpleName)
         RuntimeDiagnostics.recordLog(
             "CloudStream plugin-settings-failure id=${plugin.metadata.id.value} error=${error.message?.take(180)}",
@@ -406,6 +409,7 @@ internal actual object CloudStreamPlatformRuntime {
     }
 
     actual fun clear() {
+        CloudStreamExtractedLinkStore.clear()
         val plugins = synchronized(loadedLock) {
             loaded.values.toList().also {
                 loaded.clear()
@@ -749,6 +753,7 @@ internal actual object CloudStreamPlatformRuntime {
                             if (error is VirtualMachineError || error is ThreadDeath ||
                                 error is kotlinx.coroutines.CancellationException) throw error
                             initFailures[api] = now
+                            CloudStreamHostLinkage.report("provider-init", error)
                             Observability.event("cloudstream", "native-api-init-failed", "WARN",
                                 mapOf("pluginFingerprint" to id.hashCode().toLong(),
                                     "apiFingerprint" to api.javaClass.name.hashCode().toLong()), error.javaClass.simpleName)
@@ -764,6 +769,7 @@ internal actual object CloudStreamPlatformRuntime {
             }
 
         fun unload() {
+            CloudStreamExtractedLinkStore.clearOwner(id)
             com.nuvio.app.features.player.ProviderPlaybackTransport.clearOwner(id)
             runCatching { instance.beforeUnload() }
             APIHolder.allProviders.filter { it.sourcePlugin == path }.forEach { api ->
@@ -1044,6 +1050,7 @@ private class AndroidDexCloudStreamProvider(
         val api = findProvider(route.providerClassName)
         val callbackLock = Any()
         val routeJob = currentCoroutineContext()[Job]
+        val extractionProfile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
         val settings = PlayerSettingsRepository.uiState.value
         val subtitles = CloudStreamSubtitleAccumulator(resolvePreferredSubtitleLanguageTargets(
             settings.preferredSubtitleLanguage, settings.secondaryPreferredSubtitleLanguage,
@@ -1057,7 +1064,7 @@ private class AndroidDexCloudStreamProvider(
 
         // Call only under callbackLock, so an older snapshot can never replace a
         // newer one when several extractor coroutines finish at the same time.
-        fun sourceFromLink(link: ExtractorLink): CloudStreamPlaybackSource {
+        fun sourceFromLink(link: ExtractorLink, actionHandle: Long?): CloudStreamPlaybackSource {
             val parsed = parseCloudStreamPlaybackUrl(link.url)
             val headers = cloudStreamRequestHeaders(parsed.headers, link.headers, link.referer)
             val mediaHeaders = if (headers.keys.any { it.equals("User-Agent", true) }) headers
@@ -1070,6 +1077,7 @@ private class AndroidDexCloudStreamProvider(
                 headers = mediaHeaders,
                 isHls = link.type == ExtractorLinkType.M3U8,
                 isDash = link.type == ExtractorLinkType.DASH,
+                nativeActionHandle = actionHandle,
                 needsProviderTransport = CloudStreamExtractedLinkStore.requiresProviderTransport(
                     providers.firstOrNull { it.name == link.source } ?: api),
             )
@@ -1118,8 +1126,11 @@ private class AndroidDexCloudStreamProvider(
                                     val key = listOf(link.url, link.referer, link.quality, link.type, link.headers)
                                     if (key !in links) {
                                         if (links.size < 512) {
-                                            CloudStreamExtractedLinkStore.put(link, id, providers.firstOrNull { it.name == link.source } ?: api)
-                                            links[key] = sourceFromLink(link)
+                                            val handle = CloudStreamExtractedLinkStore.put(
+                                                link, id, providers.firstOrNull { it.name == link.source } ?: api,
+                                                api.name, route.data, extractionProfile,
+                                            )
+                                            links[key] = sourceFromLink(link, handle)
                                             publishPartial()
                                         } else rejectedLinks++
                                     }
@@ -1133,6 +1144,7 @@ private class AndroidDexCloudStreamProvider(
                     // Do not turn linking/network exceptions into an unexplained empty result.
                     if (error is VirtualMachineError || error is ThreadDeath) throw error
                     failure = error
+                    CloudStreamHostLinkage.report("extraction", error)
                     log.w(error) { "CloudStream loadLinks failed provider=${api.name} type=${error.javaClass.simpleName}" }
                     false
                 }
