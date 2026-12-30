@@ -223,7 +223,11 @@ private fun DownloadTechnicalDetails(item: DownloadItem) {
         "Video codec" to (item.verifiedMedia?.videoMime ?: unknown),
         "Audio codec" to (item.verifiedMedia?.audioMime ?: unknown),
         "Verified audio languages" to (item.verifiedMedia?.audioLanguages?.joinToString()?.ifBlank { unknown } ?: unknown),
-        "Duration" to (item.verifiedMedia?.durationMs?.let(::formatTimeLeft) ?: unknown),
+        "Duration" to (item.verifiedMedia?.durationMs?.let { duration ->
+            val seconds = (duration / 1_000L).coerceAtLeast(0L)
+            listOf(seconds / 3600, (seconds / 60) % 60, seconds % 60)
+                .joinToString(":") { it.toString().padStart(2, '0') }
+        } ?: unknown),
         "Audio track" to (item.selectedAudioLanguage ?: unknown),
         "Advertised subtitles" to item.sourceSubtitles.size.toString(),
         "Saved subtitle tracks" to (savedSubtitles?.toString() ?: "Pending"),
