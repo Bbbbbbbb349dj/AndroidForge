@@ -36,9 +36,20 @@ internal object DownloadSubtitles {
         val manifest = readManifest(storage).takeIf { it.contentKey == null || it.contentKey == contentKey }
             ?: SubtitleManifest()
         val languagePolicy = com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value.subtitleStyle.appearance.downloadLanguage
+        val requests = (item.subtitleRequests + listOfNotNull(com.nuvio.app.features.player.builtInEnglishSubtitleRequest(item.contentType, item.videoId))).distinctBy { it.url }
+        fun trackKey(subtitle: StreamSubtitle): String {
+            val headers = subtitle.headers.orEmpty().entries.sortedBy { it.key.lowercase() }
+                .joinToString("\n") { "${it.key.lowercase()}:${it.value}" }
+            return com.nuvio.app.features.cloudstream.sha256Hex((subtitle.url + "\n" + headers).encodeToByteArray())
+        }
+        // A refreshed source with new URLs or request credentials must not inherit the
+        // old discovery cooldown. Persist only opaque fingerprints, never raw headers.
+        val discoveryKey = com.nuvio.app.features.cloudstream.sha256Hex(
+            (item.sourceSubtitles.map(::trackKey).sorted() + requests.map { it.url }.sorted()).joinToString("\u0000").encodeToByteArray())
+        val sameDiscovery = manifest.discoveryKey == discoveryKey
         val saved = manifest.tracks.filter { storage.localFileUri(it.fileName) != null }.toMutableList()
         // Revisit manifests sealed by the retired English-only policy without discarding saved tracks.
-        if (manifest.complete && manifest.languagePolicyVersion >= 2 && manifest.downloadLanguage == languagePolicy && saved.size == manifest.tracks.size) {
+        if (manifest.complete && (sameDiscovery || manifest.discoveryKey == null) && manifest.languagePolicyVersion >= 2 && manifest.downloadLanguage == languagePolicy && saved.size == manifest.tracks.size) {
             DownloadEvidence.event(item, "subtitle-manifest-reused", mapOf("saved" to saved.size.toLong()), subsystem = "media-assets")
             return@withLock
         }
@@ -49,22 +60,20 @@ internal object DownloadSubtitles {
         val failures = (if (samePolicy) manifest.failedAtMs else emptyMap())
             .filterValues { now - it in 0L until FAILURE_COOLDOWN_MS }
             .toMutableMap()
-        if (samePolicy && saved.size == manifest.tracks.size &&
+        if (samePolicy && sameDiscovery && saved.size == manifest.tracks.size &&
             manifest.discoveryFinishedAtMs > 0 && now - manifest.discoveryFinishedAtMs in 0L until DISCOVERY_COOLDOWN_MS) {
             DownloadEvidence.event(item, "subtitle-discovery-cooled-down", subsystem = "media-assets")
             return@withLock
         }
-        fun trackKey(subtitle: StreamSubtitle) = com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray())
         fun checkpoint(complete: Boolean = false, finishedAt: Long = 0L) {
             storage.write("manifest.json", json.encodeToString(SubtitleManifest(
                 complete = complete, languagePolicyVersion = 2, downloadLanguage = languagePolicy,
                 contentKey = contentKey, tracks = saved.toList(),
                 failedAtMs = failures.entries.sortedByDescending { it.value }.take(MAX_FAILURE_IDENTITIES).associate { it.key to it.value },
-                discoveryFinishedAtMs = finishedAt,
+                discoveryFinishedAtMs = finishedAt, discoveryKey = discoveryKey,
             )))
         }
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
-        val requests = (item.subtitleRequests + listOfNotNull(com.nuvio.app.features.player.builtInEnglishSubtitleRequest(item.contentType, item.videoId))).distinctBy { it.url }
         val addonSubtitles = loadAddonSubtitles(requests).map {
             StreamSubtitle(url = it.url, language = it.language, name = it.display, headers = it.headers)
         }
@@ -203,6 +212,7 @@ private data class SubtitleManifest(
     val tracks: List<DownloadedSubtitle> = emptyList(),
     val failedAtMs: Map<String, Long> = emptyMap(),
     val discoveryFinishedAtMs: Long = 0L,
+    val discoveryKey: String? = null,
 )
 
 @Serializable

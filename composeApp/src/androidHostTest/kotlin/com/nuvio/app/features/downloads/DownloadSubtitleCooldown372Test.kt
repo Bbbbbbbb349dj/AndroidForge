@@ -9,6 +9,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.Test
@@ -21,6 +22,7 @@ class DownloadSubtitleCooldown372Test {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test fun failingSubtitleDoesNotFetchAgainOnImmediateWorkerRestart(): Unit = runBlocking {
+        com.nuvio.app.features.player.SubtitleFileCache.initialize(RuntimeEnvironment.getApplication())
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("<html>invalid subtitle</html>"))
             val item = DownloadItem(
@@ -38,6 +40,14 @@ class DownloadSubtitleCooldown372Test {
             assertTrue(DownloadSubtitles.localSubtitles(uri).isEmpty())
             repeat(5) { DownloadSubtitles.prepare(item, uri) }
             assertEquals(1, server.requestCount)
+            // A changed discovery fingerprint bypasses the discovery cooldown, but
+            // previously failed URLs remain individually cooled down.
+            server.enqueue(MockResponse().setBody("1\n00:00:01,000 --> 00:00:02,000\nHello\n"))
+            val refreshed = item.copy(sourceSubtitles = item.sourceSubtitles +
+                StreamSubtitle(server.url("/new.srt").toString(), "en"))
+            DownloadSubtitles.prepare(refreshed, uri)
+            assertEquals(2, server.requestCount)
+            assertEquals(1, DownloadSubtitles.localSubtitles(uri).size)
         }
     }
 }
