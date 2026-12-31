@@ -17,6 +17,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
 import okhttp3.Call
@@ -50,6 +51,7 @@ internal class CloudStreamDownloadBackend(
                 chain.proceed(chain.request().newBuilder().removeHeader("Cookie").build())
             }
             .addNetworkInterceptor(downloadHttpDiagnostics(taskId))
+            .addNetworkInterceptor(downloadOrigins)
             .addNetworkInterceptor(cloudStreamHttpSafety()).eventListenerFactory {
             object : DiagnosticNetworkListener("downloads", taskId) {
                 override fun callStart(call: Call) { calls.add(call); super.callStart(call) }
@@ -64,6 +66,7 @@ internal class CloudStreamDownloadBackend(
                 currentCoroutineContext().ensureActive()
                 val causes = generateSequence<Throwable>(error) { it.cause }.toList()
                 causes.filterIsInstance<DownloadResumeException>().firstOrNull()?.let { throw it }
+                causes.filterIsInstance<DownloadIdleException>().firstOrNull()?.let { throw it }
                 causes.filterIsInstance<DownloadHttpException>().firstOrNull()?.let { throw it }
                 causes.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
                     .firstOrNull()?.let { throw DownloadHttpException(it.responseCode) }
@@ -148,34 +151,79 @@ internal class CloudStreamDownloadBackend(
         // A failed capability probe must never veto that ordinary browser path.
         val sameCheckpointUrl = journal.record.sourceIdentity == downloadDigest(r.item.sourceUrl)
         var plainOnly = sameCheckpointUrl && journal.record.progressiveStrategy == "plain-get"
+        val previousValidator = journal.record.validator ?: r.validator
+        val canResume = destinationLength > 0 && total != null && destinationLength < total &&
+            (previousValidator != null || sameCheckpointUrl)
+        // A one-byte probe can expire or be refused while the real continuation is
+        // still accepted. Try that exact offset before switching to a plain body.
         val probe = try {
-            r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = if (plainOnly) null else 0L to 0L)).execute()
+            r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r),
+                byteRange = if (plainOnly) null else 0L to 0L)).execute()
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: IOException) {
             currentCoroutineContext().ensureActive()
             val http = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<DownloadHttpException>().firstOrNull()
-            // Only retry with a plain request when the server could be rejecting Range.
-            if (http?.statusCode !in setOf(400, 403, 405, 416, 501)) throw error
-            plainOnly = true
-            downloadDiagnostic("strategy", "probeRejected=true next=plain-get")
-            r.onPhase("Trying a single connection…")
-            r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r))).execute()
+            if (plainOnly || http?.statusCode !in setOf(400, 403, 405, 416, 501)) throw error
+            val continuation = if (canResume) {
+                DownloadEvidence.event(r.item, "probe-rejected-trying-continuation", mapOf("offset" to destinationLength))
+                try {
+                    r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), offset = destinationLength,
+                        validator = previousValidator?.removePrefix("last-modified:"))).execute()
+                } catch (failure: DownloadHttpException) {
+                    if (failure.statusCode !in setOf(400, 403, 405, 416, 501)) throw failure
+                    null
+                } catch (_: DownloadRangeException) { null }
+            } else null
+            continuation ?: run {
+                currentCoroutineContext().ensureActive()
+                plainOnly = true
+                r.onPhase("Trying a single connection…")
+                r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r))).execute()
+            }
         }
         probe.use { response ->
             if (!response.isSuccessful) throw DownloadHttpException(response.code, downloadRetryAfter(response))
             val type = response.header("Content-Type").orEmpty().lowercase()
             if (type.contains("mpegurl") || type.contains("dash+xml")) throw DetectedAdaptive(if (type.contains("dash")) "dash" else "hls")
             if (type.contains("text/html") || type.contains("application/json")) throw IOException("Source returned a page instead of media")
+            val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
+                ?: response.header("Last-Modified")?.let { "last-modified:$it" }
+            if (response.code == 206 && canResume && response.request.header("Range") == "bytes=$destinationLength-") {
+                val continuationSize = requireNotNull(total)
+                if (response.header("Content-Range") != "bytes $destinationLength-${continuationSize - 1}/$continuationSize" ||
+                    previousValidator != responseValidator) throw DownloadResumeException("Continuation did not match the saved file")
+                val input = response.body?.byteStream() ?: throw IOException("Missing continuation")
+                r.onHeaders(continuationSize, responseValidator)
+                r.onPhase(null)
+                appendContinuation(r, journal, input, destinationLength, continuationSize, responseValidator)
+                return
+            }
             val range = Regex("""bytes 0-0/(\d+)""").matchEntire(response.header("Content-Range").orEmpty())
             if (response.code == 206 && range == null) throw IOException("Source returned an invalid byte range")
             supportsRanges = !plainOnly && response.code == 206 && range != null
             if (!supportsRanges) plainOnly = true
             expected = range?.groupValues?.get(1)?.toLong() ?: response.body?.contentLength()?.takeIf { it > 0 }
-            validator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
-                ?: response.header("Last-Modified")?.let { "last-modified:$it" }
+            validator = responseValidator
             val prefix = response.peekBody(if (supportsRanges) 1L else 4096L).string().trimStart()
             if (prefix.startsWith("#EXTM3U")) throw DetectedAdaptive("hls")
             if (prefix.contains("<MPD") || prefix.contains(":MPD")) throw DetectedAdaptive("dash")
+            if (response.code == 200 && destinationLength > 0L && previousValidator == validator &&
+                (previousValidator != null || (plainOnly && sameCheckpointUrl && journal.record.progressiveStrategy == "plain-get")) &&
+                (total == null || expected == total) && (expected == null || destinationLength <= requireNotNull(expected))) {
+                // Some hosts start refusing Range mid-download. Only accept a full response
+                // after comparing every saved byte in order, without modifying the partial.
+                val input = response.body?.byteStream() ?: throw IOException("Missing media response")
+                DownloadEvidence.event(r.item, "no-range-prefix-check", mapOf("retained" to destinationLength))
+                r.sink.input().use { saved ->
+                    compareDownloadPrefix(saved, input, destinationLength) { verified ->
+                        r.onPhase("Checking saved data · ${formatBytes(verified)} / ${formatBytes(destinationLength)}")
+                    }
+                }
+                r.onHeaders(expected, validator)
+                r.onPhase(null)
+                appendContinuation(r, journal, input, destinationLength, expected, validator)
+                return
+            }
             if (response.code == 200 && destinationLength == 0L && r.item.downloadedBytes == 0L &&
                 cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong()) == 0L) {
                 // A server ignoring Range has already returned the entire body. Keep this
@@ -201,7 +249,7 @@ internal class CloudStreamDownloadBackend(
         val legacyBytes = destinationLength
         if (saved == 0L && legacyBytes < r.item.downloadedBytes && legacyBytes == 0L) throw DownloadResumeException(
             "Recorded partial data is unavailable. Restore the download location or explicitly restart; progress was not reset.")
-        val oldValidator = journal.record.validator ?: r.validator
+        val oldValidator = previousValidator
         val sourceIdentity = downloadDigest(r.item.sourceUrl)
         val hasPartial = saved > 0 || legacyBytes > 0
         DownloadEvidence.event(r.item, "partial-identity-check", mapOf("cachedBytes" to saved, "legacyBytes" to legacyBytes,
@@ -389,6 +437,25 @@ internal class CloudStreamDownloadBackend(
         r.onProgress(bytes, bytes)
     }
 
+    private suspend fun appendContinuation(
+        r: DownloadExecution, journal: Media3DownloadJournal, input: InputStream,
+        offset: Long, total: Long?, validator: String?,
+    ) {
+        currentCoroutineContext().ensureActive()
+        if (r.sink.length() != offset) throw DownloadResumeException("The saved file changed during resume")
+        val bytes = r.sink.open(append = true).use { output ->
+            try {
+                copyDownloadStream(input, output, offset, total?.minus(offset)) { r.onProgress(it, total) }
+            } finally { output.fd.sync() }
+        }
+        if (bytes <= 0L || r.sink.length() != bytes) throw IOException("Incomplete continuation")
+        journal.update { it.copy(total = bytes, validator = validator, sourceIdentity = downloadDigest(r.item.sourceUrl),
+            complete = true, copyIdentity = "progressive:$bytes", copiedBytes = bytes) }
+        r.onHeaders(bytes, validator)
+        r.onProgress(bytes, bytes)
+        DownloadEvidence.event(r.item, "continuation-complete", mapOf("savedBytes" to offset, "total" to bytes))
+    }
+
     private suspend fun saveProgressive(r: DownloadExecution, offline: CacheDataSource.Factory, size: Long, journal: Media3DownloadJournal) {
         copyManagedDownloadOutput(r, journal, size, "progressive:$size") { offset ->
             DataSourceInputStream(offline.createDataSource(), DataSpec.Builder().setUri(r.item.sourceUrl)
@@ -445,7 +512,9 @@ internal class CloudStreamDownloadBackend(
             val child = r.item.copy(id = r.item.id + ":" + role, fileName = r.item.fileName + "." + role,
                 sourceUrl = url, sourceAudioUrl = null, streamFormat = null, downloadedBytes = 0, totalBytes = null)
             r.onPhase("Downloading separate $role track")
-            CloudStreamDownloadBackend(context, File(folder, "tracks")).transfer(r.copy(item = child,
+            // The parent owns call cancellation, cookies, diagnostics and host budgets.
+            // Decorating a child twice could deadlock a pair of three-range transfers.
+            CloudStreamDownloadBackend(context, File(folder, "tracks")).execute(r.copy(item = child,
                 sink = FileDownloadSink(file), validator = null,
                 onHeaders = { _, _ -> r.onHeaders(null, null) }, onProgress = { bytes, _ ->
                     r.onProgress(files.sumOf { it.length() } + bytes, null)

@@ -232,3 +232,62 @@ private fun inspectOfflineContainer(requireVideo: Boolean = false, requireAudio:
         throw error
     } finally { extractor.release() }
 }
+
+/**
+ * Android's extractor can omit tracks on particular devices and Matroska containers.
+ * Give an independent local Media3 demuxer a chance before rejecting a video-only result.
+ */
+internal fun inspectDownloadedTitle(context: Context, uri: Uri, item: DownloadItem): OfflineMediaFacts {
+    require(uri.scheme == "content" || uri.scheme == "file")
+    val platform = try { verifyOfflineContainer(context, uri, diagnosticItem = item) }
+    catch (error: Exception) {
+        if (error is CancellationException || error.isLocalDownloadFailure()) throw error
+        null
+    }
+    if (platform?.videoMime != null && platform.audioMime != null) return platform
+    val reader = androidx.media3.exoplayer.MediaExtractorCompat(context)
+    try {
+        reader.setDataSource(context, uri, emptyMap())
+        var video: String? = null
+        var audio: String? = null
+        var width: Int? = null
+        var height: Int? = null
+        var duration: Long? = null
+        val languages = linkedSetOf<String>()
+        var textTracks = 0
+        var buffer = java.nio.ByteBuffer.allocateDirect(64 * 1024)
+        for (index in 0 until reader.trackCount) {
+            val format = reader.getTrackFormat(index)
+            val mime = format.getString(android.media.MediaFormat.KEY_MIME).orEmpty()
+            if (!mime.startsWith("video/") && !mime.startsWith("audio/")) {
+                if (mime.startsWith("text/") || "subtitle" in mime || "subrip" in mime) textTracks++
+                continue
+            }
+            reader.selectTrack(index)
+            try {
+                reader.seekTo(0, androidx.media3.exoplayer.MediaExtractorCompat.SEEK_TO_CLOSEST_SYNC)
+                val size = reader.sampleSize
+                if (reader.sampleTrackIndex != index || size !in 1L..16L * 1024 * 1024) continue
+                if (buffer.capacity() < size) buffer = java.nio.ByteBuffer.allocateDirect(size.toInt())
+                buffer.clear()
+                if (reader.readSampleData(buffer, 0) != size.toInt()) continue
+                if (mime.startsWith("audio/")) {
+                    audio = audio ?: mime
+                    com.nuvio.app.features.player.normalizeLanguageCode(format.getString(android.media.MediaFormat.KEY_LANGUAGE))
+                        ?.let(languages::add)
+                } else if (video == null) {
+                    video = mime
+                    width = runCatching { format.getInteger(android.media.MediaFormat.KEY_WIDTH) }.getOrNull()
+                    height = runCatching { format.getInteger(android.media.MediaFormat.KEY_HEIGHT) }.getOrNull()
+                    duration = runCatching { format.getLong(android.media.MediaFormat.KEY_DURATION) / 1000 }.getOrNull()?.takeIf { it > 0 }
+                }
+            } finally { reader.unselectTrack(index) }
+        }
+        DownloadEvidence.event(item, "secondary-container-check", mapOf(
+            "video" to if (video != null) 1L else 0L, "audio" to if (audio != null) 1L else 0L,
+            "embeddedSubtitles" to textTracks.toLong()), subsystem = "file-validation")
+        if (video == null || audio == null) throw DownloadResumeException("Cannot verify playable video and audio together. The saved file was retained.")
+        return OfflineMediaFacts(width ?: platform?.width, height ?: platform?.height, video, audio,
+            languages.toList(), duration ?: platform?.durationMs, textTracks)
+    } finally { reader.release() }
+}

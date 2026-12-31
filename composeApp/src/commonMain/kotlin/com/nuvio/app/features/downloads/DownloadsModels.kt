@@ -162,6 +162,7 @@ data class DownloadItem(
     val transferMessage: String? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
+    val downloadBatchId: String? = null,
 ) {
     /** Preserve the selected source label verbatim, including case, symbols and line breaks. */
     val notificationSourceTitle: String get() = streamTitle.takeIf { it.isNotBlank() } ?: title

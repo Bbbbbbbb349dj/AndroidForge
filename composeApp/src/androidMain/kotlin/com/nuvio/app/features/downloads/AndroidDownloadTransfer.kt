@@ -31,7 +31,7 @@ private val hlsBufferPermits = Semaphore(4)
 // there indefinitely before socket timeouts begin. Keep playback's client entirely unchanged.
 internal val downloadHttpClient = OkHttpClient.Builder().eventListenerFactory(com.nuvio.app.core.diagnostics.DiagnosticNetworkListener.factory("downloads"))
     .dns(com.nuvio.app.core.network.NuvioDns)
-    .addInterceptor(downloadIdleInterceptor())
+    .addInterceptor(downloadIdleInterceptor(idleMs = 30_000L))
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)

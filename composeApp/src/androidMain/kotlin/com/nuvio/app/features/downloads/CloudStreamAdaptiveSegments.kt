@@ -42,7 +42,8 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     // Deduplicate while planning, rather than retaining both a large list and a copy.
     val resources = LinkedHashMap<List<Any?>, DataSpec>()
     fun addResource(resource: DataSpec) {
-        val identity = listOf(resource.uri, resource.position, resource.length, resource.key)
+        val cacheKey = requireNotNull(factory.cacheKeyFactory).buildCacheKey(resource)
+        val identity = listOf(cacheKey, resource.position, resource.length)
         if (identity !in resources && resources.size >= 100_000) {
             throw DownloadResumeException("Adaptive resource plan exceeds safety limit")
         }

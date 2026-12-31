@@ -80,5 +80,5 @@ internal object DownloadEvidence {
     fun event(item: com.nuvio.app.features.downloads.DownloadItem, operation: String,
               metrics: Map<String, Long> = emptyMap(), severity: String = "INFO", code: String? = null,
               subsystem: String = "downloads", parent: String? = null) =
-        Observability.event(subsystem, operation, severity, metrics, code, task(item.id), parent)
+        Observability.event(subsystem, operation, severity, metrics, code, task(item.id), parent ?: item.downloadBatchId)
 }

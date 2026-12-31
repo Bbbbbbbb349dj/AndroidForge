@@ -19,6 +19,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+internal class OfflineSubtitleFailure(val category: String, val status: Int = -1) : Exception(category)
+
 internal object DownloadSubtitles {
     private val json = Json { ignoreUnknownKeys = true }
     private val preparationPermit = Semaphore(1)
@@ -28,7 +30,14 @@ internal object DownloadSubtitles {
     private val manifestLocks = Array(32) { kotlinx.coroutines.sync.Mutex() }
     private fun manifestLock(uri: String) = manifestLocks[(uri.hashCode() and Int.MAX_VALUE) % manifestLocks.size]
 
-    suspend fun prepare(item: DownloadItem, localVideoUri: String): Unit = withContext(Dispatchers.Default) {
+    suspend fun prepare(
+        item: DownloadItem,
+        localVideoUri: String,
+        readTrack: suspend (StreamSubtitle) -> String = { subtitle ->
+            com.nuvio.app.features.player.InternetSubtitlePlatform.readSubtitle(
+                com.nuvio.app.features.player.prepareInternetSubtitle(subtitle.toOfflineAddon()))
+        },
+    ): Unit = withContext(Dispatchers.Default) {
         if (!item.recoveryFilters.saveSubtitles) return@withContext
         preparationPermit.withPermit { manifestLock(localVideoUri).withLock {
         val storage = DownloadSubtitleStorage(localVideoUri)
@@ -74,7 +83,10 @@ internal object DownloadSubtitles {
             )))
         }
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
-        val addonSubtitles = loadAddonSubtitles(requests).map {
+        val discovered = try { withTimeoutOrNull(10_000L) { loadAddonSubtitles(requests) } }
+        catch (error: CancellationException) { throw error }
+        catch (_: Exception) { null }
+        val addonSubtitles = discovered.orEmpty().map {
             StreamSubtitle(url = it.url, language = it.language, name = it.display, headers = it.headers)
         }
         val internet = try {
@@ -87,63 +99,95 @@ internal object DownloadSubtitles {
                 listOfNotNull(sub?.let { StreamSubtitle(it.url, it.language, it.label ?: it.display, it.headers, it.addonName.orEmpty(), it.delayMs) })
             } else emptyList()
         } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        val savedSources = saved.mapTo(HashSet()) { it.sourceUrl }
         val pending = (item.sourceSubtitles + internet + addonSubtitles)
             .distinctBy { it.url }
             .filter { languagePolicy == "all" || com.nuvio.app.features.player.SubtitleLanguageMatching.matchesLanguageCode(it.language, languagePolicy) }
             .filter { subtitle ->
                 (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true) || subtitle.url.startsWith("file:") || subtitle.url.startsWith("content:")) &&
-                    saved.none { it.sourceUrl == subtitle.url || it.sourceUrl == com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()) }
+                    subtitle.url !in savedSources &&
+                    com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()) !in savedSources
             }
         DownloadEvidence.event(item, "subtitle-discovery", mapOf("sourceTracks" to item.sourceSubtitles.size.toLong(),
             "addonRequests" to requests.size.toLong(), "addonTracks" to addonSubtitles.size.toLong(),
             "internetTracks" to internet.size.toLong(), "pending" to pending.size.toLong(), "alreadySaved" to saved.size.toLong()), subsystem = "media-assets")
-        val cooledDown = pending.count { trackKey(it) in failures }
+        // Try one track in each language before spending the grace window on duplicates.
+        val groups = pending.groupBy { it.language.lowercase() }.values
+        val attempts = groups.flatMap { tracks -> tracks.mapIndexed { index, track -> index to track } }
+            .sortedBy { it.first }.map { (_, track) -> track to trackKey(track) }
+        val cooledDown = attempts.count { it.second in failures }
         var failedCount = cooledDown
         if (cooledDown > 0) DownloadEvidence.event(item, "subtitle-failure-cooldown", mapOf("skipped" to cooledDown.toLong()), subsystem = "media-assets")
-        for (subtitle in pending) {
-            val key = trackKey(subtitle)
-            if (key in failures) continue
-            currentCoroutineContext().ensureActive()
-            val subtitleId = Observability.privateId("subtitle", subtitle.url)
-            Observability.event("media-assets", "subtitle-fetch", "DEBUG", mapOf("attempt" to 0L),
-                correlation = subtitleId, parent = DownloadEvidence.task(item.id))
-            val body = try {
-                withTimeoutOrNull(15_000L) {
-                    com.nuvio.app.features.player.InternetSubtitlePlatform.readSubtitle(
-                        com.nuvio.app.features.player.prepareInternetSubtitle(subtitle.toOfflineAddon()))
-                }?.takeIf { it.isNotBlank() && it.length <= 2 * 1024 * 1024 &&
-                    it.count { char -> char == '\n' } <= 100_000 &&
-                    PlayerSubtitleCueParser.parse(it, subtitle.url).isNotEmpty() }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                null
-            }
-            if (body == null) {
-                failedCount++
-                failures[key] = DownloadsClock.nowEpochMs()
-                // Checkpoint before any later suspension or cancellation can discard this failure.
-                // If storage is broken, stop this optional worker rather than repeatedly fetching.
+        var dirty = 0
+        var lastCheckpoint = DownloadsClock.nowEpochMs()
+        fun changed() {
+            dirty++
+            val nowMs = DownloadsClock.nowEpochMs()
+            if (dirty >= 8 || nowMs - lastCheckpoint >= 1_000L) {
                 checkpoint()
-                Observability.event("media-assets", "subtitle-fetch-or-parse-failed", "WARN", mapOf("attempt" to 0L),
-                    correlation = subtitleId, parent = DownloadEvidence.task(item.id))
-                continue
-            }
-            val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
-            val fileName = "${nextFileIndex++}.$extension"
-            try {
-                storage.write(fileName, body)
-                saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs)
-                failures.remove(key)
-                checkpoint()
-                DownloadEvidence.event(item, "subtitle-stored", mapOf("characters" to body.length.toLong(), "saved" to saved.size.toLong()),
-                    code = when (extension.lowercase()) { "srt", "vtt", "ass", "ssa", "ttml" -> extension.lowercase(); else -> "other" }, subsystem = "media-assets")
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                failedCount++
-                DownloadEvidence.event(item, "subtitle-write-failed", severity = "WARN", code = error::class.simpleName, subsystem = "media-assets")
+                dirty = 0
+                lastCheckpoint = nowMs
             }
         }
-        currentCoroutineContext().ensureActive()
+        try {
+            for ((subtitle, key) in attempts) {
+                if (key in failures) continue
+                currentCoroutineContext().ensureActive()
+                val subtitleId = Observability.privateId("subtitle", subtitle.url)
+                Observability.event("media-assets", "subtitle-fetch", "DEBUG", mapOf("attempt" to 1L),
+                    correlation = subtitleId, parent = DownloadEvidence.task(item.id))
+                var category = "transport"
+                var status = -1
+                val body = try {
+                    val text = withTimeoutOrNull(15_000L) { readTrack(subtitle) }
+                        ?: throw OfflineSubtitleFailure("timeout")
+                    if (text.isBlank()) throw OfflineSubtitleFailure("empty")
+                    if (text.length > 2 * 1024 * 1024 || text.count { it == '\n' } > 100_000) {
+                        throw OfflineSubtitleFailure("size-limit")
+                    }
+                    category = "parse"
+                    text.takeIf { PlayerSubtitleCueParser.parse(it, subtitle.url).isNotEmpty() }
+                } catch (error: CancellationException) {
+                    Observability.event("media-assets", "subtitle-cancelled", "INFO",
+                        correlation = subtitleId, parent = DownloadEvidence.task(item.id))
+                    throw error
+                } catch (error: Exception) {
+                    if (error is OfflineSubtitleFailure) {
+                        category = error.category
+                        status = error.status
+                    }
+                    null
+                }
+                if (body == null) {
+                    failedCount++
+                    failures[key] = DownloadsClock.nowEpochMs()
+                    changed()
+                    Observability.event("media-assets", "subtitle-failed", "WARN", mapOf(
+                        "attempt" to 1L, "status" to status.toLong()), code = category,
+                        correlation = subtitleId, parent = DownloadEvidence.task(item.id))
+                    continue
+                }
+                val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
+                val fileName = "${nextFileIndex++}.$extension"
+                try {
+                    storage.write(fileName, body)
+                    saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs)
+                    failures.remove(key)
+                    changed()
+                    DownloadEvidence.event(item, "subtitle-stored", mapOf("characters" to body.length.toLong(), "saved" to saved.size.toLong()),
+                        code = when (extension.lowercase()) { "srt", "vtt", "ass", "ssa", "ttml" -> extension.lowercase(); else -> "other" }, subsystem = "media-assets")
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    failedCount++
+                    DownloadEvidence.event(item, "subtitle-write-failed", severity = "WARN", code = error::class.simpleName, subsystem = "media-assets")
+                }
+            }
+            currentCoroutineContext().ensureActive()
+        } catch (error: Exception) {
+            // Flush before ownership handoff, so fast failures cannot loop on restart.
+            if (dirty > 0) runCatching { checkpoint() }
+            throw error
+        }
         // Nuvio Enhanced: only seal the manifest when nothing failed, so later runs
         // retry tracks that could not be fetched (e.g. a transient track failure).
         // An empty addon response may be a timeout, not a permanent absence of subtitles.

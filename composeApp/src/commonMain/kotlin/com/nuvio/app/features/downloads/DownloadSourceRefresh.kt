@@ -57,15 +57,22 @@ internal object DownloadSourceRefresh {
         val deferred = inFlightLock.withLock {
             inFlight[refreshKey]?.takeIf { !it.isCompleted && !it.isCancelled } ?: scope.async {
                 try {
-                    withTimeoutOrNull(90_000L) {
-                        slots.withPermit {
+                    slots.withPermit {
+                        // Another episode's search must not consume this episode's timeout.
+                        withTimeoutOrNull(90_000L) {
                             preparePersistedProviderContext()
-                            if (!ownsRecipe()) return@withPermit null
+                            if (!ownsRecipe()) return@withTimeoutOrNull null
                             val meta = MetaDetails(id = item.parentMetaId, type = item.parentMetaType, name = item.title,
                                 imdbId = item.subtitleIdentity?.imdbId)
+                            fun match(streams: List<StreamItem>): DownloadItem? {
+                                val now = DownloadsClock.nowEpochMs()
+                                if (!replacement) return renewedDownloadSource(item, streams, now)
+                                // A single scan can renew an expired signed URL or find a new release.
+                                return recoveryDownloadSource(item, streams, now)
+                            }
                             val streams = scanBatchEpisodeSources(
                                 timeoutMs = 85_000L, resultGraceMs = 0L,
-                                isUsable = { if (replacement) replacementDownloadSource(item, it, DownloadsClock.nowEpochMs()) != null else renewedDownloadSource(item, it, DownloadsClock.nowEpochMs()) != null },
+                                isUsable = { match(it) != null },
                                 onProgress = {},
                             ) { progress ->
                                 StreamSourceLoader.loadStreams(
@@ -75,8 +82,8 @@ internal object DownloadSourceRefresh {
                                     includeAddon = { replacement || it.equals(preference.addonName, ignoreCase = true) }, includePlugin = { replacement || it.equals(preference.addonName, ignoreCase = true) },
                                 )
                             }
-                            if (!ownsRecipe()) return@withPermit null
-                            if (replacement) replacementDownloadSource(item, streams, DownloadsClock.nowEpochMs()) else renewedDownloadSource(item, streams, DownloadsClock.nowEpochMs())
+                            if (!ownsRecipe()) return@withTimeoutOrNull null
+                            match(streams)
                         }
                     }
                 } catch (cancelled: CancellationException) {
@@ -95,6 +102,25 @@ internal object DownloadSourceRefresh {
         }
         return try { deferred.await() } catch (e: CancellationException) { deferred.cancel(); throw e }
     }
+}
+
+internal fun recoveryDownloadSource(item: DownloadItem, streams: List<StreamItem>, nowMs: Long): DownloadItem? {
+    val changed = streams.filter { stream ->
+        stream.playableDirectUrl != item.sourceUrl || stream.behaviorHints.audioUrl != item.sourceAudioUrl ||
+            sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request) != item.sourceHeaders
+    }
+    val accepts = batchDownloadFilterPredicate(item.recoveryFilters)
+    val sameRelease = changed.filter { stream ->
+        stream.matchesBatchSourceFilter(item.recoverySourceFilter) && accepts(stream) &&
+            (item.selectedAudioLanguage == null || item.selectedAudioLanguage == stream.behaviorHints.selectedAudioLanguage ||
+                item.selectedAudioLanguage in stream.batchFilterLanguages()) &&
+            (item.selectedVideoHeight == null || stream.behaviorHints.selectedVideoHeight == null ||
+                item.selectedVideoHeight == stream.behaviorHints.selectedVideoHeight)
+    }
+    return renewedDownloadSource(item, sameRelease, nowMs)?.copy(
+        recoveryAttempted = true, recoverySearchInProgress = false, replacementSelected = false,
+        transferMessage = "Continuing with a refreshed link", errorMessage = null,
+    ) ?: replacementDownloadSource(item, changed, nowMs)
 }
 
 /** A refreshed URL is not permission to change quality, episode, provider or partial-file identity. */
@@ -149,7 +175,8 @@ internal fun replacementDownloadSource(item: DownloadItem, streams: List<StreamI
             (item.audioVariant == null || item.audioVariant == candidate.audioVariant) &&
             (item.selectedAudioLanguage == null || item.selectedAudioLanguage == it.behaviorHints.selectedAudioLanguage ||
                 item.selectedAudioLanguage in it.batchFilterLanguages()) &&
-            it.batchFilterLanguages().containsAll(item.recoveryLanguages) &&
+            (item.recoveryLanguages.size != 1 || item.recoveryFilters.languageCode != null ||
+                it.batchFilterLanguages().containsAll(item.recoveryLanguages)) &&
             it.matchesBatchSourceFilter(item.recoverySourceFilter) && accepts(it)
     }.firstOrNull() ?: return null
     val url = requireNotNull(stream.playableDirectUrl)

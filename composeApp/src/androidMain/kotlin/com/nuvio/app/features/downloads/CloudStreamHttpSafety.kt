@@ -14,7 +14,7 @@ internal fun cloudStreamHttpSafety() = Interceptor { chain ->
     try {
         if (!response.isSuccessful) throw DownloadHttpException(response.code, downloadRetryAfter(response))
         val contentType = response.header("Content-Type").orEmpty().lowercase()
-        if (contentType.contains("text/html") || contentType.contains("application/json")) throw IOException("Source returned a page instead of media")
+        if (contentType.contains("text/html") || contentType.contains("application/json")) throw DownloadResumeException("Source returned an access page instead of media")
         val requested = chain.request().header("Range")?.let { Regex("bytes=(\\d+)-(\\d*)").matchEntire(it) }
         if (requested != null) {
             val start = requested.groupValues[1].toLong()

@@ -49,6 +49,8 @@ internal fun downloadHttpDiagnostics(taskId: String? = null): Interceptor {
         val exchange = Observability.newOperationId()
         val range = request.header("Range")?.takeIf { Regex("bytes=\\d+-\\d*").matches(it) } ?: "none"
         fun elapsed() = (System.nanoTime() - start) / 1_000_000
+        val rangeStart = range.substringAfter("bytes=", "").substringBefore('-').toLongOrNull() ?: -1L
+        val rangeEnd = range.substringAfter('-', "").toLongOrNull() ?: -1L
         val agent = request.header("User-Agent").orEmpty()
         val agentKind = when { "Chrome/" in agent -> "chrome"; agent.startsWith("okhttp/") -> "okhttp"; agent.isEmpty() -> "none"; else -> "source-custom" }
         downloadDiagnostic("request", "exchange=$id method=${request.method} range=$range " +
@@ -56,6 +58,7 @@ internal fun downloadHttpDiagnostics(taskId: String? = null): Interceptor {
             "origin=${request.header("Origin") != null} sessionCookie=${request.header("Cookie") != null} " +
             "auth=${request.header("Authorization") != null}")
         Observability.event("download-http", "request", "DEBUG", mapOf(
+            "rangeStart" to rangeStart, "rangeEndInclusive" to rangeEnd,
             "rangeRequested" to if (request.header("Range") != null) 1L else 0L,
             "cookiePresent" to if (request.header("Cookie") != null) 1L else 0L,
             "authPresent" to if (request.header("Authorization") != null) 1L else 0L,
@@ -89,7 +92,13 @@ internal fun downloadHttpDiagnostics(taskId: String? = null): Interceptor {
                 kind, exchange, taskId)
             response
         } catch (error: java.io.IOException) {
-            Observability.event("download-http", "request-failure", "WARN", mapOf("headersMs" to elapsed()), error.javaClass.simpleName, exchange, taskId)
+            val cancelled = chain.call().isCanceled()
+            Observability.event("download-http", if (cancelled) "request-cancelled" else "request-failure",
+                if (cancelled) "INFO" else "WARN", mapOf(
+                "headersMs" to elapsed(), "status" to ((error as? DownloadHttpException)?.statusCode ?: -1).toLong(),
+                "cancelled" to if (chain.call().isCanceled()) 1L else 0L,
+                "requestedRange" to if (range == "none") 0L else 1L
+            ), error.javaClass.simpleName, exchange, taskId)
             downloadDiagnostic("failure", "exchange=$id headersMs=${elapsed()} kind=${error.javaClass.simpleName}")
             throw error
         }

@@ -28,6 +28,8 @@ data class OfflineSkipMetadata(
         }
         val accepted = segments.validOfflineSegments(actualDurationMs).filter { segment ->
             segment.provider == "chapters" || observedOnSameRelease ||
+                (segment.provider == "introdb" && segment.expectedDurationMs == null &&
+                    item.verifiedMedia?.durationMs?.let { kotlin.math.abs(it - actualDurationMs) <= 1500 } == true) ||
                 segment.expectedDurationMs?.let { kotlin.math.abs(it - actualDurationMs) <= 1500 } == true
         }
         DownloadEvidence.event(item, "offline-markers-restored", mapOf("available" to segments.size.toLong(), "accepted" to accepted.size.toLong()), subsystem = "skip-markers")
@@ -46,7 +48,8 @@ internal suspend fun fetchOfflineSkipMetadata(item: DownloadItem): OfflineSkipMe
         else when {
             item.videoId.startsWith("mal:") -> SkipIntroRepository.getSkipIntervalsForMal(item.videoId.removePrefix("mal:").substringBefore(':'), item.episodeNumber!!, false)
             item.videoId.startsWith("kitsu:") -> SkipIntroRepository.getSkipIntervalsForKitsu(item.videoId.removePrefix("kitsu:").substringBefore(':'), item.episodeNumber!!, false)
-            else -> SkipIntroRepository.getSkipIntervals(item.parentMetaId.takeIf { it.startsWith("tt") }, item.seasonNumber!!, item.episodeNumber!!, false)
+            else -> SkipIntroRepository.getSkipIntervals(item.parentMetaId.takeIf { it.startsWith("tt") }
+                ?: item.subtitleIdentity?.imdbId?.takeIf { it.startsWith("tt") }, item.seasonNumber!!, item.episodeNumber!!, false)
         }
     }
     val segments = fetched.orEmpty().filter { it.startTime.isFinite() && it.endTime.isFinite() && it.startTime >= 0 && it.endTime > it.startTime }
@@ -54,8 +57,15 @@ internal suspend fun fetchOfflineSkipMetadata(item: DownloadItem): OfflineSkipMe
         "timeout" to if (fetched == null) 1L else 0L), if (fetched == null) "WARN" else "INFO", subsystem = "skip-markers")
     segments.take(32).forEach { interval ->
         DownloadEvidence.event(item, "marker-candidate", mapOf("startMs" to (interval.startTime * 1000).toLong(),
-            "endMs" to (interval.endTime * 1000).toLong()), code = "segment", subsystem = "skip-markers")
+            "endMs" to (interval.endTime * 1000).toLong()), code = when (interval.type) {
+                "intro", "outro", "recap", "credits", "ending", "opening", "movie-credits", "post-credits" -> interval.type
+                "op", "mixed-op" -> "opening"
+                "ed", "mixed-ed" -> "ending"
+                else -> "other"
+            }, subsystem = "skip-markers")
     }
+    if (segments.isEmpty()) item.offlineSkip?.takeIf { it.videoId == item.videoId &&
+        it.releaseIdentity == item.fileName && it.segments.isNotEmpty() }?.let { return it }
     return OfflineSkipMetadata(item.videoId, item.parentMetaId, item.seasonNumber, item.episodeNumber, item.fileName,
         durationMs = item.offlineSkip?.durationMs ?: 0, segments = segments, checkedAtMs = DownloadsClock.nowEpochMs())
 }

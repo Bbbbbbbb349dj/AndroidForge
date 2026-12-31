@@ -60,6 +60,27 @@ internal actual object DownloadsPlatformDownloader {
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =
         downloadScheduler?.store?.transfers?.value?.values?.toList().orEmpty()
 
+    /** Build from persisted rows, even if the enqueue event has aged out of the log. */
+    internal fun diagnosticBatchSnapshot(): Map<String, kotlinx.serialization.json.JsonObject> =
+        managedTransfers().asSequence().filter { it.item.downloadBatchId != null }
+            .take(4096).groupBy { requireNotNull(it.item.downloadBatchId) }.entries.take(256).associate { (id, rows) ->
+                id to kotlinx.serialization.json.buildJsonObject {
+                    put("persisted", rows.size)
+                    DownloadStatus.entries.forEach { status -> put(status.name, rows.count { it.item.status == status }) }
+                    put("recoveryClaims", rows.count { it.item.recoveryAttempted })
+                    putJsonArray("episodes") {
+                        rows.take(512).forEach { row ->
+                            add(kotlinx.serialization.json.buildJsonObject {
+                                put("taskId", com.nuvio.app.core.diagnostics.DownloadEvidence.task(row.item.id))
+                                put("season", row.item.seasonNumber ?: -1)
+                                put("episode", row.item.episodeNumber ?: -1)
+                                put("status", row.item.status.name)
+                            })
+                        }
+                    }
+                }
+            }
+
     /** Read-only bounded projection of persistent queue; no raw user data leaves the store. */
     internal fun diagnosticQueueSnapshot(): kotlinx.serialization.json.JsonObject = kotlinx.serialization.json.buildJsonObject {
         val records = downloadScheduler?.store?.transfers?.value
@@ -71,6 +92,17 @@ internal actual object DownloadsPlatformDownloader {
                 val item = transfer.item
                 add(kotlinx.serialization.json.buildJsonObject {
                     put("taskId", com.nuvio.app.core.diagnostics.DownloadEvidence.task(item.id))
+                    item.downloadBatchId?.let { put("batchId", it) }
+                    put("workerActive", downloadScheduler?.ownsGeneration(transfer.generation) == true)
+                    put("sourceSearchClaimed", item.recoveryAttempted)
+                    put("sourceSearchRunning", item.recoverySearchInProgress)
+                    put("replacementSelected", item.replacementSelected)
+                    put("isolatedReplacement", transfer.isolatedReplacement)
+                    put("previousDocumentRetained", transfer.originalPartialDocumentUri != null)
+                    put("qualityFilter", item.recoveryFilters.quality != null)
+                    put("languageFilter", item.recoveryFilters.languageCode != null)
+                    put("saveSubtitles", item.recoveryFilters.saveSubtitles)
+                    put("saveSkipMarkers", item.recoveryFilters.saveSkipMarkers)
                     put("status", item.status.name); put("downloadedBytes", item.downloadedBytes)
                     put("expectedBytes", item.totalBytes ?: -1L); put("retryCount", transfer.retryCount)
                     put("season", item.seasonNumber ?: -1); put("episode", item.episodeNumber ?: -1)

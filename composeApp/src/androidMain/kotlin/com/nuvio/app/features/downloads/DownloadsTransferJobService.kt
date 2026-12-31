@@ -34,6 +34,7 @@ class DownloadsTransferJobService : JobService() {
     override fun onNetworkChanged(params: JobParameters) {
         val generation = params.extras.getString(AndroidDownloadScheduler.GENERATION) ?: return
         val running = runs[generation] ?: return
+        // No replacement on a mere change of network capabilities or bandwidth.
         if (running.job.isActive && requiresDownloadNetworkHandoff(running.network, params.network)) {
             startTransfer(params)
         }

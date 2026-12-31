@@ -302,7 +302,7 @@ object DownloadsRepository {
             downloadId = downloadId,
         )
 
-        val adaptiveMux = stream.behaviorHints.audioUrl != null || stream.streamType in setOf("dash", "hls") || sourceUrl.substringBefore('?').let { it.endsWith(".mpd", true) || it.endsWith(".m3u8", true) }
+        val adaptiveMux = stream.behaviorHints.audioUrl != null || stream.streamType?.lowercase() in setOf("dash", "hls", "mpd", "m3u8") || sourceUrl.substringBefore('?').let { it.endsWith(".mpd", true) || it.endsWith(".m3u8", true) }
         val fileName = if (adaptiveMux) originalFileName.substringBeforeLast('.') + ".mp4" else originalFileName
         val queuedItem = DownloadItem(
             id = downloadId,
@@ -325,6 +325,7 @@ object DownloadsRepository {
             bingeGroup = stream.behaviorHints.bingeGroup?.trim()?.takeIf { it.isNotEmpty() },
             sourceUrl = sourceUrl,
             sourceRefreshPreference = BatchSourcePreference.from(stream),
+            downloadBatchId = diagnosticBatchId,
             recoveryFilters = recoveryFilters,
             recoveryLanguages = stream.batchFilterLanguages().filterNot { it == "?" }.toSet(),
             recoverySourceFilter = recoverySourceFilter,

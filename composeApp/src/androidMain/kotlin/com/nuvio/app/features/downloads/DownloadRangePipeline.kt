@@ -70,3 +70,30 @@ internal suspend fun copyDownloadStream(
     }
     return offset + count
 }
+
+/** Last resort only for a full 200 response. Neither stream is buffered in full. */
+internal suspend fun compareDownloadPrefix(
+    saved: InputStream, remote: InputStream, size: Long, report: (Long) -> Unit,
+) {
+    val a = ByteArray(64 * 1024)
+    val b = ByteArray(a.size)
+    var checked = 0L
+    var reportedAt = 0L
+    report(0L)
+    val source = java.io.DataInputStream(remote)
+    val destination = java.io.DataInputStream(saved)
+    while (checked < size) {
+        currentCoroutineContext().ensureActive()
+        val count = minOf(size - checked, a.size.toLong()).toInt()
+        destination.readFully(a, 0, count)
+        source.readFully(b, 0, count)
+        // The unused suffix of both arrays is identical from the previous successful block.
+        if (!a.contentEquals(b)) throw DownloadResumeException("Remote file differs from the saved partial")
+        checked += count
+        val now = System.nanoTime()
+        if (now - reportedAt >= 1_000_000_000L || checked == size) {
+            reportedAt = now
+            report(checked)
+        }
+    }
+}

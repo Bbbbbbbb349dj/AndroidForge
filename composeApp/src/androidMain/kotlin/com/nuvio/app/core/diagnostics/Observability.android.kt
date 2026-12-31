@@ -701,6 +701,9 @@ internal actual object Observability {
                             val sections = linkedMapOf<String, java.io.BufferedWriter>()
                             try {
                             var invalidRecords = 0
+                            var currentSessionEvents = 0L
+                            var retainedEvents = 0L
+                            var currentSessionWarnings = 0L
                             val categoryCounts = linkedMapOf<String, Long>()
                             val latestTasks = linkedMapOf<String, String>()
                             val batchCounts = linkedMapOf<String, JsonObject>()
@@ -719,6 +722,11 @@ internal actual object Observability {
                                             categoryCounts[category] = (categoryCounts[category] ?: 0L) + 1
                                             val op = parsed["operation"]?.jsonPrimitive?.contentOrNull
                                             val severity = parsed["severity"]?.jsonPrimitive?.contentOrNull
+                                            retainedEvents++
+                                            if (parsed["sessionId"]?.jsonPrimitive?.contentOrNull == sessionId) {
+                                                currentSessionEvents++
+                                                if (severity in setOf("WARN", "ERROR", "FATAL")) currentSessionWarnings++
+                                            }
                                             val correlation = parsed["correlationId"]?.jsonPrimitive?.contentOrNull
                                             val values = parsed["metrics"] as? JsonObject
                                             if (severity in setOf("WARN", "ERROR", "FATAL")) { relevantErrors++; appendSection("errors.jsonl", record) }
@@ -760,7 +768,9 @@ internal actual object Observability {
                                 }
                             addText("summary.txt", "Nuvio ${AppVersionConfig.VERSION_NAME} (${AppVersionConfig.VERSION_CODE}) diagnostic export\n" +
                                 "Session: $sessionId\nMode: ${recording.value.name}\nDropped events: ${dropped.get()}\nWrite failures: ${writeFailures.get()}\nUnclassified/invalid records: $invalidRecords\n" +
-                                "Observed warning/error records: $relevantErrors; retry-state changes: $retries; network failures/HTTP error records: $networkErrors\n" +
+                                "The selected session contains $currentSessionEvents events and $currentSessionWarnings warnings or errors.\n" +
+                                "The retained timeline includes ${retainedEvents - currentSessionEvents} events from other sessions.\n" +
+                                "Across $retainedEvents retained events there were $relevantErrors warnings or errors, $retries retry changes and $networkErrors network errors.\n" +
                                 "Peak sampled Java heap: ${heapPeak / 1048576} MiB\n" +
                                 "Latest recorded task states: ${latestTasks.values.groupingBy { it }.eachCount()}\n" +
                                 "Batch enqueue summaries observed: ${batchCounts.size}; accepted enqueue is not completed media.\n" +
@@ -795,6 +805,15 @@ internal actual object Observability {
                                     listOf("offline playback not automatically verified", "HLS/DASH per-segment callback coverage incomplete", "non-host plugin sockets and arbitrary native calls", "full cross-process ANR traces", "recomposition and exact touch-to-present", "full database consistency and orphan-file scan", "session names and freeform notes intentionally not exported", "batch manifest only retained enqueue observations", "unmeasured audio/video sync").forEach { add(JsonPrimitive(it)) }
                                 }
                             }.toString())
+                            if (!previous) {
+                                com.nuvio.app.features.downloads.DownloadsPlatformDownloader.diagnosticBatchSnapshot().forEach { (id, snapshot) ->
+                                    val prior = batchCounts[id]
+                                    batchCounts[id] = buildJsonObject {
+                                        prior?.forEach { (key, value) -> put(key, value) }
+                                        snapshot.forEach { (key, value) -> put(key, value) }
+                                    }
+                                }
+                            }
                             addText("downloads/batches.json", buildJsonObject { batchCounts.forEach { (id, counts) -> put(id, counts) } }.toString())
                             if (!previous) addText("downloads/queue.json", com.nuvio.app.features.downloads.DownloadsPlatformDownloader.diagnosticQueueSnapshot().toString())
                             addText("session.json", exportSession)

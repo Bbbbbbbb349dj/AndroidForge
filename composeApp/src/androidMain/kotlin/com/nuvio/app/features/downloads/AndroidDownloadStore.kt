@@ -26,6 +26,9 @@ internal data class AndroidDownloadTransfer(
     val directWrite: Boolean = true,
     val workManagerFallback: Boolean = false,
     val ownerProfileId: Int = 1,
+    // Existing 372 rows default to their original paths, including older replacements.
+    val isolatedReplacement: Boolean = false,
+    val originalPartialDocumentUri: String? = null,
 )
 
 internal class AndroidDownloadStore(
@@ -83,7 +86,7 @@ internal class AndroidDownloadStore(
 
     fun command(item: DownloadItem) = synchronized(lock) {
         val old = get(item.fileName) ?: return@synchronized
-        if (old.item.status == DownloadStatus.Completed) return@synchronized
+        if (old.item.id != item.id || old.item.status == DownloadStatus.Completed) return@synchronized
         if (item.status !in setOf(DownloadStatus.Queued, DownloadStatus.Paused)) return@synchronized
         val next = old.copy(
             item = old.item.copy(status = item.status, errorMessage = null, transferMessage = null,
@@ -94,6 +97,14 @@ internal class AndroidDownloadStore(
     }
 
     fun get(fileName: String): AndroidDownloadTransfer? = state.value[fileName]
+
+    /** Claim under the same lock as pause/remove. A stale pump must not resurrect a row. */
+    fun claimQueued(expected: AndroidDownloadTransfer): AndroidDownloadTransfer? = synchronized(lock) {
+        val current = get(expected.item.fileName) ?: return@synchronized null
+        if (current.generation != expected.generation || current.item.id != expected.item.id ||
+            current.item.status != DownloadStatus.Queued) return@synchronized null
+        begin(current.item, current.exportTreeUri)
+    }
 
     fun begin(item: DownloadItem, exportTreeUri: String? = null): AndroidDownloadTransfer = synchronized(lock) {
         val previous = get(item.fileName)?.takeIf { it.item.id == item.id }
@@ -115,6 +126,8 @@ internal class AndroidDownloadStore(
             exportTreeUri = if (previous != null) previous.exportTreeUri else exportTreeUri,
             partialDocumentUri = previous?.partialDocumentUri,
             directWrite = previous?.directWrite ?: true,
+            isolatedReplacement = previous?.isolatedReplacement ?: false,
+            originalPartialDocumentUri = previous?.originalPartialDocumentUri,
         )
         save(transfer)
         transfer
@@ -153,8 +166,16 @@ internal class AndroidDownloadStore(
     }
     private fun save(transfer: AndroidDownloadTransfer) {
         val previous = get(transfer.item.fileName)?.takeIf { it.item.id == transfer.item.id }
-        writeRow(transfer)
         val item = transfer.item
+        // Keep the full encrypted recipe for every structural change. Byte ticks need
+        // only the existing numeric column, avoiding encryption of every subtitle and header.
+        val progressOnly = previous != null && item.status == DownloadStatus.Downloading &&
+            previous.copy(item = previous.item.copy(downloadedBytes = item.downloadedBytes,
+                storedBytes = item.storedBytes, updatedAtEpochMs = item.updatedAtEpochMs)) == transfer
+        if (progressOnly) {
+            val values = android.content.ContentValues().apply { put("bytes", item.downloadedBytes) }
+            check(database.update("transfers", values, "filename=?", arrayOf(item.fileName)) == 1)
+        } else writeRow(transfer)
         if (previous == null || previous.item.status != item.status) {
             val before = previous?.item?.status
             val inconsistent = before == DownloadStatus.Completed && item.status != DownloadStatus.Completed
@@ -193,10 +214,16 @@ internal class AndroidDownloadStore(
             // Keep the legacy records as migration backups; never delete media during migration.
         }
         val start = System.nanoTime()
-        return database.rawQuery("SELECT payload FROM transfers", null).use { cursor -> buildMap {
+        return database.rawQuery("SELECT payload,bytes,status FROM transfers", null).use { cursor -> buildMap {
             while (cursor.moveToNext()) {
                 val transfer = json.decodeFromString<AndroidDownloadTransfer>(decrypt(cursor.getString(0)))
-                put(transfer.item.fileName, transfer)
+                val committed = cursor.getLong(1)
+                val row = if (transfer.item.status == DownloadStatus.Downloading &&
+                    cursor.getString(2) == DownloadStatus.Downloading.name && committed >= 0L &&
+                    committed != transfer.item.downloadedBytes) {
+                    transfer.copy(item = transfer.item.copy(downloadedBytes = committed, storedBytes = committed))
+                } else transfer
+                put(row.item.fileName, row)
             }
         } }.also { values ->
             values.values.filter { it.item.status in setOf(DownloadStatus.Queued, DownloadStatus.Downloading, DownloadStatus.Paused) }.take(512).forEach {

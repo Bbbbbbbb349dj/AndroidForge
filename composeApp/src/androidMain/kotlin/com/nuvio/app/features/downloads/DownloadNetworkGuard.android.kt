@@ -24,10 +24,13 @@ actual object DownloadNetworkGuard {
                 override fun onAvailable(network: android.net.Network) {
                     current = network
                     manager.getNetworkCapabilities(network)?.let { _transportState.value = it.isUnmetered() }
+                    DownloadQueueCoordinator.kick()
                 }
                 override fun onCapabilitiesChanged(network: android.net.Network, capabilities: NetworkCapabilities) {
-                    current = network
-                    _transportState.value = capabilities.isUnmetered()
+                    if (current != network) return
+                    val allowed = capabilities.isUnmetered()
+                    if (_transportState.value == allowed) return
+                    _transportState.value = allowed
                     DownloadQueueCoordinator.kick()
                 }
                 override fun onLost(network: android.net.Network) {

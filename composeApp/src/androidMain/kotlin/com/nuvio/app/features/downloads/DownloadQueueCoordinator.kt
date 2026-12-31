@@ -36,12 +36,21 @@ internal object DownloadQueueCoordinator {
         DownloadNetworkGuard.initialize(context)
         scope.launch {
             instance.store.importLegacyHistory(context.applicationContext)
+            var previous = emptyMap<String, AndroidDownloadTransfer>()
             instance.store.transfers.collect { values ->
+                val changed = previous.size != values.size || values.any { (name, next) ->
+                    val old = previous[name]
+                    old?.generation != next.generation || old.item.status != next.item.status ||
+                        old.item.localFileUri != next.item.localFileUri
+                }
+                previous = values
                 withContext(Dispatchers.Main.immediate) {
                     DownloadsRepository.onPersistentTransfers(values.values.filter { it.ownerProfileId == ProfileRepository.activeProfileId }.map { it.item })
                 }
-                PrivateMoves.completed(context.applicationContext, values.values)
-                signals.trySend(Unit)
+                if (changed) {
+                    PrivateMoves.completed(context.applicationContext, values.values)
+                    signals.trySend(Unit)
+                }
             }
         }
         scope.launch { for (signal in signals) runCatching { pump(instance) }.onFailure {
@@ -76,7 +85,7 @@ internal object DownloadQueueCoordinator {
         for (transfer in all.filter { it.item.status == DownloadStatus.Downloading }) {
             if (System.currentTimeMillis() - (scheduled[transfer.item.fileName] ?: 0) < 10_000L) continue
             if (!scheduler.hasExecutionOwner(transfer)) {
-                scheduled[transfer.item.fileName] = System.currentTimeMillis()
+                scheduled.remove(transfer.item.fileName)
                 DownloadEvidence.event(transfer.item, "execution-owner-missing", mapOf("resumeBytes" to transfer.item.downloadedBytes),
                     "WARN", subsystem = "download-recovery")
                 scheduler.deferExecution(transfer, "Recovering interrupted download")
@@ -90,9 +99,11 @@ internal object DownloadQueueCoordinator {
                 isNetworkAllowed = network)
         }
         val currentTime = System.currentTimeMillis()
-        val selected = policy.itemsToStart(all.map { it.item }.filter {
-            it.status != DownloadStatus.Queued || currentTime - (scheduled[it.fileName] ?: 0L) >= 10_000L
-        })
+        val byName = all.associateBy { it.item.fileName }
+        val selected = policy.itemsToStart(all.filter {
+            it.item.status != DownloadStatus.Queued || (it.retryNotBeforeEpochMs <= currentTime &&
+                currentTime - (scheduled[it.item.fileName] ?: 0L) >= 10_000L)
+        }.map { it.item })
         val now = System.currentTimeMillis()
         val running = all.count { it.item.status == DownloadStatus.Downloading }
         if (selected.isNotEmpty() || now - lastSummaryAt >= 15_000L) {
@@ -108,10 +119,10 @@ internal object DownloadQueueCoordinator {
                     "maxShows" to policy.maxShows.toLong(), "networkAllowed" to if (network) 1L else 0L))
         }
         selected.forEach { item ->
-            if (scheduler.store.get(item.fileName)?.item?.status != DownloadStatus.Queued) return@forEach
+            val expected = byName[item.fileName] ?: return@forEach
             DownloadEvidence.event(item, "scheduler-selected")
             scheduled[item.fileName] = System.currentTimeMillis()
-            scheduler.enqueue(item)
+            scheduler.enqueueQueued(expected)
         }
         if (!network) all.filter { it.item.status == DownloadStatus.Queued && it.item.transferMessage != "Waiting for network" }.forEach { transfer ->
             scheduler.store.update(transfer.item.fileName, transfer.generation) { it.copy(item = it.item.copy(transferMessage = "Waiting for network")) }

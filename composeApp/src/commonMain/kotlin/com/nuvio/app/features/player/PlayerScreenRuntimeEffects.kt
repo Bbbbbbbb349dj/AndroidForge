@@ -752,9 +752,12 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 it.localFileUri == activeSourceUrl && it.videoId == activeVideoId
             }
             if (item != null && playbackSnapshot.durationMs > 0) {
+                if (item.offlineSkip != null && item.offlineSkip.durationMs <= 0L && item.offlineSkip.segments.isNotEmpty()) {
+                    com.nuvio.app.features.downloads.DownloadsRepository.saveOfflineSkipDuration(item.id, playbackSnapshot.durationMs)
+                }
                 apiSkipIntervals = item.offlineSkip?.forPlayback(item, playbackSnapshot.durationMs).orEmpty()
                 recomputeMergedSkipIntervals()
-                if (item.offlineSkip == null && !isNetworkOffline()) {
+                if (item.offlineSkip?.segments.isNullOrEmpty() && !isNetworkOffline()) {
                     com.nuvio.app.core.diagnostics.DownloadEvidence.event(item, "offline-marker-network-refresh", subsystem = "offline-playback")
                     com.nuvio.app.features.downloads.DownloadsRepository.refreshOfflineSkipMetadata(item.id)
                 }

@@ -718,7 +718,12 @@ kotlin {
         }
         if (providers.gradleProperty("nuvio.testSuite").orNull == "downloadOwnership372") {
             named("commonTest") { kotlin.include("**/DownloadQueuePolicyTest.kt", "**/DownloadExecution336Test.kt") }
-            named("androidHostTest") { kotlin.include("**/DownloadOwnership372Test.kt", "**/DownloadSubtitleCooldown372Test.kt") }
+            named("androidHostTest") { kotlin.include(
+                "**/DownloadOwnership372Test.kt", "**/DownloadSubtitleCooldown372Test.kt",
+                "**/DownloadRecovery372Test.kt", "**/DownloadPipeline372Test.kt", "**/PersistentDownloadQueueTest.kt",
+                "**/CloudStreamBrowserCompatibilityTest.kt", "**/CloudStreamDownloadEngineTest.kt",
+                "**/CloudStreamAdaptiveResourcesTest.kt", "**/Media3DownloadEngineTest.kt"
+            ) }
         }
         if (providers.gradleProperty("nuvio.testSuite").orNull == "downloadEngineV2") {
             named("commonTest") { kotlin.include("**/DownloadQueuePolicyTest.kt", "**/DownloadExecution336Test.kt", "**/BatchDownloadFiltersTest.kt", "**/BatchScanJobsTest.kt", "**/BatchEpisodeSourceScanTest.kt", "**/BatchPlanProgressTest.kt", "**/BatchSourcePreferenceTest.kt") }

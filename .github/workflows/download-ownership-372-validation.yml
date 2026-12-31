@@ -29,18 +29,24 @@ jobs:
           restore-keys: |
             memory-download-372-${{ runner.os }}-
             standalone-apk-${{ runner.os }}-
-      - name: Compile and run ownership and subtitle regressions (no APK)
+      - name: Test transfer, recovery, queue, ownership and subtitles (no APK)
         shell: bash
         run: |
           set -euo pipefail
           test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 372
           test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.70
           chmod +x gradlew
-          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 -Pnuvio.testSuite=downloadOwnership372 \
+          # Only back off on dependency repository throttling, never mask a test failure.
+          for wait in 30 90 0; do
+            if ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=x86_64 -Pnuvio.testSuite=downloadOwnership372 \
             -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8' \
             -Pkotlin.compiler.execution.strategy=in-process :composeApp:testAndroidHostTest \
-            --tests 'com.nuvio.app.features.downloads.DownloadOwnership372Test' \
-            --tests 'com.nuvio.app.features.downloads.DownloadSubtitleCooldown372Test' \
-            --tests 'com.nuvio.app.features.downloads.DownloadQueuePolicyTest' \
-            --tests 'com.nuvio.app.features.downloads.DownloadExecution336Test' \
-            --no-daemon --no-configuration-cache --max-workers=2
+            --tests 'com.nuvio.app.features.downloads.*' \
+            --configure-on-demand --no-daemon --no-configuration-cache --max-workers=2 2>&1 | tee "$RUNNER_TEMP/372-test.log"; then
+              exit 0
+            fi
+            if [[ "$wait" == 0 ]] || ! grep -q 'Received status code 429' "$RUNNER_TEMP/372-test.log"; then
+              exit 1
+            fi
+            sleep "$wait"
+          done
