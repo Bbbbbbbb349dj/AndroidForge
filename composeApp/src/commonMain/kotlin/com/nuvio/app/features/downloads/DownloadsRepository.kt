@@ -940,7 +940,7 @@ internal object DownloadsCodec {
 
 private const val PROGRESS_PERSIST_INTERVAL_MS = 5_000L
 
-private fun sanitizeRequestHeaders(headers: Map<String, String>?): Map<String, String> =
+internal fun sanitizeRequestHeaders(headers: Map<String, String>?): Map<String, String> =
     headers
         .orEmpty()
         .mapNotNull { (key, value) ->

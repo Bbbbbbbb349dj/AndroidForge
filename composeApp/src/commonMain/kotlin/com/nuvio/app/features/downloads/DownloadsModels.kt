@@ -159,6 +159,7 @@ data class DownloadItem(
     val storedBytes: Long? = null,
     val verifiedMedia: OfflineMediaFacts? = null,
     val totalBytes: Long? = null,
+    val estimatedBytes: Long? = null,
     val errorMessage: String? = null,
     val transferMessage: String? = null,
     val createdAtEpochMs: Long,
@@ -207,7 +208,7 @@ data class DownloadItem(
 
     val progressFraction: Float
         get() {
-            val total = totalBytes?.takeIf { it > 0L } ?: return 0f
+            val total = displayTotal ?: return 0f
             return (downloadedBytes.toDouble() / total.toDouble())
                 .toFloat()
                 .coerceIn(0f, 1f)

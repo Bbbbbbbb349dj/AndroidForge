@@ -41,13 +41,24 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
 ) {
     // Deduplicate while planning, rather than retaining both a large list and a copy.
     val resources = LinkedHashMap<List<Any?>, DataSpec>()
-    fun addResource(resource: DataSpec) {
+    val tracks = mutableListOf<SampledTrack>()
+    val samples = java.util.IdentityHashMap<DataSpec, Pair<SampledTrack, Long>>()
+    var aggregate: Long? = null
+    fun report() {
+        val estimate = synchronized(tracks) {
+            val sizes = tracks.mapNotNull { it.estimate() }
+            if (sizes.size == tracks.size && sizes.isNotEmpty()) sizes.sum() else aggregate
+        }
+        execution.onEstimate(estimate)
+        execution.onProgress(cache.cacheSpace, null)
+    }
+    fun addResource(resource: DataSpec, track: SampledTrack? = null, us: Long = 0) {
         val cacheKey = requireNotNull(factory.cacheKeyFactory).buildCacheKey(resource)
         val identity = listOf(cacheKey, resource.position, resource.length)
         if (identity !in resources && resources.size >= 100_000) {
             throw DownloadResumeException("Adaptive resource plan exceeds safety limit")
         }
-        resources.putIfAbsent(identity, resource)
+        if (resources.putIfAbsent(identity, resource) == null && track != null && us > 0) samples[resource] = track to us
     }
     fun spec(uri: Uri, position: Long = 0, length: Long = C.LENGTH_UNSET.toLong()) =
         DataSpec.Builder().setUri(uri).setPosition(position).setLength(length)
@@ -65,9 +76,11 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                 currentCoroutineContext().ensureActive()
                 if (rep.format.drmInitData != null) throw DownloadResumeException("DRM downloads are not supported")
                 val origin = rep.baseUrls.firstOrNull()?.url ?: throw IOException("Missing DASH base URL")
-                fun add(range: androidx.media3.exoplayer.dash.manifest.RangedUri) {
+                val track = SampledTrack(duration, advertisedBytes(duration, rep.format.bitrate.toLong()))
+                tracks.add(track)
+                fun add(range: androidx.media3.exoplayer.dash.manifest.RangedUri, us: Long = 0) {
                     addResource(spec(range.resolveUri(origin), range.start, range.length).buildUpon()
-                        .setKey(DashUtil.resolveCacheKey(rep, range)).build())
+                        .setKey(DashUtil.resolveCacheKey(rep, range)).build(), track, us)
                 }
                 rep.initializationUri?.let(::add)
                 rep.indexUri?.let(::add)
@@ -77,7 +90,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                 } ?: throw DownloadResumeException("DASH segment index is unavailable; saved data retained")
                 val count = index.getSegmentCount(duration)
                 if (count !in 1..100_000L) throw DownloadResumeException("Unbounded or oversized DASH segment index")
-                for (number in index.firstSegmentNum until index.firstSegmentNum + count) add(index.getSegmentUrl(number))
+                for (number in index.firstSegmentNum until index.firstSegmentNum + count) add(index.getSegmentUrl(number), index.getDurationUs(number, duration))
             }
         }
     } else {
@@ -93,16 +106,21 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                 throw DownloadResumeException("Incomplete, live or DRM HLS cannot be saved")
             }
             if (media.segments.size > 100_000) throw DownloadResumeException("HLS playlist exceeds safety limit")
+            // HLS BANDWIDTH includes the associated audio rendition.
+            val variant = (playlist as? HlsMultivariantPlaylist)?.variants?.firstOrNull { it.url == url }
+            if (variant != null) aggregate = advertisedBytes(media.durationUs, variant.format.bitrate.toLong())
+            val track = SampledTrack(media.durationUs, if (urls.size == 1) aggregate else null)
+            tracks.add(track)
             fun add(segment: HlsMediaPlaylist.Segment) {
                 segment.fullSegmentEncryptionKeyUri?.let { addResource(spec(UriUtil.resolveToUri(media.baseUri, it))) }
-                addResource(spec(UriUtil.resolveToUri(media.baseUri, segment.url), segment.byteRangeOffset, segment.byteRangeLength))
+                addResource(spec(UriUtil.resolveToUri(media.baseUri, segment.url), segment.byteRangeOffset, segment.byteRangeLength), track, segment.durationUs)
             }
             media.segments.forEach { segment -> segment.initializationSegment?.let(::add); add(segment) }
         }
     }
     val unique = resources.values.toList().also { resources.clear() }
     val lastReport = AtomicLong()
-    execution.onProgress(cache.cacheSpace, null)
+    report()
     val lanes = DownloadResourceBudget.transferLanes()
     // One reusable read buffer per concurrent segment, including after a failed request.
     val buffers = java.util.concurrent.ArrayBlockingQueue<ByteArray>(lanes).apply {
@@ -140,7 +158,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                         read += count
                         val now = android.os.SystemClock.elapsedRealtime()
                         val previous = lastReport.get()
-                        if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) execution.onProgress(cache.cacheSpace, null)
+                        if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) report()
                     }
                     if (read == 0L || length >= 0 && read != length) throw IOException("Truncated adaptive segment; saved data retained")
                     position += read
@@ -169,8 +187,9 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
         if (bytes <= 0 || !cache.isCached(key, resource.position, bytes)) {
             throw IOException("Adaptive resource was not fully saved")
         }
+        samples[resource]?.let { (track, us) -> synchronized(tracks) { track.add(us, bytes) } }
     }
-    execution.onProgress(cache.cacheSpace, null)
+    report()
 }
 
 /**

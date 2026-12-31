@@ -444,6 +444,7 @@ internal class AndroidDownloadScheduler(
                 updateActive(transfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total)) }
             }
             val progressLock = Any()
+            val estimate = java.util.concurrent.atomic.AtomicReference<Long?>(null)
             val reportProgress: (Long, Long?) -> Unit = { bytes, total -> synchronized(progressLock) {
                 val maxBytes = transfer.item.recoveryFilters.maximumSizeMb?.times(1_000_000L)
                 if (maxBytes != null && (bytes > maxBytes || (total ?: 0L) > maxBytes)) throw DownloadPreferenceException("Download exceeds selected size limit")
@@ -461,7 +462,7 @@ internal class AndroidDownloadScheduler(
                     lastProgressAt = now
                     updateActive(transfer) {
                         it.copy(
-                            item = it.item.copy(downloadedBytes = bytes, totalBytes = total,
+                            item = it.item.copy(downloadedBytes = bytes, totalBytes = total, estimatedBytes = if (total == null) estimate.get() else null,
                                 // Logical media bytes. Never walk thousands of adaptive spans or
                                 // open a remote document provider from the transport callback.
                                 storedBytes = bytes,
@@ -490,6 +491,7 @@ internal class AndroidDownloadScheduler(
                     onHeaders = onHeaders,
                     onProgress = reportProgress,
                     onPhase = reportPhase,
+                    onEstimate = { estimate.set(it) },
                 ))
                 DownloadEvidence.event(transfer.item, "transfer-returned", code = "saf")
                 currentCoroutineContext().ensureActive()
@@ -540,6 +542,7 @@ internal class AndroidDownloadScheduler(
                     onHeaders = onHeaders,
                     onProgress = reportProgress,
                     onPhase = reportPhase,
+                    onEstimate = { estimate.set(it) },
                 ))
             }
             DownloadEvidence.event(transfer.item, "transfer-returned", code = "local")

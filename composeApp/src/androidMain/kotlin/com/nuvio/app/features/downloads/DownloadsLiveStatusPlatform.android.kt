@@ -248,7 +248,7 @@ internal actual object DownloadsLiveStatusPlatform {
         return when (item.status) {
             DownloadStatus.Downloading -> {
                 val downloaded = formatBytes(item.downloadedBytes)
-                val total = item.totalBytes?.let(::formatBytes)
+                val total = item.displayTotal?.let { (if (item.totalBytes == null) "~" else "") + formatBytes(it) }
                 val base = if (total != null) {
                     runBlocking { getString(Res.string.downloads_live_downloading_with_total, detail, downloaded, total) }
                 } else {
@@ -295,7 +295,7 @@ internal actual object DownloadsLiveStatusPlatform {
     }
 
     private fun progressPercent(item: DownloadItem): Int {
-        val total = item.totalBytes?.takeIf { it > 0L } ?: return -1
+        val total = item.displayTotal ?: return -1
         return ((item.downloadedBytes.toDouble() / total.toDouble()) * 100.0)
             .toInt()
             .coerceIn(0, 100)

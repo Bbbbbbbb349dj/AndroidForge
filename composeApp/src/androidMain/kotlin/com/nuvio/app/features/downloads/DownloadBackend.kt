@@ -13,6 +13,7 @@ internal data class DownloadExecution(
     val onHeaders: (Long?, String?) -> Unit,
     val onProgress: (Long, Long?) -> Unit,
     val onPhase: (String?) -> Unit,
+    val onEstimate: (Long?) -> Unit = {},
 )
 
 internal fun interface DownloadBackend {

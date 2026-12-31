@@ -85,7 +85,9 @@ internal fun ActiveDownloadRow(
             } else {
                 StatusText(text = activeStatusText(item, speedBytesPerSecond))
                 if (item.status == DownloadStatus.Downloading || item.status == DownloadStatus.Paused) {
-                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    if (item.displayTotal == null && item.status == DownloadStatus.Downloading) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), color = tokens.colors.accent)
+                    } else LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         color = tokens.colors.accent, trackColor = tokens.colors.borderSubtle)
                 }
             }
@@ -332,9 +334,9 @@ private fun StatusText(
 
 @Composable
 private fun activeStatusText(item: DownloadItem, speedBytesPerSecond: Long?): String {
-    val total = item.totalBytes?.takeIf { it > 0L }
+    val total = item.displayTotal
     val transferred = if (total != null) {
-        "${formatBytes(item.downloadedBytes)} / ${formatBytes(total)}"
+        "${formatBytes(item.downloadedBytes)} / ${if (item.totalBytes == null) "~" else ""}${formatBytes(total)}"
     } else {
         formatBytes(item.downloadedBytes)
     }
@@ -360,7 +362,7 @@ private fun activeStatusText(item: DownloadItem, speedBytesPerSecond: Long?): St
         return listOf(transferred, speedText).joinToString(DownloadTextSeparator)
     }
     val timeLeft = formatTimeLeft((total - item.downloadedBytes).coerceAtLeast(0L) * 1_000L / speed)
-    return listOf(percent, speedText, timeLeft).joinToString(DownloadTextSeparator)
+    return listOf(transferred, percent, speedText, timeLeft).joinToString(DownloadTextSeparator)
 }
 
 @Composable
