@@ -37,7 +37,7 @@ private val curve = RoundedCornerShape(12.dp)
 private val coordinator = BatchDownloadCoordinator
 
 @Composable private fun Note(text:String, modifier:Modifier=Modifier, color:Color=dim, lines:Int=2) {
-    Text(text,modifier,color,13.sp,lineHeight=17.sp,maxLines=lines,overflow=TextOverflow.Ellipsis)
+    Text(text,modifier,color=color,fontSize=13.sp,lineHeight=17.sp,maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
 @Composable private fun Strip(content:@Composable RowScope.()->Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),Arrangement.spacedBy(6.dp),Alignment.CenterVertically,content)
@@ -188,6 +188,7 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
         }
         coordinator.applyMappings(plans,BatchDownloadFilters(maximumSizeMb=vm.prefs.maxMb,enforceSizeDuringTransfer=true,
             subtitleLanguages=vm.subtitles.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet(),
+            priority=vm.prefs.order,recoveryFields=vm.prefs.fields,flexibleFields=vm.prefs.flexible,minimumSizeMb=vm.prefs.minMb,
             saveSubtitles=vm.saveSubs,saveSkipMarkers=vm.saveSkip))
         vm.log("review-confirmed",ready.size)
         confirm(ready.size<rows.size)
@@ -368,7 +369,7 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
                 val sources=state?.streams.orEmpty()
                 val search=vm.query
                 val rule=vm.filters
-                val filtered by produceState<List<StreamItem>>(emptyList(),key,sources,search,rule,pick) {
+                val filtered by androidx.compose.runtime.key(key) { produceState<List<StreamItem>>(emptyList(),sources,search,rule,pick) {
                     value=emptyList()
                     value=withContext(Dispatchers.Default) {
                         rule.ranked(sources.filter { s -> s.matchesBatchSearchQuery(search) ||
@@ -377,7 +378,7 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
                         }
                     }
                     vm.log("filtered",value.size)
-                }
+                } }
                 Field("Search sources",search,Modifier.fillMaxWidth()){vm.query=it}
                 Strip {
                     listOf("Quality","Audio","Size","More").forEach { Chip(rule.fields[it] ?: it,it in rule.fields){sheet=true} }
@@ -398,7 +399,7 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
                 Note(filtered.size.toString()+" sources · "+(state?.providers?.count { it.value.status!="Searching" } ?: 0)+"/"+state?.providers.orEmpty().size+" finished")
                 if(filtered.isEmpty() && state?.loading==false) Note("No matches. Refresh or change filters.")
                 LazyColumn(Modifier.weight(1f).testTag("source-results"),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                    itemsIndexed(filtered,key={i,_->key+"-"+i}) { _,s ->
+                    itemsIndexed(filtered,key={i,s->key+"-"+s.hashCode()+"-"+i}) { _,s ->
                         val selected=pick?.stream==s
                         val attrs=remember(s){s.attributes()}
                         Column(Modifier.fillMaxWidth().background(if(selected) pine else tile,curve)

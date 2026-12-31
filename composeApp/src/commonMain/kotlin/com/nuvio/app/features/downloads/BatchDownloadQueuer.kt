@@ -106,7 +106,14 @@ internal object BatchDownloadQueuer {
 
                 val didEnqueue = withContext(Dispatchers.Main) {
                     if (ProfileRepository.activeProfileId != startingProfileId) return@withContext false
-                    val result = enqueue(meta, item.episode, target, streamToEnqueue, batchId, filters, sourceFilter)
+                    // Manual overrides take priority over incompatible preferences on this episode.
+                    val preferences = if (filters.recoveryFields.isEmpty()) filters else {
+                        val attrs = item.stream.attributes()
+                        filters.copy(recoveryFields = filters.recoveryFields.filter { (k,v) ->
+                            k in filters.flexibleFields || v in attrs[k].orEmpty()
+                        })
+                    }
+                    val result = enqueue(meta, item.episode, target, streamToEnqueue, batchId, preferences, sourceFilter)
                     Observability.event("batch-downloads", "episode-enqueue-result", if (result.isSuccess) "INFO" else "WARN",
                         mapOf("index" to index.toLong()), result.name, episodeOp, batchId)
                     if (!result.isSuccess) {

@@ -367,12 +367,12 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
     val root = "shelves.${owner?.userId}.${owner?.identity() ?: active}"
     val uniqueItems = remember(items) { items.distinctBy { it.ref() } }
     Surface(modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {
-        key(root,active) { ShelfBrowser(root,uniqueItems,classic,open,edit,downloads) }
+        key(root,active) { ShelfBrowser(root,uniqueItems,classic,open,edit,downloads,play) }
     }
 }
 
 @Composable private fun ShelfBrowser(root:String,items:List<LibraryItem>,classic:()->Unit,open:((LibraryItem)->Unit)?,
-    edit:((LibraryItem,LibrarySection)->Unit)?,downloads:(()->Unit)?) {
+    edit:((LibraryItem,LibrarySection)->Unit)?,downloads:(()->Unit)?,play:((LibraryItem,Int?,Int?)->Unit)?) {
     val defaults = remember { LocalLibraryCategory.entries.mapIndexed { index,c -> Shelf(c.key,c.label,color=index % hues.size) } }
     var shelves by remember(root) { mutableStateOf(runCatching {
         Json.decodeFromString<List<Shelf>>(LibraryStorage.option(root).orEmpty())

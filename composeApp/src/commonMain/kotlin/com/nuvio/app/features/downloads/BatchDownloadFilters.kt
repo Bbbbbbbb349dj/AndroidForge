@@ -24,6 +24,9 @@ data class BatchDownloadFilters(
     val saveSkipMarkers: Boolean = true,
     val subtitleLanguages: Set<String> = emptySet(),
     val enforceSizeDuringTransfer: Boolean = false,
+    val recoveryFields: Map<String,String> = emptyMap(),
+    val flexibleFields: Set<String> = emptySet(),
+    val minimumSizeMb: Long? = null,
 )
 
 fun StreamItem.batchFilterSourceKey(): String =

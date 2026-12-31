@@ -155,7 +155,10 @@ internal fun downloadSourceAccountId(): String =
 internal fun replacementDownloadSource(item: DownloadItem, streams: List<StreamItem>, nowMs: Long): DownloadItem? {
     val preference = item.sourceRefreshPreference ?: return null
     val accepts = batchDownloadFilterPredicate(item.recoveryFilters)
-    val stream = rankBatchCandidates(streams, item.recoveryFilters).asSequence().filter {
+    val limits = item.recoveryFilters
+    val ranked = if (limits.recoveryFields.isEmpty() && limits.minimumSizeMb == null) rankBatchCandidates(streams, limits)
+        else Criteria(limits.recoveryFields,limits.flexibleFields,limits.priority,limits.minimumSizeMb,limits.maximumSizeMb).ranked(streams)
+    val stream = ranked.asSequence().filter {
         val candidate = BatchSourcePreference.from(it)
         val url = it.playableDirectUrl
         !url.isNullOrBlank() && url != item.sourceUrl && isDownloadableDirectUrl(url) &&
@@ -190,7 +193,7 @@ internal fun replacementDownloadSource(item: DownloadItem, streams: List<StreamI
         subtitleRequests = com.nuvio.app.features.player.addonSubtitleRequests(type = item.contentType, videoId = item.videoId,
             extras = com.nuvio.app.features.player.SubtitleRequestExtras.from(stream.behaviorHints, url)),
         subtitleIdentity = stream.behaviorHints.subtitleIdentity ?: item.subtitleIdentity?.copy(filename = stream.behaviorHints.filename, size = stream.behaviorHints.videoSize, hash = stream.behaviorHints.videoHash, durationMs = 0, releaseIdentity = url),
-        offlineSkip = null, localFileUri = null, storedBytes = null, totalBytes = null, downloadedBytes = 0, verifiedMedia = null,
+        offlineSkip = null, localFileUri = null, storedBytes = null, estimatedBytes = null, totalBytes = null, downloadedBytes = 0, verifiedMedia = null,
         recoveryAttempted = true, recoverySearchInProgress = false, replacementSelected = true, errorMessage = null,
         transferMessage = "Downloading replacement source",
     )

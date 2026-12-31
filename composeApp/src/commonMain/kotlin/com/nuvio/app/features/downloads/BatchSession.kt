@@ -43,6 +43,7 @@ internal fun StreamItem.attributes(): Map<String,List<String>> {
     )
 }
 
+@kotlinx.serialization.Serializable
 internal data class Criteria(
     val fields: Map<String,String> = emptyMap(),
     val flexible: Set<String> = emptySet(),
@@ -90,12 +91,13 @@ internal class BatchSession : ViewModel() {
     private val slots = Semaphore(2)
     private val probes = Semaphore(2)
     private val measuring = mutableMapOf<String,Job>()
-    private val session = Observability.newOperationId()
+    private var session = Observability.newOperationId()
     private var matchingJob: Job? = null
     var matching by mutableStateOf(false)
     fun log(event: String, n: Int = 1) = Observability.event("batch",event,metrics=mapOf("count" to n.toLong()),correlation=session)
 
     fun start(plan: BatchDownloadPlan) {
+        session = Observability.newOperationId()
         log("session")
         plan.seasonPlans.forEach { (season,rows) ->
             rows.episodes.forEach { row ->
@@ -129,7 +131,7 @@ internal class BatchSession : ViewModel() {
         results[key]?.takeIf { !refresh && !it.loading && it.stamp.elapsedNow().inWholeSeconds < 120 }?.let {
             log("cache-hit"); return it.streams
         }
-        if (!matching) inflight.keys.toList().filter { it != key }.forEach { inflight.remove(it)?.cancel() }
+        if (!matching) inflight.keys.toList().filter { it != key }.forEach { inflight.remove(it)?.cancel(); results.remove(it) }
         val request = viewModelScope.async(start=CoroutineStart.LAZY) {
             slots.withPermit {
                 log("discovery-start")
@@ -161,7 +163,7 @@ internal class BatchSession : ViewModel() {
                     log("discovery-complete",list.size)
                     list
                 } catch (e: CancellationException) {
-                    if (inflight[key] === currentCoroutineContext()[Job]) results.remove(key)
+                    if (inflight[key]?.isCancelled == true) results.remove(key)
                     throw e
                 } catch (_: Exception) {
                     rejected[key] = "Discovery failed"

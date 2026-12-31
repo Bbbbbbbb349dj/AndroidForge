@@ -120,6 +120,8 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     }
     val unique = resources.values.toList().also { resources.clear() }
     val lastReport = AtomicLong()
+    val cap = execution.item.recoveryFilters.maximumSizeMb?.times(1_000_000L)
+    val consumed = AtomicLong(cache.cacheSpace)
     report()
     val lanes = DownloadResourceBudget.transferLanes()
     // One reusable read buffer per concurrent segment, including after a failed request.
@@ -156,6 +158,9 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                         if (count < 0) break
                         if (count == 0) throw IOException("Adaptive resource stalled")
                         read += count
+                        if (cap != null && consumed.addAndGet(count.toLong()) > cap) {
+                            throw DownloadPreferenceException("Download exceeds selected size limit")
+                        }
                         val now = android.os.SystemClock.elapsedRealtime()
                         val previous = lastReport.get()
                         if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) report()
@@ -167,7 +172,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                 currentCoroutineContext().ensureActive()
                 val causes = generateSequence<Throwable>(failure) { it.cause }.toList()
                 val http = causes.filterIsInstance<DownloadHttpException>().firstOrNull()
-                if (failure.isLocalDownloadFailure() || causes.any { it is DownloadResumeException } ||
+                if (failure.isLocalDownloadFailure() || causes.any { it is DownloadResumeException || it is DownloadPreferenceException } ||
                     http != null && (http.statusCode !in setOf(408, 500, 502, 503, 504) || http.retryAfterMs != null) ||
                     retries >= 2) throw failure
                 retries++
