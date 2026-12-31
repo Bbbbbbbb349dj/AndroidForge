@@ -135,7 +135,7 @@ actual object CrashDiagnostics {
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date(timestamp))
         val stackTrace = generateSequence(throwable) { it.cause?.takeUnless { cause -> cause === it } }
             .take(8).joinToString("\nCaused by: ") { failure ->
-                failure.javaClass.name + "\n" + failure.stackTrace.take(100).joinToString("\n") { frame ->
+                (failure.javaClass.name + (failure.linkageSummary()?.let { " $it" } ?: "")) + "\n" + failure.stackTrace.take(100).joinToString("\n") { frame ->
                     "  at ${frame.className}.${frame.methodName}:${frame.lineNumber}"
                 }
             }
@@ -150,7 +150,8 @@ actual object CrashDiagnostics {
             appendLine(heapSummary())
             appendLine("Thread: ${thread.name}")
             appendLine("Exception: ${throwable.javaClass.name}")
-            appendLine("Message: omitted from persistent crash report for privacy")
+            appendLine("Commit: ${AppVersionConfig.GIT_SHA}")
+            appendLine(throwable.linkageSummary() ?: "Message omitted for privacy")
             appendLine()
             appendLine("For correlated recent events, export the diagnostic ZIP.")
             appendLine()

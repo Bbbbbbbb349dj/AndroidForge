@@ -410,6 +410,10 @@ internal actual object Observability {
                     val src = File(dir, "events-$i.jsonl")
                     if (src.isFile) { src.copyTo(File(previous, src.name), overwrite = true); src.delete() }
                 }
+                val crash = File(dir, "crash-latest.txt")
+                if (crash.isFile && crash.lastModified() >= old.startedAtMs) {
+                    crash.copyTo(File(previous, crash.name), overwrite = true)
+                }
                 sessionFile(previous).writeText(sessionJson(old).toString())
             }
             sessionEvents.set(0); dropped.set(0); rateDrops.set(0)
@@ -462,8 +466,10 @@ internal actual object Observability {
             val causes = generateSequence(error) { it.cause?.takeUnless { cause -> cause === it } }.take(8)
             File(directory(), "crash-latest.txt").writeText(buildString {
                 appendLine("session=$session timestampMs=${System.currentTimeMillis()}")
+                appendLine("build=${AppVersionConfig.VERSION_NAME} (${AppVersionConfig.VERSION_CODE}) git=${AppVersionConfig.GIT_SHA}")
                 causes.forEach { e ->
                     appendLine(e.javaClass.name)
+                    e.linkageSummary()?.let { appendLine(it) }
                     e.stackTrace.take(100).forEach { appendLine("${it.className}.${it.methodName}:${it.lineNumber}") }
                 }
             }.take(64_000))
@@ -707,7 +713,7 @@ internal actual object Observability {
                             val categoryCounts = linkedMapOf<String, Long>()
                             val latestTasks = linkedMapOf<String, String>()
                             val batchCounts = linkedMapOf<String, JsonObject>()
-                            var relevantErrors = 0L; var retries = 0L; var networkErrors = 0L; var heapPeak = 0L
+                            var relevantErrors = 0L; var retries = 0L; var networkErrors = 0L; var heapPeak = -1L
                             fun appendSection(name: String, record: String) {
                                 sections.getOrPut(name) { File(sectionDir, name.replace('/', '_')).bufferedWriter() }.apply { write(record); newLine() }
                             }
@@ -740,7 +746,7 @@ internal actual object Observability {
                                             }
                                             if (subsystem == "download-recovery" && op == "retry-state") retries++
                                             if (subsystem == "network" && (op == "call-failed" || (values?.get("status")?.jsonPrimitive?.longOrNull ?: 0L) >= 400)) networkErrors++
-                                            heapPeak = maxOf(heapPeak, values?.get("heapUsedBytes")?.jsonPrimitive?.longOrNull ?: 0L)
+                                            heapPeak = maxOf(heapPeak, values?.get("heapUsedBytes")?.jsonPrimitive?.longOrNull ?: -1L)
                                         }
                                         val name = when (subsystem) {
                                             "network" -> "network/requests.jsonl"
@@ -771,7 +777,7 @@ internal actual object Observability {
                                 "The selected session contains $currentSessionEvents events and $currentSessionWarnings warnings or errors.\n" +
                                 "The retained timeline includes ${retainedEvents - currentSessionEvents} events from other sessions.\n" +
                                 "Across $retainedEvents retained events there were $relevantErrors warnings or errors, $retries retry changes and $networkErrors network errors.\n" +
-                                "Peak sampled Java heap: ${heapPeak / 1048576} MiB\n" +
+                                "Peak sampled Java heap: ${if (heapPeak <= 0) "unavailable" else "${heapPeak / 1048576} MiB"}\n" +
                                 "Latest recorded task states: ${latestTasks.values.groupingBy { it }.eachCount()}\n" +
                                 "Batch enqueue summaries observed: ${batchCounts.size}; accepted enqueue is not completed media.\n" +
                                 "No automated root-cause conclusion or verified offline playback is inferred from transfer success. Raw ring may contain multiple sessions; categorized views are not additional observations.\n")
