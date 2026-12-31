@@ -289,7 +289,7 @@ internal class AndroidDownloadScheduler(
     fun restore(item: DownloadItem): DownloadItem = store.get(item.fileName)?.takeIf { it.item.id == item.id }?.item
         ?.copy(offlineSkip = item.offlineSkip ?: store.get(item.fileName)?.item?.offlineSkip)?.restoreOfflineSkipCompanion() ?: item
 
-    internal suspend fun hasExecutionOwner(transfer: AndroidDownloadTransfer): Boolean {
+    suspend fun hasExecutionOwner(transfer: AndroidDownloadTransfer): Boolean {
         // Cancelling owners still own their generation until backend cleanup finishes.
         if (executions.containsKey(transfer.generation)) return true
         if (Build.VERSION.SDK_INT >= 34 && jobScheduler().getPendingJob(transfer.jobId)?.extras?.getString(GENERATION) == transfer.generation) return true
@@ -302,7 +302,7 @@ internal class AndroidDownloadScheduler(
         } catch (_: Exception) { true } // Query failure is not permission to duplicate a possibly running transfer.
     }
 
-    internal fun cancelOwnership(fileName: String) {
+    fun cancelOwnership(fileName: String) {
         store.get(fileName)?.let { transfer ->
             DownloadEvidence.event(transfer.item, "worker-cancel-request", code = "queue-command", subsystem = "download-recovery")
             executions[transfer.generation]?.cancel()
@@ -311,16 +311,16 @@ internal class AndroidDownloadScheduler(
     }
 
     /** Requeue without deleting partial files, resetting retry history, or replacing an active generation. */
-    internal fun deferExecution(transfer: AndroidDownloadTransfer, message: String) {
+    fun deferExecution(transfer: AndroidDownloadTransfer, message: String) {
         updateActive(transfer) { it.copy(item = it.item.copy(status = DownloadStatus.Queued, transferMessage = message)) }
         DownloadEvidence.event(transfer.item, "worker-deferred", mapOf("activeWorkers" to executions.size.toLong(),
             "heapPercent" to DownloadResourceBudget.heapPercent().toLong()), subsystem = "download-recovery")
         DownloadQueueCoordinator.kick()
     }
 
-    internal fun ownsGeneration(generation: String): Boolean = executions.containsKey(generation)
+    fun ownsGeneration(generation: String): Boolean = executions.containsKey(generation)
 
-    internal fun activeWorkerCount(): Int = executions.size
+    fun activeWorkerCount(): Int = executions.size
 
     fun pause(fileName: String) {
         val transfer = store.get(fileName) ?: return

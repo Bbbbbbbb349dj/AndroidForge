@@ -263,7 +263,11 @@ android {
             matchingFallbacks += "release"
             // An unconfigured preview signer must never be used to update the installed app.
             val sideBySide = downloadTestInstall
-            val suffix = if (sideBySide) ".preview170perf.downloads372" else ".preview170perf"
+            val suffix = when {
+                providers.gradleProperty("nuvio.batchView372").orNull == "true" -> ".preview170perf.batchview372"
+                sideBySide -> ".preview170perf.downloads372"
+                else -> ".preview170perf"
+            }
             applicationIdSuffix = suffix
             manifestPlaceholders["appDisplayName"] = if (sideBySide) "Nuvio Downloads 372" else "Nuvio 1.70 Performance"
             manifestPlaceholders["localPlayerAffinity"] = "com.nuvio.enhanced.player330" + suffix + ".localplayer"

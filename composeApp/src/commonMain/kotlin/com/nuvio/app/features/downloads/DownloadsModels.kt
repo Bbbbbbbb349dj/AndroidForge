@@ -125,6 +125,7 @@ data class DownloadItem(
     val providerName: String,
     val providerAddonId: String? = null,
     val bingeGroup: String? = null,
+    @get:kotlin.jvm.JvmName("getOfflineSkip")
     internal val offlineSkip: OfflineSkipMetadata? = null,
     val subtitleIdentity: com.nuvio.app.features.player.InternetMediaIdentity? = null,
     val sourceAudioUrl: String? = null,

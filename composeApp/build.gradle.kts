@@ -436,6 +436,7 @@ kotlin {
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
+            moduleName.set("Nuvio_composeApp")
         }
     }
     
