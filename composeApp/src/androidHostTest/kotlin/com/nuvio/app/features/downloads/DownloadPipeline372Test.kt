@@ -86,12 +86,13 @@ class DownloadPipeline372Test {
     }
 
     @Test fun boundedWindowKeepsOneOrderedWriterAcrossUnevenTail(): Unit = runBlocking {
+        for (lanes in 1..10) {
         val buffered = ConcurrentHashMap<Long, Long>()
         var offset = 7L
-        transferRangeWindow(offset, 332L, 10L, 3, load = { start, count ->
+        transferRangeWindow(offset, 332L, 10L, lanes, load = { start, count ->
             if (start == 17L) delay(20)
             buffered[start] = count
-            assertTrue(buffered.size <= 3)
+            assertTrue(buffered.size <= lanes)
         }, drain = { start, count, local ->
             assertEquals(offset, start)
             if (local) assertEquals(count, buffered.remove(start))
@@ -99,6 +100,7 @@ class DownloadPipeline372Test {
         })
         assertEquals(332L, offset)
         assertTrue(buffered.isEmpty())
+        }
         assertFailsWith<EOFException> { copyDownloadStream(byteArrayOf(1, 2).inputStream(), null, 100, 3) }
         assertEquals(1, DownloadResourceBudget.transferLanes(80, false))
         assertEquals(1, DownloadResourceBudget.transferLanes(20, true))

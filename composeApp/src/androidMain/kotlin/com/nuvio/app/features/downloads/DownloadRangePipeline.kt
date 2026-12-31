@@ -24,7 +24,7 @@ internal suspend fun transferRangeWindow(
     load: suspend (offset: Long, length: Long) -> Unit,
     drain: suspend (offset: Long, length: Long, localOnly: Boolean) -> Unit,
 ) = coroutineScope {
-    require(start in 0..total && chunkSize > 0 && lanes in 1..3)
+    require(start in 0..total && chunkSize > 0 && lanes in 1..10)
     val pending = ArrayDeque<Deferred<Unit>>()
     var head = start
     var next = start + minOf(chunkSize, total - start)
