@@ -82,8 +82,7 @@ def scan(data, parents, definitions, references):
                 _, pos = leb(pos)
                 if kind >= 2:
                     _, pos = leb(pos)
-                if owner.startswith(PREFIX):
-                    definitions.add(members[kind // 2][index])
+                definitions.add(members[kind // 2][index])
 
 
 def audit(path, classpath=None):
@@ -96,7 +95,7 @@ def audit(path, classpath=None):
             scan(apk.read(name), parents, definitions, references)
     if classpath:
         from classpath_members import add_dependencies
-        print("Pre-package classpath resolution only")
+        print("Using supplemental classpath for absent types")
         add_dependencies(classpath, parents, definitions, references)
     errors, external = set(), set()
     for owner, names in REQUIRED.items():
