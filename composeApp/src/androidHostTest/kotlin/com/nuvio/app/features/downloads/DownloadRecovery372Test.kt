@@ -149,6 +149,7 @@ class DownloadRecovery372Test {
         val state = store(dir)
         val tasks = (1..10).map { index -> item().copy(
             episodeNumber = index, videoId = "fixture:1:$index", createdAtEpochMs = index.toLong(),
+            recoveryFilters = BatchDownloadFilters(saveSubtitles = true, saveSkipMarkers = false),
             downloadBatchId = "batch-10") }
         state.importQueue(tasks, 1, null)
         val active = AtomicInteger()
@@ -185,6 +186,10 @@ class DownloadRecovery372Test {
         }
         assertEquals(2, peak.get())
         assertEquals(11, attempts.get())
+        assertEquals(0, assets.get())
+        val pending = state.transfers.value.values.toList()
+        assertTrue(pending.all { it.hasPendingAssets })
+        pending.forEach { runner.assets.process(it.item.fileName, it.generation) }
         assertEquals(10, assets.get())
         val restored = store(dir).transfers.value.values
         assertEquals(10, restored.size)
@@ -223,6 +228,60 @@ class DownloadRecovery372Test {
         assertEquals(1L, result.workerStarts)
         assertEquals(1L, result.transferAttempts)
         assertEquals(0, runner.activeWorkerCount())
+    }
+
+    @Test fun interruptedSubtitleWorkerResumesOnlyPendingWorkAfterStoreReopen(): Unit = runBlocking {
+        val dir = temporary.newFolder()
+        val state = store(dir)
+        val task = item().copy(recoveryFilters = BatchDownloadFilters())
+        val entered = CompletableDeferred<Unit>()
+        val markers = AtomicInteger()
+        val subtitles = AtomicInteger()
+        val videos = AtomicInteger()
+        val runner = AndroidDownloadScheduler(RuntimeEnvironment.getApplication(), transferStore = state,
+            networkAllowed = { true }, prepareSubtitles = { _, _ ->
+                subtitles.incrementAndGet()
+                entered.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }, prepareMarkers = {
+                markers.incrementAndGet()
+                throw IOException("Optional marker provider unavailable")
+            }, backend = DownloadBackend { request ->
+                videos.incrementAndGet()
+                request.onHeaders(3L, "fixture")
+                request.sink.open(false).use { it.write("abc".toByteArray()) }
+                request.onProgress(3L, 3L)
+            })
+        val start = state.begin(task)
+        withTimeout(5_000) { runner.executeUntilSettled(start) { } }
+        val completed = assertNotNull(state.get(task.fileName))
+        assertEquals(DownloadStatus.Completed, completed.item.status)
+        assertTrue(completed.subtitlesPending && completed.markersPending)
+        assertEquals(0, runner.activeWorkerCount())
+        assertEquals(0, subtitles.get())
+        withTimeout(5_000) {
+            val background = async { runner.assets.process(task.fileName, start.generation) }
+            entered.await()
+            while (state.get(task.fileName)!!.markersPending) delay(5)
+            background.cancel()
+            background.join()
+        }
+        val restored = store(dir)
+        val remaining = assertNotNull(restored.get(task.fileName))
+        assertTrue(remaining.subtitlesPending)
+        assertFalse(remaining.markersPending)
+        val afterRestart = AndroidDownloadScheduler(RuntimeEnvironment.getApplication(), transferStore = restored,
+            prepareSubtitles = { _, _ -> subtitles.incrementAndGet() },
+            prepareMarkers = { markers.incrementAndGet(); throw IOException() },
+            backend = DownloadBackend { error("Video must stay closed") })
+        List(10) { async { afterRestart.assets.process(task.fileName, start.generation) } }.awaitAll()
+        val done = assertNotNull(restored.get(task.fileName))
+        assertFalse(done.hasPendingAssets)
+        assertEquals(DownloadStatus.Completed, done.item.status)
+        assertEquals(1L, done.transferAttempts)
+        assertEquals(1, videos.get())
+        assertEquals(1, markers.get())
+        assertEquals(2, subtitles.get())
     }
 
     @Test fun noReplacementStopsAndPersistsClaimAcrossRestart(): Unit = runBlocking {

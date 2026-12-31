@@ -35,35 +35,41 @@ internal fun BatchDownloadWorkspace(
     onDismissRequest: () -> Unit,
     posterUrl: String? = null,
     summary: String? = null,
+    sourceStep: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = tokens.colors.surfaceDialog) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalBatchCompact provides (maxHeight < 500.dp)) {
+            CompositionLocalProvider(LocalBatchCompact provides (maxHeight < 510.dp)) {
             Column(
                 Modifier.testTag("batch-workspace").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val compact = LocalBatchCompact.current
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!posterUrl.isNullOrBlank() && !LocalBatchCompact.current) {
-                        AsyncImage(posterUrl, null, Modifier.size(52.dp, 78.dp)
-                            .clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                    if (!posterUrl.isNullOrBlank() && !compact) {
+                        AsyncImage(posterUrl, null, Modifier.size(40.dp, 60.dp)
+                            .clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(step, style = MaterialTheme.typography.labelMedium, color = tokens.colors.textSecondary)
-                        Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!LocalBatchCompact.current && !summary.isNullOrBlank()) {
-                            Text(summary, style = MaterialTheme.typography.bodySmall,
-                                color = tokens.colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (!compact) Text(step, style = MaterialTheme.typography.labelLarge,
+                            color = tokens.colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                            color = tokens.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = onDismissRequest) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
                 }
-                HorizontalDivider(color = tokens.colors.borderSubtle)
+                if (summary != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(2) { part ->
+                            Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp))
+                                .background(if (part == 0 || sourceStep) tokens.colors.accent else tokens.colors.borderSubtle))
+                        }
+                    }
+                } else HorizontalDivider(color = tokens.colors.borderSubtle)
                 content()
             }
             }
@@ -75,6 +81,9 @@ internal fun BatchDownloadWorkspace(
 @Composable
 internal fun BatchWorkspaceCounts(ready: Int, scanning: Int, waiting: Int, missing: Int) {
     val tokens = MaterialTheme.nuvio
-    Text("$ready ready  ·  $scanning scanning  ·  $waiting waiting  ·  $missing missing",
-        style=MaterialTheme.typography.bodyMedium,color=tokens.colors.textPrimary)
+    val outstanding = scanning + waiting
+    Text(listOfNotNull("$ready ready", "${outstanding} pending".takeIf { outstanding > 0 },
+        "$missing need a source".takeIf { missing > 0 }).joinToString("   ·   "),
+        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+        color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }

@@ -141,6 +141,16 @@ class DownloadSubtitleCooldown372Test {
                     }
                 }
             }
+            // Recreate the background asset owner from the durable completion rows.
+            AndroidDownloadStore(db, { it }, { it }).use { store ->
+                val assets = AndroidDownloadScheduler(app, transferStore = store).assets
+                val rows = store.transfers.value.values.toList()
+                assertTrue(rows.all { it.hasPendingAssets })
+                withTimeout(30_000) {
+                    rows.map { row -> async { assets.process(row.item.fileName, row.generation) } }.awaitAll()
+                }
+                assertTrue(store.transfers.value.values.none { it.hasPendingAssets })
+            }
         }
         // Reopen after shutting down HTTP. Only stored files may satisfy these assertions.
         assertEquals(1, searches.get())

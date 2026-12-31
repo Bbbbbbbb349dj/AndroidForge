@@ -113,6 +113,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
         val knownEnd = if (resource.length >= 0) resource.position + resource.length
             else ContentMetadata.getContentLength(cache.getContentMetadata(key)).takeIf { it >= 0 }
         if (knownEnd != null && knownEnd <= resource.position) throw IOException("Empty adaptive resource")
+        var retries = 0
         var position = resource.position
         while (knownEnd == null || position < knownEnd) {
             currentCoroutineContext().ensureActive()
@@ -141,6 +142,21 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                     if (read == 0L || length >= 0 && read != length) throw IOException("Truncated adaptive segment; saved data retained")
                     position += read
                 }
+            } catch (failure: IOException) {
+                currentCoroutineContext().ensureActive()
+                val causes = generateSequence<Throwable>(failure) { it.cause }.toList()
+                val http = causes.filterIsInstance<DownloadHttpException>().firstOrNull()
+                if (failure.isLocalDownloadFailure() || causes.any { it is DownloadResumeException } ||
+                    http != null && (http.statusCode !in setOf(408, 500, 502, 503, 504) || http.retryAfterMs != null) ||
+                    retries >= 2 || execution.item.recoveryAttempted) throw failure
+                retries++
+                com.nuvio.app.core.diagnostics.DownloadEvidence.event(execution.item, "segment-retry",
+                    mapOf("index" to index.toLong(), "attempt" to retries.toLong(),
+                        "status" to (http?.statusCode ?: -1).toLong(), "offset" to position),
+                    code = if (dash) "dash" else "hls", subsystem = "download-recovery")
+                kotlinx.coroutines.delay(500L * retries)
+                // Re-query the cache for this hole. Completed siblings stay untouched.
+                continue
             } finally {
                 buffers.add(buffer)
             }

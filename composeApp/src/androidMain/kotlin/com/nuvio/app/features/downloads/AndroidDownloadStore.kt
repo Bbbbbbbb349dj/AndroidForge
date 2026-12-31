@@ -32,6 +32,8 @@ internal data class AndroidDownloadTransfer(
     // Lifetime counters survive process death, network handoff and replacement.
     val workerStarts: Long = 0,
     val transferAttempts: Long = 0,
+    val subtitlesPending: Boolean = false,
+    val markersPending: Boolean = false,
 )
 
 internal class AndroidDownloadStore(

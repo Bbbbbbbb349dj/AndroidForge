@@ -33,7 +33,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -42,8 +41,9 @@ import okhttp3.ConnectionPool
 internal class AndroidDownloadScheduler(
     val context: Context,
     private val transferClient: okhttp3.OkHttpClient = downloadHttpClient,
-    private val prepareSubtitles: suspend (DownloadItem, String) -> Unit = { item, uri -> DownloadSubtitles.prepare(item, uri, ::readOfflineTrack) },
-    private val sidecarGraceMs: Long = 30_000L,
+    prepareSubtitles: suspend (DownloadItem, String) -> Unit = { item, uri -> DownloadSubtitles.prepare(item, uri, ::readOfflineTrack) },
+    sidecarGraceMs: Long = 120_000L,
+    prepareMarkers: suspend (DownloadItem) -> OfflineSkipMetadata = ::fetchOfflineSkipMetadata,
     transferStore: AndroidDownloadStore? = null,
     private val backend: DownloadBackend = CloudStreamDownloadBackend(context),
     private val networkAllowed: () -> Boolean = { DownloadQueueCoordinator.networkAllowed(context) },
@@ -51,6 +51,7 @@ internal class AndroidDownloadScheduler(
     private val recoverSource: suspend (DownloadItem) -> DownloadItem? = { DownloadSourceRefresh.resolve(it, replacement = true) },
 ) {
     val store = transferStore ?: AndroidDownloadStore(File(context.filesDir, "download-transfers"))
+    val assets = OfflineDownloadAssets(store, prepareSubtitles, prepareMarkers, sidecarGraceMs)
     val directory = File(context.filesDir, "downloads")
     private val replacementDirectory = File(directory, "replacements")
     private fun recoveryCacheKey(name: String) = "replacement:$name"
@@ -167,7 +168,6 @@ internal class AndroidDownloadScheduler(
             deferExecution(initial, "Waiting for available download resources")
             return@withContext
         }
-        val assets = DownloadAssets()
         try {
             val started = updateActive(initial) { it.copy(workerStarts = it.workerStarts + 1) }
                 ?.takeIf { it.item.status == DownloadStatus.Downloading } ?: return@withContext
@@ -205,7 +205,7 @@ internal class AndroidDownloadScheduler(
                     currentCoroutineContext().ensureActive()
                     if (store.get(current.item.fileName)?.generation != current.generation || !isActive(current)) return@runDownloadRetryLoop false
                 }
-                val retry = executeAttempt(current, network, onProgress, assets)
+                val retry = executeAttempt(current, network, onProgress)
                 if (retry) {
                     updateActive(current) { it.copy(item = it.item.copy(transferMessage = "Connection interrupted · retry ${store.get(initial.item.fileName)?.retryCount ?: 0}/4")) }
                         ?.let(onProgress)
@@ -220,10 +220,9 @@ internal class AndroidDownloadScheduler(
                 if (!networkAllowed() || DownloadResourceBudget.runtimeActiveLimit() == 0) {
                     deferExecution(failed, "Waiting for network or memory to recover the download")
                 } else {
-                    assets.stop()
                     val replacement = recoverOnce(failed, onProgress)
                     if (replacement != null) {
-                        if (networkAllowed()) executeAttempt(replacement, network, onProgress, assets)
+                        if (networkAllowed()) executeAttempt(replacement, network, onProgress)
                         else deferExecution(replacement, "Waiting for network")
                     }
                 }
@@ -237,7 +236,6 @@ internal class AndroidDownloadScheduler(
         finally {
             try {
                 withContext(NonCancellable + Dispatchers.IO) {
-                    assets.stop()
                     lock(initial.item.fileName).withLock {
                         val done = store.get(initial.item.fileName)
                         if (done?.generation == initial.generation && done.item.status == DownloadStatus.Completed) {
@@ -340,12 +338,14 @@ internal class AndroidDownloadScheduler(
     fun remove(fileName: String) {
         val transfer = store.get(fileName)
         store.remove(fileName)
+        val assetOwner = transfer?.let { assets.cancel(it.generation) }
         transfer?.let {
             DownloadEvidence.event(it.item, "worker-cancel-request", code = "removed", subsystem = "download-recovery")
             executions[it.generation]?.cancel(); cancelScheduled(it)
         }
         transfer?.let { DownloadsLiveStatusPlatform.removeNotification(it.item.id) }
         cleanupScope.launch {
+            assetOwner?.join()
             lock(fileName).withLock {
                 if (store.get(fileName) == null) {
                     CloudStreamDownloadBackend.cleanup(context, fileName)
@@ -375,36 +375,16 @@ internal class AndroidDownloadScheduler(
         WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
     }
 
-    /** One set of assets for the whole worker generation, independent of socket retries. */
-    private class DownloadAssets {
-        var markers: kotlinx.coroutines.Deferred<OfflineSkipMetadata?>? = null
-        var subtitles: Job? = null
-
-        suspend fun stop() = withContext(NonCancellable) {
-            markers?.cancel()
-            subtitles?.cancel()
-            markers?.join()
-            subtitles?.join()
-            markers = null
-            subtitles = null
-        }
-    }
-
     suspend fun execute(
         initialTransfer: AndroidDownloadTransfer,
         network: Network? = null,
         onProgress: (AndroidDownloadTransfer) -> Unit,
-    ): Boolean {
-        val assets = DownloadAssets()
-        return try { executeAttempt(initialTransfer, network, onProgress, assets) }
-        finally { assets.stop() }
-    }
+    ): Boolean = executeAttempt(initialTransfer, network, onProgress)
 
     private suspend fun executeAttempt(
         initialTransfer: AndroidDownloadTransfer,
         network: Network?,
         onProgress: (AndroidDownloadTransfer) -> Unit,
-        assets: DownloadAssets,
     ): Boolean = lock(initialTransfer.item.fileName).withLock {
         val fileName = initialTransfer.item.fileName
         val transfer = updateActive(initialTransfer) { current ->
@@ -423,40 +403,6 @@ internal class AndroidDownloadScheduler(
                 .connectionPool(ConnectionPool())
                 .build()
         } else transferClient
-        val skipMetadata = assets.markers ?: CoroutineScope(currentCoroutineContext()).async {
-            try {
-                val saved = transfer.item.offlineSkip
-                if (!transfer.item.recoveryFilters.saveSkipMarkers) null
-                else if (saved != null && (saved.segments.isNotEmpty() ||
-                    System.currentTimeMillis() - saved.checkedAtMs in 0..60_000L)) saved
-                else fetchOfflineSkipMetadata(transfer.item).also { discovered ->
-                    currentCoroutineContext().ensureActive()
-                    updateActive(transfer) { it.copy(item = it.item.copy(offlineSkip = discovered)) }
-                }
-            }
-            catch (e: CancellationException) { throw e } catch (_: Exception) { transfer.item.offlineSkip }
-        }.also { assets.markers = it }
-        suspend fun completedSkip(mediaUri: String, verifiedDuration: Long?): OfflineSkipMetadata? = try {
-            val duration = verifiedDuration?.takeIf { it > 0 } ?: offlineVideoDuration(mediaUri)
-            (kotlinx.coroutines.withTimeoutOrNull(5_000L) { skipMetadata.await() } ?: transfer.item.offlineSkip)?.let { metadata ->
-                // A provider or SAF document can temporarily report duration zero. Retain
-                // candidates for duration validation once the local player is ready.
-                if (duration <= 0) metadata else metadata.copy(durationMs = duration,
-                    segments = metadata.segments.validOfflineSegments(duration))
-            }?.also { metadata ->
-                transfer.item.copy(localFileUri = destination.toURI().toString(), offlineSkip = metadata).saveOfflineSkipCompanion()
-            }
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { transfer.item.offlineSkip }
-        val subtitles = assets.subtitles ?: CoroutineScope(currentCoroutineContext()).launch {
-            try {
-                prepareSubtitles(transfer.item, destination.toURI().toString())
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                DownloadEvidence.event(transfer.item, "subtitle-preparation-failed", severity = "WARN", code = error.javaClass.simpleName, subsystem = "media-assets")
-                Log.w(TAG, "Subtitle preparation failed for $fileName", error)
-            }
-        }.also { assets.subtitles = it }
         try {
             var lastProgressAt = 0L
             var lastEvidenceAt = SystemClock.elapsedRealtime()
@@ -531,11 +477,7 @@ internal class AndroidDownloadScheduler(
                 ))
                 DownloadEvidence.event(transfer.item, "transfer-returned", code = "saf")
                 currentCoroutineContext().ensureActive()
-                updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Finishing video · saving optional subtitles")) }?.let(onProgress)
-                if (!awaitOptionalDownloadWork(sidecarGraceMs) { subtitles.join() }) {
-                    DownloadEvidence.event(transfer.item, "subtitle-grace-expired", severity = "WARN", subsystem = "media-assets")
-                }
-                subtitles.cancel(); subtitles.join()
+                updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Verifying offline video and audio…")) }?.let(onProgress)
                 val mediaFacts = if (backend is CloudStreamDownloadBackend) verifyDownloadMedia(transfer.item) {
                     inspectDownloadedTitle(context, android.net.Uri.parse(partialDocument), transfer.item)
                 } else null
@@ -544,7 +486,6 @@ internal class AndroidDownloadScheduler(
                 if (partialBytes <= 0L || (expectedBytes != null && partialBytes != expectedBytes)) {
                     throw DownloadResumeException("Partial document size does not match the complete transfer; saved data retained")
                 }
-                val metadata = completedSkip(partialDocument.toString(), mediaFacts?.durationMs)
                 updateActive(transfer) { current ->
                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
@@ -556,10 +497,11 @@ internal class AndroidDownloadScheduler(
                         subsystem = "file-validation", code = "saf")
                     current.copy(
                         partialDocumentUri = null,
+                        subtitlesPending = current.item.recoveryFilters.saveSubtitles,
+                        markersPending = current.item.recoveryFilters.saveSkipMarkers,
                         item = current.item.copy(
                             status = DownloadStatus.Completed,
                             localFileUri = finalUri,
-                            offlineSkip = metadata,
                             verifiedMedia = mediaFacts,
                             downloadedBytes = bytes,
                             storedBytes = bytes,
@@ -587,11 +529,7 @@ internal class AndroidDownloadScheduler(
             DownloadEvidence.event(transfer.item, "transfer-returned", code = "local")
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
-            updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Finishing video · saving optional subtitles")) }?.let(onProgress)
-            if (!awaitOptionalDownloadWork(sidecarGraceMs) { subtitles.join() }) {
-                    DownloadEvidence.event(transfer.item, "subtitle-grace-expired", severity = "WARN", subsystem = "media-assets")
-                }
-            subtitles.cancel(); subtitles.join()
+            updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Verifying offline video and audio…")) }?.let(onProgress)
             val verifiedFile = if (destination.isFile) destination else partialFile
             val mediaFacts = if (backend is CloudStreamDownloadBackend) verifyDownloadMedia(transfer.item) {
                 inspectDownloadedTitle(context, android.net.Uri.fromFile(verifiedFile), transfer.item)
@@ -611,24 +549,26 @@ internal class AndroidDownloadScheduler(
             }
             DownloadEvidence.event(transfer.item, "file-finalized", mapOf("actualBytes" to bytes, "expectedBytes" to (expected ?: -1L)),
                 subsystem = "file-validation", code = "local")
-            val metadata = completedSkip(destination.toURI().toString(), mediaFacts?.durationMs)
             val exportedUri = exportFolder?.let { AndroidDownloadExport.copyInto(it, destination).toString() }
             val completed = updateActive(transfer) { current ->
                 if (exportedUri != null) {
-                    AndroidDownloadExport.moveSubtitles(destination, exportedUri)
+                    runCatching { AndroidDownloadExport.moveSubtitles(destination, exportedUri) }
                     destination.delete()
                 }
-                current.copy(item = current.item.copy(
-                    status = DownloadStatus.Completed,
-                    localFileUri = exportedUri ?: destination.toURI().toString(),
-                    offlineSkip = metadata,
-                    verifiedMedia = mediaFacts,
-                    downloadedBytes = bytes,
-                            storedBytes = bytes,
-                    totalBytes = bytes,
-                    errorMessage = null,
-                    transferMessage = null,
-                ))
+                current.copy(
+                    subtitlesPending = current.item.recoveryFilters.saveSubtitles,
+                    markersPending = current.item.recoveryFilters.saveSkipMarkers,
+                    item = current.item.copy(
+                        status = DownloadStatus.Completed,
+                        localFileUri = exportedUri ?: destination.toURI().toString(),
+                        verifiedMedia = mediaFacts,
+                        downloadedBytes = bytes,
+                        storedBytes = bytes,
+                        totalBytes = bytes,
+                        errorMessage = null,
+                        transferMessage = null,
+                    )
+                )
             }
             if (exportedUri != null && completed?.item?.localFileUri != exportedUri) {
                 AndroidDownloadExport.delete(exportedUri)

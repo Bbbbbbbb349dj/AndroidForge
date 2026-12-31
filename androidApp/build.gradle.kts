@@ -65,6 +65,7 @@ val recoveryApk = providers.gradleProperty("nuvio.recoveryApk").orNull == "true"
 val player330Apk = providers.gradleProperty("nuvio.player330Apk").orNull == "true"
 require(!(recoveryApk && player330Apk)) { "Choose one separate-install identity" }
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
+val downloadTestInstall = providers.gradleProperty("nuvio.downloadTestInstall").orNull == "true"
 val performancePreview = providers.gradleProperty("nuvio.performancePreview").orNull == "true"
 val buildsPerformancePreview = requestedTaskNames.any { it.endsWith("PreviewRelease", ignoreCase = true) }
 require(!performancePreview || (player330Apk && !recoveryApk)) { "Performance preview requires the isolated Player330 identity" }
@@ -260,9 +261,12 @@ android {
         buildTypes.create("previewRelease") {
             initWith(buildTypes.getByName("release"))
             matchingFallbacks += "release"
-            applicationIdSuffix = ".preview170perf"
-            manifestPlaceholders["appDisplayName"] = "Nuvio 1.70 Performance"
-            manifestPlaceholders["localPlayerAffinity"] = "com.nuvio.enhanced.player330.preview170perf.localplayer"
+            // An unconfigured preview signer must never be used to update the installed app.
+            val sideBySide = downloadTestInstall
+            val suffix = if (sideBySide) ".preview170perf.downloads372" else ".preview170perf"
+            applicationIdSuffix = suffix
+            manifestPlaceholders["appDisplayName"] = if (sideBySide) "Nuvio Downloads 372" else "Nuvio 1.70 Performance"
+            manifestPlaceholders["localPlayerAffinity"] = "com.nuvio.enhanced.player330" + suffix + ".localplayer"
             isDebuggable = false
             isJniDebuggable = false
             isMinifyEnabled = false

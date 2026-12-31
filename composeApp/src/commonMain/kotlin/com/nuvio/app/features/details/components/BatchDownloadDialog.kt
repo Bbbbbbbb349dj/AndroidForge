@@ -1,6 +1,13 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import com.nuvio.app.core.ui.titleLineLimit
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -177,7 +184,7 @@ private fun EpisodeSelectionDialog(
     onDismissRequest: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    BatchDownloadWorkspace(title = plan.meta.name, step = "1 of 2  ·  Select episodes", onDismissRequest = onDismissRequest, posterUrl = plan.meta.poster, summary = plan.meta.description) {
+    BatchDownloadWorkspace(title = plan.meta.name, step = "01   /   02     EPISODES", onDismissRequest = onDismissRequest, posterUrl = plan.meta.poster, summary = plan.meta.description.orEmpty()) {
         val downloadsUiState by remember {
             DownloadsRepository.ensureLoaded()
             DownloadsRepository.uiState
@@ -225,9 +232,10 @@ private fun EpisodeSelectionDialog(
             }
             val currentSeasonEpisodes = plan.episodesBySeason[plan.visibleSeason].orEmpty()
             val currentSeasonLabel = seasonLabel(plan.visibleSeason)
-            var episodeFilter by remember { mutableStateOf("All") }
-            var newestFirst by remember { mutableStateOf(false) }
-            val shownEpisodes=if (episodeFilter == "Unwatched") {
+            var episodeFilter by rememberSaveable { mutableStateOf("All") }
+            var newestFirst by rememberSaveable { mutableStateOf(false) }
+            var episodeQuery by rememberSaveable { mutableStateOf("") }
+            val filteredEpisodes = if (episodeFilter == "Unwatched") {
                 currentSeasonEpisodes.filterNot(isEpisodeWatched).let { if (newestFirst) it.asReversed() else it }
             } else remember(currentSeasonEpisodes, episodeFilter, newestFirst,
                 plan.selectedEpisodeKeys.takeIf { episodeFilter == "Selected" },
@@ -243,17 +251,34 @@ private fun EpisodeSelectionDialog(
                 }.let { if(newestFirst) it.asReversed() else it }
             }
 
-            var expanded by remember(plan.visibleSeason) { mutableStateOf(false) }
+            val shownEpisodes = remember(episodeQuery, filteredEpisodes) {
+                val q = episodeQuery.trim()
+                if (q.isEmpty()) filteredEpisodes else filteredEpisodes.filter {
+                    it.title.orEmpty().contains(q, true) || it.episode?.toString() == q
+                }
+            }
+            var expanded by rememberSaveable { mutableStateOf(false) }
+            val selectable = remember(currentSeasonEpisodes, currentDownloads, plan.visibleSeason) {
+                currentSeasonEpisodes.filterNot { isUnavailable(it, plan.visibleSeason) }
+            }
+            val selectedHere = selectable.count { it.batchKey(plan.visibleSeason) in plan.selectedEpisodeKeys }
+            val allSelected = selectable.isNotEmpty() && selectedHere == selectable.size
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (episodeFilter == "All") "${shownEpisodes.size} episodes" else "$episodeFilter · ${shownEpisodes.size}",
-                    Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text("$selectedHere / ${selectable.size}", Modifier.weight(1f), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                TextButton(enabled = selectable.isNotEmpty(), onClick = {
+                    if (allSelected) BatchDownloadCoordinator.deselectAllForSeason(plan.visibleSeason)
+                    else BatchDownloadCoordinator.selectAllForSeason(plan.visibleSeason)
+                }) { Text(if (allSelected) "Deselect all" else "Select all") }
                 TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "Done" else "Select & filter")
+                    Text(if (expanded) "Done" else if (episodeQuery.isNotBlank() || episodeFilter != "All") "Filtered" else "Filters")
                 }
             }
             if (expanded) {
                 Column(Modifier.fillMaxWidth().heightIn(max = if (LocalBatchCompact.current) 110.dp else 220.dp).verticalScroll(rememberScrollState())
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).padding(12.dp)) {
+                NuvioInputField(value = episodeQuery, onValueChange = { episodeQuery = it },
+                    placeholder = "Episode title or number", modifier = Modifier.fillMaxWidth())
                 Text(currentSeasonLabel, style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SelectionTextButton(Res.string.downloads_select_unwatched) {
@@ -282,14 +307,7 @@ private fun EpisodeSelectionDialog(
                             }
                         }
                     }
-                    SelectionTextButton(Res.string.downloads_select_all) {
-                        BatchDownloadCoordinator.selectAllForSeason(plan.visibleSeason)
-                    }
-                    SelectionTextButton(Res.string.downloads_deselect_all) {
-                        BatchDownloadCoordinator.deselectAllForSeason(plan.visibleSeason)
-                    }
                 }
-
                 Text("Show", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("All","Selected","Unwatched","Available").forEach { filter ->
@@ -320,15 +338,11 @@ private fun EpisodeSelectionDialog(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = !unavailable) {
+                            .toggleable(value = isChecked && !unavailable, enabled = !unavailable, role = Role.Checkbox) {
                                 BatchDownloadCoordinator.toggleEpisodeSelection(plan.visibleSeason, episodeNumber)
                             },
-                        shape = RoundedCornerShape(NuvioTokens.Radius.md),
+                        shape = RoundedCornerShape(8.dp),
                         color = if (isChecked) tokens.colors.accent.copy(alpha = 0.10f) else tokens.colors.surfaceDialog,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (isChecked) tokens.colors.accent.copy(alpha = 0.65f) else androidx.compose.ui.graphics.Color.Transparent,
-                        ),
                     ) {
                         Row(
                             modifier = Modifier
@@ -336,7 +350,7 @@ private fun EpisodeSelectionDialog(
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            BatchPoster(episode.thumbnail ?: episode.seasonPoster ?: plan.meta.poster, episodeNumber)
+                            BatchPoster(episode.thumbnail ?: episode.seasonPoster ?: plan.meta.poster, episodeNumber, !episode.thumbnail.isNullOrBlank())
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 val episodeTitle = episode.title?.takeIf { it.isNotBlank() }
@@ -364,9 +378,7 @@ private fun EpisodeSelectionDialog(
                             Checkbox(
                                 checked = isChecked && !unavailable,
                                 enabled = !unavailable,
-                                onCheckedChange = {
-                                    BatchDownloadCoordinator.toggleEpisodeSelection(plan.visibleSeason, episodeNumber)
-                                },
+                                onCheckedChange = null,
                             )
                         }
                     }
@@ -375,7 +387,7 @@ private fun EpisodeSelectionDialog(
         }
         DialogButtons {
             DialogButton(
-                text = if (plan.totalSelectedCount == 0) "Select episodes" else "Choose sources · ${plan.totalSelectedCount} selected",
+                text = if (plan.totalSelectedCount == 0) "Select episodes" else "Choose sources  ·  ${plan.totalSelectedCount}",
                 onClick = { BatchDownloadCoordinator.continueToSourceSelection() },
                 style = DialogButtonStyle.Primary,
                 enabled = plan.totalSelectedCount > 0,
@@ -410,60 +422,77 @@ private fun SourceSelectionDialog(
         allStreamsAcrossSeason.count { it.isCloudStreamBatchSource() }
     }
 
-    var rowFilter by remember(currentSeason) { mutableStateOf("All") }
-    var showSourceTools by remember { mutableStateOf(true) }
-    val visibleEpisodes = when (rowFilter) {
-        "Ready" -> episodes.filter { it.status == EpisodePlanStatus.Ready }
-        "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound || it.status == EpisodePlanStatus.Loading }
-        else -> episodes
+    var rowFilter by rememberSaveable(currentSeason) { mutableStateOf("All") }
+    var showSourceTools by rememberSaveable(plan.meta.id) { mutableStateOf(plan.seasonPlans.isEmpty()) }
+    var details by remember { mutableStateOf<StreamItem?>(null) }
+    val visibleEpisodes = remember(rowFilter, episodes) {
+        when (rowFilter) {
+            "Ready" -> episodes.filter { it.status == EpisodePlanStatus.Ready }
+            "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound }
+            "Pending" -> episodes.filter { it.status == EpisodePlanStatus.Loading }
+            else -> episodes
+        }
     }
-    BatchDownloadWorkspace(title = plan.meta.name, step = "2 of 2  ·  Review sources", onDismissRequest = onDismissRequest, posterUrl = plan.meta.poster, summary = plan.meta.description) {
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (LocalBatchCompact.current) Text("${progress.ready} ready · ${progress.pending} pending · ${progress.missing} missing", style = MaterialTheme.typography.bodySmall)
-            else BatchWorkspaceCounts(progress.ready, progress.scanning, progress.waiting, progress.missing)
-            if (!LocalBatchCompact.current) LinearProgressIndicator(
-                progress = { if (progress.total == 0) 0f else (progress.total - progress.pending).toFloat() / progress.total },
-                modifier = Modifier.fillMaxWidth(), color = tokens.colors.accent,
-            )
-            if (totalSeasons > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(plan.seasonsToSource) { season ->
-                    val count = plan.seasonPlans[season]?.readyToDownloadCount ?: 0
-                    FilterChip(selected = season == currentSeason,
-                        onClick = { BatchDownloadCoordinator.goToSeasonIndex(plan.seasonsToSource.indexOf(season)) },
-                        label = { Text("${seasonLabel(season)} · $count ready") })
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (!plan.isSingleTitle) TextButton(onClick = { BatchDownloadCoordinator.goToEpisodeSelection() }) {
-                    Text("Episodes")
-                }
-                Spacer(Modifier.weight(1f))
-                if (!showSourceTools) TextButton(onClick = { showSourceTools = true }) {
-                    Text("Preferences")
-                }
-                if (progress.pending > 0) TextButton(onClick = BatchDownloadCoordinator::stopActiveScan) { Text("Stop") }
-                else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
-            }
+    val configured = plan.seasonPlans.isNotEmpty()
+    val dismissStep = {
+        if (showSourceTools && configured) showSourceTools = false
+        else if (!plan.isSingleTitle) BatchDownloadCoordinator.goToEpisodeSelection()
+        else onDismissRequest()
+    }
+    BatchDownloadWorkspace(title = plan.meta.name,
+        step = if (showSourceTools) "02   /   02     SOURCE PREFERENCES" else "02   /   02     MATCHED SOURCES",
+        onDismissRequest = onDismissRequest, posterUrl = plan.meta.poster, summary = "", sourceStep = true) {
+        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (showSourceTools) {
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Download preferences", style = MaterialTheme.typography.titleMedium)
-                    Text("Automatic source picks and one recovery search use these constraints.", style = MaterialTheme.typography.bodySmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("All", "Ready", "Needs source").forEach { filter ->
-                            FilterChip(selected = rowFilter == filter, onClick = { rowFilter = filter }, label = { Text(filter) })
-                        }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (!plan.isSingleTitle || configured) TextButton(onClick = dismissStep) {
+                        Text(if (configured) "Done" else "Episodes")
                     }
-                    BatchDownloadFilterControls(plan.downloadFilters, allStreamsAcrossSeason, BatchDownloadCoordinator::setDownloadFilters)
+                    Text("Batch source filters", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = {
+                        BatchDownloadCoordinator.setSearchQuery("")
+                        BatchDownloadCoordinator.setSourceFilter(BatchSourceFilter.All)
+                        BatchDownloadCoordinator.setDownloadFilters(BatchDownloadFilters())
+                    }) { Text("Reset") }
+                }
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NuvioInputField(value = plan.searchQuery, onValueChange = BatchDownloadCoordinator::setSearchQuery,
+                        placeholder = "Search providers and releases", modifier = Modifier.fillMaxWidth())
                     BatchSourceFilterBar(selected = plan.sourceFilter, nuvioCount = nuvioStreamCount,
                         cloudStreamCount = cloudStreamCount, onSelect = BatchDownloadCoordinator::setSourceFilter)
-                    BatchSearchAndQualityBar(query = plan.searchQuery, onQueryChange = BatchDownloadCoordinator::setSearchQuery,
-                        placeholder = "Quality, provider or language…")
+                    Text("Match ${progress.total} selected", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
+                    Text("These choices also apply if a link expires.", style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.colors.textSecondary)
+                    BatchDownloadFilterControls(plan.downloadFilters, allStreamsAcrossSeason, BatchDownloadCoordinator::setDownloadFilters)
                 }
             } else {
+                if (!LocalBatchCompact.current) {
+                    BatchWorkspaceCounts(progress.ready, progress.scanning, progress.waiting, progress.missing)
+                    LinearProgressIndicator(
+                        progress = { if (progress.total == 0) 0f else (progress.total - progress.pending).toFloat() / progress.total },
+                        modifier = Modifier.fillMaxWidth(), color = tokens.colors.accent)
+                }
+                if (totalSeasons > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(plan.seasonsToSource, key = { it }) { season ->
+                        val count = plan.seasonPlans[season]?.readyToDownloadCount ?: 0
+                        FilterChip(selected = season == currentSeason,
+                            onClick = { BatchDownloadCoordinator.goToSeasonIndex(plan.seasonsToSource.indexOf(season)) },
+                            label = { Text("${seasonLabel(season)} · $count ready") })
+                    }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { showSourceTools = true }) { Text("Source filters") }
+                    listOf("All", "Needs source", "Ready", "Pending").forEach { filter ->
+                        FilterChip(selected = rowFilter == filter, onClick = { rowFilter = filter }, label = { Text(filter) })
+                    }
+                    if (progress.pending > 0) TextButton(onClick = BatchDownloadCoordinator::stopActiveScan) { Text("Stop") }
+                    else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
+                    if (!plan.isSingleTitle) TextButton(onClick = BatchDownloadCoordinator::goToEpisodeSelection) { Text("Episodes") }
+                }
             if (visibleEpisodes.isEmpty()) Text("No episodes in this view. Try another filter.", style = MaterialTheme.typography.bodySmall)
             LazyColumn(
                 modifier = Modifier
@@ -483,6 +512,7 @@ private fun SourceSelectionDialog(
                         activeFilter = plan.sourceFilter,
                         activeQuery = plan.searchQuery,
                         onChangeSource = { onOverrideClicked(item) },
+                        onDetails = { details = item.streamCandidate },
                         onRescan = { BatchDownloadCoordinator.rescanEpisode(currentSeason, item.episode) },
                     )
                 }
@@ -491,7 +521,7 @@ private fun SourceSelectionDialog(
         }
 
         DialogButtons {
-            if (showSourceTools) DialogButton(text = "Review matching sources", onClick = { BatchDownloadCoordinator.startSourceSearch(); showSourceTools = false },
+            if (showSourceTools) DialogButton(text = if (configured) "Show matches" else "Find sources  ·  ${progress.total}", onClick = { BatchDownloadCoordinator.startSourceSearch(); showSourceTools = false },
                 style = DialogButtonStyle.Primary)
             else
             DialogButton(text = when {
@@ -502,6 +532,15 @@ private fun SourceSelectionDialog(
                 enabled = progress.canQueue, loading = progress.pending > 0)
         }
     }
+    details?.let { source ->
+        AlertDialog(onDismissRequest = { details = null },
+            title = { Text(source.addonName) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                listOfNotNull(source.streamLabel, source.sourceName, source.title, source.description)
+                    .filter { it.isNotBlank() }.distinct().forEach { Text(it, Modifier.padding(vertical = 4.dp)) }
+            } }, confirmButton = { TextButton(onClick = { details = null }) { Text("Done") } })
+    }
+
 }
 
 @Composable
@@ -669,9 +708,10 @@ private fun EpisodeActions(item: PlannedEpisodeItem, retry: () -> Unit, change: 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun EpisodeSourcePlanRow(
+    onDetails: () -> Unit,
     seriesPoster: String?,
     item: PlannedEpisodeItem,
     season: Int,
@@ -681,6 +721,9 @@ private fun EpisodeSourcePlanRow(
     onChangeSource: () -> Unit,
     onRescan: () -> Unit,
 ) {
+    val rowModifier = if (item.streamCandidate == null) Modifier.fillMaxWidth() else
+        Modifier.fillMaxWidth().combinedClickable(onClick = onChangeSource, onLongClick = onDetails,
+            onLongClickLabel = "Source details")
     val tokens = MaterialTheme.nuvio
     val episodeTitle = item.episode.title?.takeIf { it.isNotBlank() } ?: defaultTitle
     val displayText = item.episode.episode?.let { episodeNumber ->
@@ -688,10 +731,10 @@ private fun EpisodeSourcePlanRow(
     } ?: episodeTitle
 
     if (LocalBatchCompact.current) {
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(NuvioTokens.Radius.md),
+        Surface(modifier = rowModifier, shape = RoundedCornerShape(NuvioTokens.Radius.md),
             color = tokens.colors.surfaceCard, border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                BatchPoster(item.episode.thumbnail ?: item.episode.seasonPoster ?: seriesPoster, item.episode.episode)
+                BatchPoster(item.episode.thumbnail ?: item.episode.seasonPoster ?: seriesPoster, item.episode.episode, !item.episode.thumbnail.isNullOrBlank())
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(displayText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -712,10 +755,9 @@ private fun EpisodeSourcePlanRow(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(NuvioTokens.Radius.md),
+        modifier = rowModifier,
+        shape = RoundedCornerShape(8.dp),
         color = tokens.colors.surfaceCard,
-        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
     ) {
         Column(
             modifier = Modifier
@@ -728,7 +770,7 @@ private fun EpisodeSourcePlanRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                BatchPoster(item.episode.thumbnail ?: item.episode.seasonPoster ?: seriesPoster, item.episode.episode)
+                BatchPoster(item.episode.thumbnail ?: item.episode.seasonPoster ?: seriesPoster, item.episode.episode, !item.episode.thumbnail.isNullOrBlank())
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(displayText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
@@ -1100,11 +1142,12 @@ private fun streamSourceSummary(badge: String?, addon: String?, size: String?): 
     listOfNotNull(badge, addon, size).joinToString(" • ")
 
 @Composable
-private fun BatchPoster(url: String?, number: Int?) {
-    Box(Modifier.width(60.dp).height(90.dp).clip(RoundedCornerShape(8.dp))
-        .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        if (url.isNullOrBlank()) Text(number?.toString().orEmpty())
-        else AsyncImage(url, null, Modifier.size(60.dp, 90.dp), contentScale = ContentScale.Crop)
+private fun BatchPoster(url: String?, number: Int?, still: Boolean = false) {
+    val size = if (still) Modifier.size(88.dp, 50.dp) else Modifier.size(48.dp, 72.dp)
+    Box(size.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center) {
+        if (url.isNullOrBlank()) Text(number?.let { "E$it" }.orEmpty())
+        else AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 

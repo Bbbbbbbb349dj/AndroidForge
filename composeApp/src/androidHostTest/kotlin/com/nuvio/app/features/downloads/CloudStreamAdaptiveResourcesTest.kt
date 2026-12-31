@@ -65,10 +65,14 @@ class CloudStreamAdaptiveResourcesTest {
                 #EXT-X-ENDLIST
             """.trimIndent()
             val path = if (dash) "manifest.mpd" else "media.m3u8"
+            val attempts = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
+            val flaky = resources.last()
             server.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     val name = request.path.orEmpty().substringAfterLast('/')
+                    val attempt = attempts.computeIfAbsent(name) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
                     return when {
+                        name == flaky && attempt == 1 -> MockResponse().setResponseCode(503)
                         request.path == "/entry" -> MockResponse().setResponseCode(302).setHeader("Location", "/real/$path")
                         name == path -> MockResponse().setHeader("Content-Type", if (dash) "application/dash+xml" else "application/vnd.apple.mpegurl").setBody(manifest)
                         name in payloads -> MockResponse().setBody(Buffer().write(payloads.getValue(name)))
@@ -92,6 +96,7 @@ class CloudStreamAdaptiveResourcesTest {
                     null, downloadHttpClient, { _, _ -> }, { _, _ -> }, {})
                 val mediaItem = MediaItem.Builder().setUri(item.sourceUrl).setStreamKeys(keys).build()
                 downloadCloudStreamAdaptiveResources(execution, mediaItem, keys, dash, factory, cache)
+                resources.forEach { assertEquals(if (it == flaky) 2 else 1, attempts[it]?.get()) }
                 val requests = server.requestCount
                 val cachedBytesRead = java.util.concurrent.atomic.AtomicLong()
                 factory.setCacheReadDataSourceFactory {

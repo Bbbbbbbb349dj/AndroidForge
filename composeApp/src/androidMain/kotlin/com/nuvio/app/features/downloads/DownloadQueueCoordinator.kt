@@ -25,6 +25,7 @@ internal object DownloadQueueCoordinator {
     private val signals = Channel<Unit>(Channel.CONFLATED)
     private val pumpMutex = Mutex()
     private val scheduled = ConcurrentHashMap<String, Long>()
+    private val assetsScheduledAt = mutableMapOf<String, Long>()
     private var lastSummaryAt = 0L
     @Volatile private var scheduler: AndroidDownloadScheduler? = null
 
@@ -123,6 +124,21 @@ internal object DownloadQueueCoordinator {
             DownloadEvidence.event(item, "scheduler-selected")
             scheduled[item.fileName] = System.currentTimeMillis()
             scheduler.enqueueQueued(expected)
+        }
+        // Video slots are assigned first. The completion transaction is the durable
+        // outbox, so process death between that write and enqueue is recoverable.
+        val pending = all.filter { it.hasPendingAssets }
+        assetsScheduledAt.keys.retainAll(pending.mapTo(hashSetOf()) { it.generation })
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        for (row in pending) {
+            if (assetsScheduledAt[row.generation]?.let { elapsed - it < 300_000L } == true) continue
+            try {
+                OfflineAssetWorker.schedule(scheduler.context, row)
+                assetsScheduledAt[row.generation] = elapsed
+            } catch (error: Exception) {
+                DownloadEvidence.event(row.item, "offline-assets-schedule-failed", severity = "WARN",
+                    code = error.javaClass.simpleName, subsystem = "media-assets")
+            }
         }
         if (!network) all.filter { it.item.status == DownloadStatus.Queued && it.item.transferMessage != "Waiting for network" }.forEach { transfer ->
             scheduler.store.update(transfer.item.fileName, transfer.generation) { it.copy(item = it.item.copy(transferMessage = "Waiting for network")) }

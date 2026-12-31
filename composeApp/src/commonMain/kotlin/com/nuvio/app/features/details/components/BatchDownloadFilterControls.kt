@@ -64,13 +64,15 @@ internal fun BatchDownloadFilterControls(
             Checkbox(filters.allowHigherQuality, { onChange(filters.copy(allowHigherQuality = it)) })
             Text("Allow higher quality (never downgrade)")
         }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text("Available offline", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Checkbox(filters.saveSubtitles, { onChange(filters.copy(saveSubtitles = it)) })
             Text("Save subtitles")
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Checkbox(filters.saveSkipMarkers, { onChange(filters.copy(saveSkipMarkers = it)) })
-            Text("Save available intro and credit markers")
+            Text("Save intros, openings, endings and credits")
         }
         FilterChip(selected = filters.deviceSuitableOnly,
             onClick = { onChange(filters.copy(deviceSuitableOnly = !filters.deviceSuitableOnly)) },
@@ -87,7 +89,8 @@ private fun BatchFilterMenu(label: String, value: String?, options: List<Pair<St
     var expanded by remember { mutableStateOf(false) }
     val selected = options.firstOrNull { it.first == value }?.second ?: value ?: "All"
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), contentPadding = PaddingValues(8.dp)) {
             Text("$label: $selected", maxLines = 2)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 320.dp)) {

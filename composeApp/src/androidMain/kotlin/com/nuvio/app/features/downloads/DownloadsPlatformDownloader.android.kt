@@ -94,6 +94,8 @@ internal actual object DownloadsPlatformDownloader {
                     put("taskId", com.nuvio.app.core.diagnostics.DownloadEvidence.task(item.id))
                     item.downloadBatchId?.let { put("batchId", it) }
                     put("workerActive", downloadScheduler?.ownsGeneration(transfer.generation) == true)
+                    put("subtitlesPending", transfer.subtitlesPending)
+                    put("markersPending", transfer.markersPending)
                     put("workerStarts", transfer.workerStarts)
                     put("transferAttempts", transfer.transferAttempts)
                     put("sourceSearchClaimed", item.recoveryAttempted)
