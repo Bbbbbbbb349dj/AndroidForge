@@ -2,6 +2,10 @@ package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,7 +23,7 @@ internal fun BatchDownloadFilterControls(
             .map { it.batchFilterSourceKey() to it.batchFilterSourceLabel() }.sortedBy { it.second }
     }
     val languages = remember(streams) { streams.flatMap { it.batchFilterLanguages() }.distinct().sorted() }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
                 BatchFilterMenu("Source", filters.sourceKey, listOf(null to "All sources") + sources) {
@@ -61,18 +65,18 @@ internal fun BatchDownloadFilterControls(
             onChange(filters.copy(priority = it ?: "Best match"))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Checkbox(filters.allowHigherQuality, { onChange(filters.copy(allowHigherQuality = it)) })
-            Text("Allow higher quality (never downgrade)")
+            Switch(filters.allowHigherQuality, { onChange(filters.copy(allowHigherQuality = it)) })
+            Text("Allow higher quality", Modifier.padding(start = 12.dp))
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text("Available offline", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Checkbox(filters.saveSubtitles, { onChange(filters.copy(saveSubtitles = it)) })
-            Text("Save subtitles")
+            Switch(filters.saveSubtitles, { onChange(filters.copy(saveSubtitles = it)) })
+            Text("Subtitles", Modifier.padding(start = 12.dp))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Checkbox(filters.saveSkipMarkers, { onChange(filters.copy(saveSkipMarkers = it)) })
-            Text("Save intros, openings, endings and credits")
+            Switch(filters.saveSkipMarkers, { onChange(filters.copy(saveSkipMarkers = it)) })
+            Text("Intro and credit markers", Modifier.padding(start = 12.dp))
         }
         FilterChip(selected = filters.deviceSuitableOnly,
             onClick = { onChange(filters.copy(deviceSuitableOnly = !filters.deviceSuitableOnly)) },
@@ -89,9 +93,17 @@ private fun BatchFilterMenu(label: String, value: String?, options: List<Pair<St
     var expanded by remember { mutableStateOf(false) }
     val selected = options.firstOrNull { it.first == value }?.second ?: value ?: "All"
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), contentPadding = PaddingValues(8.dp)) {
-            Text("$label: $selected", maxLines = 2)
+        Surface(onClick = { expanded = true }, shape = RoundedCornerShape(15.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(selected, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Text("▾", modifier = Modifier.padding(start = 4.dp))
+            }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 320.dp)) {
             options.forEach { (key, title) ->

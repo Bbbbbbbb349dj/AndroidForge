@@ -2,7 +2,7 @@ name: Nuvio 372 download manager APK
 on:
   workflow_dispatch:
   push:
-    branches: [fix/372-download-ownership]
+    branches: [fix/372-download-ownership, fix/372-transfer-integrity]
 permissions:
   contents: read
   actions: read
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   apk:
-    if: github.ref == 'refs/heads/fix/372-download-ownership'
+    if: github.ref == 'refs/heads/fix/372-download-ownership' || github.ref == 'refs/heads/fix/372-transfer-integrity'
     name: Build and verify ARM64 download manager
     runs-on: ubuntu-24.04
     timeout-minutes: 70
