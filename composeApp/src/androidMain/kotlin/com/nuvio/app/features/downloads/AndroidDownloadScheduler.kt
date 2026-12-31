@@ -168,11 +168,14 @@ internal class AndroidDownloadScheduler(
             return@withContext
         }
         val assets = DownloadAssets()
-        DownloadEvidence.event(initial.item, "worker-start", mapOf("resumeBytes" to initial.item.downloadedBytes,
-            "retryCount" to initial.retryCount.toLong(), "networkBound" to if (network != null) 1L else 0L,
-            "activeWorkers" to executions.size.toLong(), "heapPercent" to DownloadResourceBudget.heapPercent().toLong()))
         try {
-            if (initial.item.recoverySearchInProgress && !initial.item.replacementSelected) {
+            val started = updateActive(initial) { it.copy(workerStarts = it.workerStarts + 1) }
+                ?.takeIf { it.item.status == DownloadStatus.Downloading } ?: return@withContext
+            DownloadEvidence.event(started.item, "worker-start", mapOf("resumeBytes" to started.item.downloadedBytes,
+                "workerStarts" to started.workerStarts, "transferAttempts" to started.transferAttempts,
+                "retryCount" to started.retryCount.toLong(), "networkBound" to if (network != null) 1L else 0L,
+                "activeWorkers" to executions.size.toLong(), "heapPercent" to DownloadResourceBudget.heapPercent().toLong()))
+            if (started.item.recoverySearchInProgress && !started.item.replacementSelected) {
                 fail(initial, IOException("Replacement search was interrupted; retry manually."))
                 notifyCurrent(initial.item.fileName)
                 return@withContext
@@ -404,9 +407,11 @@ internal class AndroidDownloadScheduler(
         assets: DownloadAssets,
     ): Boolean = lock(initialTransfer.item.fileName).withLock {
         val fileName = initialTransfer.item.fileName
-        val transfer = store.get(fileName)?.takeIf { it.generation == initialTransfer.generation } ?: return@withLock false
-        if (!isActive(transfer)) return@withLock false
-        updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Connecting to source…")) }?.let(onProgress)
+        val transfer = updateActive(initialTransfer) { current ->
+            current.copy(transferAttempts = current.transferAttempts + 1,
+                item = current.item.copy(transferMessage = "Connecting to source…"))
+        }?.takeIf { it.item.status == DownloadStatus.Downloading } ?: return@withLock false
+        onProgress(transfer)
         // Try the selected link immediately. Age alone is not an expiry signal, and
         // provider scans can otherwise stall a healthy queued episode for 90 seconds.
         val workingDirectory = if (transfer.isolatedReplacement) replacementDirectory else directory
@@ -457,7 +462,8 @@ internal class AndroidDownloadScheduler(
             var lastEvidenceAt = SystemClock.elapsedRealtime()
             var lastEvidenceBytes = transfer.item.downloadedBytes
             val attemptStarted = lastEvidenceAt
-            DownloadEvidence.event(transfer.item, "transfer-attempt", mapOf("retryCount" to transfer.retryCount.toLong(), "resumeBytes" to lastEvidenceBytes))
+            DownloadEvidence.event(transfer.item, "transfer-attempt", mapOf(
+                "workerStarts" to transfer.workerStarts, "transferAttempts" to transfer.transferAttempts, "retryCount" to transfer.retryCount.toLong(), "resumeBytes" to lastEvidenceBytes))
             var lastPhaseAt = 0L
             var previousPhase: String? = null
             val reportPhase: (String?) -> Unit = { message ->
@@ -731,7 +737,7 @@ internal class AndroidDownloadScheduler(
             // Without identity proof use independent storage. Never erase the original on search.
             val isolated = candidate.replacementSelected ||
                 (claimed.item.downloadedBytes > 0 && claimed.validator == null &&
-                    claimed.item.sourceUrl != candidate.sourceUrl && claimed.item.streamFormat !in setOf("hls", "dash"))
+                    claimed.item.sourceUrl != candidate.sourceUrl && adaptiveDownloadFormat(claimed.item.streamFormat, claimed.item.sourceUrl) == null)
             val next = candidate.copy(recoveryAttempted = true, recoverySearchInProgress = false,
                 status = DownloadStatus.Downloading, errorMessage = null).let { item ->
                 if (!isolated) item else item.copy(downloadedBytes = 0L, storedBytes = null, totalBytes = null,

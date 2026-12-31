@@ -29,6 +29,9 @@ internal data class AndroidDownloadTransfer(
     // Existing 372 rows default to their original paths, including older replacements.
     val isolatedReplacement: Boolean = false,
     val originalPartialDocumentUri: String? = null,
+    // Lifetime counters survive process death, network handoff and replacement.
+    val workerStarts: Long = 0,
+    val transferAttempts: Long = 0,
 )
 
 internal class AndroidDownloadStore(
@@ -121,6 +124,8 @@ internal class AndroidDownloadStore(
             generation = UUID.randomUUID().toString(),
             validator = previous?.validator,
             retryCount = previous?.retryCount ?: 0,
+            workerStarts = previous?.workerStarts ?: 0L,
+            transferAttempts = previous?.transferAttempts ?: 0L,
             recoveryEligible = previous?.recoveryEligible ?: false,
             retryNotBeforeEpochMs = previous?.retryNotBeforeEpochMs ?: 0L,
             ownerProfileId = previous?.ownerProfileId ?: com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,

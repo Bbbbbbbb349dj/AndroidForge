@@ -106,8 +106,7 @@ internal class CloudStreamDownloadBackend(
                 .setUpstreamDataSourceFactory(null).setCacheWriteDataSinkFactory(null)
             val persistedFormat = journal.record.adaptiveMime?.let { if (it.contains("dash")) "dash" else "hls" }
             val execution = if (persistedFormat != null) r.copy(item = r.item.copy(streamFormat = persistedFormat)) else r
-            val adaptive = r.item.sourceAudioUrl != null || execution.item.streamFormat?.lowercase() in setOf("hls", "dash", "m3u8", "mpd") ||
-                r.item.sourceUrl.substringBefore('?').endsWith(".m3u8", true) || r.item.sourceUrl.substringBefore('?').endsWith(".mpd", true)
+            val adaptive = adaptiveDownloadFormat(execution.item.streamFormat, execution.item.sourceUrl) != null
             if (r.item.sourceAudioUrl != null) {
                 transferPaired(r, folder, journal)
             } else if (adaptive) {
@@ -205,8 +204,18 @@ internal class CloudStreamDownloadBackend(
             expected = range?.groupValues?.get(1)?.toLong() ?: response.body?.contentLength()?.takeIf { it > 0 }
             validator = responseValidator
             val prefix = response.peekBody(if (supportsRanges) 1L else 4096L).string().trimStart()
-            if (prefix.startsWith("#EXTM3U")) throw DetectedAdaptive("hls")
-            if (prefix.contains("<MPD") || prefix.contains(":MPD")) throw DetectedAdaptive("dash")
+            // A range-capable, extensionless playlist can report application/octet-stream.
+            // The capability response contains just one byte, never the full magic string.
+            val sample = if (supportsRanges && (prefix == "#" || prefix == "<")) {
+                response.close()
+                currentCoroutineContext().ensureActive()
+                r.client.newCall(buildDownloadRequest(r.item.sourceUrl, sourceHeaders(r), byteRange = 0L to 4095L))
+                    .execute().use { it.peekBody(4096L).string().trimStart() }
+            } else prefix
+            if (sample.startsWith("#EXTM3U")) throw DetectedAdaptive("hls")
+            if (sample.contains("<MPD") || sample.contains(":MPD")) throw DetectedAdaptive("dash")
+            if (sample.startsWith("<html", true) || sample.startsWith("<!doctype html", true))
+                throw DownloadResumeException("Source returned an access page instead of media")
             if (response.code == 200 && destinationLength > 0L && previousValidator == validator &&
                 (previousValidator != null || (plainOnly && sameCheckpointUrl && journal.record.progressiveStrategy == "plain-get")) &&
                 (total == null || expected == total) && (expected == null || destinationLength <= requireNotNull(expected))) {

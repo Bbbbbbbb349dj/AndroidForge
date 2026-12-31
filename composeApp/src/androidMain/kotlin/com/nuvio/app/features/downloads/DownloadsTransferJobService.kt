@@ -114,6 +114,12 @@ class DownloadsTransferJobService : JobService() {
     }
 
     override fun onDestroy() {
+        if (runs.isNotEmpty()) {
+            val transfers = DownloadsPlatformDownloader.scheduler(this).store.transfers.value.values
+            for (transfer in transfers) if (runs[transfer.generation]?.job?.isActive == true) {
+                DownloadEvidence.event(transfer.item, "worker-service-destroyed", subsystem = "download-recovery")
+            }
+        }
         scope.cancel()
         super.onDestroy()
     }

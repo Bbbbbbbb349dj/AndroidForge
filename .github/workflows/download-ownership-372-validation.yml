@@ -50,3 +50,17 @@ jobs:
             fi
             sleep "$wait"
           done
+      - name: Summarize Android host test results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          reports = pathlib.Path("composeApp/build/test-results/testAndroidHostTest")
+          cases = [case for file in reports.glob("TEST-*.xml") for case in ET.parse(file).iter("testcase")]
+          for test in cases:
+              if test.find("failure") is not None or test.find("error") is not None:
+                  print("Failed", test.get("classname"), test.get("name"))
+          print("Download tests run", len(cases), "skipped", sum(t.find("skipped") is not None for t in cases))
+          if not any(t.get("name", "").startswith("tenHttpEpisodesFinalize") and t.find("skipped") is None for t in cases):
+              raise SystemExit("Ten-episode HTTP integration test did not execute")
+          PY

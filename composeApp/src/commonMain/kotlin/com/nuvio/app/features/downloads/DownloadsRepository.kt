@@ -302,7 +302,7 @@ object DownloadsRepository {
             downloadId = downloadId,
         )
 
-        val adaptiveMux = stream.behaviorHints.audioUrl != null || stream.streamType?.lowercase() in setOf("dash", "hls", "mpd", "m3u8") || sourceUrl.substringBefore('?').let { it.endsWith(".mpd", true) || it.endsWith(".m3u8", true) }
+        val adaptiveMux = stream.behaviorHints.audioUrl != null || adaptiveDownloadFormat(stream.streamType, sourceUrl) != null
         val fileName = if (adaptiveMux) originalFileName.substringBeforeLast('.') + ".mp4" else originalFileName
         val queuedItem = DownloadItem(
             id = downloadId,
@@ -1027,20 +1027,12 @@ private fun String.sanitizeFileName(): String =
 
 private fun String.fileExtensionFromUrl(): String {
     val withoutQuery = substringBefore('?').substringBefore('#')
-    val lowerUrl = lowercase()
-    if (lowerUrl.contains(".m3u8") || lowerUrl.contains("/hls/")) {
-        return "ts"
-    }
-    val suffix = withoutQuery.substringAfterLast('.', missingDelimiterValue = "")
-        .lowercase()
-        .trim()
-
-    return if (suffix in setOf("m3u8", "m3u", "txt", "php", "aspx", "jsp")) {
-        "ts"
-    } else if (suffix.length in 2..5 && suffix.all { it.isLetterOrDigit() }) {
-        suffix
-    } else {
-        "mp4"
+    val suffix = withoutQuery.substringAfterLast('/').substringAfterLast('.', "").lowercase().trim()
+    // A script endpoint is not a container. Adaptive exports are always muxed into MP4.
+    return when (suffix) {
+        "mkv", "webm", "mov", "ts", "mts", "m2ts", "avi", "m4v", "3gp", "3g2", "flv",
+        "mpeg", "mpg", "ogv", "vob", "wmv", "asf", "divx", "f4v", "mxf", "m2v", "hevc" -> suffix
+        else -> "mp4"
     }
 }
 

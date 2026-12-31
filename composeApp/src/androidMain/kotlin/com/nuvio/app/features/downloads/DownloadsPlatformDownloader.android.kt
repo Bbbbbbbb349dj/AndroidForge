@@ -94,6 +94,8 @@ internal actual object DownloadsPlatformDownloader {
                     put("taskId", com.nuvio.app.core.diagnostics.DownloadEvidence.task(item.id))
                     item.downloadBatchId?.let { put("batchId", it) }
                     put("workerActive", downloadScheduler?.ownsGeneration(transfer.generation) == true)
+                    put("workerStarts", transfer.workerStarts)
+                    put("transferAttempts", transfer.transferAttempts)
                     put("sourceSearchClaimed", item.recoveryAttempted)
                     put("sourceSearchRunning", item.recoverySearchInProgress)
                     put("replacementSelected", item.replacementSelected)
@@ -108,6 +110,13 @@ internal actual object DownloadsPlatformDownloader {
                     put("season", item.seasonNumber ?: -1); put("episode", item.episodeNumber ?: -1)
                     put("localFileRecorded", item.localFileUri != null)
                     put("partialDocumentRecorded", transfer.partialDocumentUri != null)
+                    downloadScheduler?.directory?.let { dir ->
+                        val name = item.fileName + ".part"
+                        val original = File(dir, name)
+                        val active = if (transfer.isolatedReplacement) File(File(dir, "replacements"), name) else original
+                        put("localPartialBytes", if (active.isFile) active.length() else 0L)
+                        if (transfer.isolatedReplacement) put("originalPartialBytes", if (original.isFile) original.length() else 0L)
+                    }
                     put("skipMarkersRecorded", item.offlineSkip?.segments?.size ?: 0)
                     put("updatedAgeMs", (System.currentTimeMillis() - item.updatedAtEpochMs).coerceAtLeast(0L))
                 })

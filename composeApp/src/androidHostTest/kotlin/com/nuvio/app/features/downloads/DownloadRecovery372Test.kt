@@ -188,11 +188,41 @@ class DownloadRecovery372Test {
         assertEquals(10, assets.get())
         val restored = store(dir).transfers.value.values
         assertEquals(10, restored.size)
+        assertEquals(10L, restored.sumOf { it.workerStarts })
+        assertEquals(11L, restored.sumOf { it.transferAttempts })
         for (row in restored) {
             assertEquals("batch-10", row.item.downloadBatchId)
             assertEquals(DownloadStatus.Completed, row.item.status)
             assertEquals(row.item.videoId, File(runner.directory, row.item.fileName).readText())
         }
+    }
+
+    @Test fun duplicateOsDispatchesCannotRestartTheSameGeneration(): Unit = runBlocking {
+        val state = store(temporary.newFolder())
+        val task = state.begin(item())
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val runner = scheduler(state, DownloadBackend { request ->
+            entered.complete(Unit)
+            release.await()
+            request.onHeaders(3L, "etag")
+            request.sink.open(false).use { it.write("abc".toByteArray()) }
+            request.onProgress(3L, 3L)
+        }) { error("Duplicate dispatch must not trigger replacement") }
+        withTimeout(10_000) {
+            val original = async { runner.executeUntilSettled(task) { } }
+            entered.await()
+            val duplicates = List(25) { async { runner.executeUntilSettled(task) { } } }
+            delay(50)
+            assertEquals(1, runner.activeWorkerCount())
+            release.complete(Unit)
+            (duplicates + original).awaitAll()
+        }
+        val result = assertNotNull(state.get(task.item.fileName))
+        assertEquals(DownloadStatus.Completed, result.item.status)
+        assertEquals(1L, result.workerStarts)
+        assertEquals(1L, result.transferAttempts)
+        assertEquals(0, runner.activeWorkerCount())
     }
 
     @Test fun noReplacementStopsAndPersistsClaimAcrossRestart(): Unit = runBlocking {

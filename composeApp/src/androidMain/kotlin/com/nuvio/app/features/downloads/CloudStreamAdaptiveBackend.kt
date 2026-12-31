@@ -41,10 +41,9 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
         return snapshot
     }
     r.onPhase("Connecting · identifying exact adaptive tracks")
-    val isDash = r.item.streamFormat?.lowercase() in setOf("dash", "mpd") || r.item.sourceUrl.substringBefore('?').endsWith(".mpd", true)
-    val isHls = r.item.streamFormat?.lowercase() in setOf("hls", "m3u8") || r.item.sourceUrl.substringBefore('?').endsWith(".m3u8", true)
-    // Separate progressive tracks also use the persistent Media3 cache, then local muxing.
-    if (!isHls && !isDash) throw DownloadResumeException("Separate progressive video/audio migration is not enabled yet; saved files were kept")
+    val format = adaptiveDownloadFormat(r.item.streamFormat, r.item.sourceUrl)
+        ?: throw DownloadResumeException("Unrecognized adaptive source. Saved files were kept.")
+    val isDash = format == "dash"
     val keys = mutableListOf<StreamKey>()
     val cachedPlan = journal.record.complete && journal.record.adaptiveMime != null
     if (cachedPlan) {

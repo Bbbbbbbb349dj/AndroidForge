@@ -35,6 +35,29 @@ class DownloadPipeline372Test {
         createdAtEpochMs = 1, updatedAtEpochMs = 1,
     )
 
+    @Test fun opaqueRangePlaylistUsesAdaptiveValidationInsteadOfSavingText(): Unit = runBlocking {
+        assertEquals("hls", adaptiveDownloadFormat("application/vnd.apple.mpegurl; charset=utf-8", "https://fixture.invalid/load"))
+        assertEquals("dash", adaptiveDownloadFormat("application/dash+xml", "https://fixture.invalid/load"))
+        assertNull(adaptiveDownloadFormat(null, "https://fixture.invalid/video.mkv?next=index.m3u8"))
+        MockWebServer().use { server ->
+            val manifest = "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nclip.ts\n"
+            val size = manifest.length
+            server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-0/$size").setBody("#"))
+            server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-${size-1}/$size").setBody(manifest))
+            server.enqueue(MockResponse().setBody(manifest))
+            server.enqueue(MockResponse().setResponseCode(500))
+            val task = item(server.url("/index.php?key=example").toString())
+            val output = temporary.newFile()
+            val error = assertFailsWith<DownloadResumeException> {
+                CloudStreamDownloadBackend(RuntimeEnvironment.getApplication(), temporary.newFolder()).transfer(
+                    DownloadExecution(task, FileDownloadSink(output), null, downloadHttpClient, { _, _ -> }, { _, _ -> }, {}))
+            }
+            assertTrue(error.message.orEmpty().contains("Live or incomplete HLS"))
+            assertEquals(0L, output.length())
+            assertEquals(3, server.requestCount)
+        }
+    }
+
     @Test fun boundedWindowKeepsOneOrderedWriterAcrossUnevenTail(): Unit = runBlocking {
         val buffered = ConcurrentHashMap<Long, Long>()
         var offset = 7L
@@ -196,7 +219,7 @@ class DownloadPipeline372Test {
 
     // Synthetic, one-second 32x32 H.264 color frame. The first copy also has a silent
     // 8 kHz mono AAC track. No remote media, device files or network needed.
-    private companion object {
+    internal companion object {
         const val MOVIE = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAVWbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAA" +
             "AAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAA" +
             "Alh0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAA" +

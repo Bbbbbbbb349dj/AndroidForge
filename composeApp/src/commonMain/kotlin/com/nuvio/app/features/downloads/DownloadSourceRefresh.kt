@@ -143,12 +143,8 @@ internal fun renewedDownloadSource(item: DownloadItem, streams: List<StreamItem>
     )
 }
 
-private fun downloadTransportKind(format: String?, url: String, audioUrl: String?): String = when {
-    audioUrl != null -> "paired"
-    format.equals("hls", true) || url.substringBefore('?').endsWith(".m3u8", true) -> "hls"
-    format.equals("dash", true) || url.substringBefore('?').endsWith(".mpd", true) -> "dash"
-    else -> "direct"
-}
+private fun downloadTransportKind(format: String?, url: String, audioUrl: String?): String =
+    if (audioUrl != null) "paired" else adaptiveDownloadFormat(format, url) ?: "direct"
 
 internal fun downloadSourceAccountId(): String =
     (com.nuvio.app.core.auth.AuthRepository.state.value as? com.nuvio.app.core.auth.AuthState.Authenticated)

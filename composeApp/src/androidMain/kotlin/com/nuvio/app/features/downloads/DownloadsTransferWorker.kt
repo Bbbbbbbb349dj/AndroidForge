@@ -28,6 +28,9 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
             scheduler.executeUntilSettled(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
             return Result.success()
         } catch (cancelled: CancellationException) {
+            com.nuvio.app.core.diagnostics.DownloadEvidence.event(transfer.item, "worker-workmanager-stop",
+                mapOf("stopReason" to stopReason.toLong(), "workAttempt" to runAttemptCount.toLong()),
+                subsystem = "download-recovery")
             throw cancelled
         } catch (error: Exception) {
             scheduler.fail(transfer, error)

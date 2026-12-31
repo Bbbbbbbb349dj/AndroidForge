@@ -5,6 +5,13 @@ import com.nuvio.app.features.streams.StreamSubtitle
 import com.nuvio.app.features.player.skip.SkipInterval
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.URI
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withTimeout
+import kotlin.test.assertContentEquals
+import kotlin.test.assertNotNull
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -55,6 +62,80 @@ class DownloadSubtitleCooldown372Test {
             DownloadSubtitles.prepare(refreshed, uri, ::readOfflineTrack)
             assertEquals(2, server.requestCount)
             assertEquals(1, DownloadSubtitles.localSubtitles(uri).size)
+        }
+    }
+
+    @Test fun tenHttpEpisodesFinalizeWithOneExpiredLinkAndAMissingSubtitle(): Unit = runBlocking {
+        val clip = android.util.Base64.decode(DownloadPipeline372Test.MOVIE, 0)
+        val app = RuntimeEnvironment.getApplication()
+        val db = temporary.newFolder()
+        val queue = DownloadQueuePolicy(2, 2, 1, true)
+        val searches = AtomicInteger()
+        MockWebServer().use { server ->
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val path = request.path.orEmpty()
+                    return when {
+                        path == "/old/3" -> MockResponse().setResponseCode(403)
+                        path == "/subs/7.srt" -> MockResponse().setResponseCode(404)
+                        path.startsWith("/subs/") -> MockResponse().setBody("1\n00:00:00,050 --> 00:00:00,800\nHello\n")
+                        path.startsWith("/old/") || path == "/renewed/3" ->
+                            MockResponse().setHeader("Content-Type", "video/mp4").setBody(okio.Buffer().write(clip))
+                        else -> MockResponse().setResponseCode(400)
+                    }
+                }
+            }
+            val batch = (1..10).map { episode ->
+                val id = "offline-372-$episode"
+                val marker = SkipInterval(0.1, 0.6, "op", "chapters", 1000L)
+                DownloadItem(
+                    id = id, contentType = "series", videoId = id, parentMetaId = "series", parentMetaType = "series",
+                    title = "Fixture", seasonNumber = 1, episodeNumber = episode, providerName = "Host",
+                    streamTitle = "Fixture", sourceUrl = server.url("/old/$episode").toString(), fileName = "$id.mp4",
+                    status = DownloadStatus.Queued, createdAtEpochMs = episode.toLong(), updatedAtEpochMs = 1,
+                    sourceSubtitles = listOf(StreamSubtitle(server.url("/subs/$episode.srt").toString(), "en")),
+                    sourceRefreshPreference = BatchSourcePreference("id", "Host", null, "Fixture", null, null, null),
+                    offlineSkip = OfflineSkipMetadata(id, "series", 1, episode, "$id.mp4", 1000L, listOf(marker)),
+                    downloadBatchId = "http-fixture",
+                )
+            }
+            AndroidDownloadStore(db, { it }, { it }).use { store ->
+                store.importQueue(batch, 1, null)
+                val scheduler = AndroidDownloadScheduler(app, transferStore = store, networkAllowed = { true },
+                    queuePolicy = { queue }, recoverSource = { old ->
+                        searches.incrementAndGet()
+                        old.copy(sourceUrl = server.url("/renewed/${old.episodeNumber}").toString())
+                    })
+                withTimeout(60_000) {
+                    repeat(5) {
+                        val next = queue.itemsToStart(store.transfers.value.values.map { it.item })
+                        assertEquals(2, next.size)
+                        next.map { task ->
+                            val row = assertNotNull(store.claimQueued(assertNotNull(store.get(task.fileName))))
+                            async { scheduler.executeUntilSettled(row) { } }
+                        }.awaitAll()
+                    }
+                }
+            }
+        }
+        // Reopen after shutting down HTTP. Only stored files may satisfy these assertions.
+        assertEquals(1, searches.get())
+        AndroidDownloadStore(db, { it }, { it }).use { store ->
+            val rows = store.transfers.value.values
+            assertEquals(10, rows.size)
+            assertEquals(10L, rows.sumOf { it.workerStarts })
+            assertEquals(11L, rows.sumOf { it.transferAttempts })
+            for (row in rows) {
+                val task = row.item
+                assertEquals(DownloadStatus.Completed, task.status, task.errorMessage)
+                val uri = assertNotNull(task.localFileUri)
+                assertContentEquals(clip, File(URI(uri)).readBytes())
+                assertNotNull(task.verifiedMedia?.videoMime)
+                assertNotNull(task.verifiedMedia?.audioMime)
+                assertEquals(if (task.episodeNumber == 7) 0 else 1, DownloadSubtitles.localSubtitles(uri).size)
+                val restored = task.copy(offlineSkip = null).restoreOfflineSkipCompanion()
+                assertEquals("op", assertNotNull(restored.offlineSkip).forPlayback(restored, 1000L).single().type)
+            }
         }
     }
 
