@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.diagnostics.linkageSummary
 import com.sun.net.httpserver.HttpServer
 import java.io.*
 import java.net.*
@@ -9,6 +10,12 @@ import kotlinx.coroutines.*
 internal class DownloadResumeException(message: String): IOException(message)
 
 fun main() = runBlocking {
+    val owner = "Lcom/nuvio/app/features/downloads/AndroidDownloadScheduler;"
+    val signature = "cancelOwnership\$Nuvio_composeApp(Ljava/lang/String;)V"
+    val linkage = NoSuchMethodError("No virtual method $signature in class $owner (declaration in /private/token)")
+    check(linkage.linkageSummary() == "Missing method $owner->$signature")
+    check(NoSuchMethodError("https://private.invalid/?token=secret").linkageSummary() == null)
+    println("PASS missing method extracted without private paths or URLs")
     val data = ByteArray(1024 * 1024 + 17) { (it * 31).toByte() }
     val calls = AtomicInteger()
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
