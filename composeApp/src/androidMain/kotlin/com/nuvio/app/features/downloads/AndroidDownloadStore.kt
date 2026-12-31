@@ -160,6 +160,18 @@ internal class AndroidDownloadStore(
         transfer
     }
 
+    /** Returning the unchanged row would let a second caller mistake a previous claim for its own. */
+    fun claimRecovery(expected: AndroidDownloadTransfer): AndroidDownloadTransfer? = synchronized(lock) {
+        val current = get(expected.item.fileName) ?: return@synchronized null
+        if (current.generation != expected.generation || current.item.id != expected.item.id ||
+            current.item.status != DownloadStatus.Downloading || !current.recoveryEligible ||
+            current.item.recoveryAttempted || current.item.replacementSelected) return@synchronized null
+        current.copy(recoveryEligible = false, item = current.item.copy(
+            recoveryAttempted = true, recoverySearchInProgress = true,
+            transferMessage = "Searching once for matching replacement", errorMessage = null,
+        )).also(::save)
+    }
+
     fun update(
         fileName: String,
         generation: String,

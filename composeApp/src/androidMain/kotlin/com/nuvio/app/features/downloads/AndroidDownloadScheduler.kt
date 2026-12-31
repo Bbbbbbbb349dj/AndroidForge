@@ -659,13 +659,9 @@ internal class AndroidDownloadScheduler(
     /** Persist the one-shot claim before making any provider request. The original
      * generation owns search, cleanup, and replacement; stale workers cannot retry. */
     private suspend fun recoverOnce(failed: AndroidDownloadTransfer, onProgress: (AndroidDownloadTransfer) -> Unit): AndroidDownloadTransfer? {
-        val claimed = store.update(failed.item.fileName, failed.generation) { current ->
-            if (current.item.status != DownloadStatus.Downloading || !current.recoveryEligible || current.item.recoveryAttempted) current
-            else current.copy(recoveryEligible = false, item = current.item.copy(
-                recoveryAttempted = true, recoverySearchInProgress = true, status = DownloadStatus.Downloading,
-                transferMessage = "Searching once for matching replacement", errorMessage = null))
-        } ?: return null
-        if (!isActive(claimed) || !claimed.item.recoveryAttempted || claimed.item.replacementSelected) return null
+        val claimed = store.claimRecovery(failed) ?: return null
+        currentCoroutineContext().ensureActive()
+        if (!isActive(claimed)) return null
         onProgress(claimed)
         DownloadEvidence.event(claimed.item, "replacement-search-start", subsystem = "download-recovery")
         val candidate = recoverSource(claimed.item)

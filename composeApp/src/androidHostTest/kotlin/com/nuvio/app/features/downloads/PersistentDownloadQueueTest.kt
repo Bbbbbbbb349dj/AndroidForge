@@ -135,6 +135,19 @@ class PersistentDownloadQueueTest {
         assertEquals(30, reopened.transfers.value.values.count { it.item.status == DownloadStatus.Queued })
     }
 
+    @Test fun recoveryClaimHasOnlyOneWinnerAcrossRestart() {
+        val dir = temporary.newFolder()
+        val db = store(dir)
+        val row = db.begin(item(1))
+        val failed = assertNotNull(db.update(row.item.fileName, row.generation) { it.copy(recoveryEligible = true) })
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        try {
+            val claims = List(12) { pool.submit<Boolean> { db.claimRecovery(failed) != null } }
+            assertEquals(1, claims.count { it.get() })
+            assertNull(store(dir).claimRecovery(failed))
+        } finally { pool.shutdownNow() }
+    }
+
     @Test fun rapidCommandsFenceLateWritesAndDuplicateImports() {
         val db = store(temporary.newFolder())
         val task = item(1)
