@@ -33,8 +33,7 @@ internal actual object DownloadsPlatformDownloader {
         items.forEach { item ->
             val before = old[item.id]
             if (before != null && before.status != item.status && item.status in setOf(DownloadStatus.Paused, DownloadStatus.Queued)) {
-                scheduler.cancelOwnership(item.fileName)
-                scheduler.store.command(item)
+                scheduler.applyCommand(item)
             }
         }
         DownloadQueueCoordinator.kick()

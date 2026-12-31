@@ -63,7 +63,7 @@ internal class AndroidDownloadStore(
 
     /** Import every queued episode in one durable transaction, before returning control to the UI. */
     fun importQueue(items: List<DownloadItem>, profileId: Int, exportTreeUri: String?) = synchronized(lock) {
-        val added = items.filter { get(it.fileName) == null }.map { item -> AndroidDownloadTransfer(
+        val added = items.distinctBy { it.fileName }.filter { get(it.fileName) == null }.map { item -> AndroidDownloadTransfer(
             item = item.copy(status = if (item.status == DownloadStatus.Downloading) DownloadStatus.Queued else item.status),
             jobId = 0, generation = UUID.randomUUID().toString(), ownerProfileId = profileId,
             exportTreeUri = exportTreeUri,
@@ -91,16 +91,18 @@ internal class AndroidDownloadStore(
         database.execSQL("INSERT OR REPLACE INTO metadata VALUES ('history-import','1')")
     }
 
-    fun command(item: DownloadItem) = synchronized(lock) {
-        val old = get(item.fileName) ?: return@synchronized
-        if (old.item.id != item.id || old.item.status == DownloadStatus.Completed) return@synchronized
-        if (item.status !in setOf(DownloadStatus.Queued, DownloadStatus.Paused)) return@synchronized
+    fun command(item: DownloadItem): AndroidDownloadTransfer? = synchronized(lock) {
+        val old = get(item.fileName) ?: return@synchronized null
+        if (old.item.id != item.id || old.item.status == DownloadStatus.Completed) return@synchronized null
+        if (item.status !in setOf(DownloadStatus.Queued, DownloadStatus.Paused)) return@synchronized null
+        if (old.item.status == item.status) return@synchronized null
         val next = old.copy(
             item = old.item.copy(status = item.status, errorMessage = null, transferMessage = null,
                 updatedAtEpochMs = System.currentTimeMillis()),
             generation = UUID.randomUUID().toString(), retryCount = 0, retryNotBeforeEpochMs = 0L, recoveryEligible = false, workManagerFallback = false,
         )
         save(next)
+        old
     }
 
     fun get(fileName: String): AndroidDownloadTransfer? = state.value[fileName]
@@ -115,7 +117,7 @@ internal class AndroidDownloadStore(
 
     fun begin(item: DownloadItem, exportTreeUri: String? = null): AndroidDownloadTransfer = synchronized(lock) {
         val previous = get(item.fileName)?.takeIf { it.item.id == item.id }
-        if (previous?.item?.status == DownloadStatus.Downloading) return@synchronized previous
+        if (previous != null && previous.item.status in setOf(DownloadStatus.Downloading, DownloadStatus.Completed)) return@synchronized previous
         val transfer = AndroidDownloadTransfer(
             item = (previous?.item ?: item).copy(
                 status = DownloadStatus.Downloading, errorMessage = null, transferMessage = null, localFileUri = null,

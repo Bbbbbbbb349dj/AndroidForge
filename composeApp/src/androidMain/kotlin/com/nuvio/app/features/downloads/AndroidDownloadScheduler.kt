@@ -79,6 +79,7 @@ internal class AndroidDownloadScheduler(
         schedule(claimed, expected)
     }
 
+    @Synchronized
     private fun schedule(transfer: AndroidDownloadTransfer, previous: AndroidDownloadTransfer?): AndroidDownloadTransfer {
         if (!isActive(transfer)) return transfer
         val item = transfer.item
@@ -302,12 +303,17 @@ internal class AndroidDownloadScheduler(
         } catch (_: Exception) { true } // Query failure is not permission to duplicate a possibly running transfer.
     }
 
-    fun cancelOwnership(fileName: String) {
-        store.get(fileName)?.let { transfer ->
-            DownloadEvidence.event(transfer.item, "worker-cancel-request", code = "queue-command", subsystem = "download-recovery")
-            executions[transfer.generation]?.cancel()
-            cancelScheduled(transfer)
-        }
+    // Serialize OS cancellation against schedule(): job IDs are reused across generations.
+    @Synchronized
+    fun applyCommand(item: DownloadItem) {
+        val old = store.command(item) ?: return
+        if (old.item.status == DownloadStatus.Downloading) cancelOwnership(old)
+    }
+
+    fun cancelOwnership(transfer: AndroidDownloadTransfer) {
+        DownloadEvidence.event(transfer.item, "worker-cancel-request", code = "queue-command", subsystem = "download-recovery")
+        executions[transfer.generation]?.cancel()
+        cancelScheduled(transfer)
     }
 
     /** Requeue without deleting partial files, resetting retry history, or replacing an active generation. */
@@ -322,19 +328,16 @@ internal class AndroidDownloadScheduler(
 
     fun activeWorkerCount(): Int = executions.size
 
+    @Synchronized
     fun pause(fileName: String) {
         val transfer = store.get(fileName) ?: return
-        if (transfer.item.status != DownloadStatus.Downloading) return
-        val paused = store.update(fileName, transfer.generation) {
-            it.copy(item = it.item.copy(status = DownloadStatus.Paused, errorMessage = null))
-        }
-        DownloadEvidence.event(transfer.item, "worker-cancel-request", code = "pause", subsystem = "download-recovery")
-        executions[transfer.generation]?.cancel()
-        cancelScheduled(transfer)
+        if (transfer.item.status !in setOf(DownloadStatus.Downloading, DownloadStatus.Queued)) return
+        applyCommand(transfer.item.copy(status = DownloadStatus.Paused))
         DownloadQueueCoordinator.kick()
-        paused?.let { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
+        store.get(fileName)?.let { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
     }
 
+    @Synchronized
     fun remove(fileName: String) {
         val transfer = store.get(fileName)
         store.remove(fileName)
@@ -371,8 +374,17 @@ internal class AndroidDownloadScheduler(
     }
 
     private fun cancelScheduled(transfer: AndroidDownloadTransfer) {
-        if (Build.VERSION.SDK_INT >= 34) jobScheduler().cancel(transfer.jobId)
-        WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
+        // Durable generation invalidation already prevents stale commits if an OS service is unavailable.
+        if (Build.VERSION.SDK_INT >= 34) try {
+            jobScheduler().cancel(transfer.jobId)
+        } catch (error: RuntimeException) {
+            DownloadEvidence.event(transfer.item, "job-cancel-failed", severity = "WARN", code = error.javaClass.simpleName)
+        }
+        try {
+            WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
+        } catch (error: RuntimeException) {
+            DownloadEvidence.event(transfer.item, "work-cancel-failed", severity = "WARN", code = error.javaClass.simpleName)
+        }
     }
 
     suspend fun execute(

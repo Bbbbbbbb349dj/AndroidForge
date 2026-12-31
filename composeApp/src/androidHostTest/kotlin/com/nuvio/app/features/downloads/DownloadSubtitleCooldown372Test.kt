@@ -86,7 +86,11 @@ class DownloadSubtitleCooldown372Test {
         assertEquals(original.videoId, chosen.videoId)
     }
 
-    @Test fun tenHttpEpisodesFinalizeWithOneExpiredLinkAndAMissingSubtitle(): Unit = runBlocking {
+    @Test fun tenHttpEpisodesFinalizeWithOneExpiredLinkAndAMissingSubtitle(): Unit = runBatch(10)
+    @Test fun twentyHttpEpisodes() = runBatch(20)
+    @Test fun thirtyHttpEpisodes() = runBatch(30)
+
+    private fun runBatch(count: Int): Unit = runBlocking {
         val clip = android.util.Base64.decode(DownloadPipeline372Test.MOVIE, 0)
         val app = RuntimeEnvironment.getApplication()
         val db = temporary.newFolder()
@@ -109,7 +113,7 @@ class DownloadSubtitleCooldown372Test {
             fun source(episode: Int, renewed: Boolean) = StreamItem(name = "Fixture", sourceName = "Host",
                 addonName = "Host", addonId = "fixture", url = server.url(if (renewed) "/renewed/$episode" else "/old/$episode").toString(),
                 externalSubtitles = listOf(StreamSubtitle(server.url("/subs/$episode.srt").toString(), "en")))
-            val batch = (1..10).map { episode ->
+            val batch = (1..count).map { episode ->
                 val id = "offline-372-$episode"
                 val marker = SkipInterval(0.1, 0.6, "op", "chapters", 1000L)
                 DownloadItem(
@@ -131,7 +135,7 @@ class DownloadSubtitleCooldown372Test {
                         recoveryDownloadSource(old, listOf(source(requireNotNull(old.episodeNumber), true)), System.currentTimeMillis())
                     })
                 withTimeout(60_000) {
-                    repeat(5) {
+                    repeat(count / 2) {
                         val next = queue.itemsToStart(store.transfers.value.values.map { it.item })
                         assertEquals(2, next.size)
                         next.map { task ->
@@ -156,9 +160,9 @@ class DownloadSubtitleCooldown372Test {
         assertEquals(1, searches.get())
         AndroidDownloadStore(db, { it }, { it }).use { store ->
             val rows = store.transfers.value.values
-            assertEquals(10, rows.size)
-            assertEquals(10L, rows.sumOf { it.workerStarts })
-            assertEquals(11L, rows.sumOf { it.transferAttempts })
+            assertEquals(count, rows.size)
+            assertEquals(count.toLong(), rows.sumOf { it.workerStarts })
+            assertEquals(count + 1L, rows.sumOf { it.transferAttempts })
             for (row in rows) {
                 val task = row.item
                 assertEquals(DownloadStatus.Completed, task.status, task.errorMessage)

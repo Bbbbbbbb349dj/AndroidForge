@@ -23,7 +23,7 @@ class DownloadsNotificationActionReceiver : BroadcastReceiver() {
                 actionPause -> scheduler.pause(transfer.item.fileName)
                 actionResume -> if (transfer.item.status == DownloadStatus.Paused || transfer.item.status == DownloadStatus.Failed) {
                     DownloadsPlatformDownloader.initialize(context.applicationContext)
-                    scheduler.store.command(transfer.item.copy(status = DownloadStatus.Queued))
+                    scheduler.applyCommand(transfer.item.copy(status = DownloadStatus.Queued))
                     DownloadQueueCoordinator.kick()
                 }
             }

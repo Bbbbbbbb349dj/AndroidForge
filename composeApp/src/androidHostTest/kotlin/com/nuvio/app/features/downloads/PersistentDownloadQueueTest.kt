@@ -120,4 +120,25 @@ class PersistentDownloadQueueTest {
         assertFalse(recovered.item.replacementSelected)
     }
 
+
+    @Test fun rapidCommandsFenceLateWritesAndDuplicateImports() {
+        val db = store(temporary.newFolder())
+        val task = item(1)
+        db.importQueue(List(30) { task }, 1, null)
+        assertEquals(1, db.transfers.value.size)
+        repeat(20) {
+            val queued = assertNotNull(db.get(task.fileName))
+            val owner = assertNotNull(db.claimQueued(queued))
+            assertNull(db.claimQueued(queued))
+            val pause = task.copy(status = DownloadStatus.Paused)
+            assertEquals(owner.generation, db.command(pause)?.generation)
+            assertNull(db.command(pause))
+            assertNull(db.update(task.fileName, owner.generation) { it })
+            assertNotNull(db.command(task.copy(status = DownloadStatus.Queued)))
+        }
+        val last = db.begin(task)
+        db.update(task.fileName, last.generation) { it.copy(item = it.item.copy(status = DownloadStatus.Completed)) }
+        assertEquals(DownloadStatus.Completed, db.begin(task).item.status)
+        assertNull(db.command(task.copy(status = DownloadStatus.Queued)))
+    }
 }
