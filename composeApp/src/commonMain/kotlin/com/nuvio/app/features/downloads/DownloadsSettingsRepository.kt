@@ -46,11 +46,24 @@ object DownloadsSettingsRepository {
     private val _smartDownloads = MutableStateFlow(SmartDownloadsSettings())
     val smartDownloads: StateFlow<SmartDownloadsSettings> = _smartDownloads.asStateFlow()
 
+    private const val CONNECTIONS_KEY = "download_transfer_connections"
+    private val _connections = MutableStateFlow(3)
+    val connections = _connections.asStateFlow()
+
+    fun setConnections(value: Int) {
+        ensureLoaded()
+        val count = value.coerceIn(1, 10)
+        if (_connections.value == count) return
+        _connections.value = count
+        DownloadsSettingsStorage.saveInt(CONNECTIONS_KEY, count)
+    }
+
     private var hasLoaded = false
 
     fun ensureLoaded() {
         if (hasLoaded) return
         hasLoaded = true
+        _connections.value = DownloadsSettingsStorage.loadInt(CONNECTIONS_KEY)?.coerceIn(1, 10) ?: 3
         _allowMobileDataDownloads.value = DownloadsSettingsStorage.loadAllowMobileDataDownloads() ?: false
         _showDownloadButton.value = DownloadsSettingsStorage.loadShowDownloadButton() ?: true
         _preferredResolution.value = DownloadPreferredResolution.fromStorage(DownloadsSettingsStorage.loadString(PREFERRED_RESOLUTION_KEY))

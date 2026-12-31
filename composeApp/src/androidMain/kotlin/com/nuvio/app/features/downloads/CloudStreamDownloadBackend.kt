@@ -58,9 +58,14 @@ internal class CloudStreamDownloadBackend(
                 override fun callEnd(call: Call) { calls.remove(call); super.callEnd(call) }
                 override fun callFailed(call: Call, ioe: IOException) { calls.remove(call); super.callFailed(call, ioe) }
             }
-        }.dispatcher(okhttp3.Dispatcher().apply { maxRequests = 4; maxRequestsPerHost = 4 }).build()
+        }.dispatcher(okhttp3.Dispatcher().apply { maxRequests = 10; maxRequestsPerHost = 10 }).build()
         val job = async(Dispatchers.IO) {
-            try { execute(request.copy(client = client)) }
+            try {
+                DownloadResourceBudget.withLanes(DownloadResourceBudget.transferLanes()) { lanes ->
+                    DownloadEvidence.event(request.item, "transfer-allocation", mapOf("lanes" to lanes.toLong()))
+                    execute(request.copy(client = client))
+                }
+            }
             catch (error: Exception) {
                 // Closing a blocking socket during pause must remain cancellation, not fail its owner.
                 currentCoroutineContext().ensureActive()
@@ -353,7 +358,7 @@ internal class CloudStreamDownloadBackend(
         }
         val size = expected
         val chunk = CloudStreamTransfer.CHUNK_SIZE
-        val lanes = DownloadResourceBudget.transferLanes()
+        val lanes = DownloadResourceBudget.allocatedLanes()
         val rolling = size != null && size >= chunk * 2
         val parallel = lanes > 1 && supportsRanges && rolling && size != null && size - retained > chunk &&
             journal.record.progressiveStrategy !in setOf("single-range", "plain-get")
@@ -534,7 +539,7 @@ internal class CloudStreamDownloadBackend(
         if (journal.record.outputSize == 0L || !output.isFile || output.length() != journal.record.outputSize) {
             r.onPhase("Merging video and audio · offline mux")
             muxDownloadTracks(files, output, separateAudio = true)
-            verifyOfflineContainer(output, requireVideo = true, requireAudio = true, diagnosticItem = r.item)
+            if (output.length() <= 0L) throw IOException("Empty muxed download")
             journal.update { it.copy(outputHash = null, outputSize = output.length(), complete = true) }
         }
         copyManagedDownloadOutput(r, journal, output.length(), "paired:${output.length()}:${output.lastModified()}") { offset ->

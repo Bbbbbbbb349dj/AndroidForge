@@ -303,6 +303,25 @@ class DownloadRecovery372Test {
         assertEquals(1, searches)
     }
 
+    @Test fun seasonQueueHonorsBothCeilingsAndRefillsOneSlot() {
+        val tasks = (1..30).map { item().copy(episodeNumber = it, createdAtEpochMs = it.toLong()) }
+        val policy = DownloadQueuePolicy(10, 10, 1, true)
+        assertEquals(tasks.take(10), policy.itemsToStart(tasks))
+        val running = tasks.take(10).map { it.copy(status = DownloadStatus.Downloading) }
+        assertTrue(policy.itemsToStart(running + tasks.drop(10)).isEmpty())
+        assertEquals(listOf(tasks[10]), policy.itemsToStart(running.drop(1) + tasks.drop(10)))
+        assertEquals(3, policy.copy(maxEpisodesPerShow = 3).itemsToStart(tasks).size)
+    }
+
+    @Test fun laneAllocationIsBoundedAndReleased(): Unit = runBlocking {
+        suspend fun occupy(n: Int, used: Int) {
+            if (n == 0) { assertEquals(20, used); return }
+            DownloadResourceBudget.withLanes(10) { occupy(n - 1, used + it) }
+        }
+        occupy(10, 0)
+        DownloadResourceBudget.withLanes(10) { assertEquals(10, it) }
+    }
+
     @Test fun invalidPlaylistTriggersOnlyOneSearchWithoutTransportRetries(): Unit = runBlocking {
         val state = store(temporary.newFolder())
         var attempts = 0

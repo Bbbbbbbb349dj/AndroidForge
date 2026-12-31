@@ -102,7 +102,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     val unique = resources.values.toList().also { resources.clear() }
     val lastReport = AtomicLong()
     execution.onProgress(cache.cacheSpace, null)
-    val lanes = DownloadResourceBudget.transferLanes()
+    val lanes = DownloadResourceBudget.allocatedLanes()
     // One reusable read buffer per concurrent segment, including after a failed request.
     val buffers = java.util.concurrent.ArrayBlockingQueue<ByteArray>(lanes).apply {
         repeat(minOf(lanes, unique.size)) { add(ByteArray(64 * 1024)) }

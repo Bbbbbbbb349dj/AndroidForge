@@ -2,7 +2,7 @@ name: Nuvio 372 download ownership validation
 on:
   workflow_dispatch:
   push:
-    branches: [fix/372-download-ownership]
+    branches: [fix/372-download-ownership, fix/372-transfer-integrity]
 permissions:
   contents: read
 concurrency:
