@@ -327,6 +327,16 @@ actual object PlayerSettingsStorage {
         NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(pauseOverlayEnabledKey))
     }
 
+    actual fun loadTitleIntro(): String? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of("title_intro_372")
+        return defaults.stringForKey(key)
+    }
+
+    actual fun saveTitleIntro(layout: String) {
+        NSUserDefaults.standardUserDefaults.setObject(layout, forKey = ProfileScopedKey.of("title_intro_372"))
+    }
+
     actual fun loadToolbarLayout(): String? {
         val defaults = NSUserDefaults.standardUserDefaults
         val key = ProfileScopedKey.of(toolbarLayoutKey)

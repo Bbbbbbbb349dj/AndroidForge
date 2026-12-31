@@ -11,6 +11,8 @@ internal expect object PlayerSettingsStorage {
     fun savePlaybackBrightness(level: Float)
     fun loadUseLegacyPlayerLayout(): Boolean?
     fun saveUseLegacyPlayerLayout(enabled: Boolean)
+    fun loadTitleIntro(): String?
+    fun saveTitleIntro(layout: String)
     fun loadToolbarLayout(): String?
     fun saveToolbarLayout(layout: String)
     fun loadSubtitleSplitView(): Boolean?

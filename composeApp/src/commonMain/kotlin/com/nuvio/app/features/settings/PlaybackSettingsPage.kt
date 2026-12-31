@@ -342,12 +342,21 @@ private fun PlaybackSettingsSection(
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_playback_pause_overlay),
-                    description = stringResource(Res.string.settings_playback_pause_overlay_description),
+                    title = "Title introduction",
+                    description = "Show once when a movie or episode starts",
                     checked = autoPlayPlayerSettings.pauseOverlayEnabled,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setPauseOverlayEnabled,
                 )
+                if (autoPlayPlayerSettings.pauseOverlayEnabled) {
+                    val intro = autoPlayPlayerSettings.titleIntro
+                    SettingsSwitchRow(title="Cinematic", description="Add a small NOW PLAYING label", checked=intro.cinematic, isTablet=isTablet,
+                        onCheckedChange={PlayerSettingsRepository.setTitleIntro(intro.copy(cinematic=it))})
+                    SettingsSwitchRow(title="Official logo", description="Use available title artwork", checked=intro.logo, isTablet=isTablet,
+                        onCheckedChange={PlayerSettingsRepository.setTitleIntro(intro.copy(logo=it))})
+                    SettingsSwitchRow(title="Longer introduction", description="Show for 7 seconds instead of 4.4", checked=intro.long, isTablet=isTablet,
+                        onCheckedChange={PlayerSettingsRepository.setTitleIntro(intro.copy(long=it))})
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_parental_guide),

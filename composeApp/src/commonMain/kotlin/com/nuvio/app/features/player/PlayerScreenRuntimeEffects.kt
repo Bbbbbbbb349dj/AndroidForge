@@ -619,20 +619,6 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         lockedOverlayVisible = false
     }
 
-    LaunchedEffect(
-        playerSettingsUiState.pauseOverlayEnabled,
-        snapshotSignals.isPlaying,
-        snapshotSignals.isLoading,
-        snapshotSignals.durationMs,
-        errorMessage,
-    ) {
-        pausedOverlayVisible = false
-        if (!playerSettingsUiState.pauseOverlayEnabled || playbackSnapshot.isPlaying || playbackSnapshot.isLoading || playbackSnapshot.durationMs <= 0L || errorMessage != null) {
-            return@LaunchedEffect
-        }
-        delay(5000)
-        pausedOverlayVisible = true
-    }
 
     // Keyed on the position in whole seconds: the work below (server progress reporting, the
     // scrobble state machine and the 60s persist tick) does not need the 250ms resolution of

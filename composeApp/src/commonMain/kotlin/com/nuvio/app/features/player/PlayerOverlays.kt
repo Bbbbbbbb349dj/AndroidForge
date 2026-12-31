@@ -48,7 +48,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
 import nuvio.composeapp.generated.resources.compose_player_go_back
 import nuvio.composeapp.generated.resources.compose_player_playback_error
-import nuvio.composeapp.generated.resources.compose_player_youre_watching
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.max
@@ -160,125 +160,67 @@ internal fun GestureFeedbackPill(
     }
 }
 
+data class TitleIntro(val cinematic:Boolean=false, val logo:Boolean=false, val long:Boolean=false) {
+    fun encode() = listOf(cinematic,logo,long).joinToString(",")
+    companion object {
+        fun decode(raw:String?):TitleIntro {
+            val bits = raw.orEmpty().split(",")
+            return TitleIntro(bits.getOrNull(0)=="true",bits.getOrNull(1)=="true",bits.getOrNull(2)=="true")
+        }
+    }
+}
+
 @Composable
-internal fun PauseMetadataOverlay(
-    title: String,
-    logo: String?,
-    isEpisode: Boolean,
-    seasonNumber: Int?,
-    episodeNumber: Int?,
-    episodeTitle: String?,
-    pauseDescription: String?,
-    providerName: String,
-    metrics: PlayerLayoutMetrics,
-    horizontalSafePadding: Dp,
-    modifier: Modifier = Modifier,
-) {
-    var logoLoadError by remember(logo) { mutableStateOf(false) }
-    val logoUrl = logo?.takeIf { it.isNotBlank() }
-
-    BoxWithConstraints(
-        modifier = modifier,
-    ) {
-        val compactHeight = maxHeight < 420.dp
-        val veryCompactHeight = maxHeight < 340.dp
-        val topPadding = if (compactHeight) 24.dp else 40.dp
-        val bottomPadding = when {
-            veryCompactHeight -> 24.dp
-            compactHeight -> 40.dp
-            else -> 120.dp
+internal fun PlayerTitleIntroduction(identity:String, settings:TitleIntro, enabled:Boolean,
+    playing:Boolean, unobstructed:Boolean, title:String, logo:String?, season:Int?, episode:Int?,
+    episodeTitle:String?, year:String?, safe:Dp) {
+    var consumed by androidx.compose.runtime.saveable.rememberSaveable(identity) { mutableStateOf(false) }
+    var showing by remember(identity) { mutableStateOf(false) }
+    val available by androidx.compose.runtime.rememberUpdatedState(playing && unobstructed)
+    val duration by androidx.compose.runtime.rememberUpdatedState(if(settings.long) 6400L else 3800L)
+    androidx.compose.runtime.LaunchedEffect(identity,enabled) {
+        if (consumed || !enabled) { consumed=true; return@LaunchedEffect }
+        val ready = kotlinx.coroutines.withTimeoutOrNull(15000L) {
+            androidx.compose.runtime.snapshotFlow { available }.first { it }
         }
-        val logoHeight = when {
-            veryCompactHeight -> 48.dp
-            compactHeight -> 64.dp
-            else -> 96.dp
+        consumed=true
+        if(ready==null) return@LaunchedEffect
+        showing=true
+        com.nuvio.app.core.diagnostics.Observability.event("player","title-intro-start")
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(duration) {
+                androidx.compose.runtime.snapshotFlow { available }.first { !it }
+            }
+        } finally {
+            showing=false
+            com.nuvio.app.core.diagnostics.Observability.event("player","title-intro-end")
         }
-        val titleFontScale = if (compactHeight) 1.35f else 1.8f
-        val descriptionStyle = if (compactHeight) {
-            MaterialTheme.nuvioTypeScale.bodyMd.copy(lineHeight = 20.sp)
-        } else {
-            MaterialTheme.nuvioTypeScale.bodyLg.copy(lineHeight = 24.sp)
-        }
-        val descriptionMaxLines = if (compactHeight) 2 else 3
-        val descriptionWidthFraction = if (compactHeight) 0.82f else 0.62f
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = horizontalSafePadding + metrics.horizontalPadding,
-                    end = horizontalSafePadding + metrics.horizontalPadding,
-                    top = topPadding,
-                    bottom = bottomPadding,
-                ),
-            verticalArrangement = Arrangement.Bottom,
-        ) {
-            Text(
-                text = stringResource(Res.string.compose_player_youre_watching),
-                style = MaterialTheme.nuvioTypeScale.bodyLg,
-                color = Color(0xFFB8B8B8),
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 12.dp))
-
-            if (logoUrl != null && !logoLoadError) {
-                AsyncImage(
-                    model = logoUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.BottomStart,
-                    modifier = Modifier.height(logoHeight),
-                    onError = { logoLoadError = true },
-                )
-            } else {
-                Text(
-                    text = title,
-                    style = MaterialTheme.nuvioTypeScale.displayMd.copy(
-                        fontSize = max(metrics.titleSize.value * titleFontScale, 32f).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                    color = Color.White,
-                    maxLines = if (compactHeight) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            val episodeInfo = if (isEpisode && seasonNumber != null && episodeNumber != null) {
-                stringResource(Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber)
-            } else {
-                providerName
-            }
-
-            Text(
-                text = episodeInfo,
-                style = MaterialTheme.nuvioTypeScale.bodyLg,
-                color = Color(0xFFCCCCCC),
-                modifier = Modifier.padding(top = if (compactHeight) 6.dp else 8.dp),
-            )
-
-            if (!episodeTitle.isNullOrBlank()) {
-                Text(
-                    text = localizedEpisodeTitle(episodeTitle, episodeNumber) ?: episodeTitle,
-                    style = MaterialTheme.nuvioTypeScale.titleLg,
-                    color = Color.White,
-                    maxLines = if (compactHeight) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = if (compactHeight) 8.dp else 12.dp),
-                )
-            }
-
-            if (!pauseDescription.isNullOrBlank()) {
-                Text(
-                    text = pauseDescription,
-                    style = descriptionStyle,
-                    color = Color(0xFFD6D6D6),
-                    softWrap = true,
-                    textAlign = TextAlign.Start,
-                    maxLines = descriptionMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .padding(top = if (compactHeight) 10.dp else 16.dp)
-                        .fillMaxWidth(descriptionWidthFraction),
-                )
+    }
+    androidx.compose.animation.AnimatedVisibility(visible=showing && enabled && unobstructed,
+        enter=androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(400)),
+        exit=androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(600))) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compact=maxHeight < 400.dp
+            val art=logo?.takeIf { settings.logo && it.isNotBlank() }
+            var loaded by remember(art) { mutableStateOf(false) }
+            val sub = if (season!=null && episode!=null) {
+                val code = if(settings.cinematic) "S$season · E$episode" else "S$season E$episode"
+                listOfNotNull(code,episodeTitle?.takeIf { it.isNotBlank() }).joinToString(if(settings.cinematic) " — " else " · ")
+            } else Regex("(19|20)[0-9]{2}").find(year.orEmpty())?.value.orEmpty()
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(
+                colors=listOf(Color.Black.copy(alpha=.64f),Color.Transparent),
+                start=androidx.compose.ui.geometry.Offset.Zero,
+                end=androidx.compose.ui.geometry.Offset(constraints.maxWidth*.32f,constraints.maxHeight*.54f))))
+            Column(Modifier.padding(start=safe+22.dp,top=if(compact) 28.dp else 56.dp)
+                .fillMaxWidth(.65f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                if(settings.cinematic) Text("NOW PLAYING",color=Color.White.copy(alpha=.8f),fontSize=10.sp,letterSpacing=2.sp)
+                Box {
+                    if(!loaded) Text(title,color=Color.White,fontWeight=FontWeight.SemiBold,fontSize=if(compact) 20.sp else 24.sp,
+                        lineHeight=28.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if(art!=null) AsyncImage(art,title,Modifier.widthIn(max=196.dp).height(if(compact) 40.dp else 54.dp),
+                        alignment=Alignment.CenterStart,contentScale=ContentScale.Fit,onSuccess={loaded=true},onError={loaded=false})
+                }
+                if(sub.isNotEmpty()) Text(sub,color=Color.White.copy(alpha=.84f),fontSize=14.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
             }
         }
     }

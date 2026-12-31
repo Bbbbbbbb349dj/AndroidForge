@@ -359,6 +359,16 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadTitleIntro(): String? =
+        preferences?.getString(ProfileScopedKey.of("title_intro_372"), null)
+
+    actual fun saveTitleIntro(layout: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of("title_intro_372"), layout)
+            ?.apply()
+    }
+
     actual fun loadToolbarLayout(): String? =
         preferences?.getString(ProfileScopedKey.of(toolbarLayoutKey), null)
 

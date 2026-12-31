@@ -38,6 +38,7 @@ data class PlayerSettingsUiState(
     val showPlayerTitleLogo: Boolean = false,
     val playerTitleAtTop: Boolean = false,
     val subtitleSplitView: Boolean = false,
+    val titleIntro: TitleIntro = TitleIntro(),
     val toolbarLayout: PlayerToolbarLayout = PlayerToolbarLayout.Default,
     val showLoadingOverlay: Boolean = true,
     val showPlayerLoadingStatus: Boolean = true,
@@ -177,6 +178,7 @@ object PlayerSettingsRepository {
 
     private var hasLoaded = false
     private var useLegacyPlayerLayout = false
+    private var titleIntro = TitleIntro()
     private var toolbarLayout = PlayerToolbarLayout.Default
     private var legacyBottomButtons = LegacyPlayerButtonLayouts.DefaultBottom
     private var legacyTopButtons = LegacyPlayerButtonLayouts.DefaultTop
@@ -308,6 +310,7 @@ object PlayerSettingsRepository {
     fun clearLocalState() {
         hasLoaded = false
         useLegacyPlayerLayout = false
+        titleIntro = TitleIntro()
         toolbarLayout = PlayerToolbarLayout.Default
         legacyBottomButtons = LegacyPlayerButtonLayouts.DefaultBottom
         legacyTopButtons = LegacyPlayerButtonLayouts.DefaultTop
@@ -432,6 +435,7 @@ object PlayerSettingsRepository {
     private fun loadFromDisk() {
         hasLoaded = true
         useLegacyPlayerLayout = PlayerSettingsStorage.loadUseLegacyPlayerLayout() ?: false
+        titleIntro = TitleIntro.decode(PlayerSettingsStorage.loadTitleIntro())
         toolbarLayout = PlayerToolbarLayout.decode(PlayerSettingsStorage.loadToolbarLayout())
         legacyBottomButtons = LegacyPlayerButtonLayouts.decodeBottom(PlayerSettingsStorage.loadLegacyBottomButtons())
         legacyTopButtons = LegacyPlayerButtonLayouts.decodeTop(PlayerSettingsStorage.loadLegacyTopButtons())
@@ -635,6 +639,13 @@ object PlayerSettingsRepository {
         iosContrast = PlayerSettingsStorage.loadIosContrast() ?: 0
         iosSaturation = PlayerSettingsStorage.loadIosSaturation() ?: 0
         iosGamma = PlayerSettingsStorage.loadIosGamma() ?: 0
+        publish()
+    }
+
+    fun setTitleIntro(value: TitleIntro) {
+        ensureLoaded()
+        titleIntro = value
+        PlayerSettingsStorage.saveTitleIntro(value.encode())
         publish()
     }
 
@@ -1695,6 +1706,7 @@ object PlayerSettingsRepository {
             showPlayerTitleLogo = showPlayerTitleLogo,
             playerTitleAtTop = playerTitleAtTop,
             subtitleSplitView = subtitleSplitView,
+            titleIntro = titleIntro,
             toolbarLayout = toolbarLayout,
             legacyBottomButtons = legacyBottomButtons,
             legacyTopButtons = legacyTopButtons,

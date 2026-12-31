@@ -451,27 +451,18 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
         }
 
+        val introKey = listOf(parentMetaId,activeSeasonNumber,activeEpisodeNumber,
+            if (isEpisode || parentMetaId.isNotBlank()) null else activeVideoId).joinToString("|")
+        PlayerTitleIntroduction(
+            identity = introKey, settings = playerSettingsUiState.titleIntro,
+            enabled = playerSettingsUiState.pauseOverlayEnabled && !isLiveTvPlayback,
+            playing = playbackSnapshot.isPlaying && !playbackSnapshot.isLoading,
+            unobstructed = !isMiniPresentation && !isInPip && !controlsVisible && !isAnyOverlayVisible && errorMessage == null,
+            title = title, logo = logo, season = activeSeasonNumber, episode = activeEpisodeNumber,
+            episodeTitle = activeEpisodeTitle, year = (playerMeta ?: metaUiState.meta?.takeIf { it.id == parentMetaId })?.releaseInfo,
+            safe = horizontalSafePadding,
+        )
         if (!isMiniPresentation) {
-        AnimatedVisibility(
-            visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked,
-            enter = fadeIn(animationSpec = tween(durationMillis = 220)),
-            exit = fadeOut(animationSpec = tween(durationMillis = 180)),
-        ) {
-            PauseMetadataOverlay(
-                title = if (isLiveTvPlayback) activeStreamTitle else title,
-                logo = if (isLiveTvPlayback) activeLogo else logo,
-                isEpisode = isEpisode,
-                seasonNumber = activeSeasonNumber,
-                episodeNumber = activeEpisodeNumber,
-                episodeTitle = activeEpisodeTitle,
-                pauseDescription = activePauseDescription ?: activeStreamSubtitle,
-                providerName = activeProviderName,
-                metrics = metrics,
-                horizontalSafePadding = horizontalSafePadding,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
         RenderPlayerControls(isEpisode = isEpisode)
         RenderPlaybackOverlays(
             runtime = runtime,
