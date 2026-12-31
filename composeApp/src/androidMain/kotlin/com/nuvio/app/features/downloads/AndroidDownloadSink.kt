@@ -23,7 +23,10 @@ internal class FileDownloadSink(private val file: File) : DownloadSink {
 
     override fun open(append: Boolean): FileOutputStream {
         val parent = file.parentFile
-        check(parent == null || parent.isDirectory || parent.mkdirs()) { "Cannot create downloads directory" }
+        // A second admitted episode may win the first mkdirs() between these checks.
+        if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
+            throw java.io.FileNotFoundException("Cannot create downloads directory")
+        }
         return FileOutputStream(file, append)
     }
 }

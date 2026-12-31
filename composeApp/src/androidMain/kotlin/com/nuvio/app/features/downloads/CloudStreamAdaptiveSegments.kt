@@ -102,7 +102,12 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
     val unique = resources.values.toList().also { resources.clear() }
     val lastReport = AtomicLong()
     execution.onProgress(cache.cacheSpace, null)
-    CloudStreamTransfer.downloadSegments(unique.size, parallelConnections = DownloadResourceBudget.transferLanes()) { index ->
+    val lanes = DownloadResourceBudget.transferLanes()
+    // One reusable read buffer per concurrent segment, including after a failed request.
+    val buffers = java.util.concurrent.ArrayBlockingQueue<ByteArray>(lanes).apply {
+        repeat(minOf(lanes, unique.size)) { add(ByteArray(64 * 1024)) }
+    }
+    CloudStreamTransfer.downloadSegments(unique.size, parallelConnections = lanes) { index ->
         val resource = unique[index]
         val key = requireNotNull(factory.cacheKeyFactory).buildCacheKey(resource)
         val knownEnd = if (resource.length >= 0) resource.position + resource.length
@@ -120,20 +125,24 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
             }
             val length = if (knownEnd == null && cached == -Long.MAX_VALUE) C.LENGTH_UNSET.toLong() else -cached
             val hole = resource.buildUpon().setPosition(position).setLength(length).build()
-            DataSourceInputStream(factory.createDataSource(), hole).use { input ->
-                val buffer = ByteArray(64 * 1024)
-                var read = 0L
-                while (true) {
-                    currentCoroutineContext().ensureActive()
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    read += count
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    val previous = lastReport.get()
-                    if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) execution.onProgress(cache.cacheSpace, null)
+            val buffer = buffers.remove()
+            try {
+                DataSourceInputStream(factory.createDataSource(), hole).use { input ->
+                    var read = 0L
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        read += count
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        val previous = lastReport.get()
+                        if (now - previous >= 300 && lastReport.compareAndSet(previous, now)) execution.onProgress(cache.cacheSpace, null)
+                    }
+                    if (read == 0L || length >= 0 && read != length) throw IOException("Truncated adaptive segment; saved data retained")
+                    position += read
                 }
-                if (read == 0L || length >= 0 && read != length) throw IOException("Truncated adaptive segment; saved data retained")
-                position += read
+            } finally {
+                buffers.add(buffer)
             }
             if (length == C.LENGTH_UNSET.toLong()) break
         }

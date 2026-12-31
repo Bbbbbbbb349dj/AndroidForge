@@ -15,7 +15,9 @@ internal actual class DownloadSubtitleStorage actual constructor(localVideoUri: 
         runCatching { AtomicFile(file(fileName)).readFully().decodeToString() }.getOrNull()
 
     actual fun write(fileName: String, text: String) {
-        check(directory.isDirectory || directory.mkdirs()) { "Cannot create subtitle directory" }
+        if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
+            throw java.io.FileNotFoundException("Cannot create subtitle directory")
+        }
         val file = AtomicFile(file(fileName))
         val output = file.startWrite()
         try {

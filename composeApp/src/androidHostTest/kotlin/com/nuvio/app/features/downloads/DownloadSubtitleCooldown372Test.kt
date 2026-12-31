@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import android.app.Application
 import com.nuvio.app.features.streams.StreamSubtitle
+import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.player.skip.SkipInterval
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -65,6 +66,26 @@ class DownloadSubtitleCooldown372Test {
         }
     }
 
+    @Test fun refreshedSourcesMustHonorSavedLanguageQualityAndProvider() {
+        val renewed = StreamItem(name = "Fixture 1080p Hindi", sourceName = "Host", addonId = "fixture",
+            addonName = "Fixture", url = "https://example.invalid/renewed.mp4")
+        val original = DownloadItem(
+            id = "filters", contentType = "series", videoId = "show:1:1", parentMetaId = "show", parentMetaType = "series",
+            title = "Fixture", seasonNumber = 1, episodeNumber = 1, providerName = "Fixture", streamTitle = renewed.streamLabel,
+            sourceUrl = "https://example.invalid/old.mp4", fileName = "show.mp4",
+            status = DownloadStatus.Downloading, createdAtEpochMs = 1L, updatedAtEpochMs = 1L,
+            downloadedBytes = 123L, sourceRefreshPreference = BatchSourcePreference.from(renewed),
+            recoveryFilters = BatchDownloadFilters(quality = "1080p", languageCode = "hi", sourceKey = renewed.batchFilterSourceKey()),
+        )
+        val unsuitable = listOf(renewed.copy(url = original.sourceUrl), renewed.copy(name = "Fixture 720p Hindi"),
+            renewed.copy(name = "Fixture 1080p Japanese"), renewed.copy(addonId = "unselected"))
+        assertNull(recoveryDownloadSource(original, unsuitable, 2L))
+        val chosen = assertNotNull(recoveryDownloadSource(original, unsuitable + renewed, 3L))
+        assertEquals(renewed.url, chosen.sourceUrl)
+        assertEquals(123L, chosen.downloadedBytes)
+        assertEquals(original.videoId, chosen.videoId)
+    }
+
     @Test fun tenHttpEpisodesFinalizeWithOneExpiredLinkAndAMissingSubtitle(): Unit = runBlocking {
         val clip = android.util.Base64.decode(DownloadPipeline372Test.MOVIE, 0)
         val app = RuntimeEnvironment.getApplication()
@@ -85,6 +106,9 @@ class DownloadSubtitleCooldown372Test {
                     }
                 }
             }
+            fun source(episode: Int, renewed: Boolean) = StreamItem(name = "Fixture", sourceName = "Host",
+                addonName = "Host", addonId = "fixture", url = server.url(if (renewed) "/renewed/$episode" else "/old/$episode").toString(),
+                externalSubtitles = listOf(StreamSubtitle(server.url("/subs/$episode.srt").toString(), "en")))
             val batch = (1..10).map { episode ->
                 val id = "offline-372-$episode"
                 val marker = SkipInterval(0.1, 0.6, "op", "chapters", 1000L)
@@ -93,8 +117,8 @@ class DownloadSubtitleCooldown372Test {
                     title = "Fixture", seasonNumber = 1, episodeNumber = episode, providerName = "Host",
                     streamTitle = "Fixture", sourceUrl = server.url("/old/$episode").toString(), fileName = "$id.mp4",
                     status = DownloadStatus.Queued, createdAtEpochMs = episode.toLong(), updatedAtEpochMs = 1,
-                    sourceSubtitles = listOf(StreamSubtitle(server.url("/subs/$episode.srt").toString(), "en")),
-                    sourceRefreshPreference = BatchSourcePreference("id", "Host", null, "Fixture", null, null, null),
+                    sourceSubtitles = source(episode, false).externalSubtitles,
+                    sourceRefreshPreference = BatchSourcePreference.from(source(episode, false)),
                     offlineSkip = OfflineSkipMetadata(id, "series", 1, episode, "$id.mp4", 1000L, listOf(marker)),
                     downloadBatchId = "http-fixture",
                 )
@@ -104,7 +128,7 @@ class DownloadSubtitleCooldown372Test {
                 val scheduler = AndroidDownloadScheduler(app, transferStore = store, networkAllowed = { true },
                     queuePolicy = { queue }, recoverSource = { old ->
                         searches.incrementAndGet()
-                        old.copy(sourceUrl = server.url("/renewed/${old.episodeNumber}").toString())
+                        recoveryDownloadSource(old, listOf(source(requireNotNull(old.episodeNumber), true)), System.currentTimeMillis())
                     })
                 withTimeout(60_000) {
                     repeat(5) {

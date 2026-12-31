@@ -58,6 +58,33 @@ class DownloadPipeline372Test {
         }
     }
 
+    @Test fun stalledHttpBodyRetriesInsideOneWorkerAndReleasesItsSocket(): Unit = runBlocking {
+        val clip = android.util.Base64.decode(MOVIE, 0)
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(Buffer().write(clip)).setBodyDelay(3, java.util.concurrent.TimeUnit.SECONDS))
+            server.enqueue(MockResponse().setBody(Buffer().write(clip)))
+            val client = downloadHttpClient.newBuilder()
+                .addInterceptor(downloadIdleInterceptor(800, 20) { System.nanoTime() / 1_000_000L })
+                .build()
+            AndroidDownloadStore(temporary.newFolder(), { it }, { it }).use { store ->
+                val task = item(server.url("/stalled").toString()).copy(fileName = "stalled.mp4",
+                    recoveryFilters = BatchDownloadFilters(saveSubtitles = false, saveSkipMarkers = false))
+                val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication(), transferClient = client,
+                    transferStore = store, networkAllowed = { true }, prepareSubtitles = { _, _ -> },
+                    queuePolicy = { DownloadQueuePolicy(2, 2, 1, true) })
+                withTimeout(20_000) { scheduler.executeUntilSettled(store.begin(task)) { } }
+                val row = assertNotNull(store.get(task.fileName))
+                assertEquals(DownloadStatus.Completed, row.item.status, row.item.errorMessage)
+                assertEquals(1L, row.workerStarts)
+                assertEquals(2L, row.transferAttempts)
+                assertEquals(1, row.retryCount)
+                assertFalse(row.item.recoveryAttempted)
+                assertEquals(2, server.requestCount)
+                assertContentEquals(clip, File(scheduler.directory, task.fileName).readBytes())
+            }
+        }
+    }
+
     @Test fun boundedWindowKeepsOneOrderedWriterAcrossUnevenTail(): Unit = runBlocking {
         val buffered = ConcurrentHashMap<Long, Long>()
         var offset = 7L
