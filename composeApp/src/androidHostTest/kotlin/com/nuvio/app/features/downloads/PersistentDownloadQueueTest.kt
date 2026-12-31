@@ -121,6 +121,20 @@ class PersistentDownloadQueueTest {
     }
 
 
+    @Test fun thirtyEpisodePauseAndResumeSurviveReopen() {
+        val dir = temporary.newFolder()
+        val db = store(dir)
+        val batch = (1..30).map(::item)
+        db.importQueue(batch, 1, null)
+        val owners = batch.take(2).map { db.begin(it) }
+        assertEquals(30, db.commands(batch.map { it.copy(status = DownloadStatus.Paused) }).size)
+        owners.forEach { row -> assertNull(db.update(row.item.fileName, row.generation) { it }) }
+        val reopened = store(dir)
+        assertEquals(30, reopened.transfers.value.values.count { it.item.status == DownloadStatus.Paused })
+        reopened.commands(batch.map { it.copy(status = DownloadStatus.Queued) })
+        assertEquals(30, reopened.transfers.value.values.count { it.item.status == DownloadStatus.Queued })
+    }
+
     @Test fun rapidCommandsFenceLateWritesAndDuplicateImports() {
         val db = store(temporary.newFolder())
         val task = item(1)

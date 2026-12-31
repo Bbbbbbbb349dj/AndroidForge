@@ -74,9 +74,10 @@ internal class AndroidDownloadScheduler(
         return schedule(store.begin(item, exportTreeUri), previous)
     }
 
-    fun enqueueQueued(expected: AndroidDownloadTransfer) {
-        val claimed = store.claimQueued(expected) ?: return
+    fun enqueueQueued(expected: AndroidDownloadTransfer): String? {
+        val claimed = store.claimQueued(expected) ?: return null
         schedule(claimed, expected)
+        return claimed.generation
     }
 
     @Synchronized
@@ -304,13 +305,16 @@ internal class AndroidDownloadScheduler(
     }
 
     // Serialize OS cancellation against schedule(): job IDs are reused across generations.
+    fun applyCommand(item: DownloadItem) = applyCommands(listOf(item))
+
     @Synchronized
-    fun applyCommand(item: DownloadItem) {
-        val old = store.command(item) ?: return
-        if (old.item.status == DownloadStatus.Downloading) cancelOwnership(old)
+    fun applyCommands(items: List<DownloadItem>) {
+        for (old in store.commands(items)) {
+            if (old.item.status == DownloadStatus.Downloading) cancelOwnership(old)
+        }
     }
 
-    fun cancelOwnership(transfer: AndroidDownloadTransfer) {
+    private fun cancelOwnership(transfer: AndroidDownloadTransfer) {
         DownloadEvidence.event(transfer.item, "worker-cancel-request", code = "queue-command", subsystem = "download-recovery")
         executions[transfer.generation]?.cancel()
         cancelScheduled(transfer)

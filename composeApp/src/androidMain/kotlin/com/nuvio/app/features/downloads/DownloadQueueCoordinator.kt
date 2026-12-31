@@ -46,7 +46,7 @@ internal object DownloadQueueCoordinator {
                 }
                 previous = values
                 withContext(Dispatchers.Main.immediate) {
-                    DownloadsRepository.onPersistentTransfers(values.values.filter { it.ownerProfileId == ProfileRepository.activeProfileId }.map { it.item })
+                    DownloadsRepository.onPersistentTransfers(instance.store.transfers.value.values.filter { it.ownerProfileId == ProfileRepository.activeProfileId }.map { it.item })
                 }
                 if (changed) {
                     PrivateMoves.completed(context.applicationContext, values.values)
@@ -82,11 +82,11 @@ internal object DownloadQueueCoordinator {
         val network = networkAllowed(scheduler.context)
         var all = scheduler.store.transfers.value.values.toList()
         // Only retain scheduling debounce entries for current tasks.
-        scheduled.keys.retainAll(all.asSequence().filter { it.item.status == DownloadStatus.Downloading || it.item.status == DownloadStatus.Queued }.map { it.item.fileName }.toSet())
+        scheduled.keys.retainAll(all.asSequence().filter { it.item.status == DownloadStatus.Downloading || it.item.status == DownloadStatus.Queued }.map { it.generation }.toSet())
         for (transfer in all.filter { it.item.status == DownloadStatus.Downloading }) {
-            if (System.currentTimeMillis() - (scheduled[transfer.item.fileName] ?: 0) < 10_000L) continue
+            if (System.currentTimeMillis() - (scheduled[transfer.generation] ?: 0) < 10_000L) continue
             if (!scheduler.hasExecutionOwner(transfer)) {
-                scheduled.remove(transfer.item.fileName)
+                scheduled.remove(transfer.generation)
                 DownloadEvidence.event(transfer.item, "execution-owner-missing", mapOf("resumeBytes" to transfer.item.downloadedBytes),
                     "WARN", subsystem = "download-recovery")
                 scheduler.deferExecution(transfer, "Recovering interrupted download")
@@ -103,7 +103,7 @@ internal object DownloadQueueCoordinator {
         val byName = all.associateBy { it.item.fileName }
         val selected = policy.itemsToStart(all.filter {
             it.item.status != DownloadStatus.Queued || (it.retryNotBeforeEpochMs <= currentTime &&
-                currentTime - (scheduled[it.item.fileName] ?: 0L) >= 10_000L)
+                currentTime - (scheduled[it.generation] ?: 0L) >= 10_000L)
         }.map { it.item })
         val now = System.currentTimeMillis()
         val running = all.count { it.item.status == DownloadStatus.Downloading }
@@ -122,8 +122,7 @@ internal object DownloadQueueCoordinator {
         selected.forEach { item ->
             val expected = byName[item.fileName] ?: return@forEach
             DownloadEvidence.event(item, "scheduler-selected")
-            scheduled[item.fileName] = System.currentTimeMillis()
-            scheduler.enqueueQueued(expected)
+            scheduler.enqueueQueued(expected)?.let { generation -> scheduled[generation] = System.currentTimeMillis() }
         }
         // Video slots are assigned first. The completion transaction is the durable
         // outbox, so process death between that write and enqueue is recoverable.

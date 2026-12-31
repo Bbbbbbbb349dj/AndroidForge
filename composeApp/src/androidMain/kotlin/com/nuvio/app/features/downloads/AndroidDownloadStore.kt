@@ -91,18 +91,34 @@ internal class AndroidDownloadStore(
         database.execSQL("INSERT OR REPLACE INTO metadata VALUES ('history-import','1')")
     }
 
-    fun command(item: DownloadItem): AndroidDownloadTransfer? = synchronized(lock) {
-        val old = get(item.fileName) ?: return@synchronized null
-        if (old.item.id != item.id || old.item.status == DownloadStatus.Completed) return@synchronized null
-        if (item.status !in setOf(DownloadStatus.Queued, DownloadStatus.Paused)) return@synchronized null
-        if (old.item.status == item.status) return@synchronized null
-        val next = old.copy(
-            item = old.item.copy(status = item.status, errorMessage = null, transferMessage = null,
-                updatedAtEpochMs = System.currentTimeMillis()),
-            generation = UUID.randomUUID().toString(), retryCount = 0, retryNotBeforeEpochMs = 0L, recoveryEligible = false, workManagerFallback = false,
-        )
-        save(next)
-        old
+    fun command(item: DownloadItem): AndroidDownloadTransfer? = commands(listOf(item)).singleOrNull()
+
+    /** Publish one durable snapshot even when a batch command affects every row. */
+    fun commands(items: List<DownloadItem>): List<AndroidDownloadTransfer> = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        val changes = items.distinctBy { it.fileName }.mapNotNull { item ->
+            val old = get(item.fileName) ?: return@mapNotNull null
+            if (old.item.id != item.id || old.item.status == DownloadStatus.Completed ||
+                old.item.status == item.status ||
+                (item.status != DownloadStatus.Queued && item.status != DownloadStatus.Paused)) return@mapNotNull null
+            old to old.copy(
+                item = old.item.copy(status = item.status, errorMessage = null, transferMessage = null, updatedAtEpochMs = now),
+                generation = UUID.randomUUID().toString(), retryCount = 0, retryNotBeforeEpochMs = 0L,
+                recoveryEligible = false, workManagerFallback = false,
+            )
+        }
+        if (changes.isEmpty()) return@synchronized emptyList()
+        database.beginTransaction()
+        try {
+            changes.forEach { writeRow(it.second) }
+            database.setTransactionSuccessful()
+        } finally { database.endTransaction() }
+        state.value = state.value + changes.associate { it.second.item.fileName to it.second }
+        changes.forEach { (old, next) ->
+            DownloadEvidence.event(next.item, "queue-command", mapOf("previousState" to old.item.status.ordinal.toLong(),
+                "status" to next.item.status.ordinal.toLong()), code = next.item.status.name)
+        }
+        changes.map { it.first }
     }
 
     fun get(fileName: String): AndroidDownloadTransfer? = state.value[fileName]

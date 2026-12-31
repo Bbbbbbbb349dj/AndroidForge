@@ -30,12 +30,12 @@ internal actual object DownloadsPlatformDownloader {
         scheduler.store.importQueue(items, com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
             DownloadsSettingsRepository.downloadLocationUri.value)
         val old = previous.associateBy { it.id }
-        items.forEach { item ->
+        val commands = items.filter { item ->
             val before = old[item.id]
-            if (before != null && before.status != item.status && item.status in setOf(DownloadStatus.Paused, DownloadStatus.Queued)) {
-                scheduler.applyCommand(item)
-            }
+            before != null && before.status != item.status &&
+                (item.status == DownloadStatus.Paused || item.status == DownloadStatus.Queued)
         }
+        if (commands.isNotEmpty()) scheduler.applyCommands(commands)
         DownloadQueueCoordinator.kick()
     }
 
