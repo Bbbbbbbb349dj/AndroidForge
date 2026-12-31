@@ -88,7 +88,7 @@ internal suspend fun transferCloudStreamAdaptive(context: Context, r: DownloadEx
                     DownloadEvidence.event(r.item, "hls-audio-selected", mapOf("availableAudio" to playlist.audios.size.toLong(), "selectedAudio" to audios.size.toLong()))
                     for (childUrl in childUrls) {
                         val (uri, child) = manifest(childUrl)
-                        validateOfflinePlaylist(HlsPlaylistParser().parse(uri, child.inputStream()) as? HlsMediaPlaylist)
+                        validateOfflinePlaylist(HlsPlaylistParser(playlist, null).parse(uri, child.inputStream()) as? HlsMediaPlaylist)
                     }
                 }
                 is HlsMediaPlaylist -> validateOfflinePlaylist(playlist)

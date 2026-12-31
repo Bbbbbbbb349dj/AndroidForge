@@ -86,7 +86,8 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
         val urls = if (playlist is HlsMultivariantPlaylist) playlist.mediaPlaylistUrls else listOf(base)
         for (url in urls) {
             val (childBase, childBytes) = if (url == base) base to bytes else manifest(url)
-            val media = HlsPlaylistParser().parse(childBase, childBytes.inputStream()) as? HlsMediaPlaylist
+            val media = (if (parsed is HlsMultivariantPlaylist) HlsPlaylistParser(parsed, null) else HlsPlaylistParser())
+                .parse(childBase, childBytes.inputStream()) as? HlsMediaPlaylist
                 ?: throw DownloadResumeException("Expected a finite HLS media playlist")
             if (!media.hasEndTag || media.segments.isEmpty() || media.segments.any { it.hasGapTag } || media.protectionSchemes != null) {
                 throw DownloadResumeException("Incomplete, live or DRM HLS cannot be saved")
@@ -119,6 +120,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
             currentCoroutineContext().ensureActive()
             val remaining = knownEnd?.minus(position) ?: Long.MAX_VALUE
             val cached = cache.getCachedLength(key, position, remaining)
+            if (cached == 0L) throw IOException("Adaptive cache made no progress")
             if (cached > 0) {
                 // Metadata-only skip: never reread completed media segments as a verification step.
                 position += cached
@@ -134,6 +136,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                         currentCoroutineContext().ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
+                        if (count == 0) throw IOException("Adaptive resource stalled")
                         read += count
                         val now = android.os.SystemClock.elapsedRealtime()
                         val previous = lastReport.get()
@@ -148,7 +151,7 @@ internal suspend fun downloadCloudStreamAdaptiveResources(
                 val http = causes.filterIsInstance<DownloadHttpException>().firstOrNull()
                 if (failure.isLocalDownloadFailure() || causes.any { it is DownloadResumeException } ||
                     http != null && (http.statusCode !in setOf(408, 500, 502, 503, 504) || http.retryAfterMs != null) ||
-                    retries >= 2 || execution.item.recoveryAttempted) throw failure
+                    retries >= 2) throw failure
                 retries++
                 com.nuvio.app.core.diagnostics.DownloadEvidence.event(execution.item, "segment-retry",
                     mapOf("index" to index.toLong(), "attempt" to retries.toLong(),

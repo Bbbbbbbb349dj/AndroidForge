@@ -16,17 +16,13 @@ internal fun cloudStreamHttpSafety() = Interceptor { chain ->
         val contentType = response.header("Content-Type").orEmpty().lowercase()
         if (contentType.contains("text/html") || contentType.contains("application/json")) throw DownloadResumeException("Source returned an access page instead of media")
         val requested = chain.request().header("Range")?.let { Regex("bytes=(\\d+)-(\\d*)").matchEntire(it) }
+        if (requested == null && response.code == 206) throw IOException("Unexpected partial response")
         if (requested != null) {
             val start = requested.groupValues[1].toLong()
             if (response.code != 206 && start > 0) throw DownloadRangeException("Source ignored the resume range. Partial data retained; no prefix replay was performed.")
             if (response.code == 206) {
-                val actual = Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").matchEntire(response.header("Content-Range").orEmpty())
-                    ?: throw IOException("Invalid Content-Range")
-                val first = actual.groupValues[1].toLong()
-                val last = actual.groupValues[2].toLong()
-                val total = actual.groupValues[3].toLongOrNull()
-                if (first != start || last < first || total != null && last >= total ||
-                    requested.groupValues[2].toLongOrNull()?.let { last != minOf(it, total?.minus(1) ?: it) } == true) throw IOException("Source returned the wrong byte range")
+                validatePartialResponse(start, requested.groupValues[2].toLongOrNull(), response.header("Content-Range"),
+                    response.header("Content-Length")?.let { it.toLongOrNull() ?: throw IOException("Invalid Content-Length") })
                 val encoding = response.header("Content-Encoding")
                 if (encoding != null && !encoding.equals("identity", true)) throw IOException("Source compressed a byte-range response")
             }

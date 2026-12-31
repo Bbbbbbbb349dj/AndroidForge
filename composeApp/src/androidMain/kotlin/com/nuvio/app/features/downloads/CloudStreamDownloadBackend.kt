@@ -384,10 +384,16 @@ internal class CloudStreamDownloadBackend(
                         val end = requireNotNull(size)
                         DownloadEvidence.event(r.item, "range-window", mapOf("lanes" to lanes.toLong(),
                             "windowBytes" to chunk * lanes, "offset" to startAt))
+                        val readers = java.util.concurrent.ArrayBlockingQueue<ByteArray>(lanes).apply {
+                            repeat(lanes - 1) { add(ByteArray(128 * 1024)) }
+                        }
                         transferRangeWindow(startAt, end, chunk, lanes,
                             load = { start, count ->
                                 if (!cache.isCached(PROGRESSIVE_KEY, start, count)) {
-                                    stream(start, count).use { copyDownloadStream(it, null, start, count) }
+                                    val reader = readers.remove()
+                                    try {
+                                        stream(start, count).use { copyDownloadStream(it, null, start, count, reader) }
+                                    } finally { readers.add(reader) }
                                 }
                                 if (!cache.isCached(PROGRESSIVE_KEY, start, count)) throw IOException("Incomplete range in staging")
                             },
