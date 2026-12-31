@@ -72,7 +72,7 @@ internal fun VlcPlayerSurface(
                 update = { player.setResizeMode(resizeMode) })
             if (player.supportsLiveExternalSubtitleStyling) {
                 StyledSubtitleOverlay(player.liveSubtitleCues, player.liveSubtitleStyle,
-                    videoResizeMode = resizeMode)
+                    videoResizeMode = resizeMode, videoAspectRatio = player.subtitleAspect)
             }
         }
     }
@@ -181,30 +181,47 @@ private class VlcPlaybackSession(
     private var subtitlePrefixEnd = LongArray(0)
     private var liveSidecar by mutableStateOf(false)
     override val supportsLiveExternalSubtitleStyling: Boolean get() = liveSidecar
+    var subtitleAspect by mutableStateOf(0f)
+    private var validFrom = -1L
+    private var validUntil = -1L
+    private var filteredSdh = false
     var liveSubtitleCues by mutableStateOf(StyledSubtitleCues())
         private set
     var liveSubtitleStyle by mutableStateOf(nativeSubtitleStyle)
         private set
     private fun clearLiveSidecar() {
         subtitleLoad?.cancel(); subtitleLoad = null
+        validUntil = -1L
         liveSidecar = false; subtitleTimeline = emptyList(); subtitlePrefixEnd = LongArray(0)
         liveSubtitleCues = StyledSubtitleCues()
     }
     fun updateLiveSubtitleCues() {
         if (!liveSidecar || closed) return
         val at = player.time - subtitleDelay / 1000L
-        if (opening || ended || failed || at < 0L) { liveSubtitleCues = StyledSubtitleCues(); return }
+        if (opening || ended || failed || at < 0L) { validUntil = -1L; liveSubtitleCues = StyledSubtitleCues(); return }
+        if (player.spuTrack >= 0) {
+            validUntil = -1L
+            liveSubtitleCues = StyledSubtitleCues()
+            if (!player.setSpuTrack(-1)) clearLiveSidecar()
+            Observability.event("subtitles","vlc-duplicate-prevented")
+            return
+        }
+        if (at >= validFrom && at < validUntil && filteredSdh == liveSubtitleStyle.stripSdh) return
+        filteredSdh = liveSubtitleStyle.stripSdh
+        validFrom = at
         // Binary search followed by a bounded backward walk; supports overlapping cues and seeks.
         var lo = 0; var hi = subtitleTimeline.size
         while (lo < hi) {
             val mid = (lo + hi) / 2
             if (subtitleTimeline[mid].startTimeMs <= at) lo = mid + 1 else hi = mid
         }
+        validUntil = subtitleTimeline.getOrNull(lo)?.startTimeMs ?: Long.MAX_VALUE
         val blocks = mutableListOf<StyledSubtitleBlock>()
         var i = lo - 1
         while (i >= 0 && subtitlePrefixEnd[i] > at) {
             val cue = subtitleTimeline[i--]
             if (cue.endTimeMs <= at) continue
+            validUntil = minOf(validUntil,cue.endTimeMs)
             val body = if (liveSubtitleStyle.stripSdh) SubtitleSdhFilter.filter(cue.text).orEmpty() else cue.text
             if (body.isNotBlank()) blocks.add(StyledSubtitleBlock(AnnotatedString(body)))
         }
@@ -423,6 +440,11 @@ private class VlcPlaybackSession(
         val stats = media?.stats
         val all = tracks()
         val video = if (closed) null else player.currentVideoTrack
+        if (video != null && video.height>0 && video.width>0) {
+            val sar = if(video.sarDen>0 && video.sarNum>0) video.sarNum.toFloat()/video.sarDen else 1f
+            val ratio = video.width.toFloat()*sar/video.height
+            subtitleAspect = if(video.orientation==IMedia.VideoTrack.Orientation.LeftBottom || video.orientation==IMedia.VideoTrack.Orientation.RightTop) 1f/ratio else ratio
+        }
         val audio = all.filterIsInstance<IMedia.AudioTrack>().firstOrNull { it.id == player.audioTrack }
         // Playing/Vout alone are NOT proof of a rendered first frame.
         if ((stats?.displayedPictures ?: 0) > 0 && progress.snapshot().firstFrameAtMs == null) {

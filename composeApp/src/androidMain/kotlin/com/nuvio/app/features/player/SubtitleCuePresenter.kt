@@ -31,8 +31,18 @@ internal class SubtitleCuePresenter(private val style: () -> SubtitleStyleState)
         return refresh()
     }
 
+    private var lastMode = ""
     fun refresh(): List<Cue> {
-        if (!canStyle || !style().usesStyledOverlay) {
+        val current = style()
+        val enhanced = canStyle && current.usesStyledOverlay && lastCues.none { it.bitmap != null }
+        val mode = if (!canStyle) "authored" else if (enhanced) "enhanced" else "native"
+        if (mode != lastMode && lastCues.isNotEmpty()) {
+            lastMode = mode
+            com.nuvio.app.core.diagnostics.Observability.event("subtitles","media3-"+mode,metrics=mapOf(
+                "sizeSp" to current.fontSizeSp.toLong(), "shadow" to if (current.appearance.shadowEnabled) 1L else 0L,
+                "outline" to if (current.outlineEnabled) current.outlineWidth.toLong() else 0L))
+        }
+        if (!enhanced) {
             cues = StyledSubtitleCues()
             return lastCues
         }

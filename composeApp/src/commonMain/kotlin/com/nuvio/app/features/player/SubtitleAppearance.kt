@@ -9,9 +9,12 @@ import kotlinx.serialization.json.Json
 data class SubtitleAppearance(
     val fontId: String = "default",
     val backgroundRadius: Int = 0,
-    val shadowEnabled: Boolean = false,
+    val shadowEnabled: Boolean = true,
     val shadowOpacity: Int = 75,
     val shadowSize: Int = 2,
+    val shadowOffsetDp: Int = 1,
+    val shadowColorHex: String = "#FF000000",
+    val textRenderer: String = "Auto",
     val outlineBlur: Int = 0,
     val customizeAss: Boolean = false,
     val backgroundPerLine: Boolean = true,
@@ -47,6 +50,8 @@ data class SubtitleAppearance(
         textAlignment = textAlignment.coerceIn(-1, 2),
         verticalPosition = verticalPosition.coerceIn(-1, 100),
         shadowOpacity = shadowOpacity.coerceIn(0, 100),
+        shadowOffsetDp = shadowOffsetDp.coerceIn(0, 6),
+        textRenderer = textRenderer.takeIf { it in setOf("Native","Enhanced","Original") } ?: "Auto",
         shadowSize = shadowSize.coerceIn(1, 8),
         windowColorHex = windowColorHex.takeIf { Regex("#[0-9a-fA-F]{8}").matches(it) } ?: "#00000000",
         relief = relief.takeIf { it in setOf("none", "raised", "depressed") } ?: "none",
@@ -128,10 +133,12 @@ internal fun subtitleVideoBoundsPx(
 }
 
 internal val BuiltInSubtitleFonts = listOf("default", "sans", "serif", "mono")
-private val subtitleAppearanceJson = Json { ignoreUnknownKeys = true }
+private val subtitleAppearanceJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 internal fun decodeSubtitleAppearance(value: String?): SubtitleAppearance =
-    value?.let { runCatching { subtitleAppearanceJson.decodeFromString<SubtitleAppearance>(it).normalized() }.getOrNull() }
+    value?.let { runCatching { subtitleAppearanceJson.decodeFromString<SubtitleAppearance>(it).normalized().let { saved ->
+        if (it.contains("\"shadowEnabled\"")) saved else saved.copy(shadowEnabled=false)
+    } }.getOrNull() }
         ?: SubtitleAppearance()
 
 internal fun SubtitleAppearance.encode(): String = subtitleAppearanceJson.encodeToString(normalized())
@@ -190,8 +197,11 @@ internal val SubtitleStyleState.requiresComposeStyledOverlay: Boolean
         (outlineEnabled && outlineWidth != SUBTITLE_OUTLINE_WIDTH_DEFAULT)
 
 internal val SubtitleStyleState.usesStyledOverlay: Boolean
-    get() = requiresComposeStyledOverlay ||
-        (outlineEnabled && outlineWidth > 0 && appearance.outlineBlur > SUBTITLE_OUTLINE_BLUR_MIN)
+    get() = when (appearance.textRenderer) {
+        "Enhanced" -> true
+        "Native", "Original" -> false
+        else -> requiresComposeStyledOverlay || (outlineEnabled && outlineWidth > 0 && appearance.outlineBlur > SUBTITLE_OUTLINE_BLUR_MIN)
+    }
 
 internal val SubtitleStyleState.mpvNativeOutlineBlurLevel: Int
     get() = if (outlineEnabled && outlineWidth > 0) {

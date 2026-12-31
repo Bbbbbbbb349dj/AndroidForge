@@ -129,7 +129,7 @@ data class SubtitleStyleState(
     val textColor: Color = Color.White,
     val backgroundColor: Color = Color.Transparent,
     val outlineColor: Color = Color.Black,
-    val outlineEnabled: Boolean = true,
+    val outlineEnabled: Boolean = false,
     val outlineWidth: Int = SUBTITLE_OUTLINE_WIDTH_DEFAULT,
     val bold: Boolean = false,
     val fontSizeSp: Int = 18,

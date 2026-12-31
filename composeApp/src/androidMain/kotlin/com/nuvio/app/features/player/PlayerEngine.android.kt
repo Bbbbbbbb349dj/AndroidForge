@@ -4755,16 +4755,21 @@ private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHei
     subtitleView?.apply {
         val bottomPaddingFraction = if (pipVideoHeightPx == null) 0f else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
 
-        setApplyEmbeddedStyles(false)
-        setApplyEmbeddedFontSizes(false)
+        setApplyEmbeddedStyles(style.appearance.textRenderer == "Original")
+        setApplyEmbeddedFontSizes(style.appearance.textRenderer == "Original")
         setBottomPaddingFraction(bottomPaddingFraction)
         setStyle(
             CaptionStyleCompat(
                 style.textColor.toArgb(),
                 style.backgroundColor.toArgb(),
                 android.graphics.Color.TRANSPARENT,
-                if (style.outlineEnabled) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_NONE,
-                style.outlineColor.toArgb(),
+                when {
+                    style.appearance.textRenderer == "Original" -> CaptionStyleCompat.EDGE_TYPE_NONE
+                    style.outlineEnabled && style.outlineWidth>0 -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                    style.appearance.shadowEnabled -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+                    else -> CaptionStyleCompat.EDGE_TYPE_NONE
+                },
+                if (style.outlineEnabled) style.outlineColor.toArgb() else android.graphics.Color.argb(style.appearance.shadowOpacity*255/100,0,0,0),
                 android.graphics.Typeface.create(when (style.appearance.fontId) {
                     "sans" -> "sans-serif"
                     "serif" -> "serif"

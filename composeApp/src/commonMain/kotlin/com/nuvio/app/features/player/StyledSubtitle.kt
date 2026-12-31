@@ -103,14 +103,16 @@ internal fun StyledSubtitleOverlay(
     BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow(); viewport = it.size }) {
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
-        // Subtitle composition is window-relative, never scaled or cropped with the video.
-        val rendered = Rect(0f, 0f, width, height)
+        val bounds = subtitleVideoBoundsPx(width,height,videoAspectRatio,videoResizeMode)
+        val w = bounds.width * videoZoom.coerceAtLeast(.1f)
+        val h = bounds.height * videoZoom.coerceAtLeast(.1f)
+        val rendered = Rect((width-w)/2,(height-h)/2,(width+w)/2,(height+h)/2)
         val visible = subtitleVisibleRect(width, height, rendered, insets)
         val margin = with(density) { style.subtitleBottomMarginDp.coerceIn(0, 96).dp.toPx() }
-        val preferred = margin
+        val preferred = if (style.appearance.bottomMarginDp < 0 && style.bottomOffset == 15) visible.height * .06f else margin
         val controlBottom = with(density) { controlsClearance.toPx() }
         val bottom = minOf(visible.bottom - preferred, height - controlBottom).coerceAtLeast(visible.top + 1)
-        val side = with(density) { style.appearance.horizontalMarginDp.coerceIn(0, 96).dp.toPx() }.coerceAtMost(visible.width * .2f)
+        val side = if (style.appearance.horizontalMarginDp == 16) visible.width * .055f else with(density) { style.appearance.horizontalMarginDp.coerceIn(0, 96).dp.toPx() }.coerceAtMost(visible.width * .2f)
         Layout(modifier = Modifier.fillMaxSize(), content = {
             layoutCues.blocks.forEach { block ->
                 var measuredHeight by remember(block.text, style) { mutableStateOf(0) }
@@ -202,7 +204,7 @@ internal fun StyledSubtitleText(
         subtitleDisplayText(text, style.appearance.uppercase, style.appearance.removeSubtitleAds)
     }
     if (displayText.isEmpty()) return
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 4)
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val paddingX = with(density) { (8.dp * scale).toPx() }
@@ -277,6 +279,8 @@ internal fun StyledSubtitleText(
         val origin = Offset(edgePaddingPx + textInset, paddingY + edgePaddingPx)
         val radius = with(density) { (style.appearance.backgroundRadius.dp * scale).toPx() }
         val shadowSize = with(density) { (style.appearance.shadowSize.dp * scale).toPx() }
+        val shadowOffset = with(density) { (style.appearance.shadowOffsetDp.dp * scale).toPx() }
+        val shadowColor = remember(style.appearance.shadowColorHex) { subtitleColorFromStorage(style.appearance.shadowColorHex) ?: Color.Black }
         val shadowOpacity = style.appearance.shadowOpacity.coerceIn(0, 100) / 100f
 
         Box(
@@ -324,20 +328,9 @@ internal fun StyledSubtitleText(
                         topLeft = origin,
                         drawStyle = Fill,
                         shadow = Shadow(
-                            color = Color.Black.copy(alpha = shadowOpacity),
-                            offset = Offset(shadowSize * 0.55f, shadowSize * 0.55f),
-                            blurRadius = (shadowSize * 0.35f).coerceAtLeast(0.5f),
-                        ),
-                    )
-                    drawText(
-                        plainLayout,
-                        color = Color.Transparent,
-                        topLeft = origin,
-                        drawStyle = Fill,
-                        shadow = Shadow(
-                            color = Color.Black.copy(alpha = shadowOpacity * 0.45f),
-                            offset = Offset(shadowSize, shadowSize),
-                            blurRadius = shadowSize * 1.8f,
+                            color = shadowColor.copy(alpha = shadowOpacity),
+                            offset = Offset(0f, shadowOffset),
+                            blurRadius = (shadowSize * 1.25f).coerceAtLeast(1f),
                         ),
                     )
                 }
@@ -372,7 +365,7 @@ internal fun StyledSubtitleText(
                                 plainLayout,
                                 color = outlineColor,
                                 topLeft = origin,
-                                drawStyle = Stroke(outline * 2f),
+                                drawStyle = Stroke(outline * 2f, join = androidx.compose.ui.graphics.StrokeJoin.Round),
                                 shadow = Shadow.None,
                             )
                         }
@@ -385,7 +378,7 @@ internal fun StyledSubtitleText(
                                 plainLayout,
                                 color = Color.Transparent,
                                 topLeft = origin,
-                                drawStyle = Stroke(outline * 2f),
+                                drawStyle = Stroke(outline * 2f, join = androidx.compose.ui.graphics.StrokeJoin.Round),
                                 shadow = Shadow(
                                     color = maskShadowColor,
                                     offset = Offset.Zero,
@@ -400,7 +393,7 @@ internal fun StyledSubtitleText(
                             plainLayout,
                             color = outlineColor,
                             topLeft = origin,
-                            drawStyle = Stroke(outline * 2f),
+                            drawStyle = Stroke(outline * 2f, join = androidx.compose.ui.graphics.StrokeJoin.Round),
                             shadow = Shadow.None,
                         )
                     }

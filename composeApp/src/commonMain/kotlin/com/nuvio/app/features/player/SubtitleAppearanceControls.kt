@@ -79,6 +79,19 @@ internal fun SubtitleAppearanceControls(
     val sections = if (textSupported) listOf("Font", "Edge", "Background", "Layout", "Language") else listOf("Layout", "Language")
     fun visible(name: String) = !compactSections || section == name || (!textSupported && name == "Layout")
     Column(verticalArrangement = Arrangement.spacedBy(if (compactSections) 4.dp else spacing.coerceAtMost(12.dp))) {
+        if (visible("Font") && textSupported) {
+            androidx.compose.material3.TextButton(onClick = {
+                val base = style.resetAppearance()
+                onStyleChanged(base.copy(appearance = base.appearance.copy(fontId="sans", textAlignment=1,
+                    textRenderer=if (nativeVlc) "Auto" else "Enhanced")))
+            }) { Text("Cinematic preset") }
+            if (advancedText && !nativeVlc && LocalPlayerSubtitleEngine.current.lowercase() !in listOf("mpv","libmpv")) {
+                SubtitleAppearanceChoice("Text renderer",style.appearance.textRenderer,listOf("Auto","Enhanced","Native","Original")) { mode ->
+                    onStyleChanged(style.copy(appearance=style.appearance.copy(textRenderer=mode,
+                        customizeAss=if(mode=="Original") false else style.appearance.customizeAss)))
+                }
+            }
+        }
         if (compactSections && selectedSection == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             sections.forEach { name ->
                 Text(name, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { localSection = name }
@@ -221,6 +234,14 @@ internal fun SubtitleAppearanceControls(
                 stringResource(Res.string.subtitle_shadow_opacity), style.appearance.shadowOpacity, 0..100, 5,
                 display = "${style.appearance.shadowOpacity}%",
             ) { onStyleChanged(style.copy(appearance = style.appearance.copy(shadowOpacity = it))) }
+            if (advancedText && style.usesStyledOverlay) {
+                SubtitleColorControl("Shadow color",subtitleColorFromStorage(style.appearance.shadowColorHex) ?: Color.Black) {
+                    onStyleChanged(style.copy(appearance=style.appearance.copy(shadowColorHex=it.toStorageHexString())))
+                }
+                SubtitleValueControl("Shadow offset",style.appearance.shadowOffsetDp,0..6,1) {
+                    onStyleChanged(style.copy(appearance=style.appearance.copy(shadowOffsetDp=it)))
+                }
+            }
             if (!vlc) SubtitleValueControl(stringResource(Res.string.subtitle_shadow_size), style.appearance.shadowSize, 1..8, 1) {
                 onStyleChanged(style.copy(appearance = style.appearance.copy(shadowSize = it)))
             }

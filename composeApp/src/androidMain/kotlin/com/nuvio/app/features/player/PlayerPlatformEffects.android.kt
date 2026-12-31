@@ -81,11 +81,17 @@ actual fun HidePlayerSystemBars() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         val previousBehavior = controller.systemBarsBehavior
 
+        val decor = window.decorView
+        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            if (focused && !activity.isInPictureInPictureMode) controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        decor.viewTreeObserver.addOnWindowFocusChangeListener(focus)
         controller.hide(WindowInsetsCompat.Type.systemBars())
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 
         onDispose {
+            if (decor.viewTreeObserver.isAlive) decor.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
             controller.show(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = previousBehavior
         }
