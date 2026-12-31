@@ -1,8 +1,6 @@
 package com.nuvio.app.features.downloads
 
 import android.app.Application
-import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.nuvio.app.core.ui.NuvioTheme
@@ -10,7 +8,6 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.components.BatchDownloadDialog
 import com.nuvio.app.features.streams.StreamItem
-import java.io.File
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,57 +39,89 @@ class BatchWorkspace336Test {
     private fun show(plan: BatchDownloadPlan, confirm: (Boolean) -> Unit = {}) {
         compose.setContent { NuvioTheme(darkTheme = true) { BatchDownloadDialog(plan, onDismissRequest = {}, onConfirm = confirm) } }
     }
-    private fun screenshot(name: String) {
-        compose.waitForIdle()
-        val out = File("build/reports/batch336/$name.png").also { it.parentFile.mkdirs() }
-        out.outputStream().use { compose.onNodeWithTag("batch-workspace").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
-    @Test fun fortyEightRowsScrollWithoutLosingTheFixedQueueAction() {
+    @Test fun railScrollKeepsStartAndReviewAvailable() {
         show(plan { EpisodePlanStatus.Ready })
-        compose.onNodeWithText("Queue 48 downloads").assertIsDisplayed().assertIsEnabled()
-        screenshot("portrait-ready")
-        compose.onNodeWithTag("batch-episode-list").performScrollToNode(hasText("Fixture source E48 ·1080p"))
-        compose.onNodeWithText("Fixture source E48 ·1080p").assertIsDisplayed()
-        compose.onNodeWithText("Queue 48 downloads").assertIsDisplayed()
+        compose.onNodeWithTag("episode-rail").performScrollToNode(hasText("48"))
+        compose.onNodeWithText("48").performClick()
+        compose.onNodeWithText("Start").assertIsDisplayed().assertIsEnabled()
+        compose.onAllNodesWithText("Review")[0].performClick()
+        compose.onNodeWithTag("review").performScrollToNode(hasText("S1 · E48",substring=true))
+        compose.onNodeWithText("Start").assertIsDisplayed()
     }
-
-    @Test fun pendingEpisodesKeepQueueDisabled() {
-        show(plan { if (it <= 2) EpisodePlanStatus.Ready else EpisodePlanStatus.Loading })
-        compose.onNodeWithText("Checking sources…").assertIsNotEnabled().assertIsDisplayed()
-        screenshot("portrait-waiting")
+    @Test fun noMappingsDisableStart() {
+        show(plan { EpisodePlanStatus.NoSourceFound })
+        compose.onNodeWithText("Start").assertIsNotEnabled()
     }
-
-    @Test fun missingSourceFilterAndPartialConsentAreExplicit() {
-        var partial: Boolean? = null
-        show(plan { if (it == 7) EpisodePlanStatus.NoSourceFound else EpisodePlanStatus.Ready }) { partial = it }
-        compose.onNodeWithText("Needs source").performClick()
-        screenshot("portrait-missing")
-        compose.onNodeWithText("Queue 47 ready only").assertIsDisplayed().performClick()
-        compose.runOnIdle { assertEquals(true, partial) }
+    @Test fun partialQueueRequiresConsent() {
+        var queued=false
+        show(plan { if(it==1) EpisodePlanStatus.Ready else EpisodePlanStatus.NoSourceFound }) { queued=it }
+        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithText("47 episodes will be skipped.").assertIsDisplayed()
+        assertFalse(queued)
+        compose.onNodeWithText("Start 1").performClick()
+        compose.runOnIdle { assertTrue(queued) }
     }
-
-    @Test
-    @Config(qualifiers = "w720dp-h360dp-land")
-    fun landscapeKeepsQueueReachableWithoutAClippedEpisodeList() {
-        show(plan { EpisodePlanStatus.Ready })
-        compose.onNodeWithText("Queue 48 downloads").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithTag("batch-episode-list").assertIsDisplayed()
-        compose.onNodeWithText("Fixture source E1 ·1080p").assertIsDisplayed()
-        screenshot("landscape-ready")
+    @Test fun selectionSearchMatchesEpisodeTitle() {
+        show(plan {EpisodePlanStatus.NoSourceFound}.copy(step=BatchDialogStep.EpisodeSelection))
+        compose.onNode(hasSetTextAction()).performTextInput("Episode 38")
+        compose.onNodeWithTag("episode-selection").performScrollToNode(hasText("Episode 38",substring=true))
+        compose.onNodeWithText("Episode 38",substring=true).assertExists()
+        compose.onNodeWithText("Continue").assertIsEnabled()
     }
-    @Test
-    @Config(qualifiers = "w720dp-h360dp-land")
-    fun deviceSourceAndLanguageFiltersRemainReachableWithoutClippingTheQueue() {
-        show(plan { EpisodePlanStatus.Ready })
-        compose.onNodeWithTag("rescan-episode-1").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithText("Source filters").performClick()
-        compose.onNodeWithText("Batch source filters").assertIsDisplayed()
-        compose.onNodeWithText("Source: All sources").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Language: All languages").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Suitable for this device").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Done").performClick()
-        compose.onNodeWithText("Queue 48 downloads").assertIsDisplayed().assertIsEnabled()
+    @Test fun preferencesAndReviewRetainMappings() {
+        show(plan {if(it<=30) EpisodePlanStatus.Ready else EpisodePlanStatus.NoSourceFound})
+        compose.onNodeWithText("Preferences").performClick()
+        compose.onNodeWithText("Match remaining episodes").assertIsDisplayed()
+        compose.onAllNodesWithText("Review")[0].performClick()
+        compose.onNodeWithText("30/48 ready").assertIsDisplayed()
     }
-
+    @Test fun strictAndFallbackNeverTreatUnknownAsSmallest() {
+        val a=StreamItem(addonName="One",addonId="1",name="1080p")
+        val b=a.copy(addonName="Two",addonId="2",name="720p")
+        val rule=Criteria(fields=mapOf("Extension" to "2"))
+        assertEquals(listOf(b),rule.ranked(listOf(a,b)))
+        assertEquals(listOf(b,a),rule.copy(flexible=setOf("Extension")).ranked(listOf(a,b)))
+        assertEquals(listOf(b,a),Criteria(order="Smallest size").ranked(listOf(a,b)){if(it==b) 900L else null})
+    }
+    @Test fun estimatedTrackUsesTimeAndIncludesAudio() {
+        assertNull(advertisedBytes(-1,8000))
+        assertNull(advertisedBytes(0,0))
+        val video=SampledTrack(10_000_000,advertisedBytes(10_000_000,8000))
+        val audio=SampledTrack(10_000_000,null)
+        assertEquals(10000L,video.estimate())
+        assertNull(audio.estimate())
+        video.add(3_000_000,4500)
+        audio.add(2_000_000,200)
+        assertEquals(16000L,video.estimate()!!+audio.estimate()!!)
+    }
+    @Test fun masterProbeNeverRequestsSegmentsOrCountsAudioTwice():Unit=kotlinx.coroutines.runBlocking {
+        okhttp3.mockwebserver.MockWebServer().use { server ->
+            server.enqueue(okhttp3.mockwebserver.MockResponse().setBody("""
+                #EXTM3U
+                #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",URI="audio.m3u8"
+                #EXT-X-STREAM-INF:BANDWIDTH=800000,AUDIO="a",RESOLUTION=1280x720
+                video.m3u8
+            """.trimIndent()))
+            server.enqueue(okhttp3.mockwebserver.MockResponse().setBody("""
+                #EXTM3U
+                #EXT-X-TARGETDURATION:10
+                #EXTINF:10,
+                media.ts
+                #EXT-X-ENDLIST
+            """.trimIndent()))
+            server.start()
+            val stream=StreamItem(addonName="Local",addonId="fixture",url=server.url("/master.m3u8").toString())
+            assertEquals(SourceSize(1_000_000L,true),probeBatchSize(stream))
+            assertEquals(2,server.requestCount)
+        }
+    }
+    @Test fun packOrderAndRangesRoundTrip() {
+        val raw="""{"id":"test","name":"Order","nodes":[{"key":"n1","type":"movie","title":"One"},{"key":"n2","type":"tv","title":"Two","seasons":[2],"episodeRange":{"from":3,"to":5}}],"routes":{"order":{"keys":["n2","n1"]}}}"""
+        val json=kotlinx.serialization.json.Json
+        val pack=json.decodeFromString<com.nuvio.app.features.library.MobilePack>(raw).ordered()
+        assertEquals(3,pack.nodes.first().episodeRange?.from)
+        assertEquals(pack,json.decodeFromString<com.nuvio.app.features.library.MobilePack>(json.encodeToString(com.nuvio.app.features.library.MobilePack.serializer(),pack)).ordered())
+        assertFails { pack.copy(nodes=pack.nodes+pack.nodes.first()).ordered() }
+    }
 }
