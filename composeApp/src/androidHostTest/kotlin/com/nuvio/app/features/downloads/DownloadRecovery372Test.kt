@@ -23,6 +23,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class DownloadRecovery372Test {
     @get:Rule val temporary = TemporaryFolder()
+    private val stores = java.util.concurrent.CopyOnWriteArrayList<AndroidDownloadStore>()
+    @org.junit.After fun closeStores() { stores.forEach { it.close() } }
     private fun item() = DownloadItem(
         id = UUID.randomUUID().toString(), contentType = "series", parentMetaId = "fixture", parentMetaType = "series",
         videoId = "fixture:1:2", title = "Fixture", seasonNumber = 1, episodeNumber = 2,
@@ -32,7 +34,7 @@ class DownloadRecovery372Test {
         sourceRefreshPreference = BatchSourcePreference("id", "Host", null, "Fixture", null, null, null),
     )
 
-    private fun store(dir: File) = AndroidDownloadStore(dir, { it }, { it })
+    private fun store(dir: File) = AndroidDownloadStore(dir, { it }, { it }).also { stores.add(it) }
     private fun scheduler(
         store: AndroidDownloadStore,
         backend: DownloadBackend,
@@ -117,7 +119,7 @@ class DownloadRecovery372Test {
     @Test fun progressSurvivesReopenWithoutReencryptingTheSourceOnEachTick() {
         val dir = temporary.newFolder()
         var encrypted = 0
-        val state = AndroidDownloadStore(dir, { encrypted++; it }, { it })
+        val state = AndroidDownloadStore(dir, { encrypted++; it }, { it }).also { stores.add(it) }
         val task = item()
         val start = state.begin(task)
         val count = encrypted
@@ -155,7 +157,8 @@ class DownloadRecovery372Test {
         val attempts = AtomicInteger()
         val pair = CompletableDeferred<Unit>()
         val runner = AndroidDownloadScheduler(RuntimeEnvironment.getApplication(), transferStore = state,
-            networkAllowed = { true }, prepareSubtitles = { _, _ -> assets.incrementAndGet() },
+            networkAllowed = { true }, queuePolicy = { DownloadQueuePolicy(2, 2, 1, true) },
+            prepareSubtitles = { _, _ -> assets.incrementAndGet() },
             recoverSource = { fail("No replacement needed") }, backend = DownloadBackend { r ->
                 val current = active.incrementAndGet()
                 try {

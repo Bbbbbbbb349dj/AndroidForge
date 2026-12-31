@@ -30,13 +30,16 @@ internal object DownloadSubtitles {
     private val manifestLocks = Array(32) { kotlinx.coroutines.sync.Mutex() }
     private fun manifestLock(uri: String) = manifestLocks[(uri.hashCode() and Int.MAX_VALUE) % manifestLocks.size]
 
+    suspend fun prepare(item: DownloadItem, localVideoUri: String) =
+        prepare(item, localVideoUri) { subtitle ->
+            com.nuvio.app.features.player.InternetSubtitlePlatform.readSubtitle(
+                com.nuvio.app.features.player.prepareInternetSubtitle(subtitle.toOfflineAddon()))
+        }
+
     suspend fun prepare(
         item: DownloadItem,
         localVideoUri: String,
-        readTrack: suspend (StreamSubtitle) -> String = { subtitle ->
-            com.nuvio.app.features.player.InternetSubtitlePlatform.readSubtitle(
-                com.nuvio.app.features.player.prepareInternetSubtitle(subtitle.toOfflineAddon()))
-        },
+        readTrack: suspend (StreamSubtitle) -> String,
     ): Unit = withContext(Dispatchers.Default) {
         if (!item.recoveryFilters.saveSubtitles) return@withContext
         preparationPermit.withPermit { manifestLock(localVideoUri).withLock {

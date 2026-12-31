@@ -163,11 +163,32 @@ internal suspend fun muxDownloadTracks(parts: List<File>, output: File, separate
         // sampleTime >= 0 silently omitted the audio and produced an empty MP4 sample table.
         val timestampOrigin = minOf(0L, tracks.filter { it.extractor.sampleTrackIndex >= 0 }.minOfOrNull { it.extractor.sampleTime } ?: 0L)
         muxer.start(); started = true
-        val buffer = ByteBuffer.allocateDirect(16 * 1024 * 1024); val info = MediaCodec.BufferInfo()
+        var buffer = ByteBuffer.allocateDirect(if (android.os.Build.VERSION.SDK_INT >= 28) 256 * 1024 else 16 * 1024 * 1024)
+        val info = MediaCodec.BufferInfo()
+        val context = currentCoroutineContext()
         while (true) {
-            currentCoroutineContext().ensureActive()
-            val track = tracks.filter { it.extractor.sampleTrackIndex >= 0 }.minByOrNull { it.extractor.sampleTime } ?: break
-            buffer.clear(); val size = track.extractor.readSampleData(buffer,0); require(size in 0..buffer.capacity()) { "Unsupported adaptive sample size" }
+            context.ensureActive()
+            var next: Track? = null
+            var earliest = Long.MAX_VALUE
+            for (index in tracks.indices) {
+                val candidate = tracks[index]
+                if (candidate.extractor.sampleTrackIndex < 0) continue
+                val time = candidate.extractor.sampleTime
+                if (time < earliest) { next = candidate; earliest = time }
+            }
+            val track = next ?: break
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                val needed = track.extractor.sampleSize
+                require(needed in 0L..16L * 1024 * 1024) { "Unsupported adaptive sample size" }
+                if (needed > buffer.capacity()) {
+                    var capacity = buffer.capacity()
+                    while (capacity < needed) capacity *= 2
+                    buffer = ByteBuffer.allocateDirect(capacity)
+                }
+            }
+            buffer.clear()
+            val size = track.extractor.readSampleData(buffer, 0)
+            require(size in 0..buffer.capacity()) { "Unsupported adaptive sample size" }
             info.set(0,size,(track.extractor.sampleTime - timestampOrigin).coerceAtLeast(0L), if (track.extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
             muxer.writeSampleData(track.output,buffer,info); track.extractor.advance()
         }

@@ -47,6 +47,7 @@ internal class AndroidDownloadScheduler(
     transferStore: AndroidDownloadStore? = null,
     private val backend: DownloadBackend = CloudStreamDownloadBackend(context),
     private val networkAllowed: () -> Boolean = { DownloadQueueCoordinator.networkAllowed(context) },
+    private val queuePolicy: () -> DownloadQueuePolicy = { DownloadQueuePolicy.current() },
     private val recoverSource: suspend (DownloadItem) -> DownloadItem? = { DownloadSourceRefresh.resolve(it, replacement = true) },
 ) {
     val store = transferStore ?: AndroidDownloadStore(File(context.filesDir, "download-transfers"))
@@ -145,7 +146,7 @@ internal class AndroidDownloadScheduler(
                 predecessor = executions[initial.generation]
                 if (predecessor != null) 0
                 else {
-                    val policy = DownloadQueuePolicy.current().let {
+                    val policy = queuePolicy().let {
                         it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.runtimeActiveLimit()),
                             isNetworkAllowed = networkAllowed())
                     }

@@ -21,7 +21,7 @@ internal suspend fun copyManagedDownloadOutput(
     val checkpoint = journal.record
     val retained = execution.sink.length()
     val offset = checkpoint.copiedBytes.takeIf {
-        checkpoint.copyIdentity == identity && it == retained && it in 0..size
+        checkpoint.copyIdentity == identity && it in 0..size && retained in it..size
     } ?: 0L
     execution.onHeaders(size, checkpoint.validator)
     if (offset == size) {
@@ -33,6 +33,12 @@ internal suspend fun copyManagedDownloadOutput(
     journal.update { it.copy(copyIdentity = identity, copiedBytes = offset) }
     open(offset).use { input ->
         execution.sink.open(append = offset > 0).use { output ->
+            if (offset > 0 && retained > offset) {
+                // Only the suffix after the last synced offset is uncertain after process death.
+                // The complete export is still available locally, so rewrite that suffix only.
+                output.channel.truncate(offset)
+                output.channel.position(offset)
+            }
             val buffer = ByteArray(256 * 1024)
             var copied = offset
             var durable = offset

@@ -35,7 +35,7 @@ internal class AndroidDownloadStore(
     private val directory: File,
     private val encrypt: (String) -> String = com.nuvio.app.core.storage.PlaybackPrivateStorage::encrypt,
     private val decrypt: (String) -> String = com.nuvio.app.core.storage.PlaybackPrivateStorage::decrypt,
-) {
+) : java.io.Closeable {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Any()
     private val database = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(
@@ -51,6 +51,8 @@ internal class AndroidDownloadStore(
         com.nuvio.app.core.diagnostics.Observability.event("database", "download-schema", metrics = mapOf(
             "previousColumnCount" to columns.size.toLong(), "schemaUserVersion" to version.toLong()))
     }
+    override fun close() = synchronized(lock) { database.close() }
+
     private val state = MutableStateFlow(load())
     val transfers = state.asStateFlow()
 

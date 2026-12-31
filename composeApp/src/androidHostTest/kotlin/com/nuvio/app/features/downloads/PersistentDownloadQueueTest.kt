@@ -14,7 +14,9 @@ import kotlin.test.*
 @Config(sdk = [34], application = Application::class)
 class PersistentDownloadQueueTest {
     @get:Rule val temporary = TemporaryFolder()
-    private fun store(root: File) = AndroidDownloadStore(root, encrypt = { it }, decrypt = { it })
+    private val stores = java.util.concurrent.CopyOnWriteArrayList<AndroidDownloadStore>()
+    @org.junit.After fun closeStores() { stores.forEach { it.close() } }
+    private fun store(root: File) = AndroidDownloadStore(root, encrypt = { it }, decrypt = { it }).also { stores.add(it) }
     private fun item(index: Int) = DownloadItem(id = "fixture-$index", fileName = "fixture-$index.mp4", contentType = "series",
         parentMetaId = "series", parentMetaType = "series", videoId = "series:1:$index", title = "Fixture", seasonNumber = 1,
         episodeNumber = index, streamTitle = "Exact release", providerName = "Fixture", sourceUrl = "https://fixture.invalid/$index",
