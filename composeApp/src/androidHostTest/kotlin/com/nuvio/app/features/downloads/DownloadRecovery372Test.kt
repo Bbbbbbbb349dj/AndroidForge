@@ -302,4 +302,19 @@ class DownloadRecovery372Test {
         assertEquals(1, attempts)
         assertEquals(1, searches)
     }
+
+    @Test fun invalidPlaylistTriggersOnlyOneSearchWithoutTransportRetries(): Unit = runBlocking {
+        val state = store(temporary.newFolder())
+        var attempts = 0
+        var searches = 0
+        val runner = scheduler(state, DownloadBackend {
+            attempts++
+            throw androidx.media3.common.ParserException.createForMalformedManifest("invalid playlist", null)
+        }) { searches++; null }
+        val transfer = state.begin(item())
+        withTimeout(5000) { runner.executeUntilSettled(transfer) { } }
+        assertEquals(1, attempts)
+        assertEquals(1, searches)
+        assertEquals(DownloadStatus.Failed, state.get(transfer.item.fileName)?.item?.status)
+    }
 }

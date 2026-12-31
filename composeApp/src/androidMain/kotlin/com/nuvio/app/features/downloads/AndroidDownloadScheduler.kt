@@ -477,10 +477,6 @@ internal class AndroidDownloadScheduler(
                 ))
                 DownloadEvidence.event(transfer.item, "transfer-returned", code = "saf")
                 currentCoroutineContext().ensureActive()
-                updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Verifying offline video and audio…")) }?.let(onProgress)
-                val mediaFacts = if (backend is CloudStreamDownloadBackend) verifyDownloadMedia(transfer.item) {
-                    inspectDownloadedTitle(context, android.net.Uri.parse(partialDocument), transfer.item)
-                } else null
                 val partialBytes = AndroidDownloadExport.sink(partialDocument).length()
                 val expectedBytes = store.get(fileName)?.item?.totalBytes
                 if (partialBytes <= 0L || (expectedBytes != null && partialBytes != expectedBytes)) {
@@ -502,7 +498,7 @@ internal class AndroidDownloadScheduler(
                         item = current.item.copy(
                             status = DownloadStatus.Completed,
                             localFileUri = finalUri,
-                            verifiedMedia = mediaFacts,
+                            verifiedMedia = null,
                             downloadedBytes = bytes,
                             storedBytes = bytes,
                             totalBytes = bytes,
@@ -529,11 +525,7 @@ internal class AndroidDownloadScheduler(
             DownloadEvidence.event(transfer.item, "transfer-returned", code = "local")
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
-            updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Verifying offline video and audio…")) }?.let(onProgress)
             val verifiedFile = if (destination.isFile) destination else partialFile
-            val mediaFacts = if (backend is CloudStreamDownloadBackend) verifyDownloadMedia(transfer.item) {
-                inspectDownloadedTitle(context, android.net.Uri.fromFile(verifiedFile), transfer.item)
-            } else null
             val candidateBytes = verifiedFile.length()
             val candidateExpected = store.get(fileName)?.item?.totalBytes
             if (candidateBytes <= 0L || (candidateExpected != null && candidateBytes != candidateExpected)) {
@@ -561,7 +553,7 @@ internal class AndroidDownloadScheduler(
                     item = current.item.copy(
                         status = DownloadStatus.Completed,
                         localFileUri = exportedUri ?: destination.toURI().toString(),
-                        verifiedMedia = mediaFacts,
+                        verifiedMedia = null,
                         downloadedBytes = bytes,
                         storedBytes = bytes,
                         totalBytes = bytes,
@@ -652,7 +644,11 @@ internal class AndroidDownloadScheduler(
         if (!isActive(claimed) || !claimed.item.recoveryAttempted || claimed.item.replacementSelected) return null
         onProgress(claimed)
         DownloadEvidence.event(claimed.item, "replacement-search-start", subsystem = "download-recovery")
-        val candidate = recoverSource(claimed.item)
+        val candidate = replacementSlot.withLock {
+            currentCoroutineContext().ensureActive()
+            if (!isActive(claimed)) return null
+            recoverSource(claimed.item)
+        }
         DownloadEvidence.event(claimed.item, "replacement-search-result", mapOf(
             "matched" to if (candidate != null) 1L else 0L, "attempt" to 1L,
             "qualityRequested" to if (claimed.item.recoveryFilters.quality != null || claimed.item.selectedVideoHeight != null) 1L else 0L,
@@ -723,7 +719,7 @@ internal class AndroidDownloadScheduler(
 }
 
 internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean =
-    !error.isLocalDownloadFailure() && retries < 4 && when (error) {
+    !error.isLocalDownloadFailure() && !error.hasInvalidManifest() && retries < 4 && when (error) {
         is DownloadPreferenceException, is DownloadResumeException -> false
         is DownloadHttpException -> error.statusCode == 408 || error.statusCode == 429 || error.statusCode in 500..599
         is IOException -> true
@@ -732,35 +728,14 @@ internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean
 
 /** Storage and cancellation failures are not source failures. */
 internal fun isReplacementEligibleFailure(error: Exception): Boolean = !error.isLocalDownloadFailure() && when (error) {
-    is DownloadIdleException, is androidx.media3.datasource.HttpDataSource.HttpDataSourceException,
+    is androidx.media3.common.ParserException, is DownloadIdleException, is androidx.media3.datasource.HttpDataSource.HttpDataSourceException,
     is java.net.UnknownHostException, is java.io.InterruptedIOException -> true
     is DownloadHttpException -> error.statusCode in setOf(401, 403, 404, 408, 410, 416, 429) || error.statusCode in 500..599
     is DownloadPreferenceException, is DownloadResumeException, is java.net.SocketException, is java.io.EOFException -> true
-    else -> false
+    else -> error.hasInvalidManifest()
 }
 
-private val mediaVerificationSlot = kotlinx.coroutines.sync.Mutex()
+private val replacementSlot = Mutex()
 
-/** Read verified container properties once; never label source claims as actual video properties. */
-private suspend fun verifyDownloadMedia(item: DownloadItem, inspect: () -> OfflineMediaFacts): OfflineMediaFacts =
-    mediaVerificationSlot.withLock {
-        val facts = try { inspect() } catch (error: Exception) {
-            if (error is CancellationException || error is DownloadResumeException || error.isLocalDownloadFailure()) throw error
-            throw DownloadResumeException("Offline media could not be verified")
-        }
-        val target = item.recoveryFilters.quality?.let(::batchQualityHeight)
-            ?: item.selectedVideoHeight ?: batchQualityHeight(item.sourceRefreshPreference?.quality)
-        if (target != null && facts.height != null && facts.width != null &&
-            facts.height < target && facts.width.toLong() * 9 < target.toLong() * 16) {
-            throw DownloadPreferenceException("Verified resolution does not match the selected quality")
-        }
-        if (facts.audioMime == null && (item.selectedAudioLanguage != null || item.recoveryFilters.languageCode != null)) {
-            throw DownloadPreferenceException("Requested audio track is missing")
-        }
-        val lang = item.recoveryFilters.languageCode ?: item.selectedAudioLanguage
-        if (lang != null && lang !in listOf("multi", "?") && facts.audioLanguages.isNotEmpty() &&
-            com.nuvio.app.features.player.normalizeLanguageCode(lang)?.let { it !in facts.audioLanguages } == true) {
-            throw DownloadPreferenceException("Verified audio language does not match preferences")
-        }
-        facts
-    }
+private fun Exception.hasInvalidManifest(): Boolean =
+    generateSequence<Throwable>(this) { it.cause }.take(12).any { it is androidx.media3.common.ParserException }
