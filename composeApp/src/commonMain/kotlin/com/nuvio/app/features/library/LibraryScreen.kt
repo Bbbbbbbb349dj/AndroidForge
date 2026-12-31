@@ -234,7 +234,7 @@ fun LibraryScreen(
     var studio by browseOption("folders369", "yes")
     val localSaved = sourceMode == LibraryViewMode.Saved && uiState.sourceMode == LibrarySourceMode.LOCAL
     if (localSaved && studio == "yes") {
-        LibrarySpace(uiState.items, { studio = "no" }, onPosterClick, onPosterLongClick, onDownloadsClick, modifier)
+        LibrarySpace(uiState.items, { studio = "no" }, onPosterClick, onPosterLongClick, onDownloadsClick, modifier, onCalendarEpisodeClick)
         return
     }
     // Classic-only projections, cloud collectors and calendar hydration are not needed in folders.
@@ -570,6 +570,7 @@ fun LibraryScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 ) {
                     if (sourceMode == LibraryViewMode.Saved) {
+                        MobileRoadmaps(uiState.items,onPosterClick,onCalendarEpisodeClick)
                         LibraryListManagementButton()
                         val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
                             LibraryLayoutMode.VERTICAL

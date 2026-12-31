@@ -360,7 +360,7 @@ private val orders = listOf("Recently added","Oldest added","Title A–Z","Title
 
 @Composable
 internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((LibraryItem)->Unit)?,
-    edit:((LibraryItem,LibrarySection)->Unit)?,downloads:(()->Unit)?,modifier:Modifier) {
+    edit:((LibraryItem,LibrarySection)->Unit)?,downloads:(()->Unit)?,modifier:Modifier,play:((LibraryItem,Int?,Int?)->Unit)?) {
     val profiles by ProfileRepository.state.collectAsState()
     val active = ProfileRepository.activeProfileId
     val owner = spaceOwner(active,"library") ?: profiles.profiles.firstOrNull { it.profileIndex == active }
@@ -431,6 +431,7 @@ internal fun LibrarySpace(items:List<LibraryItem>,classic:()->Unit,open:((Librar
         if(folder==null) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("Library", Modifier.weight(1f),fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+                MobileRoadmaps(items,open,play)
                 FolderIcon(Icons.Rounded.Add,"New folder"){name="";hue=0;menu="New folder"}
                 FolderIcon(Icons.Rounded.Settings,"Library settings"){menu="Library settings"}
             }
