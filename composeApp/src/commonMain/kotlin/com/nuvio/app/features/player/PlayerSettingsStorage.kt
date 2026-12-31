@@ -3,6 +3,8 @@ package com.nuvio.app.features.player
 import kotlinx.serialization.json.JsonObject
 
 internal expect object PlayerSettingsStorage {
+    fun readPicture(key:String):String?
+    fun writePicture(key:String,value:String?)
     fun loadStartupDeadlines(): String?
     fun saveStartupDeadlines(value: String)
     fun loadPendingExternalPlayback(): String?

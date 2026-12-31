@@ -243,6 +243,17 @@ private fun PlaybackInfoContent(
             }
         }
 
+        LocalVisualSession.current?.let { visual ->
+            SectionHeader(title="Nuvio Visual Engine")
+            if(LocalPlayerSubtitleEngine.current=="ExoPlayer") {
+                InfoRow(label="Requested",value=visual.requested.mode.name+" / "+visual.requested.level.name)
+                InfoRow(label="Effective",value=visual.status)
+                InfoRow(label="Video output",value=visual.telemetry)
+            } else {
+                InfoRow(label="Output",value="Native · GPU filters unavailable")
+                InfoRow(label="Output depth / tone mapping",value="Unavailable")
+            }
+        }
         val playbackInfo = parsed ?: return@Column
         val engine = playbackInfo.stringValue("engine")
         if (engine.isNotBlank()) {

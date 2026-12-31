@@ -19,6 +19,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 actual object PlayerSettingsStorage {
+    actual fun readPicture(key:String) = preferences?.getString(ProfileScopedKey.of(key),null)
+    actual fun writePicture(key:String,value:String?) {
+        preferences?.edit()?.putString(ProfileScopedKey.of(key),value)?.apply()
+    }
     actual fun loadStartupDeadlines(): String? = preferences?.getString(ProfileScopedKey.of("startup_deadlines_v1"), null)
     actual fun saveStartupDeadlines(value: String) {
         preferences?.edit()?.putString(ProfileScopedKey.of("startup_deadlines_v1"), value)?.apply()

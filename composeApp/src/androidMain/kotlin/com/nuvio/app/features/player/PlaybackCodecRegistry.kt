@@ -134,7 +134,6 @@ internal fun ExoPlayer.applyRuntimeQualityPolicy(registry: PlaybackCodecRegistry
     if (trackSelectionParameters.overrides.keys.any { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }) return
     val constrained = PlaybackTransferStats.thermalStatus >= 3 || PlaybackTransferStats.memoryLow
     val buffered = (bufferedPosition - currentPosition).coerceAtLeast(0)
-    val startup = playbackState != androidx.media3.common.Player.STATE_READY || currentPosition < 3_000
     val supportedFormats = currentTracks.groups
         .filter { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }
         .flatMap { group -> (0 until group.length).filter { group.isTrackSupported(it) }.map(group::getTrackFormat) }
@@ -142,7 +141,8 @@ internal fun ExoPlayer.applyRuntimeQualityPolicy(registry: PlaybackCodecRegistry
     val supportedHeight = supportedFormats.map { it.height }.filter { it > 0 }.maxOrNull()
     val policyHeight = when {
         constrained -> 720
-        startup || buffered < 3_000 -> 720
+        // Let Media3 ABR budget startup and short buffer dips. A fixed cap can strand
+        // a fast source at 720p and ignores actual codec support.
         else -> supportedHeight ?: Int.MAX_VALUE
     }
     val maxHeight = minOf(policyHeight, supportedHeight ?: policyHeight)
@@ -153,7 +153,7 @@ internal fun ExoPlayer.applyRuntimeQualityPolicy(registry: PlaybackCodecRegistry
     val budget = PlaybackTransferStats.smoothedBytesPerSecond?.takeIf { it > 0 }?.let {
         (it * 8 * if (buffered < 5_000) 55 else 80) / 100
     }
-    val bitrate = budget?.coerceIn(350_000L, Int.MAX_VALUE.toLong())?.toInt() ?: if (startup) 3_000_000 else Int.MAX_VALUE
+    val bitrate = budget?.coerceIn(350_000L, Int.MAX_VALUE.toLong())?.toInt() ?: Int.MAX_VALUE
     val old = trackSelectionParameters
     val updated = old.buildUpon().setMaxVideoSize(maxWidth, maxHeight)
         .setMaxVideoFrameRate(if (constrained) 30 else Int.MAX_VALUE)

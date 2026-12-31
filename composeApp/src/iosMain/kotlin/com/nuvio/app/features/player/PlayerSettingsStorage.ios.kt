@@ -18,6 +18,10 @@ import kotlinx.serialization.json.put
 import platform.Foundation.NSUserDefaults
 
 actual object PlayerSettingsStorage {
+    actual fun readPicture(key:String) = NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(key))
+    actual fun writePicture(key:String,value:String?) {
+        NSUserDefaults.standardUserDefaults.setObject(value,forKey=ProfileScopedKey.of(key))
+    }
     actual fun loadStartupDeadlines(): String? = NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of("startup_deadlines_v1"))
     actual fun saveStartupDeadlines(value: String) {
         NSUserDefaults.standardUserDefaults.setObject(value, forKey = ProfileScopedKey.of("startup_deadlines_v1"))

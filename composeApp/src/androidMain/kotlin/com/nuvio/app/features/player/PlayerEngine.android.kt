@@ -768,7 +768,12 @@ private fun ExoPlayerSurface(
         }
     }
 
+    val visualSession=LocalVisualSession.current
+    val visual=remember(playerSourceKey) { VisualController(context) }
+    var visualEnabled by remember(playerSourceKey) { mutableStateOf(false) }
+    var visualGeneration by remember(playerSourceKey) { mutableStateOf(0) }
     val exoPlayer = remember(
+        visualGeneration,
         sourceUrl,
         sourceAudioUrl,
         sanitizedSourceHeaders,
@@ -913,6 +918,8 @@ private fun ExoPlayerSurface(
             )
         }
 
+        val pictureEffects:List<Effect> = if(visualEnabled && !visual.failed && animeVideoEffects.isEmpty() &&
+            !effectiveTunneling && decoderRetryCount==0 && !performanceDirectOutput) listOf(visual.effect) else emptyList()
         val playerBuilder = ExoPlayer.Builder(context)
             .setAudioAttributes(playbackAudioAttributes, false)
             .setTrackSelector(trackSelector)
@@ -959,7 +966,7 @@ private fun ExoPlayerSurface(
                         }
                     }
                 }
-                val videoEffects = animeVideoEffects + assVideoEffects
+                val videoEffects = pictureEffects + animeVideoEffects + assVideoEffects
                 if (videoEffects.isNotEmpty()) {
                     builtPlayer.setVideoEffects(videoEffects)
                 }
@@ -982,11 +989,19 @@ private fun ExoPlayerSurface(
                 .setRenderersFactory(renderersFactory)
                 .setMediaSourceFactory(AudioDelayMediaSourceFactory(mediaSourceFactory, audioDelayUs::get))
                 .build().also { builtPlayer ->
-                    if (animeVideoEffects.isNotEmpty()) builtPlayer.setVideoEffects(animeVideoEffects)
-                    exoVideoEffects.update(animeVideoEffects.isNotEmpty(), animeVideoEffects.isNotEmpty(), animeUpscaleEnabled, animeLineSharpenEnabled)
+                    val effects=pictureEffects+animeVideoEffects
+                    if (effects.isNotEmpty()) builtPlayer.setVideoEffects(effects)
+                    exoVideoEffects.update(effects.isNotEmpty(), animeVideoEffects.isNotEmpty(), animeUpscaleEnabled, animeLineSharpenEnabled)
                 }
         }
 
+        player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
+        visual.lockedTrack?.let { selection ->
+            player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
+                .setMaxVideoSize(Int.MAX_VALUE,Int.MAX_VALUE).setMaxVideoBitrate(Int.MAX_VALUE)
+                .setMaxVideoFrameRate(Int.MAX_VALUE).setViewportSize(Int.MAX_VALUE,Int.MAX_VALUE,true)
+                .setOverrideForType(selection).build()
+        }
         player.applySubtitleTrackPreferences(
             preferredLanguage = playerSettings.preferredSubtitleLanguage,
             useForcedSubtitles = playerSettings.subtitleStyle.useForcedSubtitles,
@@ -1139,12 +1154,39 @@ private fun ExoPlayerSurface(
     val pendingSubtitleTrackIndex = remember(playerSourceKey) { mutableListOf<Int>() }
     val pendingAudioTrackSelection = remember(playerSourceKey) { mutableListOf<TrackSelectionSnapshot>() }
     var subtitleSelectionJob by remember { mutableStateOf<Job?>(null) }
+    fun rebuildPicture(enabled:Boolean) {
+        pendingAudioTrackSelection.clear()
+        exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)?.let(pendingAudioTrackSelection::add)
+        val subtitle=exoPlayer.currentTracks.selectedTextTrackOrdinal()
+        if(subtitle>=0) { pendingSubtitleTrackIndex.clear(); pendingSubtitleTrackIndex.add(subtitle) }
+        fallbackStartPositionMs=exoPlayer.currentPosition.coerceAtLeast(0L)
+        visualEnabled=enabled
+        visualGeneration++
+    }
+    fun samplePicture(tick:Boolean) {
+        val session=visualSession ?: return
+        val reason=when {
+            effectiveTunneling -> "Tunneling"
+            performanceDirectOutput || decoderRetryCount>0 -> "Decoder recovery"
+            exoVideoEffects.animeBuilt -> "Legacy anime pipeline"
+            liveStream -> "Live playback"
+            else -> null
+        }
+        val view=playerViewRef?.videoSurfaceView
+        val next=visual.sample(exoPlayer,session,visualEnabled,reason,view?.width ?: 0,view?.height ?: 0,tick)
+        if(next!=visualEnabled || visual.resizePending) {
+            visual.resizePending=false
+            rebuildPicture(next)
+        }
+    }
+    LaunchedEffect(exoPlayer,visualSession,visualSession?.requested,visualSession?.compare) { samplePicture(false) }
     LaunchedEffect(exoPlayer) {
         var stableSince = SystemClock.elapsedRealtime()
         var previousPosition = exoPlayer.currentPosition
         var healthySince = SystemClock.elapsedRealtime()
         var healthyReported = false
         while (isActive) {
+            samplePicture(true)
             // A completed local file has no adaptive bandwidth constraint. For a
             // single-track stream the ABR policy must not churn the track selector.
             if (!isLocalFileSource && exoPlayer.currentTracks.groups.any {
@@ -1384,6 +1426,13 @@ private fun ExoPlayerSurface(
             private var lastDiagnosticTracks: androidx.media3.common.Tracks? = null
 
             override fun onPlayerError(error: PlaybackException) {
+                if(visualEnabled && !visual.failed && (visual.effect.failed ||
+                    error.errorCode==PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED)) {
+                    visual.failed=true
+                    Observability.event("visual","direct-recovery","WARN")
+                    rebuildPicture(false)
+                    return
+                }
                 val errorMetrics = mutableMapOf("errorCode" to error.errorCode.toLong())
                 error.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
                     ?.let { errorMetrics["httpStatus"] = it.responseCode.toLong() }
@@ -1564,6 +1613,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                visual.tracks(tracks)
                 if (lastDiagnosticTracks != tracks) {
                     lastDiagnosticTracks = tracks
                 for (group in tracks.groups) {
@@ -2006,7 +2056,11 @@ private fun ExoPlayerSurface(
 
                 override val supportsNativeVideoQualitySelection: Boolean get() = true
                 override fun getVideoQualities(): List<PlayerVideoQuality> = exoPlayer.currentTracks.nativeVideoQualities()
-                override fun selectVideoQuality(id: String?): Boolean = exoPlayer.selectNativeVideoQuality(id)
+                override fun selectVideoQuality(id: String?): Boolean {
+                    if(!exoPlayer.selectNativeVideoQuality(id)) return false
+                    visual.lockedTrack=exoPlayer.trackSelectionParameters.overrides.values.firstOrNull { it.mediaTrackGroup.type==C.TRACK_TYPE_VIDEO }
+                    return true
+                }
 
                 override fun getAudioTracks(): List<AudioTrack> =
                     audioTrackCache.tracks(exoPlayer, context)

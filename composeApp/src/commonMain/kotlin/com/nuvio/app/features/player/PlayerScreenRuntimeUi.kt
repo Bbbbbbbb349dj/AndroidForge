@@ -288,7 +288,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val reportSubtitleClearance: (Float) -> Unit = remember(runtime) {
         { value -> runtime.subtitleControlsBottomPx = value }
     }
+    val visual = remember(profileId,parentMetaType,parentMetaId,isAnimePlayback) {
+        VisualSession("$parentMetaType:$parentMetaId",isAnimePlayback)
+    }
     CompositionLocalProvider(
+        LocalVisualSession provides visual,
         LocalPlaybackWarningIdentity provides parentalGuidePlaybackIdentity,
         LocalPlayerSubtitleTextLayoutSupported provides !isAssSubtitleStyleActive,
         LocalApplyPlaybackSubtitleStyle provides { style -> playerController?.commitSubtitleStyle(style); Unit },
@@ -745,7 +749,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(isEpisode: Boolean) {
                 { showUserRatingSheet = true }
             } else null,
             userRating = userRating,
-            onVideoSettingsClick = if (isIos || isAnimePlayback) {
+            onVideoSettingsClick = if (isIos || isAnimePlayback || playerController?.playbackEngine in listOf(AndroidPlaybackEngine.ExoPlayer, AndroidPlaybackEngine.VLC)) {
                 {
                     showVideoSettingsModal = true
                     controlsVisible = true
