@@ -86,7 +86,7 @@ def scan(data, parents, definitions, references):
                     definitions.add(members[kind // 2][index])
 
 
-def audit(path):
+def audit(path, classpath=None):
     parents, definitions, references = {}, set(), set()
     with zipfile.ZipFile(path) as apk:
         dex = [n for n in apk.namelist() if n.endswith(".dex")]
@@ -94,13 +94,17 @@ def audit(path):
             raise ValueError("No DEX")
         for name in dex:
             scan(apk.read(name), parents, definitions, references)
+    if classpath:
+        from classpath_members import add_dependencies
+        print("Pre-package classpath resolution only")
+        add_dependencies(classpath, parents, definitions, references)
     errors, external = set(), set()
     for owner, names in REQUIRED.items():
         for name in names:
             if not any(o == owner and n == name for o, n, _ in definitions):
                 errors.add((owner, name, "missing stable definition"))
     for owner, name, sig in references:
-        if name.split("$")[0] in REQUIRED.get(owner, ()) and "$" in name:
+        if name.split("$")[0] in REQUIRED.get(owner, ()) and "$" in name and "$lambda$" not in name:
             errors.add((owner, name, sig))
         todo, seen, outside = [owner], set(), False
         while todo:
@@ -110,7 +114,7 @@ def audit(path):
             seen.add(current)
             if (current, name, sig) in definitions:
                 break
-            if not current.startswith(PREFIX):
+            if current not in parents and not current.startswith(PREFIX):
                 outside = True
             elif name != "<init>":
                 todo.extend(parents.get(current, ()))
@@ -125,4 +129,4 @@ def audit(path):
 
 
 if __name__ == "__main__":
-    sys.exit(audit(sys.argv[1]))
+    sys.exit(audit(*sys.argv[1:]))

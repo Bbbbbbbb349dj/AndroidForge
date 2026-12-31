@@ -1,0 +1,9 @@
+gradle.beforeProject { project ->
+ if (project.path == ':composeApp') {
+ project.tasks.register("dump372Classpath") {
+ doLast {
+   project.layout.buildDirectory.file('classpath372.txt').get().asFile.text = project.tasks.getByName('compileAndroidMain').libraries.files.join('\n')
+ }
+ }
+ }
+}
