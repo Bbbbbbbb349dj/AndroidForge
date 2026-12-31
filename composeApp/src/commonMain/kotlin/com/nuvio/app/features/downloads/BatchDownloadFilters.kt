@@ -22,6 +22,8 @@ data class BatchDownloadFilters(
     val priority: String = "Best match",
     val saveSubtitles: Boolean = true,
     val saveSkipMarkers: Boolean = true,
+    val subtitleLanguages: Set<String> = emptySet(),
+    val enforceSizeDuringTransfer: Boolean = false,
 )
 
 fun StreamItem.batchFilterSourceKey(): String =
@@ -52,7 +54,7 @@ fun batchDownloadFilterPredicate(filters: BatchDownloadFilters): (StreamItem) ->
             (filters.quality == null || filters.quality == batchSourceQuality(stream) ||
                 (filters.allowHigherQuality && (batchQualityHeight(batchSourceQuality(stream)) ?: 0) >= (batchQualityHeight(filters.quality) ?: Int.MAX_VALUE))) &&
             (filters.codec == null || SmartStreamQuality.cached(stream).codec?.name == filters.codec) &&
-            (filters.maximumSizeMb == null || StreamSourcePrefillSelector.sizeBytes(stream)?.let { it <= filters.maximumSizeMb * 1_000_000L } == true) &&
+            (filters.maximumSizeMb == null || StreamSourcePrefillSelector.sizeBytes(stream)?.let { it <= filters.maximumSizeMb * 1_000_000L } ?: filters.enforceSizeDuringTransfer) &&
             (filters.audioVariant == null || filters.audioVariant == com.nuvio.app.features.streams.StreamBadgePresentation.audioVariantOf(stream)) &&
             (device == null || stream.isBatchDeviceSuitable(device))
     }

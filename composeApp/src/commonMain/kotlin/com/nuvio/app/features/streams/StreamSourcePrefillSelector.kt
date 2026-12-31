@@ -57,7 +57,7 @@ internal object StreamSourcePrefillSelector {
         return StreamSelectionResult(stream = selected.stream, facts = selected.facts, sizeBytes = selected.size)
     }
 
-    private fun isDownloadCapable(stream: StreamItem): Boolean {
+    internal fun isDownloadCapable(stream: StreamItem): Boolean {
         return isDownloadableDirectUrl(stream.playableDirectUrl) ||
             DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)
     }

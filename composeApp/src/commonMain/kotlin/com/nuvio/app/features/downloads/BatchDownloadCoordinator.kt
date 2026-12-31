@@ -197,7 +197,7 @@ private fun List<DownloadItem>.downloadFor(logicalKey: String): DownloadItem? =
             item.status != DownloadStatus.Failed
     }
 
-private fun findEpisodeDownload(downloads: List<DownloadItem>, metaId: String, episode: MetaVideo, season: Int): DownloadItem? =
+internal fun findEpisodeDownload(downloads: List<DownloadItem>, metaId: String, episode: MetaVideo, season: Int): DownloadItem? =
     downloads.downloadFor(buildLogicalKey(
         parentMetaId = metaId,
         seasonNumber = episode.episode?.let { episode.season ?: season },
@@ -579,6 +579,15 @@ object BatchDownloadCoordinator {
             }
             current.copy(selectedEpisodeKeys = keys)
         }
+    }
+
+    internal fun selectKeys(keys: Set<String>) {
+        _activePlan.update { it?.copy(selectedEpisodeKeys = keys) }
+    }
+
+    internal fun applyMappings(rows: Map<Int, PlannedSeasonEpisodes>, filters: BatchDownloadFilters) {
+        _activePlan.update { it?.copy(seasonPlans = rows, downloadFilters = filters,
+            sourceFilter = BatchSourceFilter.All, searchQuery = "") }
     }
 
     fun continueToSourceSelection() {

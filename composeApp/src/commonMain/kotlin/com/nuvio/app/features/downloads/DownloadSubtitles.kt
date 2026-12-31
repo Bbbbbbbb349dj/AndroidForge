@@ -47,7 +47,7 @@ internal object DownloadSubtitles {
         val contentKey = item.videoId.takeIf { it.isNotBlank() } ?: item.fileName
         val manifest = readManifest(storage).takeIf { it.contentKey == null || it.contentKey == contentKey }
             ?: SubtitleManifest()
-        val languagePolicy = com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value.subtitleStyle.appearance.downloadLanguage
+        val languagePolicy = item.recoveryFilters.subtitleLanguages.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(",") ?: com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value.subtitleStyle.appearance.downloadLanguage
         val requests = (item.subtitleRequests + listOfNotNull(com.nuvio.app.features.player.builtInEnglishSubtitleRequest(item.contentType, item.videoId))).distinctBy { it.url }
         fun trackKey(subtitle: StreamSubtitle): String {
             val headers = subtitle.headers.orEmpty().entries.sortedBy { it.key.lowercase() }
@@ -105,7 +105,7 @@ internal object DownloadSubtitles {
         val savedSources = saved.mapTo(HashSet()) { it.sourceUrl }
         val pending = (item.sourceSubtitles + internet + addonSubtitles)
             .distinctBy { it.url }
-            .filter { languagePolicy == "all" || com.nuvio.app.features.player.SubtitleLanguageMatching.matchesLanguageCode(it.language, languagePolicy) }
+            .filter { languagePolicy == "all" || languagePolicy.split(",").any { code -> com.nuvio.app.features.player.SubtitleLanguageMatching.matchesLanguageCode(it.language, code) } }
             .filter { subtitle ->
                 (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true) || subtitle.url.startsWith("file:") || subtitle.url.startsWith("content:")) &&
                     subtitle.url !in savedSources &&

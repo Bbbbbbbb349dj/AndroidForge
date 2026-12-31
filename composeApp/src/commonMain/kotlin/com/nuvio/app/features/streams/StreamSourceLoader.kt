@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.sync.withPermit
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.usenet.UsenetStreamSource
@@ -56,6 +57,7 @@ private class StreamSource(
 )
 
 internal object StreamSourceLoader {
+    private val providerPermits = Array(64) { kotlinx.coroutines.sync.Semaphore(1) }
     const val EMBEDDED_ADDON_ID = "embedded"
 
     /** Wraps a title's embedded streams as one group; [streams] must not be empty. */
@@ -282,6 +284,7 @@ internal object StreamSourceLoader {
         includePlugin: (scraperName: String) -> Boolean = { true },
         includeOtherSourcesWithEmbedded: Boolean = false,
         forceRefresh: Boolean = false,
+        batchStatus: ((String, String, String) -> Unit)? = null,
     ): List<StreamItem> {
         val streamBadgeRules = StreamBadgeSettingsRepository.snapshot()
         val debridSettings = DebridSettingsRepository.snapshot()
@@ -336,7 +339,7 @@ internal object StreamSourceLoader {
         } else {
             emptyList()
         }
-        val emissions = Channel<SourceEmission>(Channel.UNLIMITED)
+        val emissions = Channel<SourceEmission>(if (batchStatus == null) Channel.UNLIMITED else 16)
         var nextSourceIndex = 0
 
         val directCloudSources = if (directCloudRoute != null && AppFeaturePolicy.pluginsEnabled) {
@@ -473,16 +476,27 @@ internal object StreamSourceLoader {
 
         val loadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
-            sources.forEachIndexed { index, source ->
+            sources.forEach { batchStatus?.invoke(it.addonId, it.addonName, "Searching") }
+            val workers = if (batchStatus == null) sources.size else minOf(3, sources.size)
+            repeat(workers) { lane ->
                 loadScope.launch {
-                    val group = try {
-                        present(source.load())
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        failedGroup(source.addonName, source.addonId, e)
+                    for (index in lane until sources.size step workers) {
+                        val source = sources[index]
+                        val group = try {
+                            if (batchStatus == null) present(source.load()) else {
+                                val permit = providerPermits[(source.addonId.hashCode() and Int.MAX_VALUE) % providerPermits.size]
+                                permit.withPermit {
+                                    withTimeoutOrNull(25_000L) { present(source.load()) }
+                                        ?: AddonStreamGroup(source.addonName, source.addonId, emptyList(), error = "Timed out")
+                                }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            failedGroup(source.addonName, source.addonId, e)
+                        }
+                        emissions.send(SourceEmission(index = index, group = group, isFinal = true))
                     }
-                    emissions.send(SourceEmission(index = index, group = group, isFinal = true))
                 }
             }
             var completedFinals = 0
@@ -496,6 +510,13 @@ internal object StreamSourceLoader {
                     }
                     if (emission.isFinal) {
                         completedFinals += 1
+                        val group = emission.group
+                        batchStatus?.invoke(group.addonId, group.addonName, when {
+                            group.streams.isNotEmpty() -> "Ready"
+                            group.error == "Timed out" -> "Timed out"
+                            group.error != null -> "Failed"
+                            else -> "Empty"
+                        })
                     }
                     if (onProgress != null && emission.group.streams.isNotEmpty()) {
                         val orderedNow = buildOrderedStreams()

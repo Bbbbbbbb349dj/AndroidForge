@@ -1,1158 +1,452 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.nuvio.app.features.details.components
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.AlertDialog
-import com.nuvio.app.core.ui.titleLineLimit
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.DialogButton
-import com.nuvio.app.core.ui.DialogButtonStyle
-import com.nuvio.app.core.ui.DialogButtons
-import com.nuvio.app.core.ui.DialogSurface
-import com.nuvio.app.core.ui.NuvioInputField
-import com.nuvio.app.core.ui.NuvioTokens
-import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.features.debrid.DebridStreamMetadata
-import com.nuvio.app.features.debrid.DebridStreamPreferences
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
 import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.details.seasonLabel
-import com.nuvio.app.features.downloads.BatchDialogStep
-import com.nuvio.app.features.downloads.BatchDownloadCoordinator
-import com.nuvio.app.features.downloads.batchDownloadFilterPredicate
-import com.nuvio.app.features.downloads.BatchDownloadFilters
-import com.nuvio.app.features.downloads.BatchDownloadPlan
-import com.nuvio.app.features.downloads.BatchSourceFilter
-import com.nuvio.app.features.downloads.DownloadsRepository
-import com.nuvio.app.features.downloads.EpisodePlanStatus
-import com.nuvio.app.features.downloads.PlannedEpisodeItem
-import com.nuvio.app.features.downloads.batchKey
-import com.nuvio.app.features.downloads.formatBytes
-import com.nuvio.app.features.downloads.isBatchEpisodeDownloaded
-import com.nuvio.app.features.downloads.isBatchEpisodeUnavailable
-import com.nuvio.app.features.downloads.isCloudStreamBatchSource
-import com.nuvio.app.features.downloads.isDownloadableDirectUrl
-import com.nuvio.app.features.downloads.localizedEpisodeLabel
-import com.nuvio.app.features.downloads.matchesBatchSearchQuery
-import com.nuvio.app.features.downloads.matchesBatchSourceFilter
-import com.nuvio.app.features.downloads.qualityBadge
-import com.nuvio.app.features.streams.StreamBadgePresentation
+import com.nuvio.app.features.downloads.*
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.StreamSourcePrefillSelector
-import com.nuvio.app.features.streams.isResolverDependent
-import nuvio.composeapp.generated.resources.*
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.*
 
-private val WideBatchDialogProperties = DialogProperties(usePlatformDefaultWidth = false)
+private val mint = Color(0xff72dc9e)
+private val pine = Color(0xff20382a)
+private val tile = Color(0xff1d221e)
+private val dim = Color(0xffb5bfb8)
+private val curve = RoundedCornerShape(12.dp)
+private val coordinator = BatchDownloadCoordinator
 
-@Composable
-fun BatchDownloadDialog(
-    plan: BatchDownloadPlan,
-    isEpisodeWatched: (MetaVideo) -> Boolean = { false },
-    onDismissRequest: () -> Unit,
-    onConfirm: (allowPartial: Boolean) -> Unit,
-) {
-    var overrideTargetItem by remember { mutableStateOf<PlannedEpisodeItem?>(null) }
-
-    when (val step = plan.step) {
-        is BatchDialogStep.EpisodeSelection -> {
-            EpisodeSelectionDialog(
-                plan = plan,
-                isEpisodeWatched = isEpisodeWatched,
-                onDismissRequest = onDismissRequest,
-            )
-        }
-        is BatchDialogStep.SourceSelection -> {
-            SourceSelectionDialog(
-                plan = plan,
-                seasonIndex = step.seasonIndex,
-                onDismissRequest = onDismissRequest,
-                onConfirm = onConfirm,
-                onOverrideClicked = { overrideTargetItem = it },
-            )
-        }
-    }
-
-    // Keep the open picker attached to live per-episode progress, not the row's old snapshot.
-    val overrideItem = overrideTargetItem?.let { target ->
-        plan.seasonPlans.values.asSequence().flatMap { it.episodes.asSequence() }
-            .firstOrNull { it.episode == target.episode } ?: target
-    }
-    if (overrideItem != null) {
-        val currentSeason = when (val step = plan.step) {
-            is BatchDialogStep.SourceSelection -> plan.seasonsToSource[step.seasonIndex]
-            else -> plan.visibleSeason
-        }
-        StreamOverrideDialog(
-            target = overrideItem,
-            initialFilter = plan.sourceFilter,
-            initialQuery = plan.searchQuery,
-            downloadFilters = plan.downloadFilters,
-            showSyncSeasonAction = !plan.isSingleTitle && plan.totalSelectedCount > 1,
-            onSelectAndApplySeason = { stream ->
-                BatchDownloadCoordinator.overrideEpisodeStream(
-                    season = currentSeason,
-                    episode = overrideItem.episode,
-                    stream = stream,
-                )
-                BatchDownloadCoordinator.applySourceToAllEpisodes(
-                    stream = stream,
-                    referenceSeason = currentSeason,
-                    referenceEpisode = overrideItem.episode,
-                )
-                overrideTargetItem = null
-            },
-            onSelect = { stream ->
-                BatchDownloadCoordinator.overrideEpisodeStream(
-                    season = currentSeason,
-                    episode = overrideItem.episode,
-                    stream = stream,
-                )
-                overrideTargetItem = null
-            },
-            onDismiss = { overrideTargetItem = null },
-        )
-    }
+@Composable private fun Note(text:String, modifier:Modifier=Modifier, color:Color=dim, lines:Int=2) {
+    Text(text,modifier,color,13.sp,lineHeight=17.sp,maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
+@Composable private fun Strip(content:@Composable RowScope.()->Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),Arrangement.spacedBy(6.dp),Alignment.CenterVertically,content)
+}
+@Composable private fun Chip(label:String, selected:Boolean=false, click:()->Unit) {
+    FilterChip(selected,click,{Text(label,fontSize=13.sp)},shape=curve,
+        colors=FilterChipDefaults.filterChipColors(selectedContainerColor=pine,selectedLabelColor=mint))
+}
+@Composable private fun Field(label:String,text:String,modifier:Modifier=Modifier,edit:(String)->Unit) {
+    OutlinedTextField(text,edit,modifier,label={Text(label,maxLines=1)},singleLine=true,shape=curve)
+}
+private fun SourceSize?.display() = this?.let { (if (it.approximate) "~" else "") + formatBytes(it.bytes) } ?: "Unknown"
+private fun StreamItem.summary() = (listOf(addonName) + attributes().filterKeys { it in setOf("Quality","Audio","Protocol") }.values.flatten()).joinToString(" · ")
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EpisodeSelectionDialog(
-    plan: BatchDownloadPlan,
-    isEpisodeWatched: (MetaVideo) -> Boolean,
-    onDismissRequest: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    BatchDownloadWorkspace(title = plan.meta.name, step = "01   /   02     EPISODES", onDismissRequest = onDismissRequest, posterUrl = plan.meta.poster, summary = plan.meta.description.orEmpty()) {
-        val downloadsUiState by remember {
-            DownloadsRepository.ensureLoaded()
-            DownloadsRepository.uiState
-        }.collectAsStateWithLifecycle()
-        val currentDownloads = remember(downloadsUiState.items, plan.meta.id) {
-            downloadsUiState.items.filter { it.parentMetaId.trim() == plan.meta.id.trim() }
+fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->Boolean={false},
+                        onDismissRequest:()->Unit,onConfirm:(allowPartial:Boolean)->Unit) {
+    val vm = viewModel<BatchSession> { BatchSession() }
+    val downloads by DownloadsRepository.uiState.collectAsState()
+    val all = remember(plan.episodesBySeason) {
+        plan.episodesBySeason.flatMap { (season,videos) -> videos.map { RailEpisode(season,it) } }
+    }
+    val rows = remember(all,plan.selectedEpisodeKeys) { all.filter { it.key in plan.selectedEpisodeKeys } }
+    val existing = remember(downloads,all) { all.mapNotNull { ep ->
+        findEpisodeDownload(downloads.items,plan.meta.id,ep.video,ep.season)?.let { ep.key to it.status }
+    }.toMap() }
+    val selecting = plan.step == BatchDialogStep.EpisodeSelection
+    var search by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("All") }
+    DisposableEffect(plan.meta.id) { vm.start(plan); onDispose { vm.reset() } }
+    fun back() {
+        when {
+            !selecting && vm.page != "Sources" -> vm.page="Sources"
+            !selecting && !plan.isSingleTitle -> { vm.stop(); coordinator.goToEpisodeSelection() }
+            else -> onDismissRequest()
         }
-
-        fun isUnavailable(episode: MetaVideo, season: Int): Boolean =
-            isBatchEpisodeUnavailable(currentDownloads, plan.meta.id, episode, season)
-
-        fun isDownloaded(episode: MetaVideo, season: Int): Boolean =
-            isBatchEpisodeDownloaded(currentDownloads, plan.meta.id, episode, season)
-
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (plan.availableSeasons.size > 1) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(plan.availableSeasons) { seasonNumber ->
-                        val sLabel = seasonLabel(seasonNumber)
-                        val countInSeason = plan.episodesBySeason[seasonNumber].orEmpty().count { episode ->
-                            episode.batchKey(seasonNumber) in plan.selectedEpisodeKeys
-                        }
-                        val chipText = if (countInSeason > 0) {
-                            stringResource(Res.string.season_download_season_count, sLabel, countInSeason)
-                        } else sLabel
-                        val isSelectedSeason = plan.visibleSeason == seasonNumber
-
-                        FilterChip(
-                            selected = isSelectedSeason,
-                            onClick = { BatchDownloadCoordinator.showSeason(seasonNumber) },
-                            label = { Text(chipText, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = tokens.colors.accent.copy(alpha = 0.2f),
-                                selectedLabelColor = tokens.colors.accent,
-                            ),
-                        )
+    }
+    Dialog(::back,DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
+        MaterialTheme(colorScheme=darkColorScheme(primary=mint,onPrimary=Color(0xff082012),surface=Color(0xff101211),
+            surfaceVariant=Color(0xff222824),onSurface=Color(0xfff5faf6))) {
+            Surface(Modifier.fillMaxSize().testTag("batch-workspace")) {
+                Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=12.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(::back) { Icon(Icons.Rounded.ArrowBack,"Back") }
+                        Text("Batch download",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=19.sp)
+                        Note(if(selecting) "1 / 2" else "2 / 2")
+                        if (!selecting) IconButton({vm.page="Preferences"}) { Icon(Icons.Rounded.Settings,"Batch settings") }
                     }
-                }
-            }
-            val currentSeasonEpisodes = plan.episodesBySeason[plan.visibleSeason].orEmpty()
-            val currentSeasonLabel = seasonLabel(plan.visibleSeason)
-            var episodeFilter by rememberSaveable { mutableStateOf("All") }
-            var newestFirst by rememberSaveable { mutableStateOf(false) }
-            var episodeQuery by rememberSaveable { mutableStateOf("") }
-            val filteredEpisodes = if (episodeFilter == "Unwatched") {
-                currentSeasonEpisodes.filterNot(isEpisodeWatched).let { if (newestFirst) it.asReversed() else it }
-            } else remember(currentSeasonEpisodes, episodeFilter, newestFirst,
-                plan.selectedEpisodeKeys.takeIf { episodeFilter == "Selected" },
-                currentDownloads.takeIf { episodeFilter == "Available" },
-                plan.visibleSeason) {
-                currentSeasonEpisodes.filter { episode ->
-                when(episodeFilter) {
-                    "Selected" -> episode.batchKey(plan.visibleSeason) in plan.selectedEpisodeKeys
-                    "Unwatched" -> !isEpisodeWatched(episode)
-                    "Available" -> !isUnavailable(episode,plan.visibleSeason)
-                    else -> true
-                }
-                }.let { if(newestFirst) it.asReversed() else it }
-            }
-
-            val shownEpisodes = remember(episodeQuery, filteredEpisodes) {
-                val q = episodeQuery.trim()
-                if (q.isEmpty()) filteredEpisodes else filteredEpisodes.filter {
-                    it.title.orEmpty().contains(q, true) || it.episode?.toString() == q
-                }
-            }
-            var expanded by rememberSaveable { mutableStateOf(false) }
-            val selectable = remember(currentSeasonEpisodes, currentDownloads, plan.visibleSeason) {
-                currentSeasonEpisodes.filterNot { isUnavailable(it, plan.visibleSeason) }
-            }
-            val selectedHere = selectable.count { it.batchKey(plan.visibleSeason) in plan.selectedEpisodeKeys }
-            val allSelected = selectable.isNotEmpty() && selectedHere == selectable.size
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("$selectedHere / ${selectable.size}", Modifier.weight(1f), fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                TextButton(enabled = selectable.isNotEmpty(), onClick = {
-                    if (allSelected) BatchDownloadCoordinator.deselectAllForSeason(plan.visibleSeason)
-                    else BatchDownloadCoordinator.selectAllForSeason(plan.visibleSeason)
-                }) { Text(if (allSelected) "Deselect all" else "Select all") }
-                TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "Done" else if (episodeQuery.isNotBlank() || episodeFilter != "All") "Filtered" else "Filters")
-                }
-            }
-            if (expanded) {
-                Column(Modifier.fillMaxWidth().heightIn(max = if (LocalBatchCompact.current) 110.dp else 220.dp).verticalScroll(rememberScrollState())
-                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).padding(12.dp)) {
-                NuvioInputField(value = episodeQuery, onValueChange = { episodeQuery = it },
-                    placeholder = "Episode title or number", modifier = Modifier.fillMaxWidth())
-                Text(currentSeasonLabel, style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SelectionTextButton(Res.string.downloads_select_unwatched) {
-                        BatchDownloadCoordinator.selectUnwatchedForSeason(
-                            season = plan.visibleSeason,
-                            isEpisodeWatched = isEpisodeWatched,
-                        )
-                    }
-                    listOf(3, 5, 10).forEach { packCount ->
-                        if (currentSeasonEpisodes.size > packCount) {
-                            TextButton(
-                                onClick = {
-                                    BatchDownloadCoordinator.selectNextUnwatchedForSeason(
-                                        season = plan.visibleSeason,
-                                        limit = packCount,
-                                        isEpisodeWatched = isEpisodeWatched,
-                                    )
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = "Next $packCount",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
-                                )
-                            }
-                        }
-                    }
-                }
-                Text("Show", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("All","Selected","Unwatched","Available").forEach { filter ->
-                    FilterChip(selected=episodeFilter==filter,onClick={episodeFilter=filter},label={Text(filter)})
-                }
-                TextButton(onClick={newestFirst=!newestFirst}) { Text(if(newestFirst) "Newest first" else "Episode order") }
-                }
-            }
-            }
-            if (shownEpisodes.isEmpty()) Text("No episodes match this filter.", style = MaterialTheme.typography.bodySmall)
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(
-                    items = shownEpisodes,
-                    key = { it.batchKey(plan.visibleSeason) },
-                ) { episode ->
-                    val episodeNumber = episode.episode ?: 0
-                    val key = episode.batchKey(plan.visibleSeason)
-                    val isChecked = key in plan.selectedEpisodeKeys
-                    val unavailable = isUnavailable(episode, plan.visibleSeason)
-                    val completed = isDownloaded(episode, plan.visibleSeason)
-                    val watched = isEpisodeWatched(episode)
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(value = isChecked && !unavailable, enabled = !unavailable, role = Role.Checkbox) {
-                                BatchDownloadCoordinator.toggleEpisodeSelection(plan.visibleSeason, episodeNumber)
-                            },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isChecked) tokens.colors.accent.copy(alpha = 0.10f) else tokens.colors.surfaceDialog,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            BatchPoster(episode.thumbnail ?: episode.seasonPoster ?: plan.meta.poster, episodeNumber, !episode.thumbnail.isNullOrBlank())
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                val episodeTitle = episode.title?.takeIf { it.isNotBlank() }
-                                    ?: stringResource(Res.string.downloads_episode_fallback_title, episodeNumber)
-                                Text(
-                                    text = localizedEpisodeLabel(plan.visibleSeason, episodeNumber, episodeTitle),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (unavailable) tokens.colors.textMuted else tokens.colors.textPrimary,
-                                    maxLines = titleLineLimit(),
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                BatchOverview(episode.overview)
-                                val tags = mutableListOf<String>()
-                                if (completed) tags.add(stringResource(Res.string.season_download_already_downloaded))
-                                else if (unavailable) tags.add(stringResource(Res.string.downloads_status_already_in_progress))
-                                if (watched) tags.add(stringResource(Res.string.episodes_cd_watched))
-                                if (tags.isNotEmpty()) {
-                                    Text(
-                                        text = tags.joinToString(" • "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (completed) tokens.colors.accent else tokens.colors.textSecondary),
-                                    )
+                    if (selecting) {
+                        val season = plan.visibleSeason
+                        val seasonRows = all.filter { it.season == season }
+                        val visible = seasonRows.filter {
+                            val video = it.video
+                            val done = existing[it.key] == DownloadStatus.Completed
+                            val selected = it.key in plan.selectedEpisodeKeys
+                            listOfNotNull(video.episode?.toString(),video.title,video.overview).any { s -> s.contains(search,true) } &&
+                                when(filter) {
+                                    "Selected" -> selected
+                                    "Unselected" -> !selected
+                                    "Downloaded" -> done
+                                    "Not downloaded" -> !done
+                                    else -> true
                                 }
+                        }
+                        fun select(keys:Set<String>) { vm.log("selection",keys.size); coordinator.selectKeys(keys) }
+                        var range by remember { mutableStateOf(false) }
+                        LazyColumn(Modifier.weight(1f).testTag("episode-selection")) {
+                            item {
+                                AsyncImage(plan.meta.background ?: plan.meta.poster,null,Modifier.fillMaxWidth().aspectRatio(16f/9f),contentScale=ContentScale.Crop)
+                                Text(plan.meta.name,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                                Note("Season $season · " + seasonRows.size + " episodes")
+                                Field("Search episodes",search,Modifier.fillMaxWidth()) { search=it }
+                                if (plan.availableSeasons.size > 1) Strip {
+                                    plan.availableSeasons.forEach { Chip("Season $it",it==season) { coordinator.showSeason(it) } }
+                                }
+                                Strip {
+                                    Chip("Select all") { select(plan.selectedEpisodeKeys + seasonRows.filter { it.key !in existing }.map { it.key }) }
+                                    Chip("Deselect all") { select(plan.selectedEpisodeKeys - seasonRows.map { it.key }.toSet()) }
+                                    Chip("Range") { range=true }
+                                }
+                                Strip { listOf("All","Selected","Unselected","Downloaded","Not downloaded").forEach { Chip(it,it==filter){filter=it} } }
                             }
-                            Checkbox(
-                                checked = isChecked && !unavailable,
-                                enabled = !unavailable,
-                                onCheckedChange = null,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        DialogButtons {
-            DialogButton(
-                text = if (plan.totalSelectedCount == 0) "Select episodes" else "Choose sources  ·  ${plan.totalSelectedCount}",
-                onClick = { BatchDownloadCoordinator.continueToSourceSelection() },
-                style = DialogButtonStyle.Primary,
-                enabled = plan.totalSelectedCount > 0,
-            )
-        }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun SourceSelectionDialog(
-    plan: BatchDownloadPlan,
-    seasonIndex: Int,
-    onDismissRequest: () -> Unit,
-    onConfirm: (allowPartial: Boolean) -> Unit,
-    onOverrideClicked: (PlannedEpisodeItem) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val totalSeasons = plan.seasonsToSource.size
-    val currentSeason = plan.seasonsToSource[seasonIndex]
-    val currentSeasonPlan = plan.seasonPlans[currentSeason]
-    val progress = plan.sourceProgress
-
-    val episodes = currentSeasonPlan?.episodes.orEmpty()
-    val allStreamsAcrossSeason = remember(episodes) {
-        episodes.flatMap { it.allAvailableStreams }
-    }
-    val nuvioStreamCount = remember(allStreamsAcrossSeason) {
-        allStreamsAcrossSeason.count { !it.isCloudStreamBatchSource() }
-    }
-    val cloudStreamCount = remember(allStreamsAcrossSeason) {
-        allStreamsAcrossSeason.count { it.isCloudStreamBatchSource() }
-    }
-
-    var rowFilter by rememberSaveable(currentSeason) { mutableStateOf("All") }
-    var showSourceTools by rememberSaveable(plan.meta.id) { mutableStateOf(plan.seasonPlans.isEmpty()) }
-    var details by remember { mutableStateOf<StreamItem?>(null) }
-    val visibleEpisodes = remember(rowFilter, episodes) {
-        when (rowFilter) {
-            "Ready" -> episodes.filter { it.status == EpisodePlanStatus.Ready }
-            "Needs source" -> episodes.filter { it.status == EpisodePlanStatus.NoSourceFound }
-            "Pending" -> episodes.filter { it.status == EpisodePlanStatus.Loading }
-            else -> episodes
-        }
-    }
-    val configured = plan.seasonPlans.isNotEmpty()
-    val dismissStep = {
-        if (showSourceTools && configured) showSourceTools = false
-        else if (!plan.isSingleTitle) BatchDownloadCoordinator.goToEpisodeSelection()
-        else onDismissRequest()
-    }
-    BatchDownloadWorkspace(title = plan.meta.name,
-        step = if (showSourceTools) "02   /   02     SOURCE PREFERENCES" else "02   /   02     MATCHED SOURCES",
-        onDismissRequest = onDismissRequest, posterUrl = plan.meta.poster, summary = "", sourceStep = true) {
-        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (showSourceTools) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (!plan.isSingleTitle || configured) TextButton(onClick = dismissStep) {
-                        Text(if (configured) "Done" else "Episodes")
-                    }
-                    Text("Batch source filters", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = {
-                        BatchDownloadCoordinator.setSearchQuery("")
-                        BatchDownloadCoordinator.setSourceFilter(BatchSourceFilter.All)
-                        BatchDownloadCoordinator.setDownloadFilters(BatchDownloadFilters())
-                    }) { Text("Reset") }
-                }
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NuvioInputField(value = plan.searchQuery, onValueChange = BatchDownloadCoordinator::setSearchQuery,
-                        placeholder = "Search providers and releases", modifier = Modifier.fillMaxWidth())
-                    BatchSourceFilterBar(selected = plan.sourceFilter, nuvioCount = nuvioStreamCount,
-                        cloudStreamCount = cloudStreamCount, onSelect = BatchDownloadCoordinator::setSourceFilter)
-                    Text("Match ${progress.total} selected", style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold)
-                    Text("These choices also apply if a link expires.", style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.colors.textSecondary)
-                    BatchDownloadFilterControls(plan.downloadFilters, allStreamsAcrossSeason, BatchDownloadCoordinator::setDownloadFilters)
-                }
-            } else {
-                if (!LocalBatchCompact.current) {
-                    BatchWorkspaceCounts(progress.ready, progress.scanning, progress.waiting, progress.missing)
-                    LinearProgressIndicator(
-                        progress = { if (progress.total == 0) 0f else (progress.total - progress.pending).toFloat() / progress.total },
-                        modifier = Modifier.fillMaxWidth(), color = tokens.colors.accent)
-                }
-                if (totalSeasons > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(plan.seasonsToSource, key = { it }) { season ->
-                        val count = plan.seasonPlans[season]?.readyToDownloadCount ?: 0
-                        FilterChip(selected = season == currentSeason,
-                            onClick = { BatchDownloadCoordinator.goToSeasonIndex(plan.seasonsToSource.indexOf(season)) },
-                            label = { Text("${seasonLabel(season)} · $count ready") })
-                    }
-                }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = { showSourceTools = true }) { Text("Source filters") }
-                    listOf("All", "Needs source", "Ready", "Pending").forEach { filter ->
-                        FilterChip(selected = rowFilter == filter, onClick = { rowFilter = filter }, label = { Text(filter) })
-                    }
-                    if (progress.pending > 0) TextButton(onClick = BatchDownloadCoordinator::stopActiveScan) { Text("Stop") }
-                    else TextButton(onClick = { BatchDownloadCoordinator.rescanSeason(currentSeason) }) { Text("Rescan") }
-                    if (!plan.isSingleTitle) TextButton(onClick = BatchDownloadCoordinator::goToEpisodeSelection) { Text("Episodes") }
-                }
-            if (visibleEpisodes.isEmpty()) Text("No episodes in this view. Try another filter.", style = MaterialTheme.typography.bodySmall)
-            LazyColumn(
-                modifier = Modifier
-                    .testTag("batch-episode-list").fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(
-                    items = visibleEpisodes,
-                    key = { it.episode.batchKey(currentSeason) },
-                ) { item ->
-                    EpisodeSourcePlanRow(
-                        item = item,
-                        season = currentSeason,
-                        defaultTitle = plan.meta.name,
-                        seriesPoster = plan.meta.poster,
-                        activeFilter = plan.sourceFilter,
-                        activeQuery = plan.searchQuery,
-                        onChangeSource = { onOverrideClicked(item) },
-                        onDetails = { details = item.streamCandidate },
-                        onRescan = { BatchDownloadCoordinator.rescanEpisode(currentSeason, item.episode) },
-                    )
-                }
-            }
-            }
-        }
-
-        DialogButtons {
-            if (showSourceTools) DialogButton(text = if (configured) "Show matches" else "Find sources  ·  ${progress.total}", onClick = { BatchDownloadCoordinator.startSourceSearch(); showSourceTools = false },
-                style = DialogButtonStyle.Primary)
-            else
-            DialogButton(text = when {
-                progress.pending > 0 -> "Checking sources…"
-                progress.missing > 0 -> "Queue ${progress.ready} ready only"
-                else -> "Queue ${progress.ready} downloads"
-            }, onClick = { onConfirm(progress.missing > 0) }, style = DialogButtonStyle.Primary,
-                enabled = progress.canQueue, loading = progress.pending > 0)
-        }
-    }
-    details?.let { source ->
-        AlertDialog(onDismissRequest = { details = null },
-            title = { Text(source.addonName) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                listOfNotNull(source.streamLabel, source.sourceName, source.title, source.description)
-                    .filter { it.isNotBlank() }.distinct().forEach { Text(it, Modifier.padding(vertical = 4.dp)) }
-            } }, confirmButton = { TextButton(onClick = { details = null }) { Text("Done") } })
-    }
-
-}
-
-@Composable
-private fun BatchSearchAndQualityBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    placeholder: String,
-) {
-    val tokens = MaterialTheme.nuvio
-    val activeWords = remember(query) {
-        query.trim().lowercase().split(' ').filter { it.isNotEmpty() }.toSet()
-    }
-    val quickTags = remember {
-        listOf(
-            "4K" to "4k",
-            "1080p" to "1080p",
-            "720p" to "720p",
-            "HDR" to "hdr",
-            "HEVC" to "hevc",
-        )
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        NuvioInputField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = placeholder,
-            trailingContent = if (query.isNotEmpty()) {
-                {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Clear search",
-                            tint = tokens.colors.textMuted,
-                        )
-                    }
-                }
-            } else null,
-        )
-        if (!LocalBatchCompact.current) LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            items(quickTags) { (label, token) ->
-                val selected = token in activeWords
-                Surface(
-                    shape = RoundedCornerShape(NuvioTokens.Radius.full),
-                    color = if (selected) tokens.colors.accent.copy(alpha = 0.22f) else tokens.colors.surfaceCard,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (selected) tokens.colors.accent else tokens.colors.borderSubtle,
-                    ),
-                    modifier = Modifier.clickable {
-                        val words = query.trim().split(' ').filter { it.isNotEmpty() }
-                        val next = if (words.any { it.equals(token, ignoreCase = true) }) {
-                            words.filterNot { it.equals(token, ignoreCase = true) }.joinToString(" ")
-                        } else {
-                            (words + token).joinToString(" ")
-                        }
-                        onQueryChange(next)
-                    },
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (selected) tokens.colors.accent else tokens.colors.textSecondary),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BatchSourceFilterBar(
-    selected: BatchSourceFilter,
-    nuvioCount: Int,
-    cloudStreamCount: Int,
-    onSelect: (BatchSourceFilter) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val totalCount = nuvioCount + cloudStreamCount
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf(
-            BatchSourceFilter.All to (if (totalCount > 0) "All ($totalCount)" else "All Sources"),
-            BatchSourceFilter.Nuvio to (if (totalCount > 0) "Nuvio ($nuvioCount)" else "Nuvio"),
-            BatchSourceFilter.CloudStream to (if (totalCount > 0) "CloudStream ($cloudStreamCount)" else "CloudStream"),
-        ).forEach { (filter, label) ->
-            item {
-                val isSelected = selected == filter
-                Surface(
-                    shape = RoundedCornerShape(NuvioTokens.Radius.sm),
-                    color = if (isSelected) tokens.colors.accent.copy(alpha = 0.2f) else tokens.colors.surfaceCard,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isSelected) tokens.colors.accent else tokens.colors.borderSubtle,
-                    ),
-                    modifier = Modifier.clickable { onSelect(filter) },
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (isSelected) tokens.colors.accent else tokens.colors.textSecondary),
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SourceOriginBadge(isCloudStream: Boolean) {
-    val tokens = MaterialTheme.nuvio
-    val bgColor = if (isCloudStream) {
-        tokens.colors.accent.copy(alpha = 0.2f)
-    } else {
-        tokens.colors.surfaceElevated
-    }
-    val fgColor = if (isCloudStream) {
-        tokens.colors.accent
-    } else {
-        tokens.colors.textSecondary
-    }
-    Box(
-        modifier = Modifier
-            .background(bgColor, RoundedCornerShape(6.dp))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = if (isCloudStream) "CLOUDSTREAM" else "NUVIO",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
-            ),
-            color = fgColor,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun EpisodeActions(item: PlannedEpisodeItem, retry: () -> Unit, change: () -> Unit) {
-    Column {
-        if (item.status == EpisodePlanStatus.Ready || item.allAvailableStreams.isNotEmpty() || item.streamCandidate != null) {
-            IconButton(onClick = change) { Icon(Icons.Rounded.Edit, "Change source") }
-        }
-        if (item.status !in setOf(EpisodePlanStatus.AlreadyDownloaded, EpisodePlanStatus.AlreadyInProgress)) {
-            IconButton(onClick = retry, modifier = Modifier.testTag("rescan-episode-${item.episode.episode}")) {
-                Icon(Icons.Rounded.Refresh, "Rescan episode")
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun EpisodeSourcePlanRow(
-    onDetails: () -> Unit,
-    seriesPoster: String?,
-    item: PlannedEpisodeItem,
-    season: Int,
-    defaultTitle: String,
-    activeFilter: BatchSourceFilter,
-    activeQuery: String,
-    onChangeSource: () -> Unit,
-    onRescan: () -> Unit,
-) {
-    val rowModifier = if (item.streamCandidate == null) Modifier.fillMaxWidth() else
-        Modifier.fillMaxWidth().combinedClickable(onClick = onChangeSource, onLongClick = onDetails,
-            onLongClickLabel = "Source details")
-    val tokens = MaterialTheme.nuvio
-    val episodeTitle = item.episode.title?.takeIf { it.isNotBlank() } ?: defaultTitle
-    val displayText = item.episode.episode?.let { episodeNumber ->
-        localizedEpisodeLabel(season, episodeNumber, episodeTitle)
-    } ?: episodeTitle
-
-    if (LocalBatchCompact.current) {
-        Surface(modifier = rowModifier, shape = RoundedCornerShape(NuvioTokens.Radius.md),
-            color = tokens.colors.surfaceCard, border = BorderStroke(1.dp, tokens.colors.borderSubtle)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                BatchPoster(item.episode.thumbnail ?: item.episode.seasonPoster ?: seriesPoster, item.episode.episode, !item.episode.thumbnail.isNullOrBlank())
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(displayText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BatchOverview(item.episode.overview)
-                    val sourceText = when (item.status) {
-                        EpisodePlanStatus.Ready -> item.streamCandidate?.streamLabel ?: "Choose a source"
-                        EpisodePlanStatus.Loading -> if (item.isWaitingForScan) "Waiting for a scan slot…" else "Finding sources…"
-                        EpisodePlanStatus.AlreadyDownloaded -> "Already downloaded"
-                        EpisodePlanStatus.AlreadyInProgress -> "Already queued"
-                        EpisodePlanStatus.NoSourceFound -> "No matching source"
-                    }
-                    Text(sourceText, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                EpisodeActions(item, onRescan, onChangeSource)
-            }
-        }
-        return
-    }
-
-    Surface(
-        modifier = rowModifier,
-        shape = RoundedCornerShape(8.dp),
-        color = tokens.colors.surfaceCard,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                BatchPoster(item.episode.thumbnail ?: item.episode.seasonPoster ?: seriesPoster, item.episode.episode, !item.episode.thumbnail.isNullOrBlank())
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(displayText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                        maxLines = titleLineLimit(), overflow = TextOverflow.Ellipsis)
-                    BatchOverview(item.episode.overview)
-                }
-                EpisodeActions(item, onRescan, onChangeSource)
-            }
-
-            when {
-                item.status == EpisodePlanStatus.Loading -> {
-                    if (item.isWaitingForScan) Text("Waiting for a scan slot…", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
-                    else FindingSourceIndicator(compact = true)
-                }
-                item.status == EpisodePlanStatus.AlreadyDownloaded -> {
-                    Text(
-                        text = stringResource(Res.string.season_download_already_downloaded),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
-                    )
-                }
-                item.status == EpisodePlanStatus.AlreadyInProgress -> {
-                    Text(
-                        text = stringResource(Res.string.downloads_status_queued),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.colors.textSecondary,
-                    )
-                }
-                item.status == EpisodePlanStatus.Ready && item.streamCandidate != null -> {
-                    val selected = item.streamCandidate
-                    val isCs3 = selected.isCloudStreamBatchSource()
-                    val badge = item.resolutionLabel
-                    val provider = selected.addonName.takeIf { it.isNotBlank() }
-                    val size = item.sizeBytes?.takeIf { it > 0 }?.let(::formatBytes)
-                    val streamHeadline = selected.streamLabel
-                        .ifBlank { selected.name ?: selected.title.orEmpty() }
-
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        SourceOriginBadge(isCloudStream = isCs3)
-                        val metaSummary = streamSourceSummary(badge, provider, size)
-                        if (metaSummary.isNotBlank()) {
-                            Text(
-                                text = metaSummary,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = com.nuvio.app.core.ui.neutralAndroidTextColor(tokens.colors.accent),
-                            )
-                        }
-                        if (item.allAvailableStreams.size > 1) {
-                            Text(
-                                text = if (item.isScanningMore) {
-                                    "· ${item.allAvailableStreams.size} sources (scanning…)"
-                                } else {
-                                    "· ${item.allAvailableStreams.size} sources"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = tokens.colors.textMuted,
-                            )
-                        }
-                    }
-
-                    if (streamHeadline.isNotBlank()) {
-                        Text(
-                            text = streamHeadline,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = tokens.colors.textSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                else -> {
-                    val hint = when {
-                        activeQuery.isNotBlank() && item.allAvailableStreams.isNotEmpty() ->
-                            "No source matches \"$activeQuery\" (${item.allAvailableStreams.size} total available)"
-                        activeFilter == BatchSourceFilter.CloudStream && item.allAvailableStreams.any { !it.isCloudStreamBatchSource() } ->
-                            "No CloudStream source found (Nuvio sources available)"
-                        activeFilter == BatchSourceFilter.Nuvio && item.allAvailableStreams.any { it.isCloudStreamBatchSource() } ->
-                            "No Nuvio source found (CloudStream sources available)"
-                        else -> stringResource(Res.string.season_download_no_source_found)
-                    }
-                    Text(
-                        text = hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.colors.danger,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun StreamOverrideDialog(
-    target: PlannedEpisodeItem,
-    initialFilter: BatchSourceFilter,
-    initialQuery: String = "",
-    downloadFilters: BatchDownloadFilters = BatchDownloadFilters(),
-    showSyncSeasonAction: Boolean = false,
-    onSelectAndApplySeason: ((StreamItem) -> Unit)? = null,
-    onSelect: (StreamItem) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    var selectedStream by remember(target.episode) { mutableStateOf(target.streamCandidate) }
-    var filter by remember(initialFilter) { mutableStateOf(initialFilter) }
-    var searchQuery by remember(initialQuery) { mutableStateOf(initialQuery) }
-    var audioVariantFilter by remember { mutableStateOf("Both") }
-    val episodeNumber = target.episode.episode
-    val dialogTitle = if (episodeNumber != null) {
-        stringResource(Res.string.downloads_select_source_dialog_title, episodeNumber)
-    } else {
-        stringResource(Res.string.downloads_select_source_dialog_title_single)
-    }
-
-    val allStreams = remember(target.allAvailableStreams) {
-        target.allAvailableStreams.filter { stream ->
-            isDownloadableDirectUrl(stream.playableDirectUrl) || stream.isResolverDependent()
-        }.ifEmpty { target.allAvailableStreams }
-    }
-    val nuvioCount = remember(allStreams) { allStreams.count { !it.isCloudStreamBatchSource() } }
-    val cloudStreamCount = remember(allStreams) { allStreams.count { it.isCloudStreamBatchSource() } }
-    val filteredStreams = remember(allStreams, filter, searchQuery, audioVariantFilter, downloadFilters, initialFilter, initialQuery) {
-        val advancedFilter = batchDownloadFilterPredicate(downloadFilters)
-        allStreams.filter { stream ->
-            stream.matchesBatchSourceFilter(initialFilter) && stream.matchesBatchSearchQuery(initialQuery) &&
-                stream.matchesBatchSourceFilter(filter) && stream.matchesBatchSearchQuery(searchQuery) && advancedFilter(stream)
-        }.filter { stream ->
-            when (audioVariantFilter) {
-                "SUB" -> when (StreamBadgePresentation.audioVariantOf(stream)) {
-                    "SUB", "DUAL" -> true
-                    "DUB" -> false
-                    else -> true
-                }
-                "DUB" -> when (StreamBadgePresentation.audioVariantOf(stream)) {
-                    "DUB", "DUAL" -> true
-                    "SUB" -> false
-                    else -> true
-                }
-                else -> true
-            }
-        }
-    }
-
-    BatchDownloadWorkspace(title = dialogTitle, step = "Choose a source", onDismissRequest = onDismiss) {
-        var tools by remember { mutableStateOf(false) }
-        TextButton(onClick = { tools = !tools }) {
-            Text(if (tools) "Done" else "Search and filter · ${filteredStreams.size} sources")
-        }
-        if (tools) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
-                BatchSourceFilterBar(
-                    selected = filter,
-                    nuvioCount = nuvioCount,
-                    cloudStreamCount = cloudStreamCount,
-                    onSelect = { filter = it },
-                )
-
-                BatchSearchAndQualityBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = "Search ${allStreams.size} streams (quality, scraper, language)...",
-                )
-
-                if (!LocalBatchCompact.current) Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    listOf("Both", "SUB", "DUB").forEach { mode ->
-                        FilterChip(
-                            selected = audioVariantFilter == mode,
-                            onClick = { audioVariantFilter = mode },
-                            label = {
-                                Text(
-                                    text = mode,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        if (filteredStreams.isEmpty()) {
-            Text(
-                text = if (searchQuery.isNotBlank()) {
-                    "No streams match \"$searchQuery\""
-                } else {
-                    stringResource(Res.string.season_download_no_source_found)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.colors.textSecondary,
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(filteredStreams) { stream ->
-                    val facts = remember(stream) {
-                        DebridStreamMetadata.facts(stream, DebridStreamPreferences())
-                    }
-                    val isCurrentSelection = stream == selectedStream
-                    val isCs3 = stream.isCloudStreamBatchSource()
-
-                    val variantLabel = StreamBadgePresentation.audioVariantOf(stream)
-                    val badge = listOfNotNull(facts.qualityBadge(), variantLabel)
-                        .joinToString(" • ")
-                        .takeIf { it.isNotEmpty() }
-                    val size = StreamSourcePrefillSelector.sizeBytes(stream)?.let(::formatBytes)
-                    val addon = stream.addonName
-
-                    val titleText = stream.streamLabel.ifBlank {
-                        stream.name ?: stringResource(Res.string.downloads_stream_fallback_title)
-                    }
-                    val subtitleText = streamSourceSummary(badge, addon, size)
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedStream = stream },
-                        shape = RoundedCornerShape(NuvioTokens.Radius.md),
-                        color = if (isCurrentSelection) {
-                            tokens.colors.accent.copy(alpha = 0.16f)
-                        } else {
-                            tokens.colors.surfaceCard
-                        },
-                        border = if (isCurrentSelection) {
-                            BorderStroke(1.5.dp, tokens.colors.accent)
-                        } else {
-                            BorderStroke(1.dp, tokens.colors.borderSubtle)
-                        },
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    SourceOriginBadge(isCloudStream = isCs3)
-                                    if (subtitleText.isNotBlank()) {
-                                        Text(
-                                            text = subtitleText,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = if (isCurrentSelection) {
-                                                tokens.colors.accent
-                                            } else {
-                                                tokens.colors.textSecondary
-                                            },
-                                        )
+                            items(visible,key={it.key}) { row ->
+                                val selected = row.key in plan.selectedEpisodeKeys
+                                val video = row.video
+                                Row(Modifier.fillMaxWidth().background(if(selected) pine else Color.Transparent,curve)
+                                    .clickable(enabled=selected || row.key !in existing) {
+                                        select(if(selected) plan.selectedEpisodeKeys-row.key else plan.selectedEpisodeKeys+row.key)
+                                    }.padding(vertical=9.dp,horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    AsyncImage(video.thumbnail ?: plan.meta.background,null,Modifier.width(92.dp).aspectRatio(16f/9f),contentScale=ContentScale.Crop)
+                                    Column(Modifier.weight(1f).padding(horizontal=9.dp)) {
+                                        Text(row.label+"  "+video.title,maxLines=2,fontWeight=FontWeight.SemiBold,fontSize=14.sp)
+                                        video.overview?.let { Note(it) }
+                                        Note(listOfNotNull(video.runtime?.let { "$it min" },existing[row.key]?.name ?: "Not downloaded",
+                                            "Watched".takeIf { isEpisodeWatched(video) }).joinToString(" · "),color=mint)
                                     }
-                                }
-                                Text(
-                                    text = titleText,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = tokens.colors.textPrimary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                val extraDesc = stream.description?.trim()?.takeIf {
-                                    it.isNotBlank() && !titleText.contains(it, ignoreCase = true)
-                                }
-                                if (extraDesc != null) {
-                                    Text(
-                                        text = extraDesc,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = tokens.colors.textMuted,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    Checkbox(selected,null,enabled=row.key !in existing)
                                 }
                             }
-                            if (isCurrentSelection) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = tokens.colors.accent,
-                                )
-                            }
+                        }
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text(rows.size.toString()+" / "+all.size+" selected",Modifier.weight(1f))
+                            Button({coordinator.continueToSourceSelection()},enabled=rows.isNotEmpty()) { Text("Continue") }
+                        }
+                        if(range) {
+                            var from by remember { mutableStateOf("") }
+                            var to by remember { mutableStateOf("") }
+                            val lo=from.toIntOrNull()
+                            val hi=to.toIntOrNull()
+                            AlertDialog({range=false},title={Text("Select range")},text={
+                                Column { Field("From",from){from=it}; Field("Through",to){to=it} }
+                            },confirmButton={ TextButton({
+                                select(plan.selectedEpisodeKeys + seasonRows.filter { it.key !in existing && (it.video.episode ?: -1) in lo!!..hi!! }.map { it.key })
+                                range=false
+                            },enabled=lo!=null && hi!=null && lo<=hi){ Text("Select") } })
+                        }
+                    } else if(rows.isNotEmpty()) Workspace(plan,rows,existing,vm,onConfirm)
+                    else Text("No episodes selected")
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun ColumnScope.Workspace(plan:BatchDownloadPlan,rows:List<RailEpisode>,existing:Map<String,DownloadStatus>,
+                                               vm:BatchSession,confirm:(Boolean)->Unit) {
+    val current = rows.firstOrNull { it.key==vm.active } ?: rows.first()
+    val eligible = rows.filter { it.key !in existing }
+    val ready = eligible.mapNotNull { vm.picks[it.key] }
+    val known = ready.mapNotNull { it.size }.filterNot { it.approximate }.sumOf { it.bytes }
+    val estimated = ready.mapNotNull { it.size }.filter { it.approximate }.sumOf { it.bytes }
+    val unknown = ready.count { it.size==null }
+    val total = if(known+estimated==0L) "Size unknown" else SourceSize(known+estimated,estimated>0).display() +
+        if(unknown>0) " + $unknown unknown" else ""
+    val blocked = vm.prefs.maxMb?.let { max -> ready.any { (it.size?.bytes ?: 0) > max*1_000_000 } } == true
+    var partial by remember { mutableStateOf(false) }
+    fun submit() {
+        val plans=rows.groupBy { it.season }.mapValues { (season,entries) ->
+            PlannedSeasonEpisodes(season,entries.map {
+                val pick=vm.picks[it.key]
+                val status=when {
+                    it.key in existing -> EpisodePlanStatus.AlreadyDownloaded
+                    pick==null -> EpisodePlanStatus.NoSourceFound
+                    else -> EpisodePlanStatus.Ready
+                }
+                PlannedEpisodeItem(it.video,status,pick?.stream,userOverridden=pick?.manual==true)
+            })
+        }
+        coordinator.applyMappings(plans,BatchDownloadFilters(maximumSizeMb=vm.prefs.maxMb,enforceSizeDuringTransfer=true,
+            subtitleLanguages=vm.subtitles.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet(),
+            saveSubtitles=vm.saveSubs,saveSkipMarkers=vm.saveSkip))
+        vm.log("review-confirmed",ready.size)
+        confirm(ready.size<rows.size)
+    }
+    Row(verticalAlignment=Alignment.CenterVertically) {
+        AsyncImage(plan.meta.poster,null,Modifier.size(42.dp,58.dp),contentScale=ContentScale.Crop)
+        Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
+            Text(plan.meta.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Note("Season "+rows.map { it.season }.distinct().joinToString()+" · "+rows.size+" episodes",lines=1)
+            LinearProgressIndicator(progress={ ready.size.toFloat()/rows.size },modifier=Modifier.fillMaxWidth().padding(top=6.dp))
+        }
+        Note(ready.size.toString()+"/"+rows.size,color=mint)
+    }
+    Strip { listOf("Sources","Preferences","Review").forEach { Chip(it,vm.page==it){ vm.page=it } } }
+    fun match() { if(vm.matching) vm.stop() else vm.match(plan,eligible) }
+    when(vm.page) {
+        "Sources" -> Picker(plan,rows,current,existing,vm)
+        "Preferences" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Button(::match,Modifier.fillMaxWidth()) { Text(if(vm.matching) "Stop matching" else "Match remaining episodes") }
+            Note("Only unmapped episodes change. Enable fallback to allow alternatives.")
+            Rules(vm.prefs,vm.results.values.flatMap { it.streams }.distinct(),true) { vm.prefs=it }
+            Chip("Save subtitles",vm.saveSubs){vm.saveSubs=!vm.saveSubs}
+            if(vm.saveSubs) Field("Subtitle codes (hi,en)",vm.subtitles){vm.subtitles=it}
+            Chip("Save skip markers",vm.saveSkip){vm.saveSkip=!vm.saveSkip}
+        }
+        else -> {
+            val limits by DownloadsSettingsRepository.concurrencyLimits.collectAsState()
+            val storage by produceState<Long?>(null) { value=withContext(Dispatchers.Default){batchStorageBytes()} }
+            val missing=eligible.filter { it.key in vm.rejected && it.key !in vm.picks }
+            LazyColumn(Modifier.weight(1f).testTag("review")) {
+                item {
+                    Text("Review "+rows.size+" episodes",fontWeight=FontWeight.Bold)
+                    Note(ready.size.toString()+" mapped · "+(rows.size-ready.size)+" unmapped · "+missing.size+" unavailable")
+                    Note("Known "+formatBytes(known)+" · Estimated "+formatBytes(estimated)+" · $unknown unknown")
+                    Note("Internal space "+(storage?.let(::formatBytes) ?: "unknown")+" · Parallel "+limits[DownloadConcurrencyLimit.TotalDownloads])
+                    Note("Subtitles "+(if(vm.saveSubs) vm.subtitles.ifBlank { "player default" } else "off")+" · Skip markers "+if(vm.saveSkip) "check on download" else "off")
+                    Strip {
+                        Chip(if(vm.matching) "Stop matching" else "Resolve remaining") { match() }
+                        if(missing.isNotEmpty() && missing.size<rows.size) Chip("Remove unavailable") {
+                            coordinator.selectKeys(plan.selectedEpisodeKeys-missing.map { it.key }.toSet())
+                        }
+                    }
+                }
+                items(rows,key={it.key}) { ep ->
+                    val pick=vm.picks[ep.key]
+                    Column(Modifier.fillMaxWidth().clickable { vm.active=ep.key; vm.page="Sources" }.padding(vertical=10.dp)) {
+                        Text(ep.label+"  "+ep.video.title,fontWeight=FontWeight.SemiBold)
+                        Note(existing[ep.key]?.name ?: pick?.stream?.summary() ?: vm.rejected[ep.key] ?: "No source selected")
+                        if(pick!=null) Note(pick.size.display()+if(pick.manual) " · Manual" else " · Matched",color=mint)
+                    }
+                }
+            }
+        }
+    }
+    if(blocked) Note("Over size limit. Change source or limit.",color=MaterialTheme.colorScheme.error)
+    Row(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(ready.size.toString()+"/"+rows.size+" ready",fontWeight=FontWeight.Bold)
+            Note(total,color=mint,lines=3)
+        }
+        TextButton({vm.page=if(vm.page=="Review") "Sources" else "Review"}) { Text(if(vm.page=="Review") "Sources" else "Review") }
+        Button({
+            if(vm.page!="Review") vm.page="Review" else if(ready.size<rows.size) partial=true else submit()
+        },enabled=ready.isNotEmpty() && !vm.matching && !blocked){ Text("Start") }
+    }
+    if(partial) AlertDialog({partial=false},title={Text("Download mapped episodes only?")},
+        text={Text((rows.size-ready.size).toString()+" episodes will be skipped.")},
+        confirmButton={TextButton({partial=false;submit()}){Text("Start "+ready.size)}},
+        dismissButton={TextButton({partial=false}){Text("Cancel")}})
+}
+
+@Composable private fun Rules(value:Criteria, options:List<StreamItem>, preferences:Boolean, change:(Criteria)->Unit) {
+    val values by produceState<Map<String,List<String>>>(emptyMap(),options) {
+        this.value=withContext(Dispatchers.Default) {
+            options.flatMap { it.attributes().entries }.groupBy({it.key},{it.value}).mapValues { it.value.flatten().distinct() }
+        }
+    }
+    Text(if(preferences) "Matching priority" else "Sort by",fontWeight=FontWeight.Bold)
+    Strip { listOf("Default","Highest quality","Lowest quality","Smallest size","Largest size","Balanced").forEach {
+        Chip(it,value.order==it){change(value.copy(order=it))}
+    } }
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Field("Min MB",value.minMb?.toString().orEmpty(),Modifier.weight(1f)) { v ->
+            if(v.isEmpty() || (v.toLongOrNull() ?: -1L) in 1L..999999L) change(value.copy(minMb=v.toLongOrNull()))
+        }
+        Field("Max MB",value.maxMb?.toString().orEmpty(),Modifier.weight(1f)) { v ->
+            if(v.isEmpty() || (v.toLongOrNull() ?: -1L) in 1L..999999L) change(value.copy(maxMb=v.toLongOrNull()))
+        }
+    }
+    if(preferences) Note("Maximum applies to each download, including manual picks.")
+    (values.keys+value.fields.keys).forEach { key ->
+        val choices = (values[key].orEmpty()+listOfNotNull(value.fields[key])).distinct()
+        if (choices.isNotEmpty()) {
+            Text(key,Modifier.padding(top=8.dp),fontWeight=FontWeight.SemiBold)
+            Strip {
+                Chip("Any",key !in value.fields) { change(value.set(key,null)) }
+                choices.forEach { option ->
+                    val label=if(key=="Extension") options.find { it.addonId==option }?.addonName ?: "Selected" else option
+                    Chip(label,value.fields[key]==option){change(value.set(key,option))}
+                }
+            }
+            if(preferences && key in value.fields) Chip("Allow fallback",key in value.flexible) {
+                change(value.copy(flexible=if(key in value.flexible) value.flexible-key else value.flexible+key))
+            }
+        }
+    }
+    TextButton({change(Criteria())}) { Text("Reset") }
+}
+
+@Composable private fun ColumnScope.Picker(plan:BatchDownloadPlan,rows:List<RailEpisode>,current:RailEpisode,
+                                          existing:Map<String,DownloadStatus>,vm:BatchSession) {
+    val key=current.key
+    val state=vm.results[key]
+    val pick=vm.picks[key]
+    val scope=rememberCoroutineScope()
+    var railFilter by remember { mutableStateOf("All") }
+    var menu by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf(false) }
+    var details by remember(key) { mutableStateOf<StreamItem?>(null) }
+    val visible=rows.filter { ep ->
+        ep.key==key || when(railFilter) {
+            "Mapped" -> ep.key in vm.picks
+            "Unmapped" -> ep.key !in vm.picks
+            "Searching" -> vm.results[ep.key]?.loading==true
+            "Unavailable" -> ep.key in vm.rejected
+            else -> true
+        }
+    }
+    val scroll=rememberLazyListState()
+    LaunchedEffect(key,visible.indexOf(current)) { scroll.scrollToItem(visible.indexOf(current)) }
+    LaunchedEffect(key,key in existing) {
+        vm.active=key
+        vm.log("navigation")
+        if(key !in existing) { delay(220); vm.discover(plan,current) }
+    }
+    Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.width(56.dp)) {
+            Box {
+                TextButton({menu=true},contentPadding=PaddingValues(0.dp)) { Text("Filter",fontSize=13.sp) }
+                DropdownMenu(menu,{menu=false}) {
+                    listOf("All","Mapped","Unmapped","Searching","Unavailable").forEach {
+                        DropdownMenuItem({Text(it)}, {railFilter=it;menu=false})
+                    }
+                }
+            }
+            LazyColumn(Modifier.testTag("episode-rail"),state=scroll,verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                items(visible,key={it.key}) { ep ->
+                    val mapped=ep.key in vm.picks
+                    val active=key==ep.key
+                    Column(Modifier.fillMaxWidth().background(if(active) mint else if(mapped) pine else tile,curve)
+                        .clickable { vm.active=ep.key }.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        val ink=if(active) Color.Black else if(mapped) mint else dim
+                        if(plan.seasonsToSource.size>1) Note("S"+ep.season,color=ink)
+                        Text((ep.video.episode ?: 1).toString().padStart(2,'0'),color=ink,fontWeight=FontWeight.Bold)
+                        when {
+                            ep.key in existing -> Icon(Icons.Rounded.DoneAll,existing[ep.key]?.name,Modifier.size(18.dp),ink)
+                            mapped -> Icon(Icons.Rounded.Check,"Mapped",Modifier.size(18.dp),ink)
+                            vm.results[ep.key]?.loading==true -> CircularProgressIndicator(Modifier.size(17.dp),color=ink,strokeWidth=2.dp)
+                            ep.key in vm.rejected -> Icon(Icons.Rounded.Warning,"Unavailable",Modifier.size(18.dp),ink)
+                            else -> Text("○",color=ink)
                         }
                     }
                 }
             }
         }
-
-        val candidate = selectedStream
-        var applyAll by remember(target.episode, candidate) { mutableStateOf(false) }
-        val canApplyAll = showSyncSeasonAction && onSelectAndApplySeason != null
-        if (canApplyAll && candidate != null) {
-            Row(Modifier.fillMaxWidth().clickable { applyAll = !applyAll },
-                verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = applyAll, onCheckedChange = { applyAll = it })
-                Column(Modifier.weight(1f)) {
-                    Text("Use same source for all episodes", style = MaterialTheme.typography.bodyMedium)
-                    if (applyAll) Text("Matches selected episodes across seasons. Missing matches stay unselected.",
-                        style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+        Column(Modifier.weight(1f)) {
+            val index=rows.indexOf(current)
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(current.label+"  "+current.video.title,Modifier.weight(1f),fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                IconButton({vm.active=rows[index-1].key},enabled=index>0) {Icon(Icons.Rounded.ChevronLeft,"Previous")}
+                IconButton({vm.active=rows[index+1].key},enabled=index<rows.lastIndex) {Icon(Icons.Rounded.ChevronRight,"Next")}
+            }
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Note(existing[key]?.name ?: pick?.stream?.summary() ?: vm.rejected[key] ?: "Awaiting selection",Modifier.weight(1f),if(pick!=null) mint else dim)
+                if(pick!=null) IconButton({vm.choose(key,null)}) {Icon(Icons.Rounded.Close,"Remove mapping")}
+            }
+            if(key !in existing) {
+                val sources=state?.streams.orEmpty()
+                val search=vm.query
+                val rule=vm.filters
+                val filtered by produceState<List<StreamItem>>(emptyList(),key,sources,search,rule,pick) {
+                    value=emptyList()
+                    value=withContext(Dispatchers.Default) {
+                        rule.ranked(sources.filter { s -> s.matchesBatchSearchQuery(search) ||
+                            s.attributes().filterKeys { it!="Extension" }.values.flatten().any { it.contains(search,true) } }) {
+                            if(it==pick?.stream) pick.size?.bytes else it.sizeHint()?.bytes
+                        }
+                    }
+                    vm.log("filtered",value.size)
+                }
+                Field("Search sources",search,Modifier.fillMaxWidth()){vm.query=it}
+                Strip {
+                    listOf("Quality","Audio","Size","More").forEach { Chip(rule.fields[it] ?: it,it in rule.fields){sheet=true} }
+                    Chip("Refresh"){scope.launch {vm.discover(plan,current,true)}}
+                }
+                val groups=sources.groupBy { it.addonId }
+                Strip {
+                    Chip("All "+sources.size,rule.fields["Extension"]==null){vm.filters=rule.set("Extension",null)}
+                    (state?.providers.orEmpty().keys+groups.keys).forEach { id ->
+                        val provider=state?.providers?.get(id)
+                        val group=groups[id].orEmpty()
+                        val label=group.firstOrNull()?.addonName ?: provider?.name.orEmpty()
+                        val suffix=provider?.status?.takeIf { it!="Ready" } ?: ""
+                        Chip(label+" "+group.size+" "+suffix,rule.fields["Extension"]==id){vm.filters=rule.set("Extension",id)}
+                    }
+                }
+                if(state?.loading!=false) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Note(filtered.size.toString()+" sources · "+(state?.providers?.count { it.value.status!="Searching" } ?: 0)+"/"+state?.providers.orEmpty().size+" finished")
+                if(filtered.isEmpty() && state?.loading==false) Note("No matches. Refresh or change filters.")
+                LazyColumn(Modifier.weight(1f).testTag("source-results"),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    itemsIndexed(filtered,key={i,_->key+"-"+i}) { _,s ->
+                        val selected=pick?.stream==s
+                        val attrs=remember(s){s.attributes()}
+                        Column(Modifier.fillMaxWidth().background(if(selected) pine else tile,curve)
+                            .border(1.dp,if(selected) mint else tile,curve)
+                            .combinedClickable(onClick={vm.choose(key,s)},onLongClick={details=s}).padding(10.dp)) {
+                            Row {
+                                Text(attrs["Quality"]?.firstOrNull() ?: "Auto",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                                Note((if(selected) pick?.size else s.sizeHint()).display()+if(selected) "  ✓" else "  ○",color=mint)
+                            }
+                            Text(listOfNotNull(s.addonName,s.sourceName).distinct().joinToString(" · "),fontSize=14.sp,maxLines=2)
+                            Note(s.title ?: s.name.orEmpty(),lines=1)
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Note(listOf("Audio","Sub/dub","Format","Protocol").flatMap { attrs[it].orEmpty() }.joinToString(" · "),Modifier.weight(1f))
+                                IconButton({details=s}) {Icon(Icons.Rounded.Info,"Source details",Modifier.size(19.dp),dim)}
+                            }
+                        }
+                    }
+                }
+                if(sheet) ModalBottomSheet({sheet=false}) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                        Rules(vm.filters,sources,false) {vm.filters=it}
+                        Button({sheet=false}) {Text("Show results")}
+                    }
+                }
+                details?.let { s ->
+                    val attrs=s.attributes()
+                    val clipboard=LocalClipboardManager.current
+                    val similar=vm.prefs.copy(fields=attrs.filterKeys { it in listOf("Quality","Audio","Extension","Provider","Protocol","Sub/dub","Format") }
+                        .mapNotNull { (k,v) -> v.firstOrNull()?.let { k to it } }.toMap(),flexible=emptySet())
+                    ModalBottomSheet({details=null}) {
+                        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                            Text(s.addonName,fontWeight=FontWeight.Bold)
+                            Text(s.title ?: s.name.orEmpty())
+                            attrs.filterKeys { it!="Extension" }.filterValues { it.isNotEmpty() }.forEach { (k,v) -> Note(k+" · "+v.joinToString()) }
+                            s.behaviorHints.selectedVideoHeight?.let { Note("Selected height · $it") }
+                            Note("Size · "+(if(pick?.stream==s) pick.size else s.sizeHint()).display())
+                            Button({vm.choose(key,s);details=null}) {Text("Select for this episode")}
+                            if(pick?.stream==s) TextButton({vm.choose(key,null);details=null}){Text("Remove mapping")}
+                            TextButton({vm.prefs=similar;details=null;vm.page="Preferences"}){Text("Use as preferences")}
+                            TextButton({vm.choose(key,s);vm.match(plan,rows.filter { it.key !in existing },similar);details=null},enabled=!vm.matching){Text("Match similar for remaining")}
+                            TextButton({
+                                clipboard.setText(AnnotatedString(listOf("Quality","Protocol","Format","Codec","Dynamic range").flatMap { attrs[it].orEmpty() }.joinToString(" · ")))
+                                details=null
+                            }){Text("Copy safe details")}
+                        }
+                    }
                 }
             }
         }
-        if (candidate != null) DialogButtons {
-            DialogButton(
-                text = if (canApplyAll && applyAll) "Apply to selected episodes" else "Use source",
-                onClick = {
-                    if (applyAll && showSyncSeasonAction && onSelectAndApplySeason != null) onSelectAndApplySeason(candidate)
-                    else onSelect(candidate)
-                },
-                style = DialogButtonStyle.Primary,
-            )
-        }
     }
-}
-
-@Composable
-private fun SelectionTextButton(label: StringResource, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-    ) {
-        Text(
-            text = stringResource(label),
-            style = MaterialTheme.typography.labelMedium,
-            color = com.nuvio.app.core.ui.neutralAndroidTextColor(MaterialTheme.nuvio.colors.accent),
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun FindingSourceIndicator(compact: Boolean) {
-    val tokens = MaterialTheme.nuvio
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(if (compact) 11.dp else 14.dp),
-            strokeWidth = if (compact) 1.6.dp else 2.dp,
-            color = tokens.colors.accent,
-        )
-        Text(
-            text = stringResource(Res.string.season_download_finding_source),
-            style = MaterialTheme.typography.bodySmall,
-            color = com.nuvio.app.core.ui.neutralAndroidTextColor(if (compact) tokens.colors.textSecondary else tokens.colors.accent),
-        )
-    }
-}
-
-private fun streamSourceSummary(badge: String?, addon: String?, size: String?): String =
-    listOfNotNull(badge, addon, size).joinToString(" • ")
-
-@Composable
-private fun BatchPoster(url: String?, number: Int?, still: Boolean = false) {
-    val size = if (still) Modifier.size(88.dp, 50.dp) else Modifier.size(48.dp, 72.dp)
-    Box(size.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center) {
-        if (url.isNullOrBlank()) Text(number?.let { "E$it" }.orEmpty())
-        else AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-    }
-}
-
-@Composable
-private fun BatchOverview(text: String?) {
-    if (!text.isNullOrBlank()) Text(text, style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.nuvio.colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
