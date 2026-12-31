@@ -322,6 +322,14 @@ class DownloadRecovery372Test {
         DownloadResourceBudget.withLanes(10) { assertEquals(10, it) }
     }
 
+    @Test fun signedLinkExpiryIsDistinctFromDurationAndFragment() {
+        val now = 1_800_000_000_000L
+        assertTrue(hasExpiredDownloadUrl("https://fixture.invalid/a?expire=1799999999", now))
+        assertFalse(hasExpiredDownloadUrl("https://fixture.invalid/a?Expires=3600", now))
+        assertFalse(hasExpiredDownloadUrl("https://fixture.invalid/a#?expire=1799999999", now))
+        assertFalse(hasExpiredDownloadUrl("https://fixture.invalid/a?expires=1800000001000", now))
+    }
+
     @Test fun invalidPlaylistTriggersOnlyOneSearchWithoutTransportRetries(): Unit = runBlocking {
         val state = store(temporary.newFolder())
         var attempts = 0

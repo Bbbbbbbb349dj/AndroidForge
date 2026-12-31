@@ -154,7 +154,10 @@ internal class CloudStreamDownloadBackend(
         // Servers frequently reject a Range header even though a plain GET works.
         // A failed capability probe must never veto that ordinary browser path.
         val sameCheckpointUrl = journal.record.sourceIdentity == downloadDigest(r.item.sourceUrl)
-        var plainOnly = sameCheckpointUrl && journal.record.progressiveStrategy == "plain-get"
+        val freshSingle = destinationLength == 0L && r.item.downloadedBytes == 0L &&
+            DownloadResourceBudget.allocatedLanes() == 1 &&
+            cache.getCachedBytes(PROGRESSIVE_KEY, 0, C.LENGTH_UNSET.toLong()) == 0L
+        var plainOnly = freshSingle || (sameCheckpointUrl && journal.record.progressiveStrategy == "plain-get")
         val previousValidator = journal.record.validator ?: r.validator
         val canResume = destinationLength > 0 && total != null && destinationLength < total &&
             (previousValidator != null || sameCheckpointUrl)
@@ -189,7 +192,7 @@ internal class CloudStreamDownloadBackend(
             if (!response.isSuccessful) throw DownloadHttpException(response.code, downloadRetryAfter(response))
             val type = response.header("Content-Type").orEmpty().lowercase()
             if (type.contains("mpegurl") || type.contains("dash+xml")) throw DetectedAdaptive(if (type.contains("dash")) "dash" else "hls")
-            if (type.contains("text/html") || type.contains("application/json")) throw IOException("Source returned a page instead of media")
+            if (type.contains("text/html") || type.contains("application/json")) throw DownloadResumeException("Source returned a page instead of media")
             val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                 ?: response.header("Last-Modified")?.let { "last-modified:$it" }
             if (response.code == 206 && canResume && response.request.header("Range") == "bytes=$destinationLength-") {

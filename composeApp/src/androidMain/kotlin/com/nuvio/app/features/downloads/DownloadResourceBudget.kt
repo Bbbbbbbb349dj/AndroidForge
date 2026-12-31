@@ -11,7 +11,7 @@ internal object DownloadResourceBudget {
     // A transfer has a single writer. Cap read-ahead when foreground playback needs bandwidth.
     fun transferLanes(heap: Int = heapPercent(), playing: Boolean = downloadPlaybackBusy()): Int = when {
         playing || heap >= 70 -> 1
-        heap >= 55 -> 2
+        heap >= 55 -> minOf(2, DownloadsSettingsRepository.connections.value)
         else -> DownloadsSettingsRepository.connections.value
     }
 

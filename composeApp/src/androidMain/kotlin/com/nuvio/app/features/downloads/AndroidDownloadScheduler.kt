@@ -180,6 +180,15 @@ internal class AndroidDownloadScheduler(
                 notifyCurrent(initial.item.fileName)
                 return@withContext
             }
+            // Only spend the existing one-shot search on a known expired link. Never
+            // scan every provider merely because a healthy item waited in the queue.
+            if (started.transferAttempts == 0L && started.item.downloadBatchId != null &&
+                started.item.downloadedBytes == 0L && !started.item.recoveryAttempted &&
+                started.item.sourceRefreshPreference != null && networkAllowed() &&
+                hasExpiredDownloadUrl(started.item.sourceUrl, System.currentTimeMillis())) {
+                DownloadEvidence.event(started.item, "queued-url-expired")
+                updateActive(started) { it.copy(recoveryEligible = true) }
+            }
             runDownloadRetryLoop { _ ->
                 val current = store.get(initial.item.fileName)?.takeIf { it.generation == initial.generation }
                     ?: return@runDownloadRetryLoop false
@@ -739,3 +748,19 @@ private val replacementSlot = Mutex()
 
 private fun Exception.hasInvalidManifest(): Boolean =
     generateSequence<Throwable>(this) { it.cause }.take(12).any { it is androidx.media3.common.ParserException }
+
+/** Restrict expiry detection to explicit Unix timestamps in query parameters. */
+internal fun hasExpiredDownloadUrl(url: String, nowMs: Long): Boolean {
+    val query = url.substringBefore('#').substringAfter('?', "")
+    return query.splitToSequence('&').any { param ->
+        val key = param.substringBefore('=')
+        if (!key.equals("expires", true) && !key.equals("expire", true)) return@any false
+        val raw = param.substringAfter('=', "")
+        val value = raw.toLongOrNull() ?: return@any false
+        when (raw.length) {
+            10 -> value in 1_000_000_000L..(nowMs / 1000L)
+            13 -> value in 1_000_000_000_000L..nowMs
+            else -> false
+        }
+    }
+}
