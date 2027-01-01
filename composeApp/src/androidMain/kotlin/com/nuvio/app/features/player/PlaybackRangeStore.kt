@@ -24,6 +24,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 
+// Bound seek waste and prefetch bandwidth without buffering the window in RAM.
+internal const val VOD_WINDOW_BYTES = 2L * 1024 * 1024
 internal data class PlaybackResourceVersion(val finalUri: Uri, val etag: String, val length: Long, val mime: String?) {
     val identity: String get() = "$finalUri\n$etag\n$length"
 }
@@ -33,6 +35,16 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
     internal class Entry(val data: File, val metadata: File, val length: Long) {
         val intervals = java.util.TreeMap<Long, Long>() // half-open, non-overlapping ranges
         var users = 0
+        private var handle: RandomAccessFile? = null
+        private var dirty=false
+        private var lastTouch=0L
+        private fun file():RandomAccessFile = handle?.takeIf {it.channel.isOpen}
+            ?: RandomAccessFile(data,"rw").also {handle=it}
+        @Synchronized fun closeHandle() {
+            val active=handle
+            handle=null
+            try { active?.close() } catch (_:IOException) { PlaybackTransferStats.event("cache_close_failed") }
+        }
         init {
             try {
                 if (data.exists() && metadata.exists()) {
@@ -52,16 +64,18 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
             val interval = intervals.floorEntry(position) ?: return 0
             if (interval.value <= position) return 0
             val count = minOf(wanted.toLong(), interval.value - position).toInt()
-            try { RandomAccessFile(data, "r").use { it.seek(position); it.readFully(buffer, offset, count) } }
+            try { file().let { it.seek(position); it.readFully(buffer, offset, count) } }
             catch (_: IOException) { intervals.remove(interval.key); PlaybackTransferStats.event("cache_span_invalidated"); return 0 }
-            metadata.setLastModified(System.currentTimeMillis())
+            val now=System.currentTimeMillis()
+            if(now-lastTouch>=30000L) { metadata.setLastModified(now); lastTouch=now }
             PlaybackTransferStats.cacheHits.incrementAndGet()
             PlaybackTransferStats.cacheBytes.addAndGet(count.toLong())
             return count
         }
         @Synchronized fun write(position: Long, buffer: ByteArray, offset: Int, count: Int) {
             if (count <= 0 || position < 0 || position > length - count) throw IOException("Out-of-resource cache write")
-            RandomAccessFile(data, "rw").use { it.seek(position); it.write(buffer, offset, count) }
+            file().let { it.seek(position); it.write(buffer, offset, count) }
+            dirty=true
             var start = position
             var end = position + count
             intervals.floorEntry(start)?.takeIf { it.value >= start }?.let { start = it.key; end = maxOf(end, it.value); intervals.remove(it.key) }
@@ -74,19 +88,20 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
         @Synchronized fun contains(position: Long, end: Long): Boolean = intervals.floorEntry(position)?.value?.let { it >= end } == true
         @Synchronized fun missingAfter(position: Long, maximum: Long): Pair<Long, Long> {
             val start = intervals.floorEntry(position)?.takeIf { it.value > position }?.value ?: position
-            val stop = minOf(maximum, start + 512L * 1024, intervals.ceilingKey(start) ?: maximum)
+            val stop = minOf(maximum, start + VOD_WINDOW_BYTES, intervals.ceilingKey(start) ?: maximum)
             return start to stop
         }
         @Synchronized fun storedBytes(): Long = intervals.entries.sumOf { it.value - it.key }
         @Synchronized fun persist() {
-            if (!data.exists()) return
-            RandomAccessFile(data, "rw").use { it.channel.force(false) }
+            if (!dirty || !data.exists()) return
+            file().channel.force(false)
             val ranges = JSONArray()
             intervals.forEach { (start, end) -> ranges.put(JSONArray().put(start).put(end)) }
             val temporary = File(metadata.path + ".tmp")
             val bytes = JSONObject().put("length", length).put("ranges", ranges).toString().toByteArray()
             java.io.FileOutputStream(temporary).use { it.write(bytes); it.fd.sync() }
             if (!temporary.renameTo(metadata)) { temporary.delete(); throw IOException("Cannot publish sparse index") }
+            dirty=false
         }
     }
     private val receivedBytes = java.util.concurrent.atomic.AtomicLong()
@@ -100,8 +115,15 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
         entry
     }
     fun release(entry: Entry) {
-        synchronized(entry) { try { entry.persist() } catch (_: IOException) { PlaybackTransferStats.event("cache_index_write_failed") } finally { entry.users = (entry.users - 1).coerceAtLeast(0) } }
-        evict()
+        val idle=synchronized(entry) {
+            entry.users=(entry.users-1).coerceAtLeast(0)
+            if(entry.users==0) {
+                try {entry.persist()} catch(_:IOException){PlaybackTransferStats.event("cache_index_write_failed")}
+                finally {entry.closeHandle()}
+            }
+            entry.users==0
+        }
+        if(idle) evict()
     }
     fun awaitFill(entry: Entry, position: Long, cancelled: () -> Boolean) {
         val future = inflight.entries.firstOrNull { (key, _) ->
@@ -120,8 +142,10 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
         }
     }
     @Synchronized fun write(entry: Entry, position: Long, buffer: ByteArray, offset: Int, count: Int): Boolean {
-        if (!hasRoom(count.toLong())) evict(count.toLong())
-        if (!hasRoom(count.toLong())) return false
+        if (!hasRoom(count.toLong())) {
+            evict(count.toLong())
+            if (!hasRoom(count.toLong())) return false
+        }
         val before = entry.storedBytes()
         return try {
             entry.write(position, buffer, offset, count)
@@ -132,7 +156,7 @@ internal class PlaybackRangeStore private constructor(val directory: File, @Vola
     fun hasRoom(bytes: Long): Boolean = receivedBytes.get() + bytes <= limit && directory.usableSpace - bytes > 256L * 1024 * 1024
     fun prefetch(key: String, promote: () -> Unit, cancel: () -> Unit, action: () -> Unit): Future<*>? {
         synchronized(inflight) {
-            if (inflight.containsKey(key) || inflight.size >= 2) return null
+            if (inflight.size >= 2 || inflight.keys.any { overlappingFill(it,key) }) return null
             val task = object : java.util.concurrent.FutureTask<Unit>({ try { action() } finally { inflight.remove(key); promotions.remove(key) } }, Unit) {
                 override fun done() { if (isCancelled) { cancel(); inflight.remove(key); promotions.remove(key) } }
             }
@@ -279,7 +303,7 @@ internal class VersionedRangeDataSource(
                 listeners.forEach { it.onBytesTransferred(this, requireNotNull(spec), false, hit); it.onTransferEnd(this, requireNotNull(spec), false) }
                 position += hit; prefetch(); return hit
             }
-            val count = minOf(CHUNK_BYTES, end - position)
+            val count = minOf(VOD_WINDOW_BYTES, end - position)
             val current = requireNotNull(version)
             val request = requireNotNull(spec).buildUpon().setPosition(position).setLength(count)
                 .setHttpRequestHeaders(requireNotNull(spec).httpRequestHeaders + mapOf("If-Match" to current.etag, "Accept-Encoding" to "identity")).build()
@@ -323,6 +347,10 @@ internal class VersionedRangeDataSource(
         if (!allowPrefetch || closed.get() || networkGeneration != MediaRequestScheduler.networkGeneration || !MediaRequestScheduler.canPrefetch(owner.owner) || PlaybackTransferStats.thermalStatus >= 3 || PlaybackTransferStats.rangeLatencyMs > 1500) return
         val current = version ?: return
         val cached = entry ?: return
+        synchronized(workers) {
+            workers.removeAll {it.isDone}
+            if(workers.size>=parallelSlots) return
+        }
         var nextPosition = maxOf(position, openedEnd)
         repeat(parallelSlots) {
         val (start, stop) = cached.missingAfter(nextPosition, end)
@@ -388,5 +416,13 @@ internal class VersionedRangeDataSource(
             version = null; spec = null
         }
     }
-    private companion object { const val CHUNK_BYTES = 512L * 1024 }
+
+}
+
+// A partial cache write advances the next missing offset while its original fill is still active.
+internal fun overlappingFill(first:String,second:String):Boolean {
+    val a=first.split(':')
+    val b=second.split(':')
+    if(a.size!=3 || b.size!=3 || a[0]!=b[0]) return false
+    return a[1].toLong()<b[2].toLong() && b[1].toLong()<a[2].toLong()
 }

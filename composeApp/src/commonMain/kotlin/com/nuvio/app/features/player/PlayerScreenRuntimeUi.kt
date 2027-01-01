@@ -433,15 +433,18 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onError = { message ->
                         if (!active.value || playbackKey != activePlaybackKey) return@PlatformPlayerSurface
-                        if (message != null && tryRefreshExpiredLinkAfterError(message)) {
+                        // Android local surfaces own the one engine fallback for this source.
+                        val localPlayback = activeSourceUrl.startsWith("file:",true) ||
+                            activeSourceUrl.startsWith("content:",true) || activeSourceUrl.startsWith("/")
+                        if (!localPlayback && message != null && tryRefreshExpiredLinkAfterError(message)) {
                             return@PlatformPlayerSurface
                         }
-                        if (message != null && tryNextUsenetReleaseAfterError(message)) return@PlatformPlayerSurface
+                        if (!localPlayback && message != null && tryNextUsenetReleaseAfterError(message)) return@PlatformPlayerSurface
                         // A decoder failure needs another engine, not another provider URL.
-                        if (message != null && maybeFailoverPlaybackEngine(resolvedAutoEngine, message)) {
+                        if (!localPlayback && message != null && maybeFailoverPlaybackEngine(resolvedAutoEngine, message)) {
                             return@PlatformPlayerSurface
                         }
-                        if (message != null && tryFallbackToNextSourceAfterError(message)) {
+                        if (!localPlayback && message != null && tryFallbackToNextSourceAfterError(message)) {
                             return@PlatformPlayerSurface
                         }
                         errorMessage = message

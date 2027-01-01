@@ -244,6 +244,7 @@ internal suspend fun resolveCloudStreamProviderStreams(
     // Third-party plugins can execute blocking code that ignores coroutine cancellation.
     // Run them in a detached supervisor so a timed-out plugin cannot retain the caller's
     // semaphore permit and prevent every provider behind it from being scanned.
+    val partialResults=kotlinx.coroutines.flow.MutableStateFlow<List<StreamItem>>(emptyList())
     val providerTask = cloudStreamProviderScope.async {
         cloudStreamProviderAdmission.withPermit {
         runCatchingUnlessCancelled {
@@ -286,7 +287,10 @@ internal suspend fun resolveCloudStreamProviderStreams(
                         providerName = providerGroup.addonName,
                         linkData = linkData,
                         forceRefresh = forceRefresh,
-                        onProgress = onProgress,
+                        onProgress = { items ->
+                            if(items.isNotEmpty()) partialResults.value=items.take(250)
+                            onProgress?.invoke(items)
+                        },
                     ).getOrThrow()
                 }.onFailure { error ->
                     if (error is CloudStreamProviderUnavailable && error.reason !in setOf("provider-route-unregistered", "provider-route-disabled")) throw error
@@ -413,6 +417,13 @@ internal suspend fun resolveCloudStreamProviderStreams(
         if (!providerTask.isCompleted) providerTask.cancel()
     }
 
+    val partial=partialResults.value
+    if(partial.isNotEmpty() && resolved.getOrNull().isNullOrEmpty() &&
+        resolved.exceptionOrNull() !is CloudStreamProviderUnavailable) {
+        com.nuvio.app.core.diagnostics.Observability.event("cloudstream","verified-route-partial",
+            metrics=mapOf("links" to partial.size.toLong()))
+        return providerGroup.toCloudStreamGroup(streams=partial,error=null)
+    }
     return resolved.fold(
         onSuccess = { streams ->
             com.nuvio.app.core.diagnostics.Observability.event("cloudstream", "source-picker-resolved", "DEBUG", mapOf("links" to streams.size.toLong(), "pluginFingerprint" to providerGroup.providerId.hashCode().toLong()))
