@@ -304,6 +304,8 @@ actual fun PlatformPlayerSurface(
         preparationMessage?.let { info.put("preparation", it) }
         surfaceOnSnapshot(observed.copy(mediaInfoJson = info.toString()))
     }
+    val offline = isLocalPlaybackUri(effectiveSource)
+    val playbackAudio = sourceAudioUrl?.takeIf { preparedSource == null && (!offline || isLocalPlaybackUri(it)) }
     when (activeEngine) {
         ResolvedAndroidPlaybackEngine.VLC -> {
             val unsupportedHeaders = !isLocalPlaybackUri(sourceUrl) && sourceHeaders.keys.any {
@@ -312,7 +314,7 @@ actual fun PlatformPlayerSurface(
             if (PlaybackDrmRegistry.forUrl(sourceUrl) != null || useYoutubeChunkedPlayback || unsupportedHeaders) {
                 LaunchedEffect(playerSourceKey) { activeEngine = ResolvedAndroidPlaybackEngine.ExoPlayer }
             } else VlcPlayerSurface(
-                sourceUrl = effectiveSource, sourceAudioUrl = sourceAudioUrl.takeIf { preparedSource == null }, headers = sourceHeaders,
+                sourceUrl = effectiveSource, sourceAudioUrl = playbackAudio, headers = if (offline) emptyMap() else sourceHeaders,
                 modifier = modifier, playWhenReady = playWhenReady && castBridge?.isCasting != true,
                 initialPositionMs = preparedPosition ?: initialPositionMs, initialPositionRequestKey = initialPositionRequestKey,
                 resizeMode = resizeMode, onInitialPositionHandled = onInitialPositionHandled,
@@ -346,11 +348,11 @@ actual fun PlatformPlayerSurface(
         }
         ResolvedAndroidPlaybackEngine.ExoPlayer -> ExoPlayerSurface(
             sourceUrl = effectiveSource,
-            sourceAudioUrl = sourceAudioUrl.takeIf { preparedSource == null },
-            sourceHeaders = sourceHeaders,
-            sourceResponseHeaders = sourceResponseHeaders.takeIf { preparedSource == null } ?: emptyMap(),
+            sourceAudioUrl = playbackAudio,
+            sourceHeaders = if (offline) emptyMap() else sourceHeaders,
+            sourceResponseHeaders = sourceResponseHeaders.takeIf { preparedSource == null && !offline } ?: emptyMap(),
             externalSubtitles = externalSubtitles,
-            streamType = streamType.takeIf { preparedSource == null },
+            streamType = streamType.takeIf { preparedSource == null && !offline },
             useYoutubeChunkedPlayback = useYoutubeChunkedPlayback && preparedSource == null,
             modifier = modifier,
             playWhenReady = playWhenReady && castBridge?.isCasting != true,
@@ -364,7 +366,17 @@ actual fun PlatformPlayerSurface(
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = preparationController,
             onSnapshot = preparationOnSnapshot,
-            onError = surfaceOnError,
+            onError = { message ->
+                if (offline && message != null && activeEngine == ResolvedAndroidPlaybackEngine.ExoPlayer &&
+                    !engineAutoEscalated && playerSettings.autoSwitchPlaybackEngineOnError &&
+                    castBridge?.isCasting != true && PlaybackDrmRegistry.forUrl(effectiveSource)==null) {
+                    engineAutoEscalated = true
+                    preparationSnapshot.positionMs.takeIf { it > 0 }?.let { preparedPosition = it }
+                    com.nuvio.app.core.diagnostics.Observability.event("playback","offline-media3-to-vlc")
+                    activeEngine = ResolvedAndroidPlaybackEngine.VLC
+                    surfaceOnError(null)
+                } else surfaceOnError(message)
+            },
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             LaunchedEffect(initialPositionRequestKey) {
@@ -546,7 +558,11 @@ private fun ExoPlayerSurface(
     }
     LaunchedEffect(sourceUrl) {
         if (!localHeaderReady) {
-            withContext(Dispatchers.IO) { playbackMediaItemFromUrl(sourceUrl, sanitizedSourceResponseHeaders, normalizedStreamType) }
+            withContext(Dispatchers.IO) {
+                val local = playbackMediaItemFromUrl(sourceUrl, sanitizedSourceResponseHeaders, normalizedStreamType)
+                com.nuvio.app.core.diagnostics.Observability.event("playback","offline-media3-open",
+                    code=local.localConfiguration?.mimeType?.takeIf {it.startsWith("video/")}?.take(48) ?: "sniff")
+            }
             localHeaderReady = true
         }
     }
@@ -561,7 +577,8 @@ private fun ExoPlayerSurface(
             ).buildUpon()
                 .setMediaId(sourceUrl)
                 .apply {
-                    val subtitleConfigs = startupSubtitleConfigurations(externalSubtitles)
+                    // Local tracks stay in the picker. Load only a selected sidecar via setSubtitleUri.
+                    val subtitleConfigs = if (isLocalPlaybackUri(sourceUrl)) emptyList() else startupSubtitleConfigurations(externalSubtitles)
                     if (subtitleConfigs.isNotEmpty()) {
                         setSubtitleConfigurations(subtitleConfigs)
                     }
@@ -606,7 +623,10 @@ private fun ExoPlayerSurface(
         externalSubtitles,
         liveStream,
     ) {
-        PlatformPlaybackDataSourceFactory.create(
+        if (isLocalFileSource && !discPlaybackEnabled && sourceAudioUrl.isNullOrBlank()) {
+            // Dispatch SAF and plain files directly to Media3's ContentDataSource/FileDataSource.
+            androidx.media3.datasource.DefaultDataSource.Factory(context)
+        } else PlatformPlaybackDataSourceFactory.create(
             context = context,
             defaultRequestHeaders = sanitizedSourceHeaders,
             defaultResponseHeaders = sanitizedSourceResponseHeaders,
@@ -1393,7 +1413,7 @@ private fun ExoPlayerSurface(
 
         fun handleSourceError(error: PlaybackException, isSourceError: Boolean) {
                 if (startupProgress.snapshot().terminal) return
-                if (isSourceError && !probeAttempted) {
+                if (isSourceError && !isLocalFileSource && !probeAttempted) {
                     probeAttempted = true
                     coroutineScope.launch {
                         val probedMime = withContext(Dispatchers.IO) {

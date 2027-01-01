@@ -166,6 +166,7 @@ private class VlcPlaybackSession(
     private var ended = false
     private var failed = false
     private var softwareRetry = false
+    private var stalledSince = 0L
     private var seekPending = initialPosition.coerceAtLeast(0L)
     private var initialNotified = false
     private var lastResize: PlayerResizeMode? = null
@@ -371,7 +372,15 @@ private class VlcPlaybackSession(
         return if (parsed.scheme.equals("content", true)) {
             val descriptor = requireNotNull(context.contentResolver.openAssetFileDescriptor(parsed, "r")) { "Local provider did not return a descriptor" }
             descriptors.add(descriptor)
-            Media(lib, descriptor)
+            val seekable = runCatching {
+                android.system.Os.lseek(descriptor.fileDescriptor,0L,android.system.OsConstants.SEEK_CUR)
+            }.isSuccess
+            Observability.event("vlc","offline-saf-open",metrics=mapOf(
+                "seekable" to if(seekable) 1L else 0L, "offset" to descriptor.startOffset))
+            // Never discard an asset slice. Keep the owning descriptor until the media is released.
+            if (descriptor.startOffset==0L && descriptor.declaredLength==AssetFileDescriptor.UNKNOWN_LENGTH)
+                Media(lib,descriptor.fileDescriptor)
+            else Media(lib, descriptor)
         } else Media(lib, parsed)
     }
     private fun slaveUri(value: String): Uri {
@@ -385,6 +394,7 @@ private class VlcPlaybackSession(
     private fun open() {
         if (closed) return
         runCatching {
+            stalledSince = 0L
             failed = false; opening = true; buffering = true; ended = false
             progress.stage(PlaybackStartupStage.READING_MEDIA_HEADER)
             val next = mediaFor(source)
@@ -453,6 +463,16 @@ private class VlcPlaybackSession(
         val now = SystemClock.elapsedRealtime()
         val pictures = stats?.displayedPictures ?: 0
         val lost = stats?.lostPictures ?: 0
+        if (started && foreground && desiredPlay && !ended && !failed && !closed && (opening || buffering) &&
+            now >= seekingUntil && isLocalPlaybackUri(source) && pictures == 0 && (stats?.decodedVideo ?: 0)==0 &&
+            player.time<=0 && !progress.snapshot().playbackEstablished) {
+            if(stalledSince==0L) stalledSince=now
+            if(now-stalledSince>=15_000L) {
+                stalledSince=0L
+                Observability.event("vlc","local-no-frame-timeout","WARN")
+                retry()
+            }
+        } else stalledSince=0L
         if (now - lastDiagnosticSample >= 5000) {
             lastDiagnosticSample = now
             Observability.event("vlc", "playback-sample", "DEBUG", mapOf(
