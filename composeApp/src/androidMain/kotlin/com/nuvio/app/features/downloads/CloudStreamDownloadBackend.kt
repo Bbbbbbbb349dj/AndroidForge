@@ -353,7 +353,7 @@ internal class CloudStreamDownloadBackend(
         }
         val size = expected
         val chunk = CloudStreamTransfer.CHUNK_SIZE
-        val lanes = DownloadResourceBudget.transferLanes()
+        val lanes = DownloadResourceBudget.runtimeLanes()
         val rolling = size != null && size >= chunk * 2
         val parallel = lanes > 1 && supportsRanges && rolling && size != null && size - retained > chunk &&
             journal.record.progressiveStrategy !in setOf("single-range", "plain-get")

@@ -154,7 +154,7 @@ internal class AndroidDownloadScheduler(
                 if (predecessor != null) 0
                 else {
                     val policy = queuePolicy().let {
-                        it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.runtimeActiveLimit()),
+                        it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.runtimeActiveLimit(context)),
                             isNetworkAllowed = networkAllowed())
                     }
                     val active = store.transfers.value.values.filter { executions.containsKey(it.generation) }.map { it.item }

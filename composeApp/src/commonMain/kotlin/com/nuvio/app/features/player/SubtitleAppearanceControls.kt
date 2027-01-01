@@ -331,7 +331,7 @@ internal fun SubtitleAppearanceControls(
             SubtitleAppearanceChoice("Auto-select language", languages[preferred] ?: preferred, languages.values.toList()) { label ->
                 languages.entries.firstOrNull { it.value == label }?.let { PlayerSettingsRepository.setPreferredSubtitleLanguage(it.key) }
             }
-            val downloadLanguages = linkedMapOf("all" to "All available") + languages.filterKeys { it != "none" }
+            val downloadLanguages = linkedMapOf("best" to "One per language", "all" to "All available") + languages.filterKeys { it != "none" }
             SubtitleAppearanceChoice("Download language", downloadLanguages[style.appearance.downloadLanguage] ?: style.appearance.downloadLanguage, downloadLanguages.values.toList()) { label ->
                 downloadLanguages.entries.firstOrNull { it.value == label }?.let { choice ->
                     onStyleChanged(style.copy(appearance = style.appearance.copy(downloadLanguage = choice.key)))

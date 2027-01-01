@@ -105,7 +105,7 @@ internal object DownloadSubtitles {
         val savedSources = saved.mapTo(HashSet()) { it.sourceUrl }
         val pending = (item.sourceSubtitles + internet + addonSubtitles)
             .distinctBy { it.url }
-            .filter { languagePolicy == "all" || languagePolicy.split(",").any { code -> com.nuvio.app.features.player.SubtitleLanguageMatching.matchesLanguageCode(it.language, code) } }
+            .filter { languagePolicy == "best" || languagePolicy == "all" || languagePolicy.split(",").any { code -> com.nuvio.app.features.player.SubtitleLanguageMatching.matchesLanguageCode(it.language, code) } }
             .filter { subtitle ->
                 (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true) || subtitle.url.startsWith("file:") || subtitle.url.startsWith("content:")) &&
                     subtitle.url !in savedSources &&
@@ -118,6 +118,8 @@ internal object DownloadSubtitles {
         val groups = pending.groupBy { it.language.lowercase() }.values
         val attempts = groups.flatMap { tracks -> tracks.mapIndexed { index, track -> index to track } }
             .sortedBy { it.first }.map { (_, track) -> track to trackKey(track) }
+        val languageWins=saved.mapTo(hashSetOf()) {it.language.trim().lowercase()}
+        val triesByLanguage=mutableMapOf<String,Int>()
         val bodies=saved.mapNotNullTo(hashSetOf()) { it.bodyHash }
         val cooledDown = attempts.count { it.second in failures }
         var failedCount = cooledDown
@@ -136,6 +138,12 @@ internal object DownloadSubtitles {
         try {
             for ((subtitle, key) in attempts) {
                 if (key in failures) continue
+                val language=subtitle.language.trim().lowercase()
+                if(languagePolicy=="best") {
+                    val tries=triesByLanguage[language] ?: 0
+                    if(language in languageWins || tries>=3) continue
+                    triesByLanguage[language]=tries+1
+                }
                 currentCoroutineContext().ensureActive()
                 val subtitleId = Observability.privateId("subtitle", subtitle.url)
                 Observability.event("media-assets", "subtitle-fetch", "DEBUG", mapOf("attempt" to 1L),
@@ -183,6 +191,7 @@ internal object DownloadSubtitles {
                     storage.write(fileName, body)
                     saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs,digest)
                     bodies.add(digest)
+                    languageWins.add(language)
                     failures.remove(key)
                     changed()
                     DownloadEvidence.event(item, "subtitle-stored", mapOf("characters" to body.length.toLong(), "saved" to saved.size.toLong()),

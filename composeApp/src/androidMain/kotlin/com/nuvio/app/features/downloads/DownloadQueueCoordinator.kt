@@ -96,7 +96,7 @@ internal object DownloadQueueCoordinator {
         // Re-read after recovery transitions; stale running rows must not occupy slots.
         all = scheduler.store.transfers.value.values.toList()
         val policy = DownloadQueuePolicy.current().let {
-            it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.runtimeActiveLimit()),
+            it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.runtimeActiveLimit(scheduler.context)),
                 isNetworkAllowed = network)
         }
         val currentTime = System.currentTimeMillis()

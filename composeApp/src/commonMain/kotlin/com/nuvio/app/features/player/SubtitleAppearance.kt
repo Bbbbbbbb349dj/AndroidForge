@@ -30,7 +30,7 @@ data class SubtitleAppearance(
     val windowColorHex: String = "#00000000",
     val relief: String = "none",
     val removeSubtitleAds: Boolean = false,
-    val downloadLanguage: String = "all",
+    val downloadLanguage: String = "best",
 ) {
     // Keep the existing constructor used by Swift callers.
     constructor(
@@ -55,7 +55,7 @@ data class SubtitleAppearance(
         shadowSize = shadowSize.coerceIn(1, 8),
         windowColorHex = windowColorHex.takeIf { Regex("#[0-9a-fA-F]{8}").matches(it) } ?: "#00000000",
         relief = relief.takeIf { it in setOf("none", "raised", "depressed") } ?: "none",
-        downloadLanguage = downloadLanguage.takeIf { it == "all" || it.matches(Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")) } ?: "all",
+        downloadLanguage = downloadLanguage.takeIf { it == "best" || it == "all" || it.matches(Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")) } ?: "all",
         outlineBlur = outlineBlur.coerceIn(SUBTITLE_OUTLINE_BLUR_MIN, SUBTITLE_OUTLINE_BLUR_MAX),
     )
 }
