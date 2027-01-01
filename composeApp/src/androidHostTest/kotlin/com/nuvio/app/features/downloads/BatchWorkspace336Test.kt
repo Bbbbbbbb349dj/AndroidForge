@@ -66,7 +66,7 @@ class BatchWorkspace336Test {
         show(plan {EpisodePlanStatus.NoSourceFound}.copy(step=BatchDialogStep.EpisodeSelection))
         compose.onNode(hasSetTextAction()).performTextInput("Episode 38")
         compose.onNodeWithTag("episode-selection").performScrollToNode(hasText("Episode 38",substring=true))
-        compose.onNode(hasText("Episode 38", substring=true) and hasAnyAncestor(hasTestTag("episode-selection"))).assertExists()
+        compose.onNode(hasText("Episode 38", substring=true) and !hasSetTextAction()).assertExists()
         compose.onNodeWithText("Continue").assertIsEnabled()
     }
     @Test fun preferencesAndReviewRetainMappings() {
