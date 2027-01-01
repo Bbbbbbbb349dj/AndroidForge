@@ -161,3 +161,39 @@ class PortableDiscovery372Test {
         assertFails {map.copy(nodes=map.nodes+map.nodes).ordered()}
     }
 }
+
+class RecoveredIndex372Test {
+    private fun restored(n:Int)=DownloadItem(
+        id="portable-$n",videoId="tt100:1:$n",parentMetaId="tt100",parentMetaType="series",
+        contentType="series",title="86 EIGHTY-SIX",seasonNumber=1,episodeNumber=n,
+        streamTitle="Local episode",providerName="Imported local media",sourceUrl="",
+        fileName="portable-$n.mp4",localFileUri="content://test/document/$n",status=DownloadStatus.Completed,
+        createdAtEpochMs=1,updatedAtEpochMs=1
+    )
+    @Test fun recoveredEpisodesOnlyBlockTheirOwnSeasonAndParent() {
+        val rows=(1..10).map(::restored)
+        val episodes=(1..30).map {MetaVideo("episode-$it","Episode $it",season=1,episode=it)}
+        assertEquals(20,episodes.count { !isBatchEpisodeDownloaded(rows,"tt100",it,1) })
+        for(ep in episodes.take(10)) {
+            assertTrue(isBatchEpisodeDownloaded(rows,"tt100",ep,1))
+            assertFalse(isBatchEpisodeDownloaded(rows,"tt100",ep.copy(season=2),2))
+            assertFalse(isBatchEpisodeDownloaded(rows,"tt200",ep,1))
+        }
+    }
+    @Test fun hundredsOfEntriesGroupWithoutReorderingSeasons() {
+        val files=(1..500).reversed().map { n->
+            LocalVideoFileItem(id="v$n",uri="content://test/$n",filename="$n.mp4",folderUri="content://test",
+                title="Show",folderName="Shared",sizeBytes=10,lastModifiedMs=1,mimeType="video/mp4",extensionLabel="MP4",
+                isSeries=true,seasonNumber=(n-1)/50+1,episodeNumber=(n-1)%50+1,resolvedMetaId="tt100")
+        }
+        val group=LocalMediaParser.groupVideos(files).first.single()
+        assertEquals(10,group.seasonCount)
+        assertEquals(files.reversed(),group.episodes)
+    }
+    @Test fun unknownProviderAndMissingSizesStayUnknown() {
+        val link=StreamItem(addonId="a",addonName="Example",sourceName="Extractor",extractorLabel="Extractor")
+        assertNull(link.sourceProvider())
+        assertTrue(Criteria(fields=mapOf("Provider" to "Extractor")).ranked(listOf(link)).isEmpty())
+        assertTrue(Criteria(minMb=1).ranked(listOf(link)){null}.isEmpty())
+    }
+}
