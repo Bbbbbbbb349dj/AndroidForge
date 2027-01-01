@@ -848,9 +848,10 @@ object DownloadsRepository {
     }
 
     internal fun importRecovered(rows:List<DownloadItem>) {
-        val current=_uiState.value.items
+        val replacements=rows.associateBy {it.id}
+        val current=_uiState.value.items.map {if(it.id.startsWith("portable-")) replacements[it.id] ?: it else it}
         val added=rows.filter { row-> current.none { it.id==row.id || it.localFileUri==row.localFileUri } }
-        if(added.isNotEmpty()) {
+        if(added.isNotEmpty() || current!=_uiState.value.items) {
             publish(current+added,synchronize=false)
             persist()
         }

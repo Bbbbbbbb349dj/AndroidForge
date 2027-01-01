@@ -195,7 +195,11 @@ fun DownloadsScreen(
     val localState by LocalFolderVideosPlatform.state.collectAsStateWithLifecycle()
     var viewFilter by rememberSaveable { mutableStateOf("all") }
     var selectedLocalFolderUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val visibleLocalVideos = remember(localState.videos, correctionRevision, selectedLocalFolderUri, profile) { localState.videos.filter { selectedLocalFolderUri == null || it.folderUri == selectedLocalFolderUri }.map { it.withMediaCorrection() } }
+    val recovered=remember(uiState.completedItems) { uiState.completedItems.filter {it.id.startsWith("portable-")}.mapNotNull {it.localFileUri}.toSet() }
+    val visibleLocalVideos = remember(localState.videos, correctionRevision, selectedLocalFolderUri, profile,recovered,viewFilter) {
+        localState.videos.filter { (selectedLocalFolderUri == null || it.folderUri == selectedLocalFolderUri) &&
+            (viewFilter!="all" || it.uri !in recovered) }.map { it.withMediaCorrection() }
+    }
     val (localSeriesGroups, localMovies) = remember(visibleLocalVideos) {
         LocalMediaParser.groupVideos(visibleLocalVideos)
     }

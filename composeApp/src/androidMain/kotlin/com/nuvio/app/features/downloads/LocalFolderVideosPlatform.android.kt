@@ -48,7 +48,7 @@ internal actual object LocalFolderVideosPlatform {
         "mp4", "mkv", "avi", "webm", "mov", "m4v", "ts", "m2ts",
         "mts", "flv", "wmv", "3gp", "3g2", "mpg", "mpeg", "ogv", "vob", "m3u8",
     )
-    private val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "sub")
+    private val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "sub", "ttml")
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 
     private val httpClient by lazy {
@@ -88,7 +88,12 @@ internal actual object LocalFolderVideosPlatform {
         }
     }
 
-    actual fun addFolder() {
+    private var registering=false
+    private var pendingTree:String?=null
+    fun registerPortable(){ pickTree(true) }
+    actual fun addFolder()=pickTree(false)
+    private fun pickTree(portable:Boolean) {
+        registering=portable
         val activity = activityRef?.get()
         if (activity == null) {
             NuvioToastController.show("Unable to open folder picker right now")
@@ -157,6 +162,8 @@ internal actual object LocalFolderVideosPlatform {
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or (data.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION),
                     )
                 }
+                if(registering) pendingTree=uri.toString()
+                registering=false
                 val saved = getSavedTreeUris(ctx).toMutableSet()
                 saved.add(uri.toString())
                 saveTreeUris(ctx, saved)
@@ -226,6 +233,7 @@ internal actual object LocalFolderVideosPlatform {
     actual fun refresh() {
         val ctx = appContext ?: return
         scanJob?.cancel()
+        val startingProfile=com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
         scanJob = scope.launch {
             val savedUris = getSavedTreeUris(ctx)
             val folderItems = savedUris.map { raw ->
@@ -280,6 +288,14 @@ internal actual object LocalFolderVideosPlatform {
             )
 
             if (discovered.isNotEmpty()) {
+                val pending=pendingTree
+                if(pending!=null && startingProfile==com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
+                    try {
+                        recoverFolder(ctx,pending,discovered.filter {it.folderUri==pending},startingProfile,false)
+                    } catch(e:CancellationException){throw e} catch(_:Exception){
+                        com.nuvio.app.core.diagnostics.Observability.event("portable","restore-failed")
+                    }
+                }
                 val enriched = try {
                     enrichWithCinemetaPosters(ctx, discovered)
                 } catch (cancelled: CancellationException) {
@@ -294,6 +310,15 @@ internal actual object LocalFolderVideosPlatform {
                     folders = folderItems,
                     videos = enriched,
                 )
+                if(pending!=null && startingProfile==com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
+                    val known=DownloadsRepository.uiState.value.items.mapNotNull {it.localFileUri}.toSet()
+                    try {
+                        recoverFolder(ctx,pending,enriched.filter {it.folderUri==pending && it.uri !in known && it.resolvedMetaId!=null},startingProfile,false)
+                        pendingTree=null
+                    } catch(e:CancellationException){throw e} catch(_:Exception){
+                        com.nuvio.app.core.diagnostics.Observability.event("portable","legacy-restore-failed")
+                    }
+                }
             }
         }
     }

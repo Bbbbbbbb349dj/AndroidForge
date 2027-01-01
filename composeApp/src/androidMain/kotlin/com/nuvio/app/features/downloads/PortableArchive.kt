@@ -52,12 +52,13 @@ private fun Context.readLimited(uri:Uri,limit:Int):ByteArray =
 private class Archive(private val ctx:Context,tree:String) {
     private val root=requireNotNull(DocumentFile.fromTreeUri(ctx,Uri.parse(tree)))
     private var companionDir=root.findFile(".nuvio") ?: root.findFile("Nuvio Assets")
+    private val folders by lazy { companionDir?.listFiles().orEmpty().associateBy {it.name}.toMutableMap() }
     private fun folder(name:String,create:Boolean):DocumentFile? {
         if(create && companionDir==null) companionDir=runCatching {root.createDirectory(".nuvio")}.getOrNull()
             ?: root.createDirectory("Nuvio Assets")
         val base=companionDir ?: return null
         val key=name.encodeToByteArray().digest()
-        return base.findFile(key) ?: if(create) base.createDirectory(key) else null
+        return folders[key] ?: if(create) base.createDirectory(key)?.also {folders[key]=it} else null
     }
     // Immutable content-addressed files. An interrupted write cannot replace the last readable revision.
     private fun put(dir:DocumentFile,bytes:ByteArray,ext:String):String {
@@ -120,6 +121,7 @@ private class Archive(private val ctx:Context,tree:String) {
     }
 
     suspend fun recover(file:LocalVideoFileItem,profile:Int):DownloadItem? {
+        if(file.filename.any {it=='/' || it=='\\' || it.isISOControl()} || file.filename.length>255) return null
         val dir=folder(file.filename,false)
         val docs=dir?.listFiles().orEmpty().associateBy {it.name}
         val record=docs.values.filter {it.name?.endsWith(".json")==true}.sortedByDescending {it.lastModified()}
@@ -139,6 +141,8 @@ private class Archive(private val ctx:Context,tree:String) {
         if(file.sizeBytes<=0 || (record==null && file.isSeries && (season==null || episode==null))) return null
         val type=record?.type ?: if(file.isSeries) "series" else "movie"
         val video=record?.video ?: if(episode==null) parent else "$parent:$season:$episode"
+        val facts=runCatching {verifyOfflineContainer(ctx,Uri.parse(file.uri))}.getOrNull()
+        if(record==null && facts==null) return null
         val id="portable-"+("$profile|$video|"+file.filename+"|"+file.sizeBytes).encodeToByteArray().digest()
         val artDir=if(record?.artwork.isNullOrEmpty()) null else folder("artwork",false)
         fun image(role:String):String? {
@@ -188,7 +192,7 @@ private class Archive(private val ctx:Context,tree:String) {
                 ))
             }
         }
-        return item.copy(verifiedMedia=runCatching { verifyOfflineContainer(ctx,Uri.parse(file.uri)) }.getOrNull() ?: item.verifiedMedia,offlineSkip=record?.markers?.takeIf {it.releaseIdentity==file.filename}?.copy(releaseIdentity=item.fileName))
+        return item.copy(verifiedMedia=facts ?: item.verifiedMedia,offlineSkip=record?.markers?.takeIf {it.releaseIdentity==file.filename}?.copy(releaseIdentity=item.fileName))
     }
 }
 
@@ -224,11 +228,13 @@ internal suspend fun recoverFolder(ctx:Context,tree:String,files:List<LocalVideo
     val store=DownloadsPlatformDownloader.scheduler(ctx).store
     var restored=0
     val seen=mutableSetOf<String>()
+    val ambiguous=files.groupingBy {it.filename}.eachCount().filterValues {it>1}.keys
     for(chunk in files.chunked(16)) {
         currentCoroutineContext().ensureActive()
         if(profile!=ProfileRepository.activeProfileId) break
         val rows=chunk.mapNotNull { file ->
             try {
+                if(file.filename in ambiguous) return@mapNotNull null
                 val row=archive.recover(file,profile) ?: return@mapNotNull null
                 if(!seen.add(row.id)) return@mapNotNull null
                 if(migrate && row.providerName=="Imported local media") runCatching {
@@ -240,14 +246,21 @@ internal suspend fun recoverFolder(ctx:Context,tree:String,files:List<LocalVideo
         val fresh=withContext(Dispatchers.Main) {
             DownloadsRepository.ensureLoaded()
             val current=DownloadsRepository.uiState.value.items
-            rows.filter { row -> current.none { it.localFileUri==row.localFileUri || it.id==row.id } }
+            rows.filter { row -> current.none { it.localFileUri==row.localFileUri } }
         }
         if(fresh.isNotEmpty() && profile==ProfileRepository.activeProfileId) {
-            store.importQueue(fresh,profile,tree)
-            withContext(Dispatchers.Main) {
-                if(profile==ProfileRepository.activeProfileId) DownloadsRepository.importRecovered(fresh)
+            val changed=fresh.filter {row->
+                val old=store.get(row.fileName)
+                if(old==null) true else if(old.ownerProfileId==profile && old.item.id==row.id && old.item.isPlayable &&
+                    !AndroidDownloadExport.exists(old.item.localFileUri.orEmpty())) {
+                    store.update(row.fileName,old.generation){it.copy(item=row,exportTreeUri=tree)}!=null
+                } else false
             }
-            restored+=fresh.size
+            store.importQueue(changed,profile,tree)
+            withContext(Dispatchers.Main) {
+                if(profile==ProfileRepository.activeProfileId) DownloadsRepository.importRecovered(changed)
+            }
+            restored+=changed.size
         }
     }
     Observability.event("portable","scan-end",metrics=mapOf("restored" to restored.toLong(),"scanned" to files.size.toLong()))
@@ -263,7 +276,7 @@ internal actual fun PortableSettings() {
     val state=LocalFolderVideosPlatform.state.collectAsState().value
     androidx.compose.foundation.layout.Column {
         androidx.compose.material3.Text("Portable downloads & recovery")
-        androidx.compose.material3.TextButton({LocalFolderVideosPlatform.addFolder()}) {androidx.compose.material3.Text("Register existing folder")}
+        androidx.compose.material3.TextButton({LocalFolderVideosPlatform.registerPortable()}) {androidx.compose.material3.Text("Register existing folder")}
         androidx.compose.material3.TextButton({
             enabled.value=!enabled.value
             ctx.getSharedPreferences("portable",Context.MODE_PRIVATE).edit().putBoolean("progress-$profile",enabled.value).apply()
