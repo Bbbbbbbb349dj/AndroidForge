@@ -36,6 +36,23 @@ import kotlin.test.assertNull
 class DownloadSubtitleCooldown372Test {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun duplicateBodiesKeepDistinctTimingAndLanguage():Unit=runBlocking {
+        val item=DownloadItem(id="tracks",contentType="movie",parentMetaId="fixture",parentMetaType="movie",
+            videoId="fixture",title="Fixture",streamTitle="Local",providerName="Fixture",
+            sourceUrl="https://fixture.invalid/video",fileName="video.mkv",status=DownloadStatus.Completed,
+            createdAtEpochMs=1,updatedAtEpochMs=1,
+            recoveryFilters=BatchDownloadFilters(subtitleLanguages=setOf("all")),
+            sourceSubtitles=listOf("en","en","hi","en").mapIndexed {i,language->
+                StreamSubtitle("https://fixture.invalid/$i.srt",language,delayMs=if(i==3) 400 else 0)
+            })
+        val uri=File(temporary.root,item.fileName).toURI().toString()
+        DownloadSubtitles.prepare(item,uri) {"1\n00:00:01,000 --> 00:00:03,000\nHello\n\n"}
+        val tracks=DownloadSubtitles.localSubtitles(uri)
+        assertEquals(3,tracks.size)
+        assertEquals(1,tracks.count {it.language=="hi"})
+        assertEquals(1,tracks.count {it.delayMs==400})
+    }
+
     @Test fun failingSubtitleDoesNotFetchAgainOnImmediateWorkerRestart(): Unit = runBlocking {
         com.nuvio.app.features.player.SubtitleFileCache.initialize(RuntimeEnvironment.getApplication())
         MockWebServer().use { server ->

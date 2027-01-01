@@ -37,4 +37,31 @@ class LocalPlaybackMimeTest {
             assertEquals(MimeTypes.VIDEO_MATROSKA, playbackMediaItemFromUrl(url, streamType = "dash").localConfiguration?.mimeType)
         } finally { file.delete(); executor.shutdownNow() }
     }
+
+    @Test fun shippedContainersReachMedia3ExtractorsAndKeepTheirBytes() {
+        for ((resource,mime) in listOf("video_srt.mkv" to MimeTypes.VIDEO_MATROSKA,
+            "video_tx3g.mp4" to MimeTypes.VIDEO_MP4)) {
+            val bytes=requireNotNull(javaClass.getResourceAsStream("/autosync/"+resource)).use {it.readBytes()}
+            val video=File.createTempFile("offline-test-", ".bin")
+            val executor=Executors.newSingleThreadExecutor()
+            try {
+                video.writeBytes(bytes)
+                val item=executor.submit<androidx.media3.common.MediaItem> {
+                    playbackMediaItemFromUrl(video.toURI().toString(),streamType="hls")
+                }.get()
+                assertEquals(mime,item.localConfiguration?.mimeType)
+                val context=org.robolectric.RuntimeEnvironment.getApplication()
+                val source=androidx.media3.datasource.DefaultDataSource.Factory(context).createDataSource()
+                val spec=androidx.media3.datasource.DataSpec(android.net.Uri.fromFile(video))
+                val extractor=if(resource.endsWith("mkv")) androidx.media3.extractor.mkv.MatroskaExtractor()
+                    else androidx.media3.extractor.mp4.Mp4Extractor()
+                try {
+                    val length=source.open(spec)
+                    val input=androidx.media3.extractor.DefaultExtractorInput(source,0L,length)
+                    assertTrue(extractor.sniff(input))
+                } finally {extractor.release();source.close()}
+                assertTrue(video.readBytes().contentEquals(bytes))
+            } finally {video.delete();executor.shutdownNow()}
+        }
+    }
 }

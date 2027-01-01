@@ -88,4 +88,23 @@ class PlaybackAdaptiveLoadControlTest {
         control.onPrepared(id)
         control.onReleased(id)
     }
+
+    @Test fun normalVodWaitsForRecoveryReserveAndHonorsMemoryCap() {
+        val delegate=DefaultLoadControl.Builder().setTargetBufferBytes(64*1024)
+            .setPrioritizeTimeOverSizeThresholds(false).build()
+        val control=PlaybackAdaptiveLoadControl(delegate,false)
+        val id=PlayerId.UNSET
+        val period=MediaSource.MediaPeriodId(Any())
+        fun params(ms:Long)=LoadControl.Parameters(id,Timeline.EMPTY,period,0L,ms*1000,1f,true,true,C.TIME_UNSET,C.TIME_UNSET)
+        control.onPrepared(id)
+        control.onTracksSelected(params(0),TrackGroupArray.EMPTY,emptyArray<ExoTrackSelection?>())
+        assertTrue(control.shouldContinueLoading(params(1200)))
+        assertFalse(control.shouldStartPlayback(params(1200)))
+        assertTrue(control.shouldStartPlayback(params(8000)))
+        val block=control.allocator.allocate()
+        try {
+            assertFalse(control.shouldContinueLoading(params(1200)))
+            assertTrue(control.shouldStartPlayback(params(1200)))
+        } finally {control.allocator.release(block);control.onReleased(id)}
+    }
 }
