@@ -1,0 +1,20 @@
+name: Private Reliability 372 download
+on:
+  push:
+    branches: [artifact/private-reliability-372]
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cat encrypted-* > private.zip && sha256sum -c digest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-ARM64-372
+          path: private.zip
+          retention-days: 30
+          compression-level: 0
