@@ -306,11 +306,11 @@ actual fun PlatformPlayerSurface(
     }
     val offline = isLocalPlaybackUri(effectiveSource)
     val playbackAudio = sourceAudioUrl?.takeIf { preparedSource == null && (!offline || isLocalPlaybackUri(it)) }
+    val unsupportedHeaders = !offline && sourceHeaders.keys.any {
+        it.lowercase() !in setOf("user-agent", "referer", "referrer", "cookie")
+    }
     when (activeEngine) {
         ResolvedAndroidPlaybackEngine.VLC -> {
-            val unsupportedHeaders = !isLocalPlaybackUri(sourceUrl) && sourceHeaders.keys.any {
-                it.lowercase() !in setOf("user-agent", "referer", "referrer", "cookie")
-            }
             if (PlaybackDrmRegistry.forUrl(sourceUrl) != null || useYoutubeChunkedPlayback || unsupportedHeaders) {
                 LaunchedEffect(playerSourceKey) { activeEngine = ResolvedAndroidPlaybackEngine.ExoPlayer }
             } else VlcPlayerSurface(
@@ -366,6 +366,20 @@ actual fun PlatformPlayerSurface(
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = preparationController,
             onSnapshot = preparationOnSnapshot,
+            recoverMatroska = { position ->
+                val allowed = activeEngine == ResolvedAndroidPlaybackEngine.ExoPlayer &&
+                    !engineAutoEscalated && playerSettings.autoSwitchPlaybackEngineOnError &&
+                    !unsupportedHeaders && !useYoutubeChunkedPlayback && castBridge?.isCasting != true &&
+                    PlaybackDrmRegistry.forUrl(sourceUrl) == null && PlaybackDrmRegistry.forUrl(effectiveSource) == null &&
+                    (offline || effectiveSource.startsWith("https://", true) || effectiveSource.startsWith("http://", true))
+                if (allowed) {
+                    engineAutoEscalated = true
+                    preparedPosition = position.takeIf { it > 0 } ?: preparationSnapshot.positionMs.coerceAtLeast(0L)
+                    activeEngine = ResolvedAndroidPlaybackEngine.VLC
+                    surfaceOnError(null)
+                }
+                allowed
+            },
             onError = { message ->
                 if (offline && message != null && activeEngine == ResolvedAndroidPlaybackEngine.ExoPlayer &&
                     !engineAutoEscalated && playerSettings.autoSwitchPlaybackEngineOnError &&
@@ -446,8 +460,10 @@ private fun ExoPlayerSurface(
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
+    recoverMatroska: (Long) -> Boolean,
     onError: (String?) -> Unit,
 ) {
+    val latestMatroskaRecovery = rememberUpdatedState(recoverMatroska)
     val latestAnimeContent = rememberUpdatedState(animeContent)
     var videoEffectsNeeded by remember(sourceUrl) { mutableStateOf(false) }
     var animeRebuildGeneration by remember(sourceUrl) { mutableStateOf(0) }
@@ -1446,6 +1462,15 @@ private fun ExoPlayerSurface(
             private var lastDiagnosticTracks: androidx.media3.common.Tracks? = null
 
             override fun onPlayerError(error: PlaybackException) {
+                if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED &&
+                    isMatroskaInflateFailure(error.cause) && bluraySession == null && !liveStream) {
+                    val switched = latestMatroskaRecovery.value(exoPlayer.currentPosition)
+                    Observability.event("media3", "matroska-inflate-failure", "WARN", mapOf(
+                        "switchToVlc" to if (switched) 1L else 0L,
+                        "local" to if (isLocalFileSource) 1L else 0L
+                    ))
+                    if (switched) return
+                }
                 if(visualEnabled && !visual.failed && (visual.effect.failed ||
                     error.errorCode==PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED)) {
                     visual.failed=true
