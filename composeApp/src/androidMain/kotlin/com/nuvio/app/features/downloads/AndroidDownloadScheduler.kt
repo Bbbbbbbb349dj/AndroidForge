@@ -91,6 +91,10 @@ internal class AndroidDownloadScheduler(
             ?.takeIf { it != transfer.partialDocumentUri }
             ?.let { stale -> cleanupScope.launch { AndroidDownloadExport.delete(stale) } }
         val existing = previous?.generation == transfer.generation
+        if (existing && transfer.workManagerFallback) {
+            enqueuePersistentWorker(transfer,true)
+            return transfer
+        }
         if (existing && Build.VERSION.SDK_INT >= 34 &&
             jobScheduler().getPendingJob(transfer.jobId)?.extras?.getString(GENERATION) == transfer.generation
         ) return transfer
@@ -105,7 +109,7 @@ internal class AndroidDownloadScheduler(
         } catch (error: Exception) {
             if (Build.VERSION.SDK_INT >= 34) {
                 DownloadEvidence.event(transfer.item, "scheduler-fallback", severity = "WARN", code = error.javaClass.simpleName, subsystem = "download-recovery")
-                Log.w(TAG, "JobScheduler refused the job; using persistent foreground work", error)
+                Log.w(TAG, "JobScheduler refused the job; using checkpointed WorkManager execution", error)
                 try { enqueuePersistentWorker(transfer, existing) }
                 catch (fallbackError: Exception) { fail(transfer, fallbackError) }
             } else {

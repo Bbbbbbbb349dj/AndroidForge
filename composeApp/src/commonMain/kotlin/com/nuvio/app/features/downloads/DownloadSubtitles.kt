@@ -118,6 +118,7 @@ internal object DownloadSubtitles {
         val groups = pending.groupBy { it.language.lowercase() }.values
         val attempts = groups.flatMap { tracks -> tracks.mapIndexed { index, track -> index to track } }
             .sortedBy { it.first }.map { (_, track) -> track to trackKey(track) }
+        val bodies=saved.mapNotNullTo(hashSetOf()) { it.bodyHash }
         val cooledDown = attempts.count { it.second in failures }
         var failedCount = cooledDown
         if (cooledDown > 0) DownloadEvidence.event(item, "subtitle-failure-cooldown", mapOf("skipped" to cooledDown.toLong()), subsystem = "media-assets")
@@ -170,11 +171,18 @@ internal object DownloadSubtitles {
                         correlation = subtitleId, parent = DownloadEvidence.task(item.id))
                     continue
                 }
+                val digest=com.nuvio.app.features.cloudstream.sha256Hex(body.encodeToByteArray())+
+                    "|"+subtitle.language.lowercase()+"|"+(subtitle.delayMs ?: 0)
+                if(digest in bodies) {
+                    DownloadEvidence.event(item,"subtitle-duplicate",subsystem="media-assets")
+                    continue
+                }
                 val extension = PlayerSubtitleCueParser.fileExtension(body, subtitle.url)
                 val fileName = "${nextFileIndex++}.$extension"
                 try {
                     storage.write(fileName, body)
-                    saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs)
+                    saved += DownloadedSubtitle(com.nuvio.app.features.cloudstream.sha256Hex(subtitle.url.encodeToByteArray()), fileName, subtitle.language, subtitle.name, subtitle.delayMs,digest)
+                    bodies.add(digest)
                     failures.remove(key)
                     changed()
                     DownloadEvidence.event(item, "subtitle-stored", mapOf("characters" to body.length.toLong(), "saved" to saved.size.toLong()),
@@ -282,6 +290,7 @@ private data class DownloadedSubtitle(
     val language: String,
     val name: String? = null,
     val delayMs: Int? = null,
+    val bodyHash:String? = null,
 )
 
 internal expect class DownloadSubtitleStorage(localVideoUri: String) {

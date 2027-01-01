@@ -18,12 +18,27 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
         if (!scheduler.isActive(transfer)) return Result.success()
         DownloadsLiveStatusPlatform.initialize(applicationContext)
         try {
-            if (AppFeaturePolicy.downloadForegroundServiceEnabled) {
+            // API 34+ primary transfers run as user-initiated jobs. A denied job can
+            // still make checkpointed progress in a regular, time-limited worker.
+            if (AppFeaturePolicy.downloadForegroundServiceEnabled && Build.VERSION.SDK_INT < 34) {
+                try {
                 setForeground(ForegroundInfo(
                     DownloadsLiveStatusPlatform.notificationId(transfer.item.id),
                     DownloadsLiveStatusPlatform.buildNotification(applicationContext, transfer.item),
                     if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
                 ))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    if (generateSequence<Throwable>(error) { it.cause }.take(5).none {
+                            it.javaClass.simpleName == "ForegroundServiceStartNotAllowedException"
+                        }) throw error
+                    com.nuvio.app.core.diagnostics.DownloadEvidence.event(transfer.item,
+                        "foreground-denied-regular-worker",severity="WARN",subsystem="download-recovery")
+                }
+            } else if (Build.VERSION.SDK_INT >= 34) {
+                com.nuvio.app.core.diagnostics.DownloadEvidence.event(transfer.item,
+                    "regular-worker-admitted",mapOf("attempt" to runAttemptCount.toLong()),subsystem="download-recovery")
             }
             scheduler.executeUntilSettled(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
             return Result.success()

@@ -21,6 +21,8 @@ internal class PlaybackAdaptiveLoadControl(
     // constructor. Forward the entire current interface explicitly, as LiveStartLoadControl does.
     override fun onPrepared(playerId: PlayerId) {
         loading = false
+        lastStallMs=0L
+        recoveryLevel=0
         delegate.onPrepared(playerId)
         com.nuvio.app.core.diagnostics.Observability.event("playback", "allocator-prepared", metrics = mapOf("allocatorBytes" to delegate.allocator.totalBytesAllocated.toLong()))
     }
@@ -47,6 +49,8 @@ internal class PlaybackAdaptiveLoadControl(
         bufferedDurationUs: Long,
     ): Boolean = heapPercent() < 70 && delegate.shouldContinuePreloading(timeline, mediaPeriodId, bufferedDurationUs)
 
+    private var lastStallMs = 0L
+    private var recoveryLevel = 0
     private var loading = false
     private var lastSampleMs = 0L
     private fun heapPercent(): Long = Runtime.getRuntime().let {
@@ -70,7 +74,8 @@ internal class PlaybackAdaptiveLoadControl(
         if (pressureStop) { loading = false; return false }
         val constrained = heap >= 70 || PlaybackTransferStats.memoryLow || PlaybackTransferStats.thermalStatus >= 3
         val latency = PlaybackTransferStats.rangeLatencyMs
-        val minMs = when { local -> 5_000; constrained -> 15_000; latency > 800 -> 30_000; else -> 20_000 }
+        if (lastStallMs!=0L && now-lastStallMs>120_000L) recoveryLevel=0
+        val minMs = when { local -> 5_000; constrained -> 15_000; recoveryLevel>0 -> 35_000; latency > 800 -> 30_000; else -> 20_000 }
         val maxMs = when { local -> 15_000; constrained -> 60_000; latency > 800 -> 120_000; else -> 90_000 }
         // The existing allocator/byte budget is authoritative: time policy never overrides memory.
         if (!delegate.shouldContinueLoading(parameters)) { loading = false; return false }
@@ -85,12 +90,20 @@ internal class PlaybackAdaptiveLoadControl(
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
         val bufferedMs = parameters.bufferedDurationUs / 1000L / parameters.playbackSpeed.coerceAtLeast(.25f)
         if (!adaptTime) return delegate.shouldStartPlayback(parameters)
-        val target = when {
-            local -> if (parameters.rebuffering) 1000 else 500
-            parameters.rebuffering -> if (PlaybackTransferStats.rangeLatencyMs > 800) 5000 else 3000
-            PlaybackTransferStats.rangeLatencyMs > 800 -> 2500
-            else -> 1000
+        if (!local && parameters.rebuffering) {
+            val now=android.os.SystemClock.elapsedRealtime()
+            if (lastStallMs==0L || now-lastStallMs>15_000L) {
+                recoveryLevel=if (lastStallMs!=0L && now-lastStallMs<=120_000L) 2 else 1
+                lastStallMs=now
+            }
         }
+        val target=when {
+            local -> if(parameters.rebuffering) 1000 else 500
+            parameters.rebuffering -> if(recoveryLevel==2 || PlaybackTransferStats.rangeLatencyMs>800) 8000 else 5000
+            else -> 2500
+        }
+        if (!local && bufferedMs<target && loading && heapPercent()<80 &&
+            parameters.targetLiveOffsetUs==androidx.media3.common.C.TIME_UNSET) return false
         // A local byte budget may be full before 500 ms of a high-bitrate/10-bit
         // stream fits. The delegate then stops loading AND explicitly permits start.
         // Discarding that decision deadlocks startup with initialized decoders but no frame.

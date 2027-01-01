@@ -83,7 +83,7 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
         exoNativeMemoryEnabled -> builder
             .setBackBuffer(0, false)
             .setBufferDurationsMs(
-                20_000,
+                35_000,
                 120_000,
                 PlaybackStartupPolicy.startBufferMs,
                 PlaybackStartupPolicy.networkRebufferMs,
@@ -92,7 +92,7 @@ internal fun PlayerSettingsUiState.buildPlaybackLoadControl(
         else -> builder
             .setBackBuffer(0, false)
             .setBufferDurationsMs(
-                15_000,
+                35_000,
                 120_000,
                 PlaybackStartupPolicy.startBufferMs,
                 PlaybackStartupPolicy.networkRebufferMs,
