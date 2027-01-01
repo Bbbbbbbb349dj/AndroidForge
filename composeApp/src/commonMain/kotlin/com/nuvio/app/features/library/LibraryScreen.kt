@@ -56,6 +56,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -539,11 +540,16 @@ fun LibraryScreen(
         emptyList()
     }
 
+    val bounds372 = LocalWindowInfo.current.containerSize
+    val available372 = with(LocalDensity.current) { bounds372.height.toDp() }
+    val compact372 = bounds372.width > bounds372.height && available372 < 560.dp
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxWidth().appBackgroundCover(Color.Transparent)) {
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if(compact372) Modifier.heightIn(max=available372 * .42f)
+                        .verticalScroll(rememberScrollState()) else Modifier)
                     .padding(LocalVerticalBarPadding.current),
             ) {
                 NuvioScreenHeader(

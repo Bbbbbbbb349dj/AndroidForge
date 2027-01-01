@@ -118,7 +118,11 @@ fun FolderDetailScreen(
     val coverImageUrl = folder?.coverImageUrl?.takeIf { it.isNotBlank() }
     val density = LocalDensity.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val maxHeroHeightPx = with(density) { FolderCoverHeight.toPx() }
+    val viewport=androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val maxHeroHeightPx = with(density) {
+        if(viewport.width>viewport.height) minOf(FolderCoverHeight.toPx(),viewport.height*.18f)
+        else FolderCoverHeight.toPx()
+    }
     var heroHeightPx by remember(coverImageUrl, maxHeroHeightPx) {
         mutableFloatStateOf(if (coverImageUrl != null) maxHeroHeightPx else 0f)
     }

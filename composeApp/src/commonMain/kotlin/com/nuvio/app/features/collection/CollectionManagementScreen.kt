@@ -246,7 +246,10 @@ private fun CollectionReorderableList(
     LazyColumn(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 720.dp),
+            .heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) {
+                val viewport=androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+                if(viewport.width>viewport.height) viewport.height.toDp() * .62f else 720.dp
+            }),
         state = lazyListState,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

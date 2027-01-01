@@ -267,7 +267,9 @@ private val synopsisGate = kotlinx.coroutines.sync.Semaphore(3)
 @Composable internal fun StackedCover(title: String, url: String?, count: String, tint: Color,
     stacked: Boolean = true, animateCover: Boolean = false, badge: @Composable BoxScope.() -> Unit = {}) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f/9f)
+        val viewport=androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+        val shortCover=with(androidx.compose.ui.platform.LocalDensity.current) { viewport.height.toDp() * .42f }
+        Box(Modifier.fillMaxWidth().then(if(viewport.width>viewport.height) Modifier.heightIn(max=shortCover) else Modifier).aspectRatio(16f/9f)
             .clip(RoundedCornerShape(10.dp)).background(if (url.isNullOrBlank()) tint else MaterialTheme.colorScheme.surfaceVariant)
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))) {
             // Read the animation only in the render layer. Keep badges and icons still.
