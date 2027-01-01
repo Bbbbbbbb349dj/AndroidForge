@@ -46,6 +46,7 @@ internal actual object DownloadsPlatformDownloader {
     fun initialize(context: Context) {
         val scheduler = scheduler(context)
         DownloadQueueCoordinator.initialize(context, scheduler)
+        PortableProgress.observe(context.applicationContext,scheduler)
     }
 
     @Synchronized

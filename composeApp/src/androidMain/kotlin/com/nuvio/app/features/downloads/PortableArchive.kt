@@ -8,6 +8,9 @@ import androidx.work.*
 import com.nuvio.app.core.diagnostics.Observability
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.*
@@ -15,6 +18,7 @@ import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 
 // Only selected fields cross the private storage boundary. Never serialize a transfer.
+@Serializable private data class ResumePoint(val version:Int,val video:String,val position:Long,val duration:Long,val watched:Boolean,val updated:Long)
 @Serializable private data class Caption(val file:String,val language:String,val delay:Int?)
 @Serializable private data class ArchiveRecord(
     val version:Int, val filename:String, val bytes:Long, val parent:String,val video:String,
@@ -108,6 +112,13 @@ private class Archive(private val ctx:Context,tree:String) {
         put(dir,codec.encodeToString(record).encodeToByteArray(),"json")
         Observability.event("portable","saved",metrics=mapOf("tracks" to tracks.size.toLong()))
     }
+    fun writePoint(name:String,entry:WatchProgressEntry) {
+        val dir=folder(name,false) ?: return
+        val data=ResumePoint(1,entry.videoId,entry.lastPositionMs,entry.durationMs,entry.isCompleted,entry.lastUpdatedEpochMs)
+        val bytes=codec.encodeToString(data).encodeToByteArray()
+        put(dir,bytes,"resume")
+    }
+
     suspend fun recover(file:LocalVideoFileItem,profile:Int):DownloadItem? {
         val dir=folder(file.filename,false)
         val docs=dir?.listFiles().orEmpty().associateBy {it.name}
@@ -159,7 +170,25 @@ private class Archive(private val ctx:Context,tree:String) {
             val ext=DocumentFile.fromSingleUri(ctx,uri)?.name?.substringAfterLast('.')?.lowercase() ?: continue
             copy(uri,ext,track.language,null,null)
         }
-        return item.copy(offlineSkip=record?.markers?.takeIf {it.releaseIdentity==file.filename}?.copy(releaseIdentity=item.fileName))
+        if(record!=null && progressEnabled(ctx,profile)) {
+            val point=docs.values.filter {it.name?.endsWith(".resume")==true}.sortedByDescending {it.lastModified()}
+                .take(4).firstNotNullOfOrNull {doc->runCatching {
+                    val data=ctx.readLimited(doc.uri,4096)
+                    require(doc.name==data.digest()+".resume")
+                    codec.decodeFromString<ResumePoint>(data.decodeToString()).also {
+                        require(it.version==1 && it.video==video && it.duration in 1..604800000L && it.position in 0..it.duration &&
+                            it.updated in 1..System.currentTimeMillis()+60000L)
+                    }
+                }.getOrNull()}
+            if(point!=null) withContext(Dispatchers.Main) {
+                if(profile==ProfileRepository.activeProfileId) WatchProgressRepository.applyExternalProgress(listOf(
+                    WatchProgressEntry(type,parent,type,video,item.title,poster=item.poster,background=item.background,
+                        seasonNumber=season,episodeNumber=episode,episodeTitle=item.episodeTitle,episodeThumbnail=item.episodeThumbnail,
+                        lastPositionMs=point.position,durationMs=point.duration,lastUpdatedEpochMs=point.updated,isCompleted=point.watched)
+                ))
+            }
+        }
+        return item.copy(verifiedMedia=runCatching { verifyOfflineContainer(ctx,Uri.parse(file.uri)) }.getOrNull() ?: item.verifiedMedia,offlineSkip=record?.markers?.takeIf {it.releaseIdentity==file.filename}?.copy(releaseIdentity=item.fileName))
     }
 }
 
@@ -227,11 +256,18 @@ internal suspend fun recoverFolder(ctx:Context,tree:String,files:List<LocalVideo
 
 @androidx.compose.runtime.Composable
 internal actual fun PortableSettings() {
+    val ctx=androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val profile=ProfileRepository.activeProfileId
+    val enabled=androidx.compose.runtime.remember(profile){androidx.compose.runtime.mutableStateOf(progressEnabled(ctx,profile))}
     val status=androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val state=LocalFolderVideosPlatform.state.collectAsState().value
     androidx.compose.foundation.layout.Column {
         androidx.compose.material3.Text("Portable downloads & recovery")
         androidx.compose.material3.TextButton({LocalFolderVideosPlatform.addFolder()}) {androidx.compose.material3.Text("Register existing folder")}
+        androidx.compose.material3.TextButton({
+            enabled.value=!enabled.value
+            ctx.getSharedPreferences("portable",Context.MODE_PRIVATE).edit().putBoolean("progress-$profile",enabled.value).apply()
+        }) {androidx.compose.material3.Text(if(enabled.value) "Playback progress shared with folder · Disable" else "Opt in to shared playback progress")}
         for(folder in state.folders) {
             androidx.compose.material3.Text(folder.displayName)
             for(migrate in listOf(false,true)) androidx.compose.material3.TextButton({
@@ -245,6 +281,38 @@ internal actual fun PortableSettings() {
             androidx.compose.material3.Text(status.value)
             if(status.value=="Restoring…") androidx.compose.material3.TextButton({LocalFolderVideosPlatform.stopRestore()}) {
                 androidx.compose.material3.Text("Cancel recovery")
+            }
+        }
+    }
+}
+
+private fun progressEnabled(ctx:Context,profile:Int)=ctx.getSharedPreferences("portable",Context.MODE_PRIVATE)
+    .getBoolean("progress-$profile",false)
+
+internal object PortableProgress {
+    private var observer:Job?=null
+    @OptIn(FlowPreview::class)
+    @Synchronized fun observe(ctx:Context,scheduler:AndroidDownloadScheduler) {
+        if(observer?.isActive==true) return
+        observer=CoroutineScope(Dispatchers.IO+SupervisorJob()).launch {
+            val last=mutableMapOf<String,Long>()
+            WatchProgressRepository.uiState.drop(1).debounce(5000).collect { state->
+                val profile=ProfileRepository.activeProfileId
+                if(!progressEnabled(ctx,profile)) return@collect
+                val entry=state.entries.maxByOrNull {it.lastUpdatedEpochMs} ?: return@collect
+                if(entry.durationMs<=0 || System.currentTimeMillis()-entry.lastUpdatedEpochMs !in 0L..60000L) return@collect
+                val row=scheduler.store.transfers.value.values.singleOrNull {
+                    it.ownerProfileId==profile && it.item.isPlayable && it.item.videoId==entry.videoId &&
+                        it.item.parentMetaId==entry.parentMetaId
+                } ?: return@collect
+                val tree=row.exportTreeUri ?: return@collect
+                if(entry.lastUpdatedEpochMs-(last[row.generation] ?: 0L)<60000L && !entry.isCompleted) return@collect
+                try {
+                    val name=DocumentFile.fromSingleUri(ctx,Uri.parse(row.item.localFileUri))?.name ?: return@collect
+                    Archive(ctx,tree).writePoint(name,entry)
+                    if(last.size>=64) last.clear()
+                    last[row.generation]=entry.lastUpdatedEpochMs
+                } catch(e:CancellationException){throw e} catch(_:Exception){Observability.event("portable","progress-unavailable")}
             }
         }
     }

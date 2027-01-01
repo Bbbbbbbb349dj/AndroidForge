@@ -346,7 +346,7 @@ internal actual object LocalFolderVideosPlatform {
                     val mime = (if (mimeIdx >= 0) cursor.getString(mimeIdx) else null)?.trim().orEmpty()
 
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        subDirs += docId to name
+                        if(name!="Nuvio Assets") subDirs += docId to name
                     } else {
                         val sizeBytes = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L
                         val lastMod = if (modIdx >= 0 && !cursor.isNull(modIdx)) cursor.getLong(modIdx) else 0L
