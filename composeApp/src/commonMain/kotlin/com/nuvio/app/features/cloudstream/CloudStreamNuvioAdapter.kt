@@ -163,6 +163,7 @@ private fun CloudStreamPlaybackSource.mapStreamItem(
         title = name,
         url = parsedUrl.url,
         sourceName = name,
+        extractorLabel = extractorLabel,
         addonName = providerName,
         addonId = addonId,
         needsProviderTransport = needsProviderTransport,

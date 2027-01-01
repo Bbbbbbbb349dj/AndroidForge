@@ -29,10 +29,10 @@ import com.nuvio.app.features.downloads.*
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.*
 
-private val mint = Color(0xff72dc9e)
-private val pine = Color(0xff20382a)
-private val tile = Color(0xff1d221e)
-private val dim = Color(0xffb5bfb8)
+private val mint:Color @Composable get()=MaterialTheme.colorScheme.primary
+private val pine:Color @Composable get()=MaterialTheme.colorScheme.primaryContainer
+private val tile:Color @Composable get()=MaterialTheme.colorScheme.surfaceVariant
+private val dim:Color @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
 private val curve = RoundedCornerShape(12.dp)
 private val coordinator = BatchDownloadCoordinator
 
@@ -76,8 +76,7 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
         }
     }
     Dialog(::back,DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-        MaterialTheme(colorScheme=darkColorScheme(primary=mint,onPrimary=Color(0xff082012),surface=Color(0xff101211),
-            surfaceVariant=Color(0xff222824),onSurface=Color(0xfff5faf6))) {
+        MaterialTheme {
             Surface(Modifier.fillMaxSize().testTag("batch-workspace")) {
                 Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=12.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
@@ -280,14 +279,14 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
     }
     if(preferences) Note("Maximum applies to each download, including manual picks.")
     (values.keys+value.fields.keys).forEach { key ->
-        val choices = (values[key].orEmpty()+listOfNotNull(value.fields[key])).distinct()
+        val choices = (values[key].orEmpty()+value.options(key)).distinct()
         if (choices.isNotEmpty()) {
             Text(key,Modifier.padding(top=8.dp),fontWeight=FontWeight.SemiBold)
             Strip {
                 Chip("Any",key !in value.fields) { change(value.set(key,null)) }
                 choices.forEach { option ->
                     val label=if(key=="Extension") options.find { it.addonId==option }?.addonName ?: "Selected" else option
-                    Chip(label,value.fields[key]==option){change(value.set(key,option))}
+                    Chip(label,option in value.options(key)){change(value.toggle(key,option))}
                 }
             }
             if(preferences && key in value.fields) Chip("Allow fallback",key in value.flexible) {
@@ -306,6 +305,10 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
     val scope=rememberCoroutineScope()
     var railFilter by remember { mutableStateOf("All") }
     var menu by remember { mutableStateOf(false) }
+    var grouped by remember {mutableStateOf(false)}
+    var collapsed by remember(key){mutableStateOf(emptySet<String>())}
+    var sorting by remember {mutableStateOf(false)}
+    var rescan by remember {mutableStateOf(false)}
     var sheet by remember { mutableStateOf(false) }
     var details by remember(key) { mutableStateOf<StreamItem?>(null) }
     val visible=rows.filter { ep ->
@@ -340,7 +343,7 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
                     val active=key==ep.key
                     Column(Modifier.fillMaxWidth().background(if(active) mint else if(mapped) pine else tile,curve)
                         .clickable { vm.active=ep.key }.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                        val ink=if(active) Color.Black else if(mapped) mint else dim
+                        val ink=if(active) MaterialTheme.colorScheme.onPrimary else if(mapped) mint else dim
                         if(plan.seasonsToSource.size>1) Note("S"+ep.season,color=ink)
                         Text((ep.video.episode ?: 1).toString().padStart(2,'0'),color=ink,fontWeight=FontWeight.Bold)
                         when {
@@ -370,19 +373,43 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
                 val search=vm.query
                 val rule=vm.filters
                 val filtered by androidx.compose.runtime.key(key) { produceState<List<StreamItem>>(emptyList(),sources,search,rule,pick) {
-                    value=emptyList()
+                    if(search.isNotEmpty()) delay(100)
                     value=withContext(Dispatchers.Default) {
-                        rule.ranked(sources.filter { s -> s.matchesBatchSearchQuery(search) ||
-                            s.attributes().filterKeys { it!="Extension" }.values.flatten().any { it.contains(search,true) } }) {
+                        rule.ranked(sources.filter { it.searchable(search) }) {
                             if(it==pick?.stream) pick.size?.bytes else it.sizeHint()?.bytes
                         }
                     }
                     vm.log("filtered",value.size)
                 } }
-                Field("Search sources",search,Modifier.fillMaxWidth()){vm.query=it}
+                OutlinedTextField(search,{vm.query=it},Modifier.fillMaxWidth(),singleLine=true,
+                    placeholder={Text("Search sources")},leadingIcon={Icon(Icons.Rounded.Search,null)},
+                    trailingIcon={if(search.isNotEmpty()) IconButton({vm.query=""}){Icon(Icons.Rounded.Close,"Clear search")}})
                 Strip {
-                    listOf("Quality","Audio","Size","More").forEach { Chip(rule.fields[it] ?: it,it in rule.fields){sheet=true} }
-                    Chip("Refresh"){scope.launch {vm.discover(plan,current,true)}}
+                    IconButton({sorting=true}){Icon(Icons.Rounded.Sort,"Sort")}
+                    IconButton({sheet=true}){Icon(Icons.Rounded.FilterList,"Filters")}
+                    if(rule.fields.isNotEmpty()) Note(rule.fields.size.toString())
+                    IconButton({scope.launch {vm.discover(plan,current,true)}},enabled=state?.loading!=true){Icon(Icons.Rounded.Refresh,"Refresh episode")}
+                    IconButton({rescan=true}){Icon(Icons.Rounded.Search,"Rescan scope")}
+                    Chip("Groups",grouped){grouped=!grouped}
+                    if(vm.matching) TextButton({vm.stop()}){Text("Cancel")}
+                    if(pick!=null) TextButton({details=pick.stream}){Text("Match Across Episodes")}
+                }
+                if(sorting) ModalBottomSheet({sorting=false}) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                        listOf("Default","Highest quality","Lowest quality","Smallest size","Largest size",
+                            "Extension","Provider","Host","Release name","Discovery order").forEach { order ->
+                            TextButton({vm.filters=rule.copy(order=order);sorting=false}) {Text(order)}
+                        }
+                    }
+                }
+                if(rescan) ModalBottomSheet({rescan=false}) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Rescan sources · keep selections")
+                        listOf("Current episode" to listOf(current),"Unmatched" to rows.filter {it.key !in vm.picks},
+                            "Failed episodes" to rows.filter {it.key in vm.rejected},"Entire batch" to rows).forEach { (label,scopeRows) ->
+                            TextButton({rescan=false;vm.match(plan,scopeRows.filter {it.key !in existing},rescan=true)},enabled=!vm.matching){Text(label)}
+                        }
+                    }
                 }
                 val groups=sources.groupBy { it.addonId }
                 Strip {
@@ -398,8 +425,15 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
                 if(state?.loading!=false) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Note(filtered.size.toString()+" sources · "+(state?.providers?.count { it.value.status!="Searching" } ?: 0)+"/"+state?.providers.orEmpty().size+" finished")
                 if(filtered.isEmpty() && state?.loading==false) Note("No matches. Refresh or change filters.")
+                val sections=remember(filtered,grouped) {
+                    if(grouped) filtered.groupBy { it.addonName+" · "+(it.sourceProvider() ?: "Unknown") } else mapOf("" to filtered)
+                }
                 LazyColumn(Modifier.weight(1f).testTag("source-results"),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                    itemsIndexed(filtered,key={i,s->key+"-"+s.hashCode()+"-"+i}) { _,s ->
+                    sections.forEach { (label,section) ->
+                    if(grouped) item {TextButton({collapsed=if(label in collapsed) collapsed-label else collapsed+label}) {
+                        Text(label+" ("+section.size+") "+if(label in collapsed)"+" else "−")
+                    }}
+                    if(!grouped || label !in collapsed) itemsIndexed(section,key={i,s->key+"-"+label+"-"+s.hashCode()+"-"+i}) { _,s ->
                         val selected=pick?.stream==s
                         val attrs=remember(s){s.attributes()}
                         Column(Modifier.fillMaxWidth().background(if(selected) pine else tile,curve)
@@ -418,16 +452,18 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
                         }
                     }
                 }
+                }
                 if(sheet) ModalBottomSheet({sheet=false}) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        Rules(vm.filters,sources,false) {vm.filters=it}
-                        Button({sheet=false}) {Text("Show results")}
+                        var draft by remember {mutableStateOf(vm.filters)}
+                        Rules(draft,sources,false) {draft=it}
+                        Button({vm.filters=draft;sheet=false}) {Text("Apply filters")}
                     }
                 }
                 details?.let { s ->
                     val attrs=s.attributes()
                     val clipboard=LocalClipboardManager.current
-                    val similar=vm.prefs.copy(fields=attrs.filterKeys { it in listOf("Quality","Audio","Extension","Provider","Protocol","Sub/dub","Format") }
+                    val similar=Criteria(fields=attrs.filterKeys { it!="Subtitles" }
                         .mapNotNull { (k,v) -> v.firstOrNull()?.let { k to it } }.toMap(),flexible=emptySet())
                     ModalBottomSheet({details=null}) {
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -439,7 +475,27 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
                             Button({vm.choose(key,s);details=null}) {Text("Select for this episode")}
                             if(pick?.stream==s) TextButton({vm.choose(key,null);details=null}){Text("Remove mapping")}
                             TextButton({vm.prefs=similar;details=null;vm.page="Preferences"}){Text("Use as preferences")}
-                            TextButton({vm.choose(key,s);vm.match(plan,rows.filter { it.key !in existing },similar);details=null},enabled=!vm.matching){Text("Match similar for remaining")}
+                            var matchRule by remember(s){mutableStateOf(similar)}
+                            var replace by remember(s){mutableStateOf(false)}
+                            var targets by remember(s){mutableStateOf(rows.map {it.key}.toSet()-key)}
+                            Text("Match Across Episodes",style=MaterialTheme.typography.titleMedium)
+                            Strip {
+                                Chip("Strict",matchRule==similar){matchRule=similar}
+                                Chip("Closest"){matchRule=similar.copy(flexible=similar.fields.keys)}
+                                Chip("Replace picks",replace){replace=!replace}
+                            }
+                            Strip {rows.filter {it.key!=key && it.key !in existing}.forEach { ep ->
+                                Chip(ep.label,ep.key in targets){targets=if(ep.key in targets) targets-ep.key else targets+ep.key}
+                            }}
+                            similar.fields.forEach { (field,v) ->
+                                val mode=when(field){ !in matchRule.fields -> "Ignore"; in matchRule.flexible -> "Preferred";else -> "Required" }
+                                TextButton({matchRule=when(mode) {
+                                    "Required" -> matchRule.copy(flexible=matchRule.flexible+field)
+                                    "Preferred" -> matchRule.set(field,null).copy(flexible=matchRule.flexible-field)
+                                    else -> matchRule.set(field,v)
+                                }}){Text(field+" · "+mode)}
+                            }
+                            Button({vm.choose(key,s);vm.match(plan,rows.filter {it.key in targets && it.key !in existing},matchRule,replace=replace);details=null},enabled=!vm.matching){Text("Start matching")}
                             TextButton({
                                 clipboard.setText(AnnotatedString(listOf("Quality","Protocol","Format","Codec","Dynamic range").flatMap { attrs[it].orEmpty() }.joinToString(" · ")))
                                 details=null

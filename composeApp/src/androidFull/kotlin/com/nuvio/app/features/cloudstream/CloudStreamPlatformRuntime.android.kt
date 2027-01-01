@@ -1203,6 +1203,7 @@ private class AndroidDexCloudStreamProvider(
                 else headers + ("User-Agent" to USER_AGENT)
             return CloudStreamPlaybackSource(
                 name = link.name.ifBlank { link.source },
+                extractorLabel = link.source.takeIf { it.isNotBlank() },
                 url = link.url,
                 quality = link.quality.takeIf { it > 0 },
                 referer = link.referer.takeIf(String::isNotBlank),

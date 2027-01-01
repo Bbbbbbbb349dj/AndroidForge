@@ -25,14 +25,34 @@ internal data class Results(
     val stamp: kotlin.time.TimeMark = TimeSource.Monotonic.markNow()
 )
 internal fun StreamItem.sizeHint() = StreamSourcePrefillSelector.sizeBytes(this)?.takeIf { it > 0 }?.let { SourceSize(it,true) }
+internal fun StreamItem.sourceProvider():String? {
+    val name=sourceName?.trim()?.takeIf {it.length in 1..100 && !it.contains("://")} ?: return null
+    if(extractorLabel==null) return name
+    val prefix=name.substringBefore(" | ").substringBefore(" » ").substringBefore(" • ").trim()
+    return prefix.takeIf { it!=name && !it.equals(extractorLabel,true) && !it.equals(addonName,true) }
+}
+private val audioCodec=Regex("""(?i)\b(AAC|EAC3|AC3|OPUS|FLAC|DTS|TRUEHD|ATMOS)\b""")
+private val release=Regex("""(?i)\b(WEB[- .]?DL|WEBRIP|BLU[- ]?RAY|REMUX|HDTV|BDRIP)\b""")
+internal fun StreamItem.searchable(query:String):Boolean {
+    if(query.isBlank()) return true
+    val extra=attributes().filterKeys {it!="Extension"}.values.flatten().joinToString(" ")+" "+(sizeHint()?.bytes?.let {formatBytes(it)} ?: "")
+    return query.trim().split(Regex("""\s+""")).all {matchesBatchSearchQuery(it) || extra.contains(it,true)}
+}
+
 internal fun StreamItem.attributes(): Map<String,List<String>> {
     val smart = SmartStreamQuality.cached(this)
     val format = (behaviorHints.filename ?: url)?.substringBefore('?')?.substringAfterLast('.', "")?.uppercase()
+    val text=listOfNotNull(title,name,description,behaviorHints.filename).joinToString(" ")
     return mapOf(
         "Quality" to listOfNotNull(batchSourceQuality(this) ?: behaviorHints.selectedVideoHeight?.let { "$it" + "p" }),
         "Audio" to batchFilterLanguages().toList(),
         "Extension" to listOf(addonId),
-        "Provider" to listOfNotNull(sourceName),
+        "Provider" to listOfNotNull(sourceProvider()),
+        "Extractor" to listOfNotNull(extractorLabel?.takeIf {it.length<120 && !it.contains("://")}),
+        "Host" to listOfNotNull(url?.takeIf {it.startsWith("https://") || it.startsWith("http://")}?.let {
+            runCatching {io.ktor.http.Url(it).host.lowercase()}.getOrNull() }),
+        "Audio codec" to audioCodec.findAll(text).map {it.value.uppercase()}.distinct().toList(),
+        "Release" to release.findAll(text).map {it.value.uppercase()}.distinct().toList(),
         "Protocol" to listOf(adaptiveDownloadFormat(streamType,url.orEmpty())?.uppercase() ?: "Direct"),
         "Format" to listOfNotNull(format?.takeIf { it in setOf("MP4","WEBM","MKV","AVI","MOV","TS","M4V") }),
         "Sub/dub" to listOfNotNull(StreamBadgePresentation.audioVariantOf(this)),
@@ -52,13 +72,19 @@ internal data class Criteria(
     val maxMb: Long? = null
 ) {
     fun set(key: String, value: String?) = copy(fields = if (value == null) fields - key else fields + (key to value))
+    fun options(key:String)=fields[key]?.split('\u001f').orEmpty()
+    fun toggle(key:String,value:String):Criteria {
+        val old=options(key)
+        val next=if(value in old) old-value else old+value
+        return set(key,next.joinToString("\u001f").ifEmpty {null})
+    }
     fun ranked(input: List<StreamItem>, sizes: (StreamItem) -> Long? = { it.sizeHint()?.bytes }): List<StreamItem> {
         val matches = input.mapNotNull { s ->
             val bytes = sizes(s)
             if (minMb != null && (bytes == null || bytes < minMb * 1_000_000)) return@mapNotNull null
-            if (maxMb != null && bytes != null && bytes > maxMb * 1_000_000) return@mapNotNull null
+            if (maxMb != null && (bytes == null || bytes > maxMb * 1_000_000)) return@mapNotNull null
             val attrs = s.attributes()
-            val missed = fields.filter { (key,value) -> value !in attrs[key].orEmpty() }
+            val missed = fields.filterKeys { key -> options(key).none { it in attrs[key].orEmpty() } }
             if (missed.keys.any { it !in flexible }) return@mapNotNull null
             val height = batchQualityHeight(attrs["Quality"]?.firstOrNull())?.toLong()
             val score = when(order) {
@@ -71,7 +97,14 @@ internal data class Criteria(
             }
             Triple(s,missed.size,score ?: Long.MAX_VALUE)
         }
-        return matches.sortedWith(compareBy({ it.second },{ it.third })).map { it.first }
+        fun label(s:StreamItem)=when(order) {
+            "Extension" -> s.addonName
+            "Provider" -> s.sourceProvider()
+            "Host" -> s.attributes()["Host"]?.firstOrNull()
+            "Release name" -> s.title ?: s.name
+            else -> null
+        }?.lowercase()
+        return matches.sortedWith(compareBy({ it.second },{ it.third },{label(it.first)==null},{label(it.first)})).map { it.first }
     }
 }
 
@@ -136,7 +169,9 @@ internal class BatchSession : ViewModel() {
             slots.withPermit {
                 log("discovery-start")
                 val start = TimeSource.Monotonic.markNow()
-                results[key] = Results()
+                val previous=results[key]?.streams.orEmpty()
+                results[key] = Results(streams=previous)
+                fun merged(new:List<StreamItem>)=(new+previous).distinct().take(250)
                 val target = plan.meta.batchTargetFor(ep.video,ep.season)
                 fun eligible(items: List<StreamItem>) = items.asSequence()
                     .filter { StreamSourcePrefillSelector.isDownloadCapable(it) }.distinct().take(250).toList()
@@ -147,7 +182,7 @@ internal class BatchSession : ViewModel() {
                             includeOtherSourcesWithEmbedded=true,forceRefresh=refresh,
                             onProgress={ items ->
                                 val filtered = eligible(items)
-                                launch(Dispatchers.Main.immediate) { results[key]?.let { results[key] = it.copy(streams=filtered) } }
+                                launch(Dispatchers.Main.immediate) { results[key]?.let { results[key] = it.copy(streams=merged(filtered)) } }
                             },batchStatus={ id,name,state ->
                                 launch(Dispatchers.Main.immediate) {
                                     results[key]?.let { results[key] = it.copy(providers=it.providers + (id to ProviderState(name,state))) }
@@ -158,7 +193,7 @@ internal class BatchSession : ViewModel() {
                     val providers = results[key]?.providers.orEmpty().mapValues { (_,v) ->
                         if (v.status == "Searching") v.copy(status="Timed out") else v
                     }
-                    results[key] = Results(list,providers,false)
+                    results[key] = Results(if(list.isEmpty()) previous else list,providers,false)
                     if (list.isEmpty()) rejected[key] = "No downloadable source" else rejected.remove(key)
                     log("discovery-complete",list.size)
                     list
@@ -167,7 +202,7 @@ internal class BatchSession : ViewModel() {
                     throw e
                 } catch (_: Exception) {
                     rejected[key] = "Discovery failed"
-                    results[key] = Results(loading=false)
+                    results[key] = Results(previous,loading=false)
                     emptyList()
                 } finally {
                     log("picker-ms",start.elapsedNow().inWholeMilliseconds.toInt())
@@ -184,7 +219,7 @@ internal class BatchSession : ViewModel() {
         return request.await()
     }
 
-    fun match(plan: BatchDownloadPlan, rows: List<RailEpisode>, rule: Criteria = prefs) {
+    fun match(plan: BatchDownloadPlan, rows: List<RailEpisode>, rule: Criteria = prefs, rescan:Boolean=false, replace:Boolean=false) {
         if (matching) return
         matching = true
         matchingJob = viewModelScope.launch {
@@ -193,13 +228,18 @@ internal class BatchSession : ViewModel() {
                     repeat(2) { lane -> launch {
                         for (i in lane until rows.size step 2) {
                             val row = rows[i]
-                            if (row.key in picks) continue
-                            val choices = discover(plan,row)
+                            val old=picks[row.key]
+                            if (old!=null && !replace && !rescan) continue
+                            val choices = discover(plan,row,rescan)
+                            if(rescan) continue
                             val best = withContext(Dispatchers.Default) { rule.ranked(choices).firstOrNull() }
-                            if (row.key in picks) continue
+                            if (picks[row.key] !== old) continue
                             if (best != null) {
                                 choose(row.key,best,false)
-                                if (rule.fields.any { (k,v) -> v !in best.attributes()[k].orEmpty() }) log("fallback")
+                                if (rule.fields.keys.any { k -> rule.options(k).none { it in best.attributes()[k].orEmpty() } }) {
+                                    rejected[row.key]="Close match"
+                                    log("fallback")
+                                }
                             } else if (choices.isNotEmpty()) {
                                 rejected[row.key] = "No preference match"
                                 log("strict-rejection")

@@ -277,6 +277,7 @@ data class CloudStreamPlaybackSource(
     val needsProviderTransport: Boolean = false,
     /** Process-local handle for the original native extractor result; never persisted. */
     val nativeActionHandle: Long? = null,
+    val extractorLabel: String? = null,
 )
 
 data class CloudStreamSearchItem(
