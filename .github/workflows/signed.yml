@@ -1,0 +1,23 @@
+name: Download Nuvio Portable 372 ARM64
+on:
+  push:
+    branches: [artifact/portable-372]
+permissions:
+  contents: read
+jobs:
+  artifact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cat part-* > Nuvio-Portable-1.70-372-ARM64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-Portable-1.70-372-ARM64
+          path: |
+            *.apk
+            *.sha256
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
