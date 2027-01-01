@@ -11,6 +11,12 @@ import kotlin.test.assertEquals
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class VlcPlaybackUriTest {
+    @Test fun resumeRejectsOutOfBoundsWithoutDroppingUnknownDuration() {
+        assertEquals(0L, validVlcPosition(9000L, 9000L))
+        assertEquals(0L, validVlcPosition(10000L, 9000L))
+        assertEquals(8000L, validVlcPosition(8000L, 9000L))
+        assertEquals(8000L, validVlcPosition(8000L, -1L))
+    }
     @Test fun javaAndAndroidFileUrisAndRawPathsHaveTheSameMrl() {
         val path = "/storage/emulated/0/Download/episode 1.mp4"
         val expected = "file:///storage/emulated/0/Download/episode%201.mp4"

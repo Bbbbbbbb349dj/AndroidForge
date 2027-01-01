@@ -166,6 +166,9 @@ private class VlcPlaybackSession(
     private var ended = false
     private var failed = false
     private var softwareRetry = false
+    private val local = isLocalPlaybackUri(source)
+    private var displayed = false
+    private var previousPictures = 0
     private var stalledSince = 0L
     private var seekPending = initialPosition.coerceAtLeast(0L)
     private var initialNotified = false
@@ -265,8 +268,8 @@ private class VlcPlaybackSession(
                     }
                     progress.tracks(); progress.stage(PlaybackStartupStage.WAITING_FOR_FIRST_FRAME)
                     applySelections()
-                    if (seekPending > 0L && player.isSeekable) { player.setTime(seekPending); seekPending = 0L }
-                    if (!initialNotified) { initialNotified = true; requestKey?.let { initialHandled(it, initialPosition > 0 && player.isSeekable) } }
+                    // Local demuxers can announce Playing before the first keyframe or seekability.
+                    if (!local || displayed) applyPendingPosition()
                     if (!desiredPlay || !foreground) player.pause()
                     error(null)
                 }
@@ -373,12 +376,13 @@ private class VlcPlaybackSession(
             val descriptor = requireNotNull(context.contentResolver.openAssetFileDescriptor(parsed, "r")) { "Local provider did not return a descriptor" }
             descriptors.add(descriptor)
             val seekable = runCatching {
-                android.system.Os.lseek(descriptor.fileDescriptor,0L,android.system.OsConstants.SEEK_CUR)
+                android.system.Os.lseek(descriptor.fileDescriptor,descriptor.startOffset,android.system.OsConstants.SEEK_SET)
             }.isSuccess
             Observability.event("vlc","offline-saf-open",metrics=mapOf(
                 "seekable" to if(seekable) 1L else 0L, "offset" to descriptor.startOffset))
             // Never discard an asset slice. Keep the owning descriptor until the media is released.
-            if (descriptor.startOffset==0L && descriptor.declaredLength==AssetFileDescriptor.UNKNOWN_LENGTH)
+            if (descriptor.startOffset==0L && (descriptor.declaredLength==AssetFileDescriptor.UNKNOWN_LENGTH ||
+                    descriptor.declaredLength==descriptor.parcelFileDescriptor.statSize))
                 Media(lib,descriptor.fileDescriptor)
             else Media(lib, descriptor)
         } else Media(lib, parsed)
@@ -391,9 +395,25 @@ private class VlcPlaybackSession(
         descriptors.add(descriptor)
         return Uri.parse("fd://${descriptor.parcelFileDescriptor.fd}")
     }
+    private fun applyPendingPosition() {
+        val seekable = player.isSeekable
+        if (seekPending > 0L && seekable) {
+            val target = validVlcPosition(seekPending, player.length)
+            seekPending = 0L
+            if (target > 0L) player.setTime(target)
+            else Observability.event("vlc", "resume-outside-duration", "WARN")
+        }
+        if (!initialNotified && (seekable || !local || seekPending == 0L)) {
+            initialNotified = true
+            requestKey?.let { initialHandled(it, initialPosition > 0 && seekable) }
+        }
+    }
+
     private fun open() {
         if (closed) return
         runCatching {
+            previousPictures = 0
+            displayed = false
             stalledSince = 0L
             failed = false; opening = true; buffering = true; ended = false
             progress.stage(PlaybackStartupStage.READING_MEDIA_HEADER)
@@ -457,19 +477,27 @@ private class VlcPlaybackSession(
         }
         val audio = all.filterIsInstance<IMedia.AudioTrack>().firstOrNull { it.id == player.audioTrack }
         // Playing/Vout alone are NOT proof of a rendered first frame.
-        if ((stats?.displayedPictures ?: 0) > 0 && progress.snapshot().firstFrameAtMs == null) {
-            progress.decoder(video = true); progress.firstFrame()
-        } else if (video == null && !opening && (stats?.playedAbuffers ?: 0) > 0) progress.audioStarted()
+        if (!displayed && (stats?.displayedPictures ?: 0) > 0) {
+            displayed = true
+            progress.decoder(video = true)
+            progress.firstFrame()
+            if (local) Observability.event("vlc", "local-first-picture")
+        }
+        val audioOnly = video == null && all.any { it is IMedia.AudioTrack } &&
+            all.none { it is IMedia.VideoTrack } && (stats?.playedAbuffers ?: 0) > 0
+        if (!displayed && !opening && audioOnly && !progress.snapshot().playbackEstablished) progress.audioStarted()
+        if (local && (displayed || audioOnly) && (!initialNotified || seekPending > 0L)) applyPendingPosition()
+        val waitingForPicture = local && !displayed && !audioOnly && !failed && !ended
         val now = SystemClock.elapsedRealtime()
         val pictures = stats?.displayedPictures ?: 0
         val lost = stats?.lostPictures ?: 0
-        if (started && foreground && desiredPlay && !ended && !failed && !closed && (opening || buffering) &&
-            now >= seekingUntil && isLocalPlaybackUri(source) && pictures == 0 && (stats?.decodedVideo ?: 0)==0 &&
-            player.time<=0 && !progress.snapshot().playbackEstablished) {
+        val stalledBuffer = local && displayed && buffering && !ended && !failed && pictures == previousPictures
+        previousPictures = pictures
+        if (started && foreground && desiredPlay && (waitingForPicture || stalledBuffer) && now >= seekingUntil) {
             if(stalledSince==0L) stalledSince=now
             if(now-stalledSince>=15_000L) {
                 stalledSince=0L
-                Observability.event("vlc","local-no-frame-timeout","WARN")
+                Observability.event("vlc", if (displayed) "local-rebuffer-timeout" else "local-no-frame-timeout", "WARN")
                 retry()
             }
         } else stalledSince=0L
@@ -509,7 +537,7 @@ private class VlcPlaybackSession(
             .put("displayedFrames", pictures).put("droppedFrames", lost)
             .put("hardwarePolicy", if (softwareRetry) "software recovery" else "compatible hardware with software fallback")
         val snapshot = PlayerPlaybackSnapshot(startupProgress = progress.snapshot(), seekable = player.isSeekable,
-            isLoading = opening || buffering, isOpening = opening, isPlaying = player.isPlaying,
+            isLoading = opening || buffering || waitingForPicture, isOpening = opening, isPlaying = player.isPlaying,
             isEnded = ended, positionMs = at, durationMs = duration, bufferedPositionMs = at,
             playbackSpeed = speed, videoWidth = video?.width ?: 0, videoHeight = video?.height ?: 0, mediaInfoJson = info.toString())
         view?.keepScreenOn = desiredPlay && !ended && !failed
@@ -526,13 +554,16 @@ private class VlcPlaybackSession(
     override fun seekTo(positionMs: Long) {
         if (closed) return
         seekingUntil = SystemClock.elapsedRealtime() + 3000
-        if (player.isSeekable) player.setTime(positionMs.coerceIn(0L, player.length.coerceAtLeast(0L))) else seekPending = positionMs.coerceAtLeast(0L)
+        if (player.isSeekable && (!local || displayed || progress.snapshot().playbackEstablished)) {
+            seekPending = 0L
+            player.setTime(positionMs.coerceIn(0L, player.length.takeIf { it > 0L } ?: Long.MAX_VALUE))
+        } else seekPending = positionMs.coerceAtLeast(0L)
     }
     override fun seekBy(offsetMs: Long) { if (!closed) seekTo(player.time + offsetMs) }
     override fun retry() {
         if (closed) return
         if (softwareRetry) { fail("VLC startup stalled after hardware/software decoder recovery"); return }
-        seekPending = player.time.coerceAtLeast(seekPending)
+        if (!local || displayed) seekPending = player.time.coerceAtLeast(seekPending)
         softwareRetry = true
         player.stop(); player.media = null; media?.release(); media = null
         descriptors.forEach { runCatching { it.close() } }; descriptors.clear()
@@ -735,3 +766,6 @@ private class VlcPlaybackSession(
             audioCodec = audio?.codec, audioChannels = audio?.channels, audioSampleRate = audio?.rate)
     }
 }
+
+internal fun validVlcPosition(requestMs: Long, durationMs: Long): Long =
+    if (requestMs <= 0L || (durationMs > 0L && requestMs >= durationMs)) 0L else requestMs

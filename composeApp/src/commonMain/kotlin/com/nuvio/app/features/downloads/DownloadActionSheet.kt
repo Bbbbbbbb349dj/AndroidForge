@@ -1,5 +1,11 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.player.ExternalPlayerPlatform
+import com.nuvio.app.features.player.ExternalPlayerPlaybackRequest
+import com.nuvio.app.features.player.ExternalPlayerOpenResult
+import com.nuvio.app.core.ui.NuvioToastController
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import com.nuvio.app.core.ui.titleLineLimit
 
 import androidx.compose.foundation.layout.Arrangement
@@ -94,13 +100,35 @@ internal fun DownloadActionSheet(
             DownloadTechnicalDetails(item)
             NuvioBottomSheetDivider()
             when (item.status) {
-                DownloadStatus.Completed -> NuvioBottomSheetActionRow(
-                    icon = Icons.Rounded.PlayArrow,
-                    title = stringResource(
-                        if (watchStatus.progress > 0f) Res.string.action_resume else Res.string.action_play,
-                    ),
-                    onClick = { dismissAfter(onPlay) },
-                )
+                DownloadStatus.Completed -> {
+                    NuvioBottomSheetActionRow(
+                        icon = Icons.Rounded.PlayArrow,
+                        title = stringResource(
+                            if (watchStatus.progress > 0f) Res.string.action_resume else Res.string.action_play,
+                        ),
+                        onClick = { dismissAfter(onPlay) },
+                    )
+                    if (ExternalPlayerPlatform.defaultPlayerId() != null) {
+                        NuvioBottomSheetActionRow(
+                            icon = Icons.Rounded.PlayArrow,
+                            title = "Open in external player",
+                            onClick = {
+                                coroutineScope.launch {
+                                    val uri = withContext(Dispatchers.Default) {
+                                        runCatching { DownloadsRepository.playableLocalFileUri(item) }.getOrNull()
+                                    }
+                                    val result = uri?.takeIf {
+                                        it.startsWith("content://", true) || it.startsWith("file:/", true)
+                                    }?.let {
+                                        ExternalPlayerPlatform.open(ExternalPlayerPlaybackRequest(it, item.title), null)
+                                    }
+                                    if (result == ExternalPlayerOpenResult.Opened) onDismiss()
+                                    else NuvioToastController.show("Cannot open this download. Check folder access and installed players.")
+                                }
+                            },
+                        )
+                    }
+                }
                 DownloadStatus.Downloading, DownloadStatus.Queued -> NuvioBottomSheetActionRow(
                     icon = Icons.Rounded.Pause,
                     title = stringResource(Res.string.compose_action_pause),
