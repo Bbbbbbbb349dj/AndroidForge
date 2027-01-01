@@ -460,10 +460,6 @@ object DownloadsRepository {
     }
 
     private fun replaceExistingDownload(logicalKey: String): DownloadItem? {
-        _uiState.value.items.firstOrNull { it.id.startsWith("portable-") && it.parentMetaId==parentMetaId &&
-            it.seasonNumber==seasonNumber && it.episodeNumber==episodeNumber && it.isPlayable }?.let {
-            return result(DownloadEnqueueResult.AlreadyDownloaded,it)
-        }
         val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey } ?: return null
         dropHandle(existing.id)?.cancel()
         // Active/completed downloads are protected at enqueue. A deliberately changed,
