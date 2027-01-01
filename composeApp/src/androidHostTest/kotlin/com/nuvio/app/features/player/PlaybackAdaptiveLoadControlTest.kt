@@ -108,3 +108,34 @@ class PlaybackAdaptiveLoadControlTest {
         } finally {control.allocator.release(block);control.onReleased(id)}
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class SparseCacheReliability372Test {
+    @Test fun partialFillDoesNotOpenAnOverlappingWindow() {
+        assertTrue(overlappingFill("fixture:0:512","fixture:128:640"))
+        assertFalse(overlappingFill("fixture:0:512","fixture:512:1024"))
+        assertFalse(overlappingFill("a:0:512","b:0:512"))
+    }
+
+    @Test fun sparseRangesRetainGapsAcrossReopen() {
+        val temp=kotlin.io.path.createTempDirectory("vod372").toFile()
+        try {
+            fun entry()=PlaybackRangeStore.Entry(java.io.File(temp,"a.bytes"),java.io.File(temp,"a.json"),24L)
+            val first=entry()
+            val bytes=ByteArray(8){it.toByte()}
+            first.write(16,bytes,0,8)
+            first.write(0,bytes,0,8)
+            first.persist()
+            first.closeHandle()
+            val next=entry()
+            try {
+                val out=ByteArray(8)
+                assertEquals(0,next.read(8,out,0,8))
+                assertEquals(8,next.read(16,out,0,8))
+                assertTrue(bytes.contentEquals(out))
+                assertEquals(16L,next.storedBytes())
+            } finally {next.closeHandle()}
+        } finally {temp.deleteRecursively()}
+    }
+}
