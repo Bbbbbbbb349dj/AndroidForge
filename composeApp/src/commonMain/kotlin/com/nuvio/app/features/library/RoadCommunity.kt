@@ -67,3 +67,50 @@ internal suspend fun fetchRoad(id:String):MobilePack {
         }
     }
 }
+
+@Composable internal fun RoadLogoTitle(pack:MobilePack) {
+    val logo=(pack.logo ?: pack.nodes.firstOrNull()?.imdb)?.takeIf {it.matches(Regex("tt[0-9]{7,10}"))}
+    if(logo!=null) AsyncImage("https://images.metahub.space/logo/medium/"+logo+"/img",null,
+        Modifier.fillMaxWidth().heightIn(max=64.dp))
+    Text(pack.name.ifBlank {"Untitled roadmap"},style=MaterialTheme.typography.titleMedium)
+}
+
+internal fun MobilePack.wirePack():MobilePack {
+    val list=ordered().nodes.mapIndexed { i,node ->node.copy(key="n"+(i+1)) }
+    require(name.length<=40 && list.all {it.group.length<=30})
+    return copy(nodes=list,routes=mapOf("order" to OrderRoute(keys=list.map {it.key})))
+}
+
+// Additive synchronization. Never send deletes or overwrite a divergent remote edit.
+internal suspend fun syncRoads(profile:Int,local:List<MobilePack>):List<MobilePack> {
+    val endpoint="/own/$profile"
+    val entries=packJson.parseToJsonElement(roadRequest(endpoint)).jsonObject.getValue("maps").jsonArray
+    val known=entries.associateBy {it.jsonObject.getValue("id").jsonPrimitive.content}
+    val merged=local.toMutableList()
+    for((id,entry) in known) {
+        val data=entry.jsonObject["data"] as? JsonObject ?: continue
+        val remote=packJson.decodeFromJsonElement<MobilePack>(data.getValue("pack")).ordered()
+        require(remote.id==id)
+        if(merged.none {it.id==id}) merged+=remote
+        else if(merged.none {it.copy(id=id).wirePack()==remote.wirePack()}) {
+            val copyId="conflict-"+id+"-"+entry.jsonObject.getValue("at").jsonPrimitive.content
+            if(merged.none { it.id==copyId }) merged+=remote.copy(id=copyId)
+        }
+    }
+    for(map in local) {
+        if(map.id.startsWith("conflict-")) continue
+        val id=if(map.id.startsWith("mobile-")) "my-"+map.id.removePrefix("mobile-") else map.id
+        if(id in known || !id.matches(Regex("my-[a-z0-9-]{1,36}"))) continue
+        check(profile==com.nuvio.app.features.profiles.ProfileRepository.activeProfileId)
+        val body=buildJsonObject {
+            put("at",kotlin.time.Clock.System.now().toEpochMilliseconds())
+            putJsonObject("data") {
+                put("asked",true)
+                put("pack",packJson.encodeToJsonElement(map.wirePack().copy(id=id)))
+            }
+        }
+        roadRequest(endpoint+"/"+id,body.toString())
+        merged[merged.indexOf(map)]=map.copy(id=id)
+    }
+    return merged
+}

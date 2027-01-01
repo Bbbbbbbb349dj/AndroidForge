@@ -3,6 +3,9 @@ package com.nuvio.app.features.library
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -59,6 +62,7 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
     var deleting by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var community by remember { mutableStateOf(false) }
+    var syncing by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     var author by remember { mutableStateOf("") }
     var panel by remember { mutableStateOf("Order") }
@@ -97,6 +101,7 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                         FilterChip(!community,{community=false},{Text("My maps")})
                         Spacer(Modifier.width(8.dp))
                         FilterChip(community,{community=true},{Text("Community")})
+                        IconButton({syncing=true}){Icon(Icons.Rounded.Sync,"Sync private maps")}
                     }
                     if(community) RoadCommunity { id ->
                         busy=true
@@ -120,9 +125,18 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                             } catch (_:Exception){error="Invalid or unsupported watch-order pack."}
                         }
                     }) {Text("Import Nuvio One JSON from clipboard")}
-                    LazyColumn {
+                    LazyVerticalGrid(GridCells.Adaptive(140.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),
+                        verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         items(packs.orEmpty(),key={it.id}) { pack ->
-                            TextButton({draft=pack}) {Text(pack.theme.emblem+"  "+pack.name+" · "+pack.nodes.size+" stops")}
+                            Card({draft=pack;panel="Order"}) {
+                                val first=pack.nodes.firstOrNull()?.imdb?.takeIf {it.matches(Regex("tt[0-9]+"))}
+                                if(first!=null) coil3.compose.AsyncImage("https://images.metahub.space/poster/small/"+first+"/img",null,
+                                    Modifier.fillMaxWidth().aspectRatio(.72f),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                Column(Modifier.padding(12.dp)) {
+                                    RoadLogoTitle(pack)
+                                    Text(pack.nodes.size.toString()+" stops",style=MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
                     }
                     }
@@ -162,7 +176,7 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                             if(split || panel=="Order" || panel=="Preview") {
                                 LazyColumn(Modifier.weight(1f)) {
                                     item {
-                                        Text(road.name.ifBlank{"Untitled roadmap"},style=MaterialTheme.typography.titleLarge)
+                                        RoadLogoTitle(road)
                                         Text(nodes.size.toString()+" stops · "+nodes.map {it.group}.filter {it.isNotBlank()}.distinct().size+" chapters")
                                         if(nodes.isEmpty()) Text("Add a title from your library to start.")
                                     }
@@ -258,6 +272,25 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                         else save(packs.orEmpty().filterNot { it.id==road.id }+pack)
                     },Modifier.fillMaxWidth()){Text("Save roadmap")}
                 }
+                if(syncing) AlertDialog({syncing=false},title={Text("Sync private roadmaps?")},
+                    text={Text("Download missing maps and upload new saved maps to this profile on your official Nuvio account. Conflicting copies stay separate. Nothing is published.")},
+                    dismissButton={TextButton({syncing=false}){Text("Cancel")}},confirmButton={
+                        TextButton({
+                            syncing=false;busy=true
+                            val current=packs.orEmpty()
+                            scope.launch {
+                                try {
+                                    val merged=withContext(Dispatchers.Default){syncRoads(profile,current)}
+                                    check(profile==ProfileRepository.activeProfileId)
+                                    withContext(Dispatchers.Default){ LibraryStorage.putOption(storage,packJson.encodeToString(merged)) }
+                                    packs=merged
+                                    error="Private maps synced."
+                                } catch(e:CancellationException){throw e}
+                                catch(_:Exception){error="Sync incomplete. Check official Nuvio sign-in and connection."}
+                                finally {busy=false}
+                            }
+                        }){Text("Sync")}
+                    })
                 if(sharing && road!=null) AlertDialog({sharing=false},title={Text("Share with Nuvio One?")},
                     text={Column {
                         Text("Submit this roadmap, titles, chapters and credits for public review using your official Nuvio account.")
@@ -268,7 +301,7 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                         scope.launch {
                             try {
                                 val body=buildJsonObject {
-                                    put("pack",packJson.encodeToJsonElement(road.ordered()))
+                                    put("pack",packJson.encodeToJsonElement(road.wirePack()))
                                     put("by",author.trim());put("lang","en")
                                 }
                                 roadRequest("",body.toString())
