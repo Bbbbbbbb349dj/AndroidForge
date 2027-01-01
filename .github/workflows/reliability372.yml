@@ -7,7 +7,7 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: reliability372-${{ github.ref }}
+  group: reliability372-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   apk:
