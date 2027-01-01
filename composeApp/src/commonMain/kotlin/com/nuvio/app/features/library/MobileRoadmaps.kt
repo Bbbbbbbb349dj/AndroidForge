@@ -16,7 +16,7 @@ import androidx.compose.ui.window.*
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.*
 import kotlinx.serialization.*
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.*
 
 // Wire format from Nuvio-One 1.2.0-beta.8.2 RoadMap.packJson (order route).
 @Serializable internal data class ChapterRange(val from:Int,val to:Int?=null)
@@ -26,7 +26,8 @@ import kotlinx.serialization.json.Json
 @Serializable internal data class RoadTheme(val accent:String="#72dc9e",val emblem:String="star")
 @Serializable internal data class OrderRoute(val name:String="Watch order",val keys:List<String>)
 @Serializable internal data class MobilePack(val id:String,val name:String,val theme:RoadTheme=RoadTheme(),
-    val nodes:List<RoadStop> = emptyList(),val routes:Map<String,OrderRoute> = emptyMap()) {
+    val nodes:List<RoadStop> = emptyList(),val routes:Map<String,OrderRoute> = emptyMap(),
+    val logo:String?=null,val cast:JsonObject?=null) {
     fun ordered(): MobilePack {
         require(nodes.size in 1..500 && name.isNotBlank() && name.length<=100)
         require(theme.accent.matches(Regex("#[a-fA-F0-9]{6}")))
@@ -38,7 +39,7 @@ import kotlinx.serialization.json.Json
         return copy(nodes=order.map { index.getValue(it) },routes=mapOf("order" to OrderRoute(keys=order)))
     }
 }
-private val packJson=Json { ignoreUnknownKeys=true;encodeDefaults=true }
+internal val packJson=Json { ignoreUnknownKeys=true;encodeDefaults=true }
 private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" else "tv",name,
     releaseInfo?.take(4)?.toIntOrNull() ?: 0,imdbId ?: id.takeIf { it.matches(Regex("tt[0-9]+")) },tmdbId)
 
@@ -57,6 +58,11 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
     var busy by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
+    var community by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    var author by remember { mutableStateOf("") }
+    var panel by remember { mutableStateOf("Order") }
+    var focus by remember { mutableStateOf("") }
     val road=draft
     LaunchedEffect(storage) {
         try {
@@ -75,7 +81,7 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
             finally { busy=false }
         }
     }
-    fun back(){ if(!busy) { if(adding) adding=false else if(road!=null) draft=null else show=false; error="" } }
+    fun back(){ if(!busy) { if(adding) adding=false else if(road!=null) draft=null else if(community) community=false else show=false; error="" } }
     fun newId()="mobile-"+kotlin.random.Random.nextLong().toULong().toString(16)
     Dialog(::back,DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -87,6 +93,20 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                 if(error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error)
                 if(packs==null || busy) { if(error.isEmpty()) CircularProgressIndicator() }
                 else if(road==null) {
+                    Row {
+                        FilterChip(!community,{community=false},{Text("My maps")})
+                        Spacer(Modifier.width(8.dp))
+                        FilterChip(community,{community=true},{Text("Community")})
+                    }
+                    if(community) RoadCommunity { id ->
+                        busy=true
+                        scope.launch {
+                            try { draft=fetchRoad(id).copy(id=newId());error="Remix · Save to keep your own copy" }
+                            catch(e:CancellationException){throw e}
+                            catch(_:Exception){error="This map could not be opened."}
+                            finally {busy=false}
+                        }
+                    } else {
                     Button({draft=MobilePack(newId(),"")}){ Text("Create roadmap") }
                     TextButton({
                         val raw=clipboard.getText()?.text.orEmpty()
@@ -105,6 +125,7 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                             TextButton({draft=pack}) {Text(pack.theme.emblem+"  "+pack.name+" · "+pack.nodes.size+" stops")}
                         }
                     }
+                    }
                 } else if(adding) {
                     OutlinedTextField(search,{search=it},label={Text("Search library")})
                     LazyColumn {
@@ -118,18 +139,60 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                 } else {
                     val color=Color(0xff000000L+road.theme.accent.drop(1).toLong(16))
                     val nodes=road.nodes
+                    val current=nodes.find { it.key==focus } ?: nodes.firstOrNull()
+                    val valid=remember(road){runCatching {road.ordered()}.isSuccess}
                     fun update(next:List<RoadStop>){ draft=road.copy(nodes=next,routes=emptyMap()) }
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        TextButton({panel="Order"}){Text("Order")}
+                        TextButton({panel="Style"}){Text("Style")}
+                        TextButton({panel="Preview"}){Text("Preview")}
                         Button({search="";adding=true},enabled=nodes.size<500){Text("Add title")}
                         TextButton({update(nodes.sortedBy { it.year })}){Text("Sort by year")}
                         TextButton({
                             clipboard.setText(AnnotatedString(packJson.encodeToString(road.ordered())))
                             error="Copied watch order."
-                        },enabled=runCatching {road.ordered()}.isSuccess){Text("Copy JSON")}
+                        },enabled=valid){Text("Copy JSON")}
+                        TextButton({sharing=true},enabled=valid){Text("Share")}
+                        TextButton({draft=road.copy(id=newId(),name=("Copy of "+road.name).take(100))},enabled=valid){Text("Remix")}
                         if(packs.orEmpty().any { it.id==road.id }) TextButton({deleting=true}){Text("Delete map")}
                     }
-                    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        item {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        val split=maxWidth>=560.dp && maxWidth>maxHeight
+                        Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            if(split || panel=="Order" || panel=="Preview") {
+                                LazyColumn(Modifier.weight(1f)) {
+                                    item {
+                                        Text(road.name.ifBlank{"Untitled roadmap"},style=MaterialTheme.typography.titleLarge)
+                                        Text(nodes.size.toString()+" stops · "+nodes.map {it.group}.filter {it.isNotBlank()}.distinct().size+" chapters")
+                                        if(nodes.isEmpty()) Text("Add a title from your library to start.")
+                                    }
+                                    itemsIndexed(nodes,key={_,stop->stop.key}) { index,stop ->
+                                        if(stop.group.isNotBlank() && nodes.getOrNull(index-1)?.group!=stop.group)
+                                            Text(stop.group,Modifier.padding(vertical=12.dp),color=color)
+                                        val entry=items.find { (it.type=="movie")==(stop.type=="movie") &&
+                                            (stop.imdb!=null && (it.imdbId==stop.imdb || it.id==stop.imdb) ||
+                                            stop.tmdb!=null && it.tmdbId==stop.tmdb ||
+                                            stop.imdb==null && stop.tmdb==null && it.name==stop.title && it.stop("").year==stop.year) }
+                                        Row(Modifier.fillMaxWidth().background(if(current==stop) color.copy(alpha=.14f) else Color.Transparent)
+                                            .clickable { focus=stop.key;panel="Edit" }.padding(8.dp)) {
+                                            val poster=entry?.poster ?: stop.imdb?.takeIf {it.matches(Regex("tt[0-9]+"))}
+                                                ?.let {"https://images.metahub.space/poster/small/"+it+"/img"}
+                                            if(poster!=null) coil3.compose.AsyncImage(poster,null,Modifier.size(48.dp,72.dp))
+                                            Column(Modifier.weight(1f).padding(start=8.dp)) {
+                                                Text((index+1).toString()+". "+stop.title,style=MaterialTheme.typography.titleMedium)
+                                                Text(listOfNotNull(stop.year.takeIf {it>0}?.toString(),stop.seasons.takeIf {it.isNotEmpty()}?.joinToString(prefix="S"),
+                                                    stop.episodeRange?.let {"E"+it.from+"–"+(it.to?:"end")}).joinToString(" · "))
+                                                if(entry!=null) TextButton({
+                                                    if(play!=null && stop.seasons.isNotEmpty()) play(entry,stop.seasons.first(),stop.episodeRange?.from ?: 1)
+                                                    else open?.invoke(entry)
+                                                }) {Text("Open")}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if(split || panel=="Style" || panel=="Edit") Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                                if(panel=="Style" || current==null) {
                             OutlinedTextField(road.name,{draft=road.copy(name=it.take(100))},label={Text("Roadmap name")})
                             OutlinedTextField(road.theme.emblem,{draft=road.copy(theme=road.theme.copy(emblem=it.take(24)))},label={Text("Emblem")})
                             Row {
@@ -139,17 +202,18 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                                     }
                                 }
                             }
-                            Text("Watch order · "+nodes.size+" stops",color=color)
-                        }
-                        itemsIndexed(nodes,key={_,stop->stop.key}) { index,stop ->
-                            fun edit(next:RoadStop){update(nodes.toMutableList().apply { set(index,next) })}
-                            fun move(to:Int){update(nodes.toMutableList().apply {add(to,removeAt(index))})}
-                            val item=items.find { (it.type=="movie")==(stop.type=="movie") &&
-                                (stop.imdb!=null && (it.imdbId==stop.imdb || it.id==stop.imdb) ||
-                                stop.tmdb!=null && it.tmdbId==stop.tmdb ||
-                                stop.imdb==null && stop.tmdb==null && it.name==stop.title && it.stop("").year==stop.year) }
-                            Column(Modifier.fillMaxWidth().background(color.copy(alpha=.09f)).padding(10.dp)) {
-                                Text((index+1).toString()+". "+stop.title+" · "+stop.year,style=MaterialTheme.typography.titleMedium)
+
+                                } else key(current.key) {
+                                    val stop=current
+                                    val index=nodes.indexOf(stop)
+                                    fun edit(next:RoadStop){update(nodes.toMutableList().apply { set(index,next) })}
+                                    fun move(to:Int){update(nodes.toMutableList().apply {add(to,removeAt(index))})}
+                                    Text(stop.title,style=MaterialTheme.typography.titleLarge)
+                                    Row {
+                                        IconButton({move(index-1)},enabled=index>0){Icon(Icons.Rounded.ArrowUpward,"Earlier")}
+                                        IconButton({move(index+1)},enabled=index<nodes.lastIndex){Icon(Icons.Rounded.ArrowDownward,"Later")}
+                                        IconButton({update(nodes-stop);panel="Order"}){Icon(Icons.Rounded.Delete,"Remove title")}
+                                    }
                                 OutlinedTextField(stop.group,{edit(stop.copy(group=it))},label={Text("Chapter")})
                                 if(stop.type=="tv") {
                                     var seasons by remember(stop.key){mutableStateOf(stop.seasons.joinToString(","))}
@@ -168,25 +232,52 @@ private fun LibraryItem.stop(key:String)=RoadStop(key,if(type=="movie") "movie" 
                                         },Modifier.weight(1f),enabled=range!=null,label={Text("Last")})
                                     }
                                 }
-                                Row {
-                                    IconButton({move(index-1)},enabled=index>0){Icon(Icons.Rounded.ArrowUpward,"Earlier")}
-                                    IconButton({move(index+1)},enabled=index<nodes.lastIndex){Icon(Icons.Rounded.ArrowDownward,"Later")}
-                                    IconButton({update(nodes-stop)}){Icon(Icons.Rounded.Delete,"Remove title")}
-                                    if(item!=null) TextButton({
-                                        if(play!=null && stop.seasons.isNotEmpty()) play(item,stop.seasons.first(),stop.episodeRange?.from ?: 1)
-                                        else open?.invoke(item)
-                                    }){Text("Open")}
-                                    else Text("Outside library")
+
+                                    if(stop.type=="tv" && stop.seasons.size>1 && nodes.size+stop.seasons.size<=501)
+                                        TextButton({update(nodes.flatMap { if(it!=stop) listOf(it) else stop.seasons.map { n ->
+                                            stop.copy(key=newId(),seasons=listOf(n),episodeRange=null) } })}) {Text("Split by season")}
+                                    if(stop.type=="tv" && stop.seasons.size==1 && nodes.size<500) {
+                                        var cut by remember {mutableStateOf("")}
+                                        OutlinedTextField(cut,{cut=it.filter(Char::isDigit)},label={Text("Split after episode")})
+                                        val n=cut.toIntOrNull() ?: 0
+                                        val first=stop.episodeRange?.from ?: 1
+                                        val last=stop.episodeRange?.to
+                                        TextButton({update(nodes.toMutableList().apply {
+                                            set(index,stop.copy(episodeRange=ChapterRange(first,n)))
+                                            add(index+1,stop.copy(key=newId(),episodeRange=ChapterRange(n+1,last)))
+                                        })},enabled=n>=first && n<(last ?: Int.MAX_VALUE)){Text("Split episodes")}
+                                    }
+                                    TextButton({panel="Order"}){Text("Done")}
                                 }
                             }
                         }
                     }
                     Button({
                         val pack=runCatching {road.ordered()}.getOrNull()
-                        if(pack==null) error="Check name, titles and episode ranges."
+                        if(pack==null) {panel="Style";error="Check name, titles and episode ranges."}
                         else save(packs.orEmpty().filterNot { it.id==road.id }+pack)
                     },Modifier.fillMaxWidth()){Text("Save roadmap")}
                 }
+                if(sharing && road!=null) AlertDialog({sharing=false},title={Text("Share with Nuvio One?")},
+                    text={Column {
+                        Text("Submit this roadmap, titles, chapters and credits for public review using your official Nuvio account.")
+                        OutlinedTextField(author,{author=it.take(32)},label={Text("Public author name")})
+                    }},dismissButton={TextButton({sharing=false}){Text("Cancel")}},
+                    confirmButton={TextButton({
+                        sharing=false;busy=true
+                        scope.launch {
+                            try {
+                                val body=buildJsonObject {
+                                    put("pack",packJson.encodeToJsonElement(road.ordered()))
+                                    put("by",author.trim());put("lang","en")
+                                }
+                                roadRequest("",body.toString())
+                                error="Submitted for review."
+                            } catch(e:CancellationException){throw e}
+                            catch(_:Exception){error="Submission unconfirmed. Check official Nuvio sign-in and connectivity."}
+                            finally {busy=false}
+                        }
+                    },enabled=author.isNotBlank()){Text("Share")}})
                 if(deleting) AlertDialog({deleting=false},title={Text("Delete this roadmap?")},confirmButton={
                     TextButton({deleting=false;save(packs.orEmpty().filterNot { it.id==road?.id })}){Text("Delete")}
                 },dismissButton={TextButton({deleting=false}){Text("Cancel")}})
