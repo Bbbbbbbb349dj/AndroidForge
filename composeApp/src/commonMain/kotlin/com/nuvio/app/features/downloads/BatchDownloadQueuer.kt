@@ -110,7 +110,7 @@ internal object BatchDownloadQueuer {
                     val preferences = if (filters.recoveryFields.isEmpty()) filters else {
                         val attrs = item.stream.attributes()
                         filters.copy(recoveryFields = filters.recoveryFields.filter { (k,v) ->
-                            k in filters.flexibleFields || v in attrs[k].orEmpty()
+                            k in filters.flexibleFields || v.split(0x1f.toChar()).any { it in attrs[k].orEmpty() }
                         })
                     }
                     val result = enqueue(meta, item.episode, target, streamToEnqueue, batchId, preferences, sourceFilter)

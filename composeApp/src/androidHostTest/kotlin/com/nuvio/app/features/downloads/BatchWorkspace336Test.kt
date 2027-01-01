@@ -125,3 +125,39 @@ class BatchWorkspace336Test {
         assertFails { pack.copy(nodes=pack.nodes+pack.nodes.first()).ordered() }
     }
 }
+
+class PortableDiscovery372Test {
+    @Test fun legacyEpisodesAndAmbiguity() {
+        val titles=listOf("Undertaker_mybtee3b_1","Spearhead_mybteeag_2","Thank You_mybteg1f_a")
+        listOf(1,2,10).zip(titles).forEach { (number,title)->
+            val parsed=LocalMediaParser.parse("86 EIGHTY-SIX S01E"+number.toString().padStart(2,'0')+" "+title+".mp4")
+            assertEquals(1,parsed.seasonNumber)
+            assertEquals(number,parsed.episodeNumber)
+            assertEquals(title.substringBefore('_'),parsed.episodeTitle)
+        }
+        val candidates=listOf("tt1","tt2").map {LocalMatchCandidate(it,"86: Eighty Six",2021,"series")}
+        assertNull(chooseLocalMatch("86 EIGHTY-SIX",2021,"series",candidates))
+        assertEquals("tt1",chooseLocalMatch("86 EIGHTY-SIX",2021,"series",candidates.take(1))?.id)
+    }
+    @Test fun mixedSearchAndProviderRequirements() {
+        val source=StreamItem(addonId="catalog",addonName="Extension",sourceName="Studio | Link",extractorLabel="Link",
+            title="Hindi 1080p WEB-DL AAC",url="https://video.example/film.mp4")
+        assertEquals("Studio",source.sourceProvider())
+        assertTrue(source.searchable("studio VIDEO.example Hindi 1080p"))
+        assertFalse(source.searchable("studio 720p"))
+        val other=source.copy(sourceName="Other | Link")
+        val rules=Criteria().toggle("Provider","Studio").toggle("Provider","Another")
+        assertEquals(listOf(source),rules.ranked(listOf(other,source)))
+        assertEquals(listOf(source,other),rules.copy(flexible=setOf("Provider")).ranked(listOf(other,source)))
+        assertTrue(Criteria(maxMb=20).ranked(listOf(source)){null}.isEmpty())
+        assertEquals(listOf(other,source),Criteria(order="Smallest size").ranked(listOf(source,other)){if(it==source)null else 20L})
+    }
+    @Test fun roadmapRoundTripAndInvalidOrder() {
+        val json=com.nuvio.app.features.library.packJson
+        val raw="""{"id":"road","name":"A","nodes":[{"key":"a","type":"tv","title":"A","episodeRange":{"from":1,"to":3}}],"logo":"tt100","cast":{"hide":["a"]}}"""
+        val map=json.decodeFromString<com.nuvio.app.features.library.MobilePack>(raw).ordered()
+        assertEquals("tt100",map.logo)
+        assertNotNull(map.cast)
+        assertFails {map.copy(nodes=map.nodes+map.nodes).ordered()}
+    }
+}

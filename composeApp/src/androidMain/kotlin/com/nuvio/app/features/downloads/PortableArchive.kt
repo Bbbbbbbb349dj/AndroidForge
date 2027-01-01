@@ -20,13 +20,15 @@ import java.security.MessageDigest
     val version:Int, val filename:String, val bytes:Long, val parent:String,val video:String,
     val type:String,val title:String,val season:Int?,val episode:Int?,val episodeTitle:String?,
     val created:Long,val provider:String?,val format:String?,val height:Int?,val audio:String?,
-    val facts:OfflineMediaFacts?,val markers:OfflineSkipMetadata?,val tracks:List<Caption>
+    val facts:OfflineMediaFacts?,val markers:OfflineSkipMetadata?,val tracks:List<Caption>,val artwork:Map<String,String> = emptyMap()
 )
 
 private fun ByteArray.digest()=MessageDigest.getInstance("SHA-256").digest(this).joinToString(""){"%02x".format(it)}
 private fun String.safeId()=matches(Regex("[a-zA-Z0-9_.:-]{1,160}")) && !contains("..")
 private fun String?.label()=this?.takeIf { it.length<=200 && it.none { c->c in "/?=&@%\\\n\r" } }
 private val subtitleTypes=setOf("srt","ass","ssa","vtt","ttml")
+private val artHttp by lazy {okhttp3.OkHttpClient.Builder().callTimeout(7,java.util.concurrent.TimeUnit.SECONDS)
+    .followRedirects(false).retryOnConnectionFailure(false).build()}
 private val serial=Semaphore(1)
 private val codec=Json {ignoreUnknownKeys=true;encodeDefaults=true}
 
@@ -64,6 +66,26 @@ private class Archive(private val ctx:Context,tree:String) {
         check(ctx.readLimited(doc.uri,bytes.size).digest()==hash)
         return requireNotNull(doc.name).also {require(it.startsWith(hash) && it.endsWith("."+ext))}
     }
+    private fun artwork(url:String):String? {
+        if(!url.startsWith("https://") || !DownloadQueueCoordinator.networkAllowed(ctx)) return null
+        val bucket=folder("artwork",true) ?: return null
+        val key=url.encodeToByteArray().digest()
+        val previous=bucket.findFile(key+".img")
+        if(previous!=null && previous.length() in 1L..2097152L) return previous.name
+        val request=okhttp3.Request.Builder().url(url).build()
+        val bytes=artHttp.newCall(request).execute().use { response ->
+            if(!response.isSuccessful) return null
+            val source=requireNotNull(response.body).source()
+            if(source.request(2097153)) return null
+            source.readByteArray()
+        }
+        val opts=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
+        if(opts.outWidth !in 1..4096 || opts.outHeight !in 1..4096) return null
+        val doc=bucket.createFile("application/octet-stream",key+".img") ?: return null
+        requireNotNull(ctx.contentResolver.openOutputStream(doc.uri)).use {it.write(bytes)}
+        return doc.name
+    }
     fun save(item:DownloadItem,name:String,bytes:Long) {
         val uri=item.localFileUri ?: return
         require(item.parentMetaId.safeId() && item.videoId.safeId() && bytes>0)
@@ -77,10 +99,12 @@ private class Archive(private val ctx:Context,tree:String) {
                 Caption(put(dir,body,ext),track.language.label() ?: "und",track.delayMs)
             }.getOrNull()
         }
+        val art=mapOf("poster" to item.poster,"background" to item.background,"episode" to item.episodeThumbnail)
+            .mapNotNull {(kind,url)->url?.let {runCatching {artwork(it)}.getOrNull()}?.let {kind to it}}.toMap()
         val record=ArchiveRecord(1,name,bytes,item.parentMetaId,item.videoId,item.parentMetaType,
             item.title.label() ?: return,item.seasonNumber,item.episodeNumber,item.episodeTitle.label(),
             item.createdAtEpochMs,item.providerName.label(),item.streamFormat.label(),item.selectedVideoHeight,
-            item.selectedAudioLanguage.label(),item.verifiedMedia,item.offlineSkip?.copy(releaseIdentity=name),tracks)
+            item.selectedAudioLanguage.label(),item.verifiedMedia,item.offlineSkip?.copy(releaseIdentity=name),tracks,art)
         put(dir,codec.encodeToString(record).encodeToByteArray(),"json")
         Observability.event("portable","saved",metrics=mapOf("tracks" to tracks.size.toLong()))
     }
@@ -105,9 +129,14 @@ private class Archive(private val ctx:Context,tree:String) {
         val type=record?.type ?: if(file.isSeries) "series" else "movie"
         val video=record?.video ?: if(episode==null) parent else "$parent:$season:$episode"
         val id="portable-"+("$profile|$video|"+file.filename+"|"+file.sizeBytes).encodeToByteArray().digest()
+        val artDir=if(record?.artwork.isNullOrEmpty()) null else folder("artwork",false)
+        fun image(role:String):String? {
+            val name=record?.artwork?.get(role)?.takeIf { it.matches(Regex("[0-9a-f]{64}[.]img")) } ?: return null
+            return artDir?.findFile(name)?.takeIf {it.isFile && it.length() in 1L..2097152L}?.uri?.toString()
+        }
         val item=DownloadItem(id=id,contentType=type,parentMetaType=type,parentMetaId=parent,videoId=video,
             title=record?.title ?: file.title,seasonNumber=season,episodeNumber=episode,episodeTitle=record?.episodeTitle ?: file.episodeTitle,
-            poster=file.posterUrl,background=file.backgroundUrl,episodeThumbnail=file.episodeThumbnailUrl,
+            poster=image("poster") ?: file.posterUrl,background=image("background") ?: file.backgroundUrl,episodeThumbnail=image("episode") ?: file.episodeThumbnailUrl,
             providerName=record?.provider ?: "Imported local media",streamTitle=file.filename,sourceUrl="",
             streamFormat=record?.format,selectedVideoHeight=record?.height,selectedAudioLanguage=record?.audio,
             fileName=id+"."+file.filename.substringAfterLast('.').take(8),localFileUri=file.uri,
