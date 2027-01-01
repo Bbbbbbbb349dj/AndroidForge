@@ -203,10 +203,12 @@ fun BatchDownloadDialog(plan: BatchDownloadPlan, isEpisodeWatched:(MetaVideo)->B
     }
     Strip { listOf("Sources","Preferences","Review").forEach { Chip(it,vm.page==it){ vm.page=it } } }
     fun match() { if(vm.matching) vm.stop() else vm.match(plan,eligible) }
+    DiscoveryWork(plan,eligible,vm,false)
     when(vm.page) {
         "Sources" -> Picker(plan,rows,current,existing,vm)
         "Preferences" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Button(::match,Modifier.fillMaxWidth()) { Text(if(vm.matching) "Stop matching" else "Match remaining episodes") }
+            DiscoveryWork(plan,eligible,vm,true)
             Note("Only unmapped episodes change. Enable fallback to allow alternatives.")
             Rules(vm.prefs,vm.results.values.flatMap { it.streams }.distinct(),true) { vm.prefs=it }
             Chip("Save subtitles",vm.saveSubs){vm.saveSubs=!vm.saveSubs}
