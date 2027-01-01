@@ -233,6 +233,19 @@ internal object DownloadSubtitles {
             }
         }
 
+    suspend fun restore(uri:String,video:String,name:String,language:String,delay:Int?,body:String) {
+        manifestLock(uri).withLock {
+            val storage=DownloadSubtitleStorage(uri)
+            val old=readManifest(storage)
+            if(old.contentKey!=null && old.contentKey!=video) return@withLock
+            if(old.tracks.any {it.fileName==name} && storage.localFileUri(name)!=null) return@withLock
+            storage.write(name,body)
+            val track=DownloadedSubtitle(name.substringBefore('.'),name,language.take(40),delayMs=delay)
+            storage.write("manifest.json",json.encodeToString(old.copy(contentKey=video,
+                tracks=old.tracks.filterNot {it.fileName==name}+track)))
+        }
+    }
+
     fun localSubtitles(localVideoUri: String): List<StreamSubtitle> {
         // Nuvio Enhanced: content:// SAF URIs are supported by DownloadSubtitleStorage too.
         if (!localVideoUri.startsWith("file:") && !localVideoUri.startsWith("content:")) return emptyList()

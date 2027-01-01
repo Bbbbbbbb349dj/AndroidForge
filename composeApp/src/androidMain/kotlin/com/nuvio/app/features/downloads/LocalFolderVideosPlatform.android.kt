@@ -97,7 +97,7 @@ internal actual object LocalFolderVideosPlatform {
         runCatching {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                 addFlags(
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                         Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                         Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
                 )
@@ -154,7 +154,7 @@ internal actual object LocalFolderVideosPlatform {
                 runCatching {
                     ctx.contentResolver.takePersistableUriPermission(
                         uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or (data.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION),
                     )
                 }
                 val saved = getSavedTreeUris(ctx).toMutableSet()
@@ -203,6 +203,23 @@ internal actual object LocalFolderVideosPlatform {
                 )
             }
             refresh()
+        }
+    }
+
+    private var restoration:kotlinx.coroutines.Job?=null
+    fun stopRestore(){ restoration?.cancel() }
+    fun restore(tree:String,migrate:Boolean,report:(String)->Unit) {
+        val ctx=appContext ?: return
+        if(restoration?.isActive==true) return
+        val files=state.value.videos.filter { it.folderUri==tree }
+        val profile=com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        report("Restoring…")
+        restoration=scope.launch {
+            try {
+                val count=recoverFolder(ctx,tree,files,profile,migrate)
+                report("Added $count of ${files.size}. Other videos already indexed, unavailable or unidentified.")
+            } catch(e:CancellationException){report("Recovery stopped");throw e}
+            catch(_:Exception){report("Recovery failed. Check folder access.")}
         }
     }
 
@@ -376,10 +393,11 @@ internal actual object LocalFolderVideosPlatform {
             val videoStem = row.name.substringBeforeLast('.', row.name)
             val sidecars = subtitleFiles.mapNotNull { (subName, subUri) ->
                 val subNoExt = subName.substringBeforeLast('.')
-                if (subNoExt.equals(videoStem, ignoreCase = true) ||
-                    subNoExt.startsWith("$videoStem.", ignoreCase = true)
-                ) {
-                    val langSuffix = subNoExt.removePrefix(videoStem).trim('.').ifBlank { "External" }
+                val matched=listOf(videoStem,stripNuvioDownloadSuffix(videoStem)).firstOrNull {
+                    subNoExt.equals(it,true) || subNoExt.startsWith("$it.",true)
+                }
+                if (matched!=null) {
+                    val langSuffix = subNoExt.drop(matched.length).trim('.').ifBlank { "External" }
                     LocalSidecarSubtitleItem(
                         uri = subUri,
                         language = langSuffix.take(8).lowercase(Locale.US),

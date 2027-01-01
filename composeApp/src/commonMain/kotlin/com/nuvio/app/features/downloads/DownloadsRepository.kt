@@ -243,6 +243,10 @@ object DownloadsRepository {
             audioVariant = audioVariant,
         )
 
+        _uiState.value.items.firstOrNull { it.id.startsWith("portable-") && it.parentMetaId==parentMetaId &&
+            it.seasonNumber==seasonNumber && it.episodeNumber==episodeNumber && it.isPlayable }?.let {
+            return result(DownloadEnqueueResult.AlreadyDownloaded,it)
+        }
         val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey }
         if (existing != null) {
             val repeated = repeatedDownloadResult(existing, sourceUrl)
@@ -456,6 +460,10 @@ object DownloadsRepository {
     }
 
     private fun replaceExistingDownload(logicalKey: String): DownloadItem? {
+        _uiState.value.items.firstOrNull { it.id.startsWith("portable-") && it.parentMetaId==parentMetaId &&
+            it.seasonNumber==seasonNumber && it.episodeNumber==episodeNumber && it.isPlayable }?.let {
+            return result(DownloadEnqueueResult.AlreadyDownloaded,it)
+        }
         val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey } ?: return null
         dropHandle(existing.id)?.cancel()
         // Active/completed downloads are protected at enqueue. A deliberately changed,
@@ -617,7 +625,7 @@ object DownloadsRepository {
         targets.forEach { item ->
             dropHandle(item.id)?.cancel()
             val uri = DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName) ?: item.localFileUri
-            DownloadsPlatformDownloader.removeFile(uri)
+            if (!item.id.startsWith("portable-")) DownloadsPlatformDownloader.removeFile(uri)
             DownloadsPlatformDownloader.removePartialFile(item.fileName)
         }
         val remainingItems = current.filterNot { it.id in ids }
@@ -837,6 +845,15 @@ object DownloadsRepository {
             if (existing.id == item.id) item else existing
         }
         publish(updated)
+    }
+
+    internal fun importRecovered(rows:List<DownloadItem>) {
+        val current=_uiState.value.items
+        val added=rows.filter { row-> current.none { it.id==row.id || it.localFileUri==row.localFileUri } }
+        if(added.isNotEmpty()) {
+            publish(current+added,synchronize=false)
+            persist()
+        }
     }
 
     private fun publish(items: List<DownloadItem>, synchronize: Boolean = true) {

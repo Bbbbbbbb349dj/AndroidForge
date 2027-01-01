@@ -57,6 +57,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun LazyListScope.downloadsSettingsContent(
     isTablet: Boolean,
 ) {
+    item { com.nuvio.app.features.downloads.PortableSettings() }
     item {
         remember { DownloadsSettingsRepository.ensureLoaded() }
         val downloadLocationUri by DownloadsSettingsRepository.downloadLocationUri.collectAsStateWithLifecycle()

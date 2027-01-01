@@ -241,6 +241,7 @@ internal class AndroidDownloadScheduler(
                     lock(initial.item.fileName).withLock {
                         val done = store.get(initial.item.fileName)
                         if (done?.generation == initial.generation && done.item.status == DownloadStatus.Completed) {
+                            PortableWorker.schedule(context,done)
                             val name = done.item.fileName
                             CloudStreamDownloadBackend.cleanup(context, name)
                             if (done.isolatedReplacement) {

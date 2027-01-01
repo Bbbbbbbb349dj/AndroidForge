@@ -24,6 +24,7 @@ class OfflineAssetWorker(context: Context, params: WorkerParameters) : Coroutine
         return try {
             scheduler.assets.process(name, generation)
             val current = scheduler.store.get(name)
+            if(current?.generation==generation) PortableWorker.schedule(applicationContext,current)
             if (current?.generation == generation && current.hasPendingAssets) Result.retry() else Result.success()
         } catch (error: CancellationException) {
             DownloadEvidence.event(row.item, "offline-assets-os-stop", mapOf("stopReason" to stopReason.toLong()),

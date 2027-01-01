@@ -434,3 +434,5 @@ internal expect object LocalFolderVideosPlatform {
     fun refresh()
     fun pickAndPlaySingleVideo()
 }
+
+@androidx.compose.runtime.Composable internal expect fun PortableSettings()
