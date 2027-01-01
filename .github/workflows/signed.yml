@@ -12,6 +12,7 @@ jobs:
         with:
           persist-credentials: false
       - run: cat part-* > Nuvio-Portable-1.70-372-ARM64.apk
+      - run: sha256sum -c *.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: Nuvio-Portable-1.70-372-ARM64
