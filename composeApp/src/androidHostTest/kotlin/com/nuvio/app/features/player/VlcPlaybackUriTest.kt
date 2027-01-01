@@ -11,6 +11,12 @@ import kotlin.test.assertEquals
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class VlcPlaybackUriTest {
+    @Test fun openingAndAudioAloneDoNotCompleteAVideo() {
+        assertEquals(false, hasOfflinePlaybackEvidence(false, 0, 0, false))
+        assertEquals(false, hasOfflinePlaybackEvidence(false, 0, 20, true))
+        assertEquals(true, hasOfflinePlaybackEvidence(false, 0, 20, false))
+        assertEquals(true, hasOfflinePlaybackEvidence(false, 1, 0, true))
+    }
     @Test fun resumeRejectsOutOfBoundsWithoutDroppingUnknownDuration() {
         assertEquals(0L, validVlcPosition(9000L, 9000L))
         assertEquals(0L, validVlcPosition(10000L, 9000L))

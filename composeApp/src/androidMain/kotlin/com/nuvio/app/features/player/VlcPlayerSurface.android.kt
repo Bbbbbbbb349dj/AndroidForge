@@ -54,7 +54,8 @@ internal fun VlcPlayerSurface(
     val owner = LocalLifecycleOwner.current
     val error by rememberUpdatedState(onError)
     val handled by rememberUpdatedState(onInitialPositionHandled)
-    val session = remember(sourceUrl, sourceAudioUrl, headers, initialPositionRequestKey) {
+    val localSource = isLocalPlaybackUri(sourceUrl)
+    val session = remember(sourceUrl, sourceAudioUrl, headers, initialPositionRequestKey.takeUnless { localSource }) {
         runCatching {
             VlcPlaybackSession(context, sourceUrl, sourceAudioUrl, headers, initialPositionMs ?: 0L,
                 initialPositionRequestKey, { key, success -> handled(key, success) }, { error(it) })
@@ -75,6 +76,9 @@ internal fun VlcPlayerSurface(
                     videoResizeMode = resizeMode, videoAspectRatio = player.subtitleAspect)
             }
         }
+    }
+    LaunchedEffect(player, initialPositionRequestKey) {
+        if (localSource) player.updateLocalResume(initialPositionRequestKey, initialPositionMs)
     }
     LaunchedEffect(player, playWhenReady) { if (playWhenReady) player.play() else player.pause() }
     LaunchedEffect(player) {
@@ -113,8 +117,8 @@ private tailrec fun Context.vlcActivity(): Activity? = when (this) {
 
 private class VlcPlaybackSession(
     private val context: Context, private val source: String, private val audioSource: String?,
-    private val headers: Map<String, String>, private val initialPosition: Long,
-    private val requestKey: String?, private val initialHandled: (String, Boolean) -> Unit,
+    private val headers: Map<String, String>, private var initialPosition: Long,
+    private var requestKey: String?, private val initialHandled: (String, Boolean) -> Unit,
     private val error: (String?) -> Unit,
 ) : PlayerEngineController {
     private var nativeSubtitleStyle = run {
@@ -254,7 +258,7 @@ private class VlcPlaybackSession(
     private fun bindPlayerEvents() {
         player.setAudioDigitalOutputEnabled(false)
         player.setEventListener { event ->
-            if (!closed) when (event.type) {
+            if (!closed && !failed) when (event.type) {
                 MediaPlayer.Event.Opening -> { Observability.event("vlc", "opening"); opening = true; progress.stage(PlaybackStartupStage.READING_MEDIA_HEADER) }
                 MediaPlayer.Event.Buffering -> { buffering = event.buffering < 100f; if (buffering) progress.stage(PlaybackStartupStage.BUFFERING) }
                 MediaPlayer.Event.Playing -> {
@@ -274,7 +278,19 @@ private class VlcPlaybackSession(
                     error(null)
                 }
                 MediaPlayer.Event.ESAdded -> applySelections()
-                MediaPlayer.Event.EndReached -> { ended = true; progress.stage(PlaybackStartupStage.COMPLETED) }
+                MediaPlayer.Event.EndReached -> {
+                    val stats = media?.stats
+                    if (local && !hasOfflinePlaybackEvidence(displayed, stats?.displayedPictures ?: 0,
+                            stats?.playedAbuffers ?: 0, player.currentVideoTrack != null ||
+                                tracks().any { it is IMedia.VideoTrack })) {
+                        Observability.event("vlc", "local-eof-before-output", "WARN")
+                        if (softwareRetry) fail("VLC reached the end before rendering this download")
+                        else retry()
+                    } else {
+                        ended = true
+                        progress.stage(PlaybackStartupStage.COMPLETED)
+                    }
+                }
                 MediaPlayer.Event.EncounteredError -> {
                     Observability.event("vlc", "player-error", "ERROR", mapOf("softwareRetry" to if (softwareRetry) 1L else 0L))
                     if (!softwareRetry) retry() else fail("VLC decoder failed after hardware/software recovery")
@@ -395,6 +411,14 @@ private class VlcPlaybackSession(
         descriptors.add(descriptor)
         return Uri.parse("fd://${descriptor.parcelFileDescriptor.fd}")
     }
+    fun updateLocalResume(key: String?, position: Long?) {
+        if (closed || !local || key == null || key == requestKey || position == null || position <= 0L) return
+        requestKey = key
+        initialPosition = position
+        seekPending = position
+        initialNotified = false
+    }
+
     private fun applyPendingPosition() {
         val seekable = player.isSeekable
         if (seekPending > 0L && seekable) {
@@ -538,7 +562,8 @@ private class VlcPlaybackSession(
             .put("hardwarePolicy", if (softwareRetry) "software recovery" else "compatible hardware with software fallback")
         val snapshot = PlayerPlaybackSnapshot(startupProgress = progress.snapshot(), seekable = player.isSeekable,
             isLoading = opening || buffering || waitingForPicture, isOpening = opening, isPlaying = player.isPlaying,
-            isEnded = ended, positionMs = at, durationMs = duration, bufferedPositionMs = at,
+            isEnded = ended, positionMs = if (waitingForPicture || failed) 0L else at,
+            durationMs = if (waitingForPicture || failed) 0L else duration, bufferedPositionMs = at,
             playbackSpeed = speed, videoWidth = video?.width ?: 0, videoHeight = video?.height ?: 0, mediaInfoJson = info.toString())
         view?.keepScreenOn = desiredPlay && !ended && !failed
         nowPlaying.syncPlayback(snapshot)
@@ -769,3 +794,6 @@ private class VlcPlaybackSession(
 
 internal fun validVlcPosition(requestMs: Long, durationMs: Long): Long =
     if (requestMs <= 0L || (durationMs > 0L && requestMs >= durationMs)) 0L else requestMs
+
+internal fun hasOfflinePlaybackEvidence(displayed: Boolean, pictures: Int, audioBuffers: Int, videoTrack: Boolean) =
+    displayed || pictures > 0 || (!videoTrack && audioBuffers > 0)
