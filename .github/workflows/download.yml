@@ -1,0 +1,20 @@
+name: Private Archive 372 download
+on:
+  push:
+    branches: [artifact/archive-372-06b2012]
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cat encrypted-* > Nuvio-Archive-372.zip && sha256sum -c digest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-Archive-ARM64-372
+          path: Nuvio-Archive-372.zip
+          retention-days: 30
+          compression-level: 0
