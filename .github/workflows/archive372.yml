@@ -55,6 +55,7 @@ jobs:
           PROPS
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" "platforms;android-37.2" "build-tools;36.0.0"
           if [[ ! -d "$ANDROID_HOME/cmake/3.22.1" ]]; then
             "$SDKM" 'cmake;3.22.1'
           fi
