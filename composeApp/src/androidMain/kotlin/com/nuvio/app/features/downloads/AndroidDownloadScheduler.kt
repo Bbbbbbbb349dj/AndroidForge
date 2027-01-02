@@ -181,6 +181,12 @@ internal class AndroidDownloadScheduler(
                 "workerStarts" to started.workerStarts, "transferAttempts" to started.transferAttempts,
                 "retryCount" to started.retryCount.toLong(), "networkBound" to if (network != null) 1L else 0L,
                 "activeWorkers" to executions.size.toLong(), "heapPercent" to DownloadResourceBudget.heapPercent().toLong()))
+            started.archiveJournal?.let { journal ->
+                lock(started.item.fileName).withLock {
+                    publishArchive(started, journal, onProgress)
+                }
+                return@withContext
+            }
             if (started.item.recoverySearchInProgress && !started.item.replacementSelected) {
                 fail(initial, IOException("Replacement search was interrupted; retry manually."))
                 notifyCurrent(initial.item.fileName)
@@ -501,14 +507,20 @@ internal class AndroidDownloadScheduler(
                 DownloadEvidence.event(transfer.item, "transfer-returned", code = "saf")
                 currentCoroutineContext().ensureActive()
                 updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Verifying offline video and audio…")) }?.let(onProgress)
-                val mediaFacts = if (backend is CloudStreamDownloadBackend) verifyDownloadMedia(transfer.item) {
-                    inspectDownloadedTitle(context, android.net.Uri.parse(partialDocument), transfer.item)
-                } else null
                 val partialBytes = AndroidDownloadExport.sink(partialDocument).length()
                 val expectedBytes = store.get(fileName)?.item?.totalBytes
                 if (partialBytes <= 0L || (expectedBytes != null && partialBytes != expectedBytes)) {
                     throw DownloadResumeException("Partial document size does not match the complete transfer; saved data retained")
                 }
+                if (backend is CloudStreamDownloadBackend) {
+                    OfflineFinalizer.identify(context,transfer.item,android.net.Uri.parse(partialDocument),partialBytes)?.let { journal ->
+                        publishArchive(transfer,journal,onProgress)
+                        return@withLock false
+                    }
+                }
+                val mediaFacts = if (backend is CloudStreamDownloadBackend) verifyDownloadMedia(transfer.item) {
+                    inspectDownloadedTitle(context, android.net.Uri.parse(partialDocument), transfer.item)
+                } else null
                 updateActive(transfer) { current ->
                     val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
                     runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
@@ -555,14 +567,20 @@ internal class AndroidDownloadScheduler(
             if (!isActive(transfer)) return@withLock false
             updateActive(transfer) { it.copy(item = it.item.copy(transferMessage = "Verifying offline video and audio…")) }?.let(onProgress)
             val verifiedFile = if (destination.isFile) destination else partialFile
-            val mediaFacts = if (backend is CloudStreamDownloadBackend) verifyDownloadMedia(transfer.item) {
-                inspectDownloadedTitle(context, android.net.Uri.fromFile(verifiedFile), transfer.item)
-            } else null
             val candidateBytes = verifiedFile.length()
             val candidateExpected = store.get(fileName)?.item?.totalBytes
             if (candidateBytes <= 0L || (candidateExpected != null && candidateBytes != candidateExpected)) {
                 throw DownloadResumeException("File size does not match complete transfer; saved data retained")
             }
+            if (backend is CloudStreamDownloadBackend) {
+                OfflineFinalizer.identify(context,transfer.item,android.net.Uri.fromFile(verifiedFile),candidateBytes)?.let { journal ->
+                    publishArchive(transfer,journal,onProgress)
+                    return@withLock false
+                }
+            }
+            val mediaFacts = if (backend is CloudStreamDownloadBackend) verifyDownloadMedia(transfer.item) {
+                inspectDownloadedTitle(context, android.net.Uri.fromFile(verifiedFile), transfer.item)
+            } else null
             if (!destination.isFile && !partialFile.renameTo(destination)) {
                 throw IOException("Could not finalize the downloaded file")
             }
@@ -606,6 +624,10 @@ internal class AndroidDownloadScheduler(
             DownloadEvidence.event(transfer.item, "transfer-failure", mapOf(
                 "status" to ((error as? DownloadHttpException)?.statusCode ?: -1).toLong(),
                 "retryCount" to transfer.retryCount.toLong()), "WARN", error.javaClass.simpleName)
+            if (error is LocalMediaProblem) {
+                fail(transfer,error,allowReplacement=false)
+                return@withLock false
+            }
             if (!networkAllowed() && !error.isLocalDownloadFailure()) {
                 deferExecution(transfer, "Waiting for network")
                 return@withLock false
@@ -620,6 +642,25 @@ internal class AndroidDownloadScheduler(
             retry
         } finally {
             if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
+        }
+    }
+
+    private suspend fun publishArchive(
+        row: AndroidDownloadTransfer,
+        journal: ArchiveJournal,
+        progress: (AndroidDownloadTransfer) -> Unit,
+    ) {
+        try {
+            val finished = OfflineFinalizer.publish(context,store,row,journal) { phase ->
+                updateActive(row) { it.copy(item=it.item.copy(transferMessage=phase)) }?.let(progress)
+            }
+            progress(finished)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            DownloadEvidence.event(row.item, "archive-retained", severity="WARN",
+                code=failure.javaClass.simpleName, subsystem="file-validation")
+            fail(row,LocalMediaProblem(localProblem(failure)),allowReplacement=false)
         }
     }
 

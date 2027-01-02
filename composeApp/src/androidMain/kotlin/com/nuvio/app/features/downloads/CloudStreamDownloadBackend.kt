@@ -183,6 +183,14 @@ internal class CloudStreamDownloadBackend(
         probe.use { response ->
             if (!response.isSuccessful) throw DownloadHttpException(response.code, downloadRetryAfter(response))
             val type = response.header("Content-Type").orEmpty().lowercase()
+            val reported = type.substringBefore(';').trim().takeIf {
+                it in setOf("application/zip","application/x-rar-compressed","application/x-7z-compressed",
+                    "video/x-matroska","video/mp4","video/webm","application/octet-stream","text/html")
+            } ?: "other"
+            DownloadEvidence.event(r.item,"response-format",mapOf(
+                "dispositionPresent" to if(response.header("Content-Disposition")!=null) 1L else 0L,
+                "advertisedMkv" to if(r.item.fileName.endsWith(".mkv",true)) 1L else 0L
+            ),code=reported,subsystem="file-validation")
             if (type.contains("mpegurl") || type.contains("dash+xml")) throw DetectedAdaptive(if (type.contains("dash")) "dash" else "hls")
             if (type.contains("text/html") || type.contains("application/json")) throw IOException("Source returned a page instead of media")
             val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }

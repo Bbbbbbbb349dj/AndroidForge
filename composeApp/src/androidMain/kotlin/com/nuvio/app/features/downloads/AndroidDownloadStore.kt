@@ -29,6 +29,7 @@ internal data class AndroidDownloadTransfer(
     // Existing 372 rows default to their original paths, including older replacements.
     val isolatedReplacement: Boolean = false,
     val originalPartialDocumentUri: String? = null,
+    val archiveJournal: ArchiveJournal? = null,
     // Lifetime counters survive process death, network handoff and replacement.
     val workerStarts: Long = 0,
     val transferAttempts: Long = 0,
@@ -155,6 +156,7 @@ internal class AndroidDownloadStore(
             directWrite = previous?.directWrite ?: true,
             isolatedReplacement = previous?.isolatedReplacement ?: false,
             originalPartialDocumentUri = previous?.originalPartialDocumentUri,
+            archiveJournal = previous?.archiveJournal,
         )
         save(transfer)
         transfer
