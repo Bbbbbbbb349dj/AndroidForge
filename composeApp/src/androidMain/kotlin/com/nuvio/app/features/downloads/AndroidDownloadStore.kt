@@ -63,11 +63,12 @@ internal class AndroidDownloadStore(
     val transfers = state.asStateFlow()
 
     /** Import every queued episode in one durable transaction, before returning control to the UI. */
-    fun importQueue(items: List<DownloadItem>, profileId: Int, exportTreeUri: String?) = synchronized(lock) {
+    fun importQueue(items: List<DownloadItem>, profileId: Int, exportTreeUri: String?,
+                    repairInputs: Map<String,ArchiveJournal> = emptyMap()) = synchronized(lock) {
         val added = items.distinctBy { it.fileName }.filter { get(it.fileName) == null }.map { item -> AndroidDownloadTransfer(
             item = item.copy(status = if (item.status == DownloadStatus.Downloading) DownloadStatus.Queued else item.status),
             jobId = 0, generation = UUID.randomUUID().toString(), ownerProfileId = profileId,
-            exportTreeUri = exportTreeUri,
+            exportTreeUri = exportTreeUri, archiveJournal = repairInputs[item.id],
         ) }
         if (added.isEmpty()) return@synchronized
         var id = (state.value.values.maxOfOrNull { it.jobId } ?: 0) + 1

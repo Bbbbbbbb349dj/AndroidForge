@@ -22,6 +22,23 @@ class PersistentDownloadQueueTest {
         episodeNumber = index, streamTitle = "Exact release", providerName = "Fixture", sourceUrl = "https://fixture.invalid/$index",
         status = DownloadStatus.Queued, createdAtEpochMs = index.toLong(), updatedAtEpochMs = 1)
 
+    @Test fun restoredArchiveRetainsLocalInputAndRejectsStalePublication() {
+        val dir = temporary.newFolder()
+        val episode = item(2).copy(status = DownloadStatus.Failed)
+        val journal = ArchiveJournal("content://fixture/archive", 852903290L, "ZIP")
+        val initial = store(dir)
+        repeat(2) {
+            initial.importQueue(listOf(episode), 1, "content://fixture/tree", mapOf(episode.id to journal))
+        }
+        val restored = store(dir)
+        val before = restored.transfers.value.values.single()
+        assertEquals(journal, before.archiveJournal)
+        val active = restored.begin(episode)
+        assertEquals(journal, active.archiveJournal)
+        assertNull(restored.update(episode.fileName, before.generation) { it.copy(archiveJournal = null) })
+        assertEquals(journal, store(dir).get(episode.fileName)?.archiveJournal)
+    }
+
     @Test fun batches28And48And100SurviveStoreRecreationAndDrainDespiteOneBadEpisode() {
         for (size in listOf(28, 48, 100)) {
             val dir = temporary.newFolder()

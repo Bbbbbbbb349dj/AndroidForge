@@ -11,7 +11,6 @@ import com.nuvio.app.core.diagnostics.DownloadEvidence
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.security.MessageDigest
 
 private data class Report(val profile:Int,val message:String,val id:String?=null,val choices:List<VideoMember> = emptyList())
@@ -53,6 +52,8 @@ class OfflineRepairWorker(ctx:Context,params:WorkerParameters): CoroutineWorker(
                         ?: throw LocalMediaProblem("File missing or storage unavailable")
                     val identified=OfflineFinalizer.identify(ctx,item,uri,bytes)
                     val journal=pending?.takeIf { it.format==identified?.format && it.size==bytes } ?: identified
+                    if (journal!=null && pending==null && item.totalBytes!=null && item.totalBytes!=bytes)
+                        throw LocalMediaProblem("Archive size changed. Original retained.")
                     if (journal==null) {
                         if (item.status!=DownloadStatus.Completed) throw LocalMediaProblem("Archive source changed")
                         val facts=OfflineFinalizer.verify(ctx,uri,item)
@@ -83,8 +84,11 @@ class OfflineRepairWorker(ctx:Context,params:WorkerParameters): CoroutineWorker(
                     }
                     DownloadEvidence.event(item,"offline-check-complete",mapOf("bytes" to bytes),
                         code=journal?.format ?: "media",subsystem="file-validation")
-                } catch (e:CancellationException) { throw e }
-                catch (e:Exception) {
+                } catch (e:CancellationException) {
+                    ensureActive()
+                    problems++
+                    last="Skipped a download changed during repair"
+                } catch (e:Exception) {
                     problems++
                     last=localProblem(e)
                     DownloadEvidence.event(item,"offline-check-failed",severity="WARN",
@@ -94,6 +98,9 @@ class OfflineRepairWorker(ctx:Context,params:WorkerParameters): CoroutineWorker(
             val result=if (rows.size<=1) last else
                 "${rows.size} checked · $archives archives · $fixed repaired · $problems need attention"
             running.value=Report(profile,result,single,options)
+            com.nuvio.app.core.diagnostics.Observability.event("offline-playback","repair-summary",
+                metrics=mapOf("checked" to rows.size.toLong(),"archives" to archives.toLong(),
+                    "repaired" to fixed.toLong(),"unresolved" to problems.toLong()))
             Result.success(workDataOf("report" to result))
         } finally {
             if (!isActive) running.value=Report(profile,"Interrupted. Run repair again to continue.")

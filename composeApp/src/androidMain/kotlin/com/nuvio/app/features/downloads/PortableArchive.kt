@@ -120,7 +120,7 @@ private class Archive(private val ctx:Context,tree:String) {
         put(dir,bytes,"resume")
     }
 
-    suspend fun recover(file:LocalVideoFileItem,profile:Int):DownloadItem? {
+    suspend fun recover(file:LocalVideoFileItem,profile:Int,inputs:MutableMap<String,ArchiveJournal>):DownloadItem? {
         if(file.filename.any {it=='/' || it=='\\' || it.isISOControl()} || file.filename.length>255) return null
         val dir=folder(file.filename,false)
         val docs=dir?.listFiles().orEmpty().associateBy {it.name}
@@ -141,16 +141,16 @@ private class Archive(private val ctx:Context,tree:String) {
         if(file.sizeBytes<=0 || (record==null && file.isSeries && (season==null || episode==null))) return null
         val type=record?.type ?: if(file.isSeries) "series" else "movie"
         val video=record?.video ?: if(episode==null) parent else "$parent:$season:$episode"
-        // Retained archives are repair inputs, never a second playable catalogue episode.
         val kind = localPayload(ctx,Uri.parse(file.uri))
-        if (kind.archive) {
-            Observability.event("portable","archive-input-skipped",code=kind.name)
-            return null
-        }
-        kind.requireVideoInput()
-        val facts=runCatching {verifyOfflineContainer(ctx,Uri.parse(file.uri))}.getOrNull()
-        if(record==null && facts==null) return null
         val id="portable-"+("$profile|$video|"+file.filename+"|"+file.sizeBytes).encodeToByteArray().digest()
+        val facts = if (kind.archive) {
+            inputs[id]=ArchiveJournal(file.uri,file.sizeBytes,kind.name)
+            null
+        } else {
+            kind.requireVideoInput()
+            runCatching {verifyOfflineContainer(ctx,Uri.parse(file.uri))}.getOrNull()
+        }
+        if (!kind.archive && record==null && facts==null) return null
         val artDir=if(record?.artwork.isNullOrEmpty()) null else folder("artwork",false)
         fun image(role:String):String? {
             val name=record?.artwork?.get(role)?.takeIf { it.matches(Regex("[0-9a-f]{64}[.]img")) } ?: return null
@@ -162,7 +162,9 @@ private class Archive(private val ctx:Context,tree:String) {
             providerName=record?.provider ?: "Imported local media",streamTitle=file.filename,sourceUrl="",
             streamFormat=record?.format,selectedVideoHeight=record?.height,selectedAudioLanguage=record?.audio,
             fileName=id+"."+file.filename.substringAfterLast('.').take(8),localFileUri=file.uri,
-            status=DownloadStatus.Completed,downloadedBytes=file.sizeBytes,totalBytes=file.sizeBytes,storedBytes=file.sizeBytes,
+            status=if(kind.archive) DownloadStatus.Failed else DownloadStatus.Completed,
+            errorMessage=if(kind.archive) "${kind.name} archive · Repair Download" else null,
+            downloadedBytes=file.sizeBytes,totalBytes=file.sizeBytes,storedBytes=file.sizeBytes,
             verifiedMedia=record?.facts,createdAtEpochMs=record?.created ?: file.lastModifiedMs,updatedAtEpochMs=file.lastModifiedMs)
         suspend fun copy(uri:Uri,ext:String,language:String,delay:Int?,digest:String?) {
             currentCoroutineContext().ensureActive()
@@ -236,15 +238,17 @@ internal suspend fun recoverFolder(ctx:Context,tree:String,files:List<LocalVideo
     var restored=0
     val seen=mutableSetOf<String>()
     val ambiguous=files.groupingBy {it.filename}.eachCount().filterValues {it>1}.keys
-    for(chunk in files.chunked(16)) {
+    // Process generated videos before their retained source archives, including across chunks.
+    for(chunk in files.sortedByDescending { "-repaired-" in it.filename }.chunked(16)) {
+        val inputs=mutableMapOf<String,ArchiveJournal>()
         currentCoroutineContext().ensureActive()
         if(profile!=ProfileRepository.activeProfileId) break
         val rows=chunk.mapNotNull { file ->
             try {
                 if(file.filename in ambiguous) return@mapNotNull null
-                val row=archive.recover(file,profile) ?: return@mapNotNull null
+                val row=archive.recover(file,profile,inputs) ?: return@mapNotNull null
                 if(!seen.add(row.id)) return@mapNotNull null
-                if(migrate && row.providerName=="Imported local media") runCatching {
+                if(migrate && row.isPlayable && row.providerName=="Imported local media") runCatching {
                     archive.save(row,file.filename,file.sizeBytes)
                 }.onFailure {Observability.event("portable","migration-write-failed")}
                 row
@@ -253,17 +257,23 @@ internal suspend fun recoverFolder(ctx:Context,tree:String,files:List<LocalVideo
         val fresh=withContext(Dispatchers.Main) {
             DownloadsRepository.ensureLoaded()
             val current=DownloadsRepository.uiState.value.items
-            rows.filter { row -> current.none { it.localFileUri==row.localFileUri } }
+            rows.filter { row ->
+                val superseded = row.id in inputs && (current.asSequence()+rows.asSequence()).any {
+                    it.isPlayable && it.videoId==row.videoId && it.parentMetaId==row.parentMetaId &&
+                        it.seasonNumber==row.seasonNumber && it.episodeNumber==row.episodeNumber
+                }
+                !superseded && current.none { it.localFileUri==row.localFileUri }
+            }
         }
         if(fresh.isNotEmpty() && profile==ProfileRepository.activeProfileId) {
             val changed=fresh.filter {row->
                 val old=store.get(row.fileName)
                 if(old==null) true else if(old.ownerProfileId==profile && old.item.id==row.id && old.item.isPlayable &&
                     !AndroidDownloadExport.exists(old.item.localFileUri.orEmpty())) {
-                    store.update(row.fileName,old.generation){it.copy(item=row,exportTreeUri=tree)}!=null
+                    store.update(row.fileName,old.generation){it.copy(item=row,exportTreeUri=tree,archiveJournal=inputs[row.id])}!=null
                 } else false
             }
-            store.importQueue(changed,profile,tree)
+            store.importQueue(changed,profile,tree,inputs)
             withContext(Dispatchers.Main) {
                 if(profile==ProfileRepository.activeProfileId) DownloadsRepository.importRecovered(changed)
             }
