@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import android.net.Uri
+import com.nuvio.app.features.downloads.requireVideoInput
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -373,3 +374,16 @@ private val DELIMITED_M3U8_PATTERN = Regex("(^|[=/_.?&%-])m3u8($|[=/_.?&%-])")
 private val DELIMITED_HLS_PATTERN = Regex("(^|[=/_.?&%-])hls($|[=/_.?&%-])")
 private val DELIMITED_MPD_PATTERN = Regex("(^|[=/_.?&%-])mpd($|[=/_.?&%-])")
 private val DELIMITED_SS_PATTERN = Regex("(^|[=/_.?&%-])(ism|isml)($|[=/_.?&%-])")
+
+/** Called on IO before either engine or a download ACTION_VIEW is allowed to open local bytes. */
+internal fun inspectLocalPlaybackInput(context:android.content.Context,url:String):String {
+    val uri = vlcPlaybackUri(url)
+    val kind = com.nuvio.app.features.downloads.localPayload(context,uri)
+    kind.requireVideoInput()
+    val mime = kind.mime.ifBlank { "video/*" }
+    if (localMimeTypeCache.size >= LOCAL_MIME_TYPE_CACHE_LIMIT) localMimeTypeCache.clear()
+    if (kind.mime.isNotEmpty()) localMimeTypeCache[url] = mime else localMimeTypeCache.remove(url)
+    com.nuvio.app.core.diagnostics.Observability.event("offline-playback","input-inspected",
+        metrics=mapOf("contentUri" to if(uri.scheme=="content") 1L else 0L),code=kind.name)
+    return mime
+}

@@ -332,3 +332,4 @@ internal object PortableProgress {
     }
 }
 @androidx.compose.runtime.Composable internal actual fun DownloadRepairActions(item:DownloadItem) = RepairActions(item)
+internal actual suspend fun openVerifiedDownload(item:DownloadItem,url:String):String = com.nuvio.app.features.player.ExternalPlayerPlatform.openDownload(item,url).orEmpty()

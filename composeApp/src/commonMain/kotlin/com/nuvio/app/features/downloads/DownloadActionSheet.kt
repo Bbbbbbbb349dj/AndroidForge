@@ -1,8 +1,6 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.player.ExternalPlayerPlatform
-import com.nuvio.app.features.player.ExternalPlayerPlaybackRequest
-import com.nuvio.app.features.player.ExternalPlayerOpenResult
 import com.nuvio.app.core.ui.NuvioToastController
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -121,10 +119,10 @@ internal fun DownloadActionSheet(
                                     val result = uri?.takeIf {
                                         it.startsWith("content://", true) || it.startsWith("file:/", true)
                                     }?.let {
-                                        ExternalPlayerPlatform.open(ExternalPlayerPlaybackRequest(it, item.title), null)
+                                        openVerifiedDownload(item,it)
                                     }
-                                    if (result == ExternalPlayerOpenResult.Opened) onDismiss()
-                                    else NuvioToastController.show("Cannot open this download. Check folder access and installed players.")
+                                    if (result == "") onDismiss()
+                                    else NuvioToastController.show(result ?: "Downloaded file missing or permission revoked")
                                 }
                             },
                         )

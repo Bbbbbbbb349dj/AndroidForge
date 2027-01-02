@@ -181,6 +181,23 @@ actual fun PlatformPlayerSurface(
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
 ) {
+    var regularMedia = false
+    if (isLocalPlaybackUri(sourceUrl)) {
+        val app = LocalContext.current.applicationContext
+        var detectedMime by remember(sourceUrl) { mutableStateOf<String?>(null) }
+        val report = rememberUpdatedState(onError)
+        LaunchedEffect(sourceUrl) {
+            try {
+                detectedMime = withContext(Dispatchers.IO) { inspectLocalPlaybackInput(app,sourceUrl) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                report.value(com.nuvio.app.features.downloads.localProblem(error))
+            }
+        }
+        if (detectedMime == null) return
+        regularMedia = detectedMime != "video/*"
+    }
     val playerSettings = remember {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState.value
@@ -362,7 +379,7 @@ actual fun PlatformPlayerSurface(
             useNativeController = useNativeController,
             animeContent = animeContent,
             liveStream = liveStream,
-            discPlaybackEnabled = discPlaybackEnabled,
+            discPlaybackEnabled = discPlaybackEnabled && !regularMedia,
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = preparationController,
             onSnapshot = preparationOnSnapshot,
@@ -1422,7 +1439,7 @@ private fun ExoPlayerSurface(
             startupProgress.stage(PlaybackStartupStage.FAILED)
             playbackCallScope.cancelActive()
             coroutineScope.launch {
-                val message = error.toDisplayMessage()
+                val message = if (isLocalFileSource) error.localPlaybackMessage() else error.toDisplayMessage()
                 if (startupProgress.snapshot().stage != PlaybackStartupStage.CANCELLED) latestOnError.value(message)
             }
         }

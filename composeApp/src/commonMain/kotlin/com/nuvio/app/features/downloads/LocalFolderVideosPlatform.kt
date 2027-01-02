@@ -437,3 +437,4 @@ internal expect object LocalFolderVideosPlatform {
 
 @androidx.compose.runtime.Composable internal expect fun PortableSettings()
 @androidx.compose.runtime.Composable internal expect fun DownloadRepairActions(item:DownloadItem)
+internal expect suspend fun openVerifiedDownload(item:DownloadItem,url:String):String

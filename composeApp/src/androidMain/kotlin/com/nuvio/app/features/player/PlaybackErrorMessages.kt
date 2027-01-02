@@ -110,3 +110,18 @@ private fun Throwable.findMostRelevantCauseMessage(): String? {
     }
     return candidates.firstOrNull()
 }
+
+internal fun PlaybackException.localPlaybackMessage(): String {
+    val reason = when {
+        findCause<SecurityException>()!=null || errorCode==PlaybackException.ERROR_CODE_IO_NO_PERMISSION ->
+            "Storage permission required. Reauthorize the download folder."
+        errorCode==PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "Downloaded file missing. Check the registered folder."
+        errorCode==PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ->
+            "Unsupported local container. Use Verify Download or Repair Download."
+        errorCode==PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
+            "Cannot parse this local video. Verify the download or try VLC."
+        errorCode in 4000..4999 -> "Local codec unsupported or decoder unavailable. Try VLC."
+        else -> "Local playback failed. Check file access and use Verify Download."
+    }
+    return "$reason [$errorCodeName]"
+}

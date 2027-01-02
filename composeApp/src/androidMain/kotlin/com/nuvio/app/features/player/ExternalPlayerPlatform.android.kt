@@ -31,6 +31,29 @@ internal actual object ExternalPlayerPlatform {
             ),
         )
 
+    internal suspend fun openDownload(item:com.nuvio.app.features.downloads.DownloadItem,url:String):String? {
+        val context = appContext ?: return "Player unavailable"
+        return try {
+            val intent = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val mime=inspectLocalPlaybackInput(context,url)
+                val uri=url.toExternalPlaybackUri(context)?.takeIf { it.scheme=="content" }
+                    ?: throw SecurityException()
+                buildExternalPlayerIntent(context,ExternalPlayerPlaybackRequest(url,item.title),uri)
+                    .setDataAndType(uri,mime).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            com.nuvio.app.core.diagnostics.DownloadEvidence.event(item,"external-handoff",
+                mapOf("readGrant" to 1L),code=intent.type,subsystem="offline-playback")
+            null
+        } catch (e:kotlinx.coroutines.CancellationException) { throw e }
+        catch (e:Exception) {
+            com.nuvio.app.core.diagnostics.DownloadEvidence.event(item,"external-failed",
+                severity="WARN",code=e.javaClass.simpleName,subsystem="offline-playback")
+            if (e is ActivityNotFoundException) "No compatible video player installed"
+            else com.nuvio.app.features.downloads.localProblem(e)
+        }
+    }
+
     actual fun open(
         request: ExternalPlayerPlaybackRequest,
         playerId: String?,
@@ -72,6 +95,7 @@ internal actual object ExternalPlayerPlatform {
         setDataAndType(uri, request.sourceUrl.videoMimeType())
         addCategory(Intent.CATEGORY_DEFAULT)
         if (uri.scheme.equals("content", ignoreCase = true)) {
+            clipData = android.content.ClipData.newRawUri("video",uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
@@ -152,7 +176,7 @@ internal actual object ExternalPlayerPlatform {
             return Uri.parse(trimmed)
         }
 
-        val localFile = runCatching { File(URI(trimmed)) }.getOrNull() ?: return Uri.parse(trimmed)
+        val localFile = runCatching { File(URI(trimmed)) }.getOrNull() ?: return null
         return runCatching {
             FileProvider.getUriForFile(
                 context,
