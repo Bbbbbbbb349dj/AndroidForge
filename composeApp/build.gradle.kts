@@ -721,7 +721,7 @@ kotlin {
         if (providers.gradleProperty("nuvio.testSuite").orNull == "downloadOwnership372") {
             named("commonTest") { kotlin.include("**/DownloadQueuePolicyTest.kt", "**/DownloadExecution336Test.kt") }
             named("androidHostTest") { kotlin.include(
-                "**/DownloadOwnership372Test.kt", "**/DownloadSubtitleCooldown372Test.kt", "**/BatchWorkspace336Test.kt",
+                "**/OfflinePayload372Test.kt", "**/DownloadOwnership372Test.kt", "**/DownloadSubtitleCooldown372Test.kt", "**/BatchWorkspace336Test.kt",
                 "**/DownloadRecovery372Test.kt", "**/DownloadPipeline372Test.kt", "**/PersistentDownloadQueueTest.kt",
                 "**/CloudStreamBrowserCompatibilityTest.kt", "**/CloudStreamDownloadEngineTest.kt",
                 "**/CloudStreamAdaptiveResourcesTest.kt", "**/Media3DownloadEngineTest.kt"

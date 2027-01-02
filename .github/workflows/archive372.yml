@@ -1,0 +1,117 @@
+name: Nuvio Archive Verification 372 ARM64
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/archive-repair-372]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: archive372-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/feature/archive-repair-372'
+    name: Build 1.70 (372) ARM64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      APK_NAME: Nuvio-372-Reliability-STAGING.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Cache Gradle and Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: standalone-apk-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'native/Cargo.lock') }}
+          restore-keys: |
+            standalone-apk-${{ runner.os }}-
+            source-repair-${{ runner.os }}-
+            nuvio-enhanced-${{ runner.os }}-
+      - name: Configure build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          test "$(sed -n 's/^CURRENT_PROJECT_VERSION=//p' iosApp/Configuration/Version.xcconfig)" = 372
+          test "$(sed -n 's/^nuvio.app.versionName=//p' gradle.properties)" = 1.70
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.configuration-cache=false
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=2
+          PROPS
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          if [[ ! -d "$ANDROID_HOME/cmake/3.22.1" ]]; then
+            "$SDKM" 'cmake;3.22.1'
+          fi
+          # Prefer AGP's required r28.2, then use a locally installed compatible
+          # NDK rather than downloading a corrupt archive during Gradle configuration.
+          pinned=28.2.13676358
+          if [[ -x "$ANDROID_HOME/ndk/$pinned/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+            ndk="$pinned"
+          else
+            ndk=""
+            for candidate in $(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -Vr); do
+              if [[ "$candidate" =~ ^(28|29|30)\.[0-9]+\.[0-9]+$ && -x "$ANDROID_HOME/ndk/$candidate/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+                ndk="$candidate"
+                break
+              fi
+            done
+            if [[ -z "$ndk" ]]; then
+              "$SDKM" "ndk;$pinned"
+              ndk="$pinned"
+            fi
+          fi
+          echo "Installed Android NDK: $ndk"
+          echo "nuvio.ndk.version=$ndk" >> ~/.gradle/gradle.properties
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android
+          mkdir -p "$HOME/.cargo/bin"
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            curl -fsSL 'https://github.com/bbqsrc/cargo-ndk/releases/download/v3.5.4/cargo-ndk-v3.5.4-x86_64-unknown-linux-musl.tar.gz' \
+              | tar -xz -C "$HOME/.cargo/bin" cargo-ndk \
+              || cargo install cargo-ndk --locked
+          fi
+      - name: Assemble ephemeral APK for validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NUVIO_PERF_STORE_FILE="$RUNNER_TEMP/staging.p12"
+          export NUVIO_PERF_STORE_PASSWORD="$(openssl rand -hex 32)"
+          export NUVIO_PERF_KEY_ALIAS=stage
+          export NUVIO_PERF_KEY_PASSWORD="$NUVIO_PERF_STORE_PASSWORD"
+          echo "::add-mask::$NUVIO_PERF_STORE_PASSWORD"
+          keytool -genkeypair -keystore "$NUVIO_PERF_STORE_FILE" -storetype PKCS12 -storepass:env NUVIO_PERF_STORE_PASSWORD -keypass:env NUVIO_PERF_KEY_PASSWORD -alias stage -keyalg RSA -keysize 2048 -validity 7 -dname 'CN=Staging only'
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -Pnuvio.player330Apk=true -Pnuvio.performancePreview=true -Pnuvio.downloadTestInstall=true :androidApp:assembleFullPreviewRelease --no-daemon --max-workers=2
+          cp "$(find androidApp/build/outputs/apk -type f -name '*.apk' -print -quit)" "$APK_NAME"
+          unzip -tqq "$APK_NAME"
+          unzip -p "$APK_NAME" lib/arm64-v8a/libarchive-jni.so > "$RUNNER_TEMP/reader.so"
+          readelf -Wl "$RUNNER_TEMP/reader.so" | grep LOAD
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK_NAME"
+      - name: Download and archive regression tests
+        run: |
+          ./gradlew -Pnuvio.android.distribution=full -Pnuvio.apk.abis=arm64-v8a -Pnuvio.player330Apk=true -Pnuvio.performancePreview=true -Pnuvio.downloadTestInstall=true -Pnuvio.testSuite=downloadOwnership372 :composeApp:testAndroidHostTest --tests 'com.nuvio.app.features.downloads.*' --no-daemon --max-workers=2
+      - name: Summarize test reports
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for f in glob.glob('composeApp/build/test-results/testAndroidHostTest/*.xml'):
+              r=ET.parse(f).getroot()
+              print(r.get("name"), r.get("tests"),r.get("failures"),r.get("errors"),r.get("skipped"))
+          PY
