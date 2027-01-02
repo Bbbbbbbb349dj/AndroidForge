@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
-import androidx.documentfile.provider.DocumentFile
 import com.nuvio.app.core.diagnostics.DownloadEvidence
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -27,14 +26,6 @@ internal fun localPayload(context:Context,uri:Uri):Payload {
         ?: throw LocalMediaProblem("Downloaded file missing or permission revoked")
 }
 
-internal fun Payload.requireVideoInput() {
-    if (archive) throw LocalMediaProblem("$name archive. Use Repair Download before playing.")
-    when (this) {
-        Payload.EMPTY,Payload.TRUNCATED -> throw LocalMediaProblem("Empty or incomplete download")
-        Payload.ERROR_PAGE -> throw LocalMediaProblem("Download contains a server response instead of video")
-        else -> Unit // Unknown signatures still require a real extractor, including less common containers.
-    }
-}
 
 internal fun localProblem(error:Exception):String = when {
     error is LocalMediaProblem -> error.message.orEmpty()
@@ -103,7 +94,8 @@ internal object OfflineFinalizer {
             check()
             checkpoint(input)
             progress("Scanning ${input.format} archive")
-            val members = archive(context,input,::check) { it.scan() }
+            val captions=mutableListOf<VideoMember>()
+            val members = archive(context,input,::check) { it.scan(captions) }
             val target = MemberPolicy.choose(members,item.seasonNumber,item.episodeNumber,choice ?: input.member)
             DownloadEvidence.event(item,"archive-selection",mapOf("candidates" to members.size.toLong(),
                 "entry" to target.index.toLong(),"expectedBytes" to target.size),code=input.format,subsystem="file-validation")
@@ -198,9 +190,15 @@ internal object OfflineFinalizer {
             val size=requireNotNull(j.verifiedBytes)
             if (resolver.openFileDescriptor(output,"r")?.use { it.statSize }!=size ||
                 localPayload(context,output)!=target.format) throw LocalMediaProblem("Published file failed validation")
-            val facts=verify(context,output,item)
-            val source=item.localFileUri ?: File(root,item.fileName).toURI().toString()
-            preserveSidecars(source,output.toString(),::check)
+            val facts=if (automatic) verifyDownloadMedia(item) { inspectDownloadedTitle(context,output,item) }
+                else verify(context,output,item)
+            val source=item.localFileUri ?: File(if(row.isolatedReplacement) File(root,"replacements") else root,item.fileName).toURI().toString()
+            try {
+                preserveSidecars(source,output.toString(),::check)
+            } catch (e:CancellationException) { throw e }
+            catch (_:IOException) {
+                DownloadEvidence.event(item,"sidecar-copy-incomplete",severity="WARN",subsystem="media-assets")
+            }
             check()
             val result=store.update(item.fileName,row.generation) {
                 active(it)
@@ -214,6 +212,33 @@ internal object OfflineFinalizer {
             DownloadEvidence.event(item,"archive-published",mapOf("extractedBytes" to size,
                 "transferBytes" to input.size,"elapsedMs" to SystemClock.elapsedRealtime()-began),
                 code=target.format.name,subsystem="file-validation")
+            if (item.recoveryFilters.saveSubtitles && captions.isNotEmpty()) {
+                val base=target.path.substringBeforeLast('.')+"."
+                val matches=captions.filter { it.path.startsWith(base,true) &&
+                    '/' !in it.path.drop(base.length) }.take(16)
+                if (matches.isNotEmpty()) try {
+                    val texts=mutableListOf<Pair<VideoMember,ByteArray>>()
+                    archive(context,input,{ job.ensureActive() }) { reader ->
+                        reader.captions(matches) { entry,body -> texts.add(entry to body) }
+                    }
+                    for ((entry,bytes) in texts) {
+                        job.ensureActive()
+                        if (store.get(item.fileName)?.item?.localFileUri!=output.toString()) break
+                        val body=runCatching { bytes.decodeToString(throwOnInvalidSequence=true) }.getOrNull() ?: continue
+                        val ext=entry.path.substringAfterLast('.').lowercase()
+                        if (body.isBlank() || '\u0000' in body || !(body.contains("-->") ||
+                            body.contains("Dialogue:",true) || body.contains("<tt",true))) continue
+                        val lang=entry.path.drop(base.length).substringBefore('.', "")
+                            .takeIf { it.matches(Regex("[A-Za-z]{2,3}")) } ?: "und"
+                        val digest=com.nuvio.app.features.cloudstream.sha256Hex(bytes)
+                        DownloadSubtitles.restore(output.toString(),item.videoId.ifBlank { item.fileName },
+                            "$digest.$ext",lang,null,body)
+                    }
+                } catch(e:CancellationException) { throw e }
+                catch(_:Exception) {
+                    DownloadEvidence.event(item,"archive-caption-unavailable",severity="WARN",subsystem="media-assets")
+                }
+            }
             result
         }
 
@@ -228,7 +253,13 @@ internal object OfflineFinalizer {
             check()
             if (file.isFile && file.canonicalFile.parentFile==from.canonicalFile) {
                 val dest=File(to,file.name)
-                if (!dest.exists()) file.copyTo(dest,overwrite=false)
+                if (!dest.exists()) {
+                    val tmp=File.createTempFile("sidecar-", ".part",to)
+                    try {
+                        file.copyTo(tmp,overwrite=true)
+                        if (!tmp.renameTo(dest)) throw IOException("Could not publish sidecar")
+                    } finally { tmp.delete() }
+                }
             }
         }
     }

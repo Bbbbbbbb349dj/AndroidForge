@@ -101,9 +101,11 @@ internal object DownloadQueueCoordinator {
         }
         val currentTime = System.currentTimeMillis()
         val byName = all.associateBy { it.item.fileName }
-        val selected = policy.itemsToStart(all.filter {
+        // A journaled archive has no network work remaining. Offline admission must never select remote jobs.
+        val selected = policy.copy(isNetworkAllowed=true).itemsToStart(all.filter {
+            (network || it.archiveJournal!=null || it.item.status!=DownloadStatus.Queued) && (
             it.item.status != DownloadStatus.Queued || (it.retryNotBeforeEpochMs <= currentTime &&
-                currentTime - (scheduled[it.generation] ?: 0L) >= 10_000L)
+                currentTime - (scheduled[it.generation] ?: 0L) >= 10_000L))
         }.map { it.item })
         val now = System.currentTimeMillis()
         val running = all.count { it.item.status == DownloadStatus.Downloading }

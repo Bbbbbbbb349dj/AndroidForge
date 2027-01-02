@@ -91,8 +91,8 @@ internal class AndroidDownloadScheduler(
             ?.takeIf { it != transfer.partialDocumentUri }
             ?.let { stale -> cleanupScope.launch { AndroidDownloadExport.delete(stale) } }
         val existing = previous?.generation == transfer.generation
-        if (existing && transfer.workManagerFallback) {
-            enqueuePersistentWorker(transfer,true)
+        if (transfer.archiveJournal != null || (existing && transfer.workManagerFallback)) {
+            enqueuePersistentWorker(transfer,existing)
             return transfer
         }
         if (existing && Build.VERSION.SDK_INT >= 34 &&
@@ -124,7 +124,7 @@ internal class AndroidDownloadScheduler(
         val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
             .addTag("download-generation-${transfer.generation}")
             .setInputData(workDataOf(FILE_NAME to transfer.item.fileName, GENERATION to transfer.generation))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (mobileDataAllowed()) NetworkType.CONNECTED else NetworkType.UNMETERED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (transfer.archiveJournal!=null) NetworkType.NOT_REQUIRED else if (mobileDataAllowed()) NetworkType.CONNECTED else NetworkType.UNMETERED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         val operation = WorkManager.getInstance(context).enqueueUniqueWork(
@@ -155,7 +155,7 @@ internal class AndroidDownloadScheduler(
                 else {
                     val policy = queuePolicy().let {
                         it.copy(maxDownloads = minOf(it.maxDownloads, DownloadResourceBudget.runtimeActiveLimit(context)),
-                            isNetworkAllowed = networkAllowed())
+                            isNetworkAllowed = initial.archiveJournal!=null || networkAllowed())
                     }
                     val active = store.transfers.value.values.filter { executions.containsKey(it.generation) }.map { it.item }
                     if (executions.size >= policy.maxDownloads || !policy.canStart(initial.item.showKey, active)) -1
@@ -803,7 +803,7 @@ internal fun isReplacementEligibleFailure(error: Exception): Boolean = !error.is
 private val mediaVerificationSlot = kotlinx.coroutines.sync.Mutex()
 
 /** Read verified container properties once; never label source claims as actual video properties. */
-private suspend fun verifyDownloadMedia(item: DownloadItem, inspect: () -> OfflineMediaFacts): OfflineMediaFacts =
+internal suspend fun verifyDownloadMedia(item: DownloadItem, inspect: () -> OfflineMediaFacts): OfflineMediaFacts =
     mediaVerificationSlot.withLock {
         val facts = try { inspect() } catch (error: Exception) {
             if (error is CancellationException || error is DownloadResumeException || error.isLocalDownloadFailure()) throw error

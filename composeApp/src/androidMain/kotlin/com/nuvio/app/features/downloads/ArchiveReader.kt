@@ -53,7 +53,7 @@ internal class ArchiveReader(
         return VideoMember(index,path,size,Payload.UNKNOWN)
     }
 
-    fun scan():List<VideoMember> = read { reader ->
+    fun scan(sidecars:MutableList<VideoMember>?=null):List<VideoMember> = read { reader ->
         val rows = mutableListOf<VideoMember>()
         val prefix = ByteBuffer.allocateDirect(Payload.PROBE)
         val bytes = ByteArray(Payload.PROBE)
@@ -74,9 +74,40 @@ internal class ArchiveReader(
             val kind = Payload.identify(bytes,n)
             if (kind.archive) throw LocalMediaProblem("Nested archive blocked")
             if (kind.mime.isNotEmpty()) rows += row.copy(format=kind)
+            else if (row.size in 1L..2097152L && row.path.substringAfterLast('.').lowercase() in
+                setOf("vtt","srt","ass","ssa","ttml")) sidecars?.add(row)
             Native.readDataSkip(reader)
         }
         rows
+    }
+
+    // Optional matched text only. A second pass never opens a destination named by an entry.
+    fun captions(rows:List<VideoMember>,save:(VideoMember,ByteArray)->Unit) = read { reader ->
+        val byIndex=rows.associateBy { it.index }
+        val buffer=ByteBuffer.allocateDirect(65536)
+        var remaining=8L*1024*1024
+        for (index in 1..(byIndex.keys.maxOrNull() ?: 0)) {
+            checkActive()
+            val entry=Native.readNextHeader(reader)
+            if (entry==0L) break
+            val expected=byIndex[index] ?: continue
+            if (member(entry,index)!=expected || expected.size !in 1L..minOf(2097152L,remaining)) continue
+            val bytes=ByteArray(expected.size.toInt())
+            var offset=0
+            while (true) {
+                checkActive()
+                buffer.clear()
+                Native.readData(reader,buffer)
+                val n=buffer.position()
+                if (n==0) break
+                if (offset+n>bytes.size) throw LocalMediaProblem("Caption size mismatch")
+                buffer.flip()
+                buffer.get(bytes,offset,n)
+                offset+=n
+            }
+            remaining-=offset
+            if(offset==bytes.size) save(expected,bytes)
+        }
     }
 
     fun extract(target:VideoMember,out:OutputStream,progress:(Long)->Unit):Long = read { reader ->

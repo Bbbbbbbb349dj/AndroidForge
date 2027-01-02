@@ -102,3 +102,11 @@ internal object MemberPolicy {
         return rows.singleOrNull() ?: throw LocalMediaProblem("Multiple videos. Choose a member in Repair Download")
     }
 }
+internal fun Payload.requireVideoInput() {
+    if (archive) throw LocalMediaProblem("$name archive. Use Repair Download before playing.")
+    when (this) {
+        Payload.EMPTY,Payload.TRUNCATED -> throw LocalMediaProblem("Empty or incomplete download")
+        Payload.ERROR_PAGE -> throw LocalMediaProblem("Download contains a server response instead of video")
+        else -> Unit // Unknown signatures still require a real extractor, including less common containers.
+    }
+}

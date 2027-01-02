@@ -95,7 +95,7 @@ private class Archive(private val ctx:Context,tree:String) {
         val uri=item.localFileUri ?: return
         require(item.parentMetaId.safeId() && item.videoId.safeId() && bytes>0)
         val dir=requireNotNull(folder(name,true))
-        val tracks=DownloadSubtitles.localSubtitles(uri).take(32).mapNotNull { track ->
+        val tracks=DownloadSubtitles.localSubtitles(uri).take(192).mapNotNull { track ->
             runCatching {
                 val source=Uri.parse(track.url)
                 val ext=source.lastPathSegment.orEmpty().substringAfterLast('.').lowercase()
@@ -131,7 +131,7 @@ private class Archive(private val ctx:Context,tree:String) {
                 codec.decodeFromString<ArchiveRecord>(data.decodeToString()).also {
                     require(it.version==1 && it.filename==file.filename && it.bytes==file.sizeBytes &&
                         it.parent.safeId() && it.video.safeId() && it.type in listOf("movie","series","anime","tv") &&
-                        it.title.isNotBlank() && it.tracks.size<=32)
+                        it.title.isNotBlank() && it.tracks.size<=192)
                 }
             }.getOrNull() }
         if(record==null && docs.isNotEmpty()) return null
@@ -141,6 +141,13 @@ private class Archive(private val ctx:Context,tree:String) {
         if(file.sizeBytes<=0 || (record==null && file.isSeries && (season==null || episode==null))) return null
         val type=record?.type ?: if(file.isSeries) "series" else "movie"
         val video=record?.video ?: if(episode==null) parent else "$parent:$season:$episode"
+        // Retained archives are repair inputs, never a second playable catalogue episode.
+        val kind = localPayload(ctx,Uri.parse(file.uri))
+        if (kind.archive) {
+            Observability.event("portable","archive-input-skipped",code=kind.name)
+            return null
+        }
+        kind.requireVideoInput()
         val facts=runCatching {verifyOfflineContainer(ctx,Uri.parse(file.uri))}.getOrNull()
         if(record==null && facts==null) return null
         val id="portable-"+("$profile|$video|"+file.filename+"|"+file.sizeBytes).encodeToByteArray().digest()
