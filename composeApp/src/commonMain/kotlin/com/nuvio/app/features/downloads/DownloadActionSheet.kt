@@ -98,6 +98,7 @@ internal fun DownloadActionSheet(
         ) {
             DownloadSheetHeader(item = item, watchStatus = watchStatus)
             DownloadTechnicalDetails(item)
+            if (item.status == DownloadStatus.Completed || item.status == DownloadStatus.Failed) DownloadRepairActions(item)
             NuvioBottomSheetDivider()
             when (item.status) {
                 DownloadStatus.Completed -> {

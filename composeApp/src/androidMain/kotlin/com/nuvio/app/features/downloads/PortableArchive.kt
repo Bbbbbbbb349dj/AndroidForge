@@ -276,6 +276,7 @@ internal actual fun PortableSettings() {
     val state=LocalFolderVideosPlatform.state.collectAsState().value
     androidx.compose.foundation.layout.Column {
         androidx.compose.material3.Text("Portable downloads & recovery")
+        RepairActions(null)
         androidx.compose.material3.TextButton({LocalFolderVideosPlatform.registerPortable()}) {androidx.compose.material3.Text("Register existing folder")}
         androidx.compose.material3.TextButton({
             enabled.value=!enabled.value
@@ -330,3 +331,4 @@ internal object PortableProgress {
         }
     }
 }
+@androidx.compose.runtime.Composable internal actual fun DownloadRepairActions(item:DownloadItem) = RepairActions(item)
